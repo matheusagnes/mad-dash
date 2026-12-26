@@ -49,6 +49,7 @@ export function DeliveriesList() {
             <option value="">{t('deliveries.kinds.all')}</option>
             <option value="alert">{t('signals.alerts')}</option>
             <option value="report">{t('signals.reports')}</option>
+            <option value="outlet">{t('deliveries.kinds.outlet')}</option>
           </select>
         </label>
         <label className="flex flex-col gap-1 text-sm font-medium">
@@ -148,7 +149,13 @@ export function DeliveriesList() {
               })}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {t(asking?.change === 'own' ? 'deliveries.ownHelp' : 'deliveries.deleteHelp')}
+              {t(
+                asking?.change === 'own'
+                  ? 'deliveries.ownHelp'
+                  : asking?.of.kind === 'outlet'
+                    ? 'deliveries.deleteHelpOutlet'
+                    : 'deliveries.deleteHelp',
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

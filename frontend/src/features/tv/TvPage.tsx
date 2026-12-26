@@ -9,6 +9,7 @@ import { useDashboardLook, useStudioBrand } from '@/features/brand/studio-look';
 import { useOpenCustomer } from '@/features/customers/open-customer';
 import { Canvas } from '@/features/dashboards/components/Canvas';
 import { useEditorStore } from '@/features/dashboards/editor-store';
+import { useLiveCards } from '@/features/dashboards/hooks/useLiveCards';
 import { usePictures } from '@/features/dashboards/hooks/usePictures';
 import { normalizeDoc } from '@/features/dashboards/lib/layout';
 import { useDashboard } from '@/features/dashboards/queries';
@@ -79,6 +80,7 @@ function Screen({ ulid, isPaused, onPause, onTurn, place }: ScreenProps) {
   const tab = doc.tabs[tabAt];
   const content = useRef<HTMLElement>(null);
   const loadPicture = usePictures(ulid);
+  const loadLive = useLiveCards(ulid);
 
   const organization = useCurrentOrganization().data;
   const { external, customer } = useOpenCustomer();
@@ -181,6 +183,7 @@ function Screen({ ulid, isPaused, onPause, onTurn, place }: ScreenProps) {
           <div className={doc.width === 'fixed' ? 'mx-auto max-w-6xl' : undefined}>
             <Canvas
               loadPicture={loadPicture}
+              loadLive={loadLive}
               gap={gapOf(dashboard.look)}
               dashUlid={ulid}
               doc={doc}

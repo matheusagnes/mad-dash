@@ -17,6 +17,7 @@ import { PointedBlock } from '@/shared/points/PointedBlock';
 import { PointPath } from '@/shared/points/PointPath';
 import { hasMenu } from '@/shared/points/points';
 import { cardFailure } from '@/shared/filters/texts';
+import { useCard } from '../lib/card';
 import { useTableReader } from '../lib/reader';
 import { hooksOf, useEmbedStore } from '../store';
 import type { EmbedLayoutItem } from '../types';
@@ -48,7 +49,7 @@ function NoData({ image, text }: { image?: string; text?: string }) {
 
 export function EmbedWidgetCell({ item }: { item: EmbedLayoutItem }) {
   const { t } = useTranslation('embed');
-  const cell = useEmbedStore((s) => s.cells[item.widget]);
+  const cell = useCard(item.widget, item.with);
   const renderCell = useEmbedStore((s) => s.renderCell);
   const openFullscreen = useEmbedStore((s) => s.openFullscreen);
   const fallbackName = useEmbedStore(
@@ -61,7 +62,10 @@ export function EmbedWidgetCell({ item }: { item: EmbedLayoutItem }) {
   const filterDefs = useEmbedStore((s) => s.dashboard?.filters);
   const filters = (filterDefs ?? []).filter((def) => def.locked !== true);
 
-  const name = cell?.name ?? fallbackName;
+  const name = item.style?.title ?? cell?.name ?? fallbackName;
+  const refresh = () => {
+    for (const { widget } of [item, ...(item.with ?? [])]) void renderCell(widget);
+  };
   const loading = cell?.status === 'loading';
 
   const drill = filterDrillForKeys(
@@ -123,7 +127,7 @@ export function EmbedWidgetCell({ item }: { item: EmbedLayoutItem }) {
               className="ecell-btn"
               title={t('widget.refresh')}
               aria-label={t('widget.refresh')}
-              onClick={() => void renderCell(item.widget)}
+              onClick={refresh}
             >
               <span className={loading ? 'ecell-spin' : undefined}>
                 <EIcon name="refresh" size={12} />
@@ -165,11 +169,7 @@ export function EmbedWidgetCell({ item }: { item: EmbedLayoutItem }) {
         {cell?.status === 'error' && (
           <div className="ecell-error">
             <p>{t(cardFailure(cell.error) ?? 'widget.error')}</p>
-            <button
-              type="button"
-              className="embed-btn"
-              onClick={() => void renderCell(item.widget)}
-            >
+            <button type="button" className="embed-btn" onClick={refresh}>
               {t('retry')}
             </button>
           </div>

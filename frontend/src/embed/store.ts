@@ -23,7 +23,8 @@ import { applyPalette } from '@/shared/blocks/palette';
 import { figureParams, lastOnly, type Told } from '@/shared/notes/figures';
 import { fontCss, lookCss, writeStyle } from '@/shared/look';
 import { EmbedApi, EmbedApiError } from './api';
-import { normalizeDoc, widgetItems } from './lib/layout';
+import type { Writer } from '@/shared/writes/types';
+import { normalizeDoc, sourcesOf } from './lib/layout';
 import {
   paramsForWidget,
   dashboardFiltersForWidget,
@@ -92,6 +93,8 @@ interface EmbedState {
   ): Promise<Blob>;
   /** One of the pictures in the dashboard. */
   picture(ulid: string): Promise<Blob>;
+  /** For the cards that write. It is the same one until another dashboard comes. */
+  writer(): Writer | undefined;
   /** The numbers of a live card, by its id. */
   live(item: string, locale: string): Promise<LiveShown>;
   /** Rejects when the server does not let a file be made. */
@@ -112,6 +115,7 @@ interface EmbedState {
 // Keeping them out of the store means JSON.stringify(state) can never leak
 // the api's internals and tests can bind fakes.
 let api: EmbedApi | null = null;
+let writer: Writer | undefined;
 let emit: (msg: OutboundInput) => void = () => {};
 
 /** The language that the numbers in the texts were asked in. */
@@ -190,7 +194,7 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
   /** What a cell asks for now. Other filters give another table, seen from its first page. */
   function askFor(widgetUlid: string) {
     const { dashboard, filterValues, cells } = get();
-    const item = dashboard && widgetItems(dashboard.layout).find((c) => c.widget === widgetUlid);
+    const item = dashboard && sourcesOf(dashboard.layout).find((c) => c.widget === widgetUlid);
     if (!item) return null;
     const params = paramsForWidget(dashboard.filters, filterValues, item);
     const filters = dashboardFiltersForWidget(dashboard.filters, filterValues, item);
@@ -204,7 +208,7 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
   function rerenderChanged(): void {
     const { dashboard, filterValues, cells, renderCell } = get();
     if (!dashboard) return;
-    for (const item of widgetItems(dashboard.layout)) {
+    for (const item of sourcesOf(dashboard.layout)) {
       const key = renderParamsKey(
         paramsForWidget(dashboard.filters, filterValues, item),
         dashboardFiltersForWidget(dashboard.filters, filterValues, item),
@@ -252,6 +256,10 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
         () => useEmbedStore.getState().token,
         () => useEmbedStore.getState().locale,
       );
+      // Any card may show what was written.
+      writer = api.writer(() => {
+        for (const { widget } of sourcesOf(get().dashboard?.layout)) void get().renderCell(widget);
+      });
       if (msg.theme) get().applyTheme(msg.theme);
     },
 
@@ -338,7 +346,7 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
         // the renders (the key seals each response against staleness).
         const cells: Record<string, CellState> = {};
         // Text cards have no render — only widget items become cells.
-        const renderable = widgetItems(dashboard.layout);
+        const renderable = sourcesOf(dashboard.layout);
         for (const item of renderable) {
           cells[item.widget] = {
             status: 'loading',
@@ -443,6 +451,10 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
       return api.picture(get().dashboardUlid, ulid);
     },
 
+    writer() {
+      return writer;
+    },
+
     async live(item, locale) {
       if (!api) throw new Error('There is no dashboard');
       return api.live(get().dashboardUlid, item, locale);
@@ -512,7 +524,7 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
       // Never poll a dead session: an expired token would just re-emit the
       // same 401 on every tick.
       if (!dashboard || status !== 'ready') return;
-      for (const item of widgetItems(dashboard.layout)) void get().renderCell(item.widget);
+      for (const item of sourcesOf(dashboard.layout)) void get().renderCell(item.widget);
       void get().tellFigures(figuresIn);
     },
   };

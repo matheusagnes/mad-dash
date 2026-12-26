@@ -237,7 +237,8 @@ func Read(ctx context.Context, may *permissions.Permissions) (*Content, error) {
 	}
 
 	happened := map[int64][]models.TimelineEvent{}
-	err = each(ctx, tenant.Query[models.TimelineEvent](ctx).OrderBy("occurred_at"), func(one *models.TimelineEvent) {
+	// The ones that goals write stay out: goals are not in the files, and the titles say how they ended.
+	err = each(ctx, tenant.Query[models.TimelineEvent](ctx).WhereNull("goal_id").OrderBy("occurred_at"), func(one *models.TimelineEvent) {
 		happened[one.TimelineID] = append(happened[one.TimelineID], *one)
 	})
 	if err != nil {
@@ -498,7 +499,8 @@ func (c *Content) writeBoard(one *board) (*ordered.Map, error) {
 	return d, nil
 }
 
-// withoutPictures leaves out what is not a text. The pictures of a dashboard stay where it is.
+// withoutPictures leaves out what is not a text. The pictures of a dashboard stay where it is, and
+// so does what writes, which an administrator sets.
 func withoutPictures(stored string) ([]byte, error) {
 	tree, err := ordered.Decode([]byte(stored))
 	if err != nil {
@@ -509,6 +511,7 @@ func withoutPictures(stored string) ([]byte, error) {
 		return nil, err
 	}
 	layout.WithoutPictures()
+	layout.WithoutWrites()
 
 	return json.Marshal(layout)
 }

@@ -18,9 +18,9 @@ import (
 const LakeEngine = "lake"
 
 // Engines are the databases that somebody can connect a data source to.
-var Engines = []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake", "oracle", "firebird", "redshift", "trino", "athena", "databricks", "spark", "mongodb", "motherduck"}
+var Engines = []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake", "oracle", "firebird", "redshift", "trino", "athena", "databricks", "spark", "mongodb", "motherduck", "druid", "vertica", "sybase"}
 
-// DataSource is a database of a customer. Password, Credentials, SSHPassword and
+// DataSource is a database of a customer. Password, WritePassword, Credentials, SSHPassword and
 // SSHPrivateKey hold what is stored, which is encrypted: package sources opens them, and
 // only to connect.
 type DataSource struct {
@@ -38,17 +38,20 @@ type DataSource struct {
 	Username       *string `json:"-"`
 	Password       *string `json:"-"`
 	Credentials    *string `json:"-"`
-	SSHHost        *string `json:"-" db:"ssh_host"`
-	SSHPort        *int64  `json:"-" db:"ssh_port"`
-	SSHUser        *string `json:"-" db:"ssh_user"`
-	SSHPassword    *string `json:"-" db:"ssh_password"`
-	SSHPrivateKey  *string `json:"-" db:"ssh_private_key"`
-	SSHUseKey      bool    `json:"-" db:"ssh_use_key"`
-	ReadOnly       bool    `json:"-"`
-	Options        *string `json:"-"`
-	Status         string  `json:"-"`
-	ServerVersion  *string `json:"-"`
-	CachePolicy    *string `json:"-"` // JSON
+	// WriteUsername and WritePassword are of the login that writes. Without one, nothing does.
+	WriteUsername *string `json:"-"`
+	WritePassword *string `json:"-"`
+	SSHHost       *string `json:"-" db:"ssh_host"`
+	SSHPort       *int64  `json:"-" db:"ssh_port"`
+	SSHUser       *string `json:"-" db:"ssh_user"`
+	SSHPassword   *string `json:"-" db:"ssh_password"`
+	SSHPrivateKey *string `json:"-" db:"ssh_private_key"`
+	SSHUseKey     bool    `json:"-" db:"ssh_use_key"`
+	ReadOnly      bool    `json:"-"`
+	Options       *string `json:"-"`
+	Status        string  `json:"-"`
+	ServerVersion *string `json:"-"`
+	CachePolicy   *string `json:"-"` // JSON
 	// CacheClearedAt is when somebody asked for numbers of now: older answers are not given again.
 	CacheClearedAt            *time.Time            `json:"-"`
 	LastCheckedAt             *time.Time            `json:"-"`

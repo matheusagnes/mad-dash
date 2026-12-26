@@ -237,6 +237,27 @@ func contentTables(ctx context.Context) error {
 			table.Unique("organization_id", "name")
 			table.Index("organization_id", "deleted_at")
 		}},
+		table{"timelines", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("name")
+			table.String("slug")
+			table.String("description").Length(500).Nullable()
+			table.String("icon").Length(32).Default("flag")
+			table.String("color").Length(32).Default("var(--c-1)")
+			table.Boolean("archived").Default(false)
+			table.ForeignID("dataset_id").Nullable().Index().Constrained().CascadeOnDelete()
+			table.ForeignID("dashboard_id").Nullable().Index().Constrained().CascadeOnDelete()
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+			table.SoftDeletes()
+			table.BigInteger("deleted_by").Nullable()
+
+			table.Index("organization_id", "archived", "deleted_at")
+			table.Index("organization_id", "deleted_at")
+			table.Unique("organization_id", "slug")
+		}},
 		table{"region_maps", func(table *schema.Blueprint) {
 			table.ID()
 			table.ULID("ulid").Unique()
@@ -262,6 +283,8 @@ func contentTables(ctx context.Context) error {
 			table.String("field")
 			table.String("kind").Length(10)
 			table.String("by").Nullable()
+			table.ForeignID("timeline_id").Nullable().Index().Constrained().NullOnDelete()
+			table.ForeignID("marks_as_user_id").Nullable().References("users").NullOnDelete()
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.Timestamps()
 			table.SoftDeletes()
@@ -346,27 +369,6 @@ func contentTables(ctx context.Context) error {
 
 			table.Index("organization_id", "subject_type", "subject_id", "occurred_at")
 		}},
-		table{"timelines", func(table *schema.Blueprint) {
-			table.ID()
-			table.ULID("ulid").Unique()
-			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
-			table.String("name")
-			table.String("slug")
-			table.String("description").Length(500).Nullable()
-			table.String("icon").Length(32).Default("flag")
-			table.String("color").Length(32).Default("var(--c-1)")
-			table.Boolean("archived").Default(false)
-			table.ForeignID("dataset_id").Nullable().Index().Constrained().CascadeOnDelete()
-			table.ForeignID("dashboard_id").Nullable().Index().Constrained().CascadeOnDelete()
-			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
-			table.Timestamps()
-			table.SoftDeletes()
-			table.BigInteger("deleted_by").Nullable()
-
-			table.Index("organization_id", "archived", "deleted_at")
-			table.Index("organization_id", "deleted_at")
-			table.Unique("organization_id", "slug")
-		}},
 		table{"timeline_events", func(table *schema.Blueprint) {
 			table.ID()
 			table.ULID("ulid").Unique()
@@ -378,6 +380,11 @@ func contentTables(ctx context.Context) error {
 			table.String("color").Length(32).Nullable()
 			table.Timestamp("occurred_at")
 			table.Boolean("all_day").Default(true)
+			table.JSON("number").Nullable()
+			table.ForeignID("widget_id").Nullable().Index().Constrained().NullOnDelete()
+			table.ForeignID("goal_id").Nullable().References("metric_goals").CascadeOnDelete() // its title says how the goal ended
+			table.String("period").Length(16).Nullable()
+			table.ForeignID("customer_id").Nullable().Index().Constrained().CascadeOnDelete()
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.Timestamps()
 			table.SoftDeletes()
@@ -385,6 +392,7 @@ func contentTables(ctx context.Context) error {
 
 			table.Index("organization_id", "occurred_at")
 			table.Index("timeline_id", "occurred_at")
+			table.Unique("goal_id", "period")
 			table.Index("organization_id", "deleted_at")
 		}},
 		table{"comments", func(table *schema.Blueprint) {

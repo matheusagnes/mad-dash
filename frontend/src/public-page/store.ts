@@ -21,16 +21,16 @@ import type { Block } from '@/shared/blocks/types';
 import { setFormats } from '@/shared/formats';
 import { applyPalette } from '@/shared/blocks/palette';
 import { figureParams, lastOnly, type Told } from '@/shared/notes/figures';
-import { fontCss, lookCss, showIcon, writeStyle } from '@/shared/look';
+import { wear } from './lib/wear';
 import { PublicApi, PublicApiError } from './api';
-import { normalizeDoc, widgetItems } from './lib/layout';
+import { normalizeDoc, sourcesOf } from './lib/layout';
 import {
   paramsForWidget,
   dashboardFiltersForWidget,
   renderParamsKey,
   type FilterValues,
 } from './lib/params';
-import type { PublicDashboard, PublicRenderMeta } from './types';
+import type { PublicDashboard, PublicRenderMeta, PublicTimeline } from './types';
 
 export type PublicStatus = 'loading' | 'ready' | 'error' | 'gone' | 'locked';
 export type CellStatus = 'loading' | 'ready' | 'error';
@@ -57,7 +57,10 @@ interface PublicState {
    */
   apiBase: string;
   token: string;
+  /** What the link opens: one of the two, once it arrived. */
+  kind: 'dashboards' | 'timelines';
   dashboard: PublicDashboard | null;
+  timeline: PublicTimeline | null;
   cells: Record<string, CellState>;
   filterValues: FilterValues;
   /** The numbers in the texts. Undefined until they come. */
@@ -67,7 +70,9 @@ interface PublicState {
   /** The language of the organization, which a link says before it asks for its password. */
   lockedLocale: string | null;
 
-  start(apiBase: string, token: string): void;
+  start(apiBase: string, token: string, kind?: 'dashboards' | 'timelines'): void;
+  load(): Promise<void>;
+  loadTimeline(): Promise<void>;
   loadDashboard(): Promise<void>;
   /** Opens a link that has a password. Rejects when it is another one. */
   unlock(password: string): Promise<void>;
@@ -134,10 +139,21 @@ export const usePublicStore = create<PublicState>((set, get) => {
     });
   }
 
+  function dress({ look, brand }: Pick<PublicDashboard, 'look' | 'brand'>): void {
+    wear(look, brand, get().apiBase.replace(/\/api\/public\/v1\/?$/, ''));
+  }
+
+  /** A visit that is not counted is no reason to tell the visitor anything. */
+  function count(client: PublicApi): void {
+    if (isCounted) return;
+    isCounted = true;
+    client.visited(teamsHere()).catch(() => undefined);
+  }
+
   /** What a cell asks for now. Other filters give another table, seen from its first page. */
   function askFor(widgetUlid: string) {
     const { dashboard, filterValues, cells } = get();
-    const item = dashboard && widgetItems(dashboard.layout).find((c) => c.widget === widgetUlid);
+    const item = dashboard && sourcesOf(dashboard.layout).find((c) => c.widget === widgetUlid);
     if (!item) return null;
     const params = paramsForWidget(dashboard.filters, filterValues, item);
     const filters = dashboardFiltersForWidget(dashboard.filters, filterValues, item);
@@ -151,7 +167,7 @@ export const usePublicStore = create<PublicState>((set, get) => {
   function rerenderChanged(): void {
     const { dashboard, filterValues, cells, renderCell } = get();
     if (!dashboard) return;
-    for (const item of widgetItems(dashboard.layout)) {
+    for (const item of sourcesOf(dashboard.layout)) {
       const key = renderParamsKey(
         paramsForWidget(dashboard.filters, filterValues, item),
         dashboardFiltersForWidget(dashboard.filters, filterValues, item),
@@ -164,14 +180,16 @@ export const usePublicStore = create<PublicState>((set, get) => {
     status: 'loading',
     apiBase: '',
     token: '',
+    kind: 'dashboards',
     dashboard: null,
+    timeline: null,
     cells: {},
     filterValues: {},
     fullscreenId: null,
     error: null,
     lockedLocale: null,
 
-    start(apiBase, token) {
+    start(apiBase, token, kind = 'dashboards') {
       if (token === '') {
         // A malformed /p/ URL never reaches the network: the same "gone"
         // screen a revoked link gets, with no request to enumerate against.
@@ -185,8 +203,23 @@ export const usePublicStore = create<PublicState>((set, get) => {
         });
         return;
       }
-      set({ apiBase, token, status: 'loading', error: null });
-      api = new PublicApi(apiBase, token);
+      set({ apiBase, token, kind, status: 'loading', error: null });
+      api = new PublicApi(apiBase, token, kind);
+    },
+
+    load: () => (get().kind === 'timelines' ? get().loadTimeline() : get().loadDashboard()),
+
+    async loadTimeline() {
+      if (!api) return;
+      try {
+        const timeline = await api.getTimeline();
+        dress(timeline);
+        setFormats(timeline.formats);
+        set({ timeline, status: 'ready', error: null });
+        count(api);
+      } catch (e) {
+        fail(e);
+      }
     },
 
     async loadDashboard() {
@@ -202,7 +235,7 @@ export const usePublicStore = create<PublicState>((set, get) => {
         // the renders (the key seals each response against staleness).
         const cells: Record<string, CellState> = {};
         // Text cards have no render — only widget items become cells.
-        const renderable = widgetItems(dashboard.layout);
+        const renderable = sourcesOf(dashboard.layout);
         for (const item of renderable) {
           cells[item.widget] = {
             status: 'loading',
@@ -212,24 +245,13 @@ export const usePublicStore = create<PublicState>((set, get) => {
             ),
           };
         }
-        const { look, brand } = dashboard;
-        const base = get().apiBase.replace(/\/api\/public\/v1\/?$/, '');
-        writeStyle('look', look ? lookCss(look) : '');
-        writeStyle('font', fontCss(brand, base));
-        showIcon(brand, base);
-        if (look && look.mode !== 'auto') {
-          document.documentElement.setAttribute('data-theme', look.mode);
-        }
+        dress(dashboard);
         if (asked.theme) document.documentElement.setAttribute('data-theme', asked.theme);
-        applyPalette(look?.palette ?? dashboard.palette);
+        applyPalette(dashboard.look?.palette ?? dashboard.palette);
         setFormats(dashboard.formats);
         set({ dashboard, cells, filterValues, status: 'ready', error: null });
         for (const item of renderable) void get().renderCell(item.widget);
-        if (!isCounted) {
-          isCounted = true;
-          // A visit that is not counted is no reason to tell the visitor anything.
-          api.visited(teamsHere()).catch(() => undefined);
-        }
+        count(api);
       } catch (e) {
         fail(e);
       }
@@ -238,7 +260,7 @@ export const usePublicStore = create<PublicState>((set, get) => {
     async unlock(password) {
       await api?.unlock(password);
       set({ status: 'loading', error: null });
-      await get().loadDashboard();
+      await get().load();
     },
 
     async renderCell(widgetUlid) {
@@ -363,7 +385,7 @@ export const usePublicStore = create<PublicState>((set, get) => {
       const { dashboard, status } = get();
       // Never poll a dead link: a revoked token would just re-emit 404s.
       if (!dashboard || status !== 'ready') return;
-      for (const item of widgetItems(dashboard.layout)) void get().renderCell(item.widget);
+      for (const item of sourcesOf(dashboard.layout)) void get().renderCell(item.widget);
       void get().tellFigures(figuresIn);
     },
   };

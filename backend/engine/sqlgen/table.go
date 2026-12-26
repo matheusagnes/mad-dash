@@ -2,6 +2,7 @@ package sqlgen
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"app/engine/model"
@@ -137,4 +138,103 @@ func (d *dialect) query(s selection, rows *RowScope, limit int) *Query {
 	sql := d.selection(s)
 
 	return &Query{SQL: sql.sql, Args: sql.args, Limit: limit, Rows: rows}
+}
+
+// Only is a column and the values that its rows have to have.
+type Only struct {
+	Column string
+	Values []any
+}
+
+// TablePage is a part of a table, for who may change its rows.
+type TablePage struct {
+	Columns []string
+	Only    []Only
+	Text    string   // that one of Among has
+	Among   []string // columns of text
+	// Order is a column of Columns, or empty for the key alone, which makes the order of every
+	// page the same.
+	Order       string
+	Descending  bool
+	Key         []string
+	Skip, Limit int
+}
+
+// PageOf reads some rows of a table that a person may see.
+func PageOf(rows *RowScope, table, engine string, page TablePage) (*Query, error) {
+	d, visible, err := visibleRows(rows, table, engine)
+	if err != nil {
+		return nil, err
+	}
+	schema, name := split(table)
+	use := func(column string) (fragment, error) {
+		if !model.IsIdentifier(column) {
+			return fragment{}, fmt.Errorf("sqlgen: cannot read the column %q", column)
+		}
+		if rows.Hides(schema, name, column) {
+			return fragment{}, ErrHidden
+		}
+
+		return raw(d.quote(column)), nil
+	}
+	for _, column := range page.Columns {
+		read, err := use(column)
+		if err != nil {
+			return nil, err
+		}
+		visible.columns = append(visible.columns, read)
+	}
+	for _, only := range page.Only {
+		if _, err := use(only.Column); err != nil {
+			return nil, err
+		}
+		visible.where = append(visible.where, d.in(only.Column, only.Values))
+	}
+	if page.Text != "" {
+		found := []fragment{}
+		for _, column := range page.Among {
+			read, err := use(column)
+			if err != nil {
+				return nil, err
+			}
+			pattern := "%" + d.wildcards.Replace(page.Text) + "%"
+			found = append(found, format("{0} {1} {2}{3}", read, raw(d.ignoreCase), value(pattern), raw(d.likeEscape)))
+		}
+		if len(found) == 0 {
+			found = append(found, raw("0 = 1"))
+		}
+		visible.where = append(visible.where, format("({0})", joinAll(found, " or ")))
+	}
+	order := page.Key
+	if page.Order != "" {
+		order = append([]string{page.Order}, slices.DeleteFunc(slices.Clone(page.Key), func(key string) bool { return key == page.Order })...)
+	}
+	for i, column := range order {
+		by, err := use(column)
+		if err != nil {
+			return nil, err
+		}
+		if i == 0 && page.Descending {
+			by.sql += " desc"
+		}
+		visible.order = append(visible.order, by)
+	}
+	limit := max(1, page.Limit)
+	visible.skip, visible.limit = max(0, page.Skip), limit+1
+
+	return d.query(visible, rows, limit), nil
+}
+
+// Only is what the rows of a table have in common for a person who may not see all of them. The
+// second is false for a table that they see nothing of.
+func (s *RowScope) Only(table string) (only []Only, isVisible bool) {
+	schema, name := split(table)
+	if !s.Visible(schema, name) {
+		return nil, false
+	}
+	if rows := s.tables[[2]string{schema, name}]; !s.every && !rows.All {
+		only = []Only{{rows.Column, rows.Values}}
+	}
+
+	return only, true
 }

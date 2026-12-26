@@ -7,12 +7,14 @@ import (
 	"go.laravel.com/model"
 
 	"app/customers"
+	"app/datatests"
 	"app/deliveries"
 	"app/lakes"
 	"app/models"
 	"app/permissions"
 	"app/services"
 	"app/tenant"
+	"app/transforms"
 )
 
 // Detail is one thing that the member may see, and how it is.
@@ -25,7 +27,7 @@ type Detail struct {
 }
 
 // Categories are what Details can be asked for.
-var Categories = []string{"connections", "localUpdates", "lake", "alerts", "reports"}
+var Categories = []string{"connections", "localUpdates", "lake", "transforms", "tests", "alerts", "reports"}
 
 // Details lists the things of a category in the current organization.
 func Details(ctx context.Context, category string) ([]Detail, error) {
@@ -35,7 +37,7 @@ func Details(ctx context.Context, category string) ([]Detail, error) {
 	}
 
 	return map[string]func(context.Context, *permissions.Permissions) ([]Detail, error){
-		"connections": connections, "localUpdates": localUpdates, "lake": lake, "alerts": alerts, "reports": reports,
+		"connections": connections, "localUpdates": localUpdates, "lake": lake, "transforms": generated, "tests": tests, "alerts": alerts, "reports": reports,
 	}[category](ctx, may)
 }
 
@@ -93,6 +95,43 @@ func lake(ctx context.Context, may *permissions.Permissions) ([]Detail, error) {
 	return all, nil
 }
 
+func generated(ctx context.Context, may *permissions.Permissions) ([]Detail, error) {
+	made, _, err := transforms.All(ctx, may)
+	if err != nil {
+		return nil, err
+	}
+	var ids []int64
+	for i := range made {
+		if made[i].LastRunID != nil {
+			ids = append(ids, *made[i].LastRunID)
+		}
+	}
+	runs, err := tenant.Query[models.TransformRun](ctx).WhereIn("id", ids).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var all []Detail
+	for i := range made {
+		all = append(all, Detail{made[i].ULID, made[i].ULID, made[i].Label, true, ofTransform(&made[i], lastOf(&made[i], runs))})
+	}
+
+	return all, nil
+}
+
+func tests(ctx context.Context, may *permissions.Permissions) ([]Detail, error) {
+	found, of, err := datatests.All(ctx, may)
+	if err != nil {
+		return nil, err
+	}
+	var all []Detail
+	for i := range found {
+		dataset := of[found[i].DatasetID]
+		all = append(all, Detail{found[i].ULID, dataset.ULID, dataset.Name + ": " + found[i].Name, true, ofTest(&found[i])})
+	}
+
+	return all, nil
+}
+
 func alerts(ctx context.Context, may *permissions.Permissions) ([]Detail, error) {
 	guard, err := deliveries.GuardOf(ctx)
 	if err != nil {
@@ -117,7 +156,7 @@ func alerts(ctx context.Context, may *permissions.Permissions) ([]Detail, error)
 			continue
 		}
 		signal := ofDelivery(nil, date.Now(ctx))
-		closed := guard.Alert(w)
+		closed := guard.Card(w)
 		if shown := deliveries.ShowAlert(ctx, closed, a).State; !withheld(ctx, closed, a.RunAsUserID, a.LastEvaluation != nil, shown) {
 			signal = ofAlert(a, shown, date.Now(ctx))
 		}

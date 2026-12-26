@@ -7,7 +7,8 @@
 // copied here against this entry's own types and covered by its own tests
 // (lib/params.test.ts). Keep the semantics in sync with the studio copy.
 import { defaultValueOf, type FilterValues } from '@/shared/filters/filters';
-import type { PublicFilterDef, PublicLayoutItem } from '../types';
+import type { Source } from '@/shared/layout/sources';
+import type { PublicFilterDef, PublicLayoutBinding } from '../types';
 
 export { defaultValueOf };
 export type { FilterValues };
@@ -25,7 +26,7 @@ export type { FilterValues };
 export function paramsForWidget(
   defs: PublicFilterDef[],
   filterValues: FilterValues,
-  item: PublicLayoutItem,
+  item: Source<PublicLayoutBinding>,
 ): Record<string, string> {
   const out: Record<string, string> = {};
   for (const def of defs) {
@@ -54,7 +55,7 @@ export function stableParamsKey(params: Record<string, string>): string {
 export function dashboardFiltersForWidget(
   defs: PublicFilterDef[],
   filterValues: FilterValues,
-  item: PublicLayoutItem,
+  item: Source<PublicLayoutBinding>,
 ): Record<string, string> {
   const out: Record<string, string> = {};
   for (const def of defs) {

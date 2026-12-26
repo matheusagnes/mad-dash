@@ -35,6 +35,9 @@ const ENGINE_BADGE_CLASSES: Record<DataSource['engine'], string> = {
   spark: 'border-transparent bg-amber-500/15 text-amber-700 dark:text-amber-400',
   mongodb: 'border-transparent bg-lime-500/15 text-lime-700 dark:text-lime-400',
   motherduck: 'border-transparent bg-yellow-500/15 text-yellow-700 dark:text-yellow-400',
+  druid: 'border-transparent bg-cyan-500/15 text-cyan-700 dark:text-cyan-400',
+  vertica: 'border-transparent bg-blue-500/15 text-blue-700 dark:text-blue-400',
+  sybase: 'border-transparent bg-indigo-500/15 text-indigo-700 dark:text-indigo-400',
   lake: 'border-transparent bg-teal-500/15 text-teal-700 dark:text-teal-400',
 };
 
@@ -122,7 +125,10 @@ export function ConnectionCard({ dataSource }: { dataSource: DataSource }) {
           <span className="sr-only">{t(`status.${status}`)}</span>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
-          <p className="truncate rounded-md bg-secondary/60 px-2.5 py-1.5 font-mono text-xs text-muted-foreground">
+          <p
+            title={targetLine(dataSource) ?? undefined}
+            className="truncate rounded-md bg-secondary/60 px-2.5 py-1.5 font-mono text-xs text-muted-foreground"
+          >
             {dataSource.engine === 'lake' ? t('card.lake') : targetLine(dataSource)}
           </p>
           <div className="flex items-center gap-2 text-xs text-muted-foreground">

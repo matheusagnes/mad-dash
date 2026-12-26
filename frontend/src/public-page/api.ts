@@ -14,7 +14,7 @@ import { type ColumnSummary, type Reading, written } from '@/shared/table/readin
 import type { LiveShown } from '@/shared/layout/LiveCard';
 import type { Told } from '@/shared/notes/figures';
 import { validateBlock } from '@/shared/blocks/contract/validate';
-import type { PublicDashboard, PublicRenderResult } from './types';
+import type { PublicDashboard, PublicRenderResult, PublicTimeline } from './types';
 
 /** Typed error over the backend envelope `{error: {code, message, details}}`. */
 export class PublicApiError extends Error {
@@ -38,7 +38,7 @@ export class PublicApiError extends Error {
   }
 }
 
-interface Envelope<T> {
+export interface Envelope<T> {
   data: T;
   meta?: Record<string, unknown>;
 }
@@ -66,14 +66,15 @@ function keepKey(token: string, key: string): void {
   }
 }
 
-export class PublicApi {
-  private readonly apiBase: string;
+/** Asks for what is behind a link, with its password when it has one. */
+export class LinkClient {
+  private readonly address: string;
   private readonly token: string;
   /** What the server gave for the password of the link. */
-  private key: string;
+  protected key: string;
 
-  constructor(apiBase: string, token: string) {
-    this.apiBase = apiBase.replace(/\/+$/, '');
+  constructor(apiBase: string, kind: string, token: string) {
+    this.address = `${apiBase.replace(/\/+$/, '')}/${kind}/${encodeURIComponent(token)}`;
     this.token = token;
     this.key = keptKey(token);
   }
@@ -86,44 +87,21 @@ export class PublicApi {
     keepKey(this.token, data.key);
   }
 
-  /** One of the pictures in the dashboard. An <img> cannot send the key of the password. */
-  async picture(ulid: string): Promise<Blob> {
-    const response = await fetch(
-      `${this.apiBase}/dashboards/${encodeURIComponent(this.token)}/pictures/${encodeURIComponent(ulid)}`,
-      { headers: this.key === '' ? {} : { 'X-Link-Key': this.key }, credentials: 'omit' },
-    );
-    if (!response.ok) throw new PublicApiError(response.status, 'http.unexpected', 'No picture');
-    return response.blob();
-  }
-
-  async live(item: string, locale: string): Promise<LiveShown> {
-    const path = `/live/${encodeURIComponent(item)}?locale=${encodeURIComponent(locale)}`;
-    return (await this.get<LiveShown>(path)).data;
-  }
-
-  /** Says that somebody opened the page, and the teams that use this browser. */
-  async visited(organizations: string[]): Promise<void> {
-    await this.send('/visits', { organizations });
-  }
-
-  private async send(path: string, body?: unknown): Promise<Response> {
+  protected async send(path: string, body?: unknown): Promise<Response> {
     let response: Response;
     try {
-      response = await fetch(
-        `${this.apiBase}/dashboards/${encodeURIComponent(this.token)}${path}`,
-        {
-          method: body === undefined ? 'GET' : 'POST',
-          body: body === undefined ? undefined : JSON.stringify(body),
-          headers: {
-            Accept: 'application/json',
-            ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-            ...(this.key === '' ? {} : { 'X-Link-Key': this.key }),
-          },
-          // Same-origin page, anonymous channel: never attach cookies, so a
-          // signed-in visitor's session can never widen what this page reads.
-          credentials: 'omit',
+      response = await fetch(`${this.address}${path}`, {
+        method: body === undefined ? 'GET' : 'POST',
+        body: body === undefined ? undefined : JSON.stringify(body),
+        headers: {
+          Accept: 'application/json',
+          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+          ...(this.key === '' ? {} : { 'X-Link-Key': this.key }),
         },
-      );
+        // Same-origin page, anonymous channel: never attach cookies, so a
+        // signed-in visitor's session can never widen what this page reads.
+        credentials: 'omit',
+      });
     } catch {
       throw new PublicApiError(0, 'http.network', 'Network request failed');
     }
@@ -148,8 +126,29 @@ export class PublicApi {
     return response;
   }
 
-  private async get<T>(path: string): Promise<Envelope<T>> {
+  protected async get<T>(path: string): Promise<Envelope<T>> {
     return (await (await this.send(path)).json()) as Envelope<T>;
+  }
+}
+
+export class PublicApi extends LinkClient {
+  constructor(apiBase: string, token: string, kind: 'dashboards' | 'timelines' = 'dashboards') {
+    super(apiBase, kind, token);
+  }
+
+  /** One of the pictures in the dashboard. An <img> cannot send the key of the password. */
+  async picture(ulid: string): Promise<Blob> {
+    return (await this.send(`/pictures/${encodeURIComponent(ulid)}`)).blob();
+  }
+
+  async live(item: string, locale: string): Promise<LiveShown> {
+    const path = `/live/${encodeURIComponent(item)}?locale=${encodeURIComponent(locale)}`;
+    return (await this.get<LiveShown>(path)).data;
+  }
+
+  /** Says that somebody opened the page, and the teams that use this browser. */
+  async visited(organizations: string[]): Promise<void> {
+    await this.send('/visits', { organizations });
   }
 
   /** Asks for the dashboard in PDF, which the server makes in the background. */
@@ -177,6 +176,10 @@ export class PublicApi {
   async getDashboard(): Promise<PublicDashboard> {
     const { data, meta } = await this.get<PublicDashboard>('');
     return { ...data, aiEnabled: meta?.ai === true, downloads: meta?.downloads === true };
+  }
+
+  async getTimeline(): Promise<PublicTimeline> {
+    return (await this.get<PublicTimeline>('')).data;
   }
 
   /**
@@ -257,12 +260,21 @@ export class PublicApi {
 }
 
 /**
- * The link token out of the page's own path: `/p/{token}` (64 hex chars, the
- * shape the backend route pattern accepts). Returns '' for anything else, so
+ * The link token out of the page's own path: `/p/{token}` or `/p/timeline/{token}` (64 hex
+ * chars, the shape the backend route pattern accepts). It is '' for anything else, so
  * a truncated or hand-edited URL fails as "not found" rather than as a
  * request the server has to reject.
  */
 export function tokenFromLocation(pathname: string): string {
-  const match = /^\/p\/([0-9a-fA-F]{64})\/?$/.exec(pathname);
+  const match = /^\/p\/(?:timeline\/)?([0-9a-fA-F]{64})\/?$/.exec(pathname);
   return match ? match[1].toLowerCase() : '';
+}
+
+export const isTimeline = (pathname: string): boolean => pathname.startsWith('/p/timeline/');
+
+/** The same for the posts to review, which are at /p/posts/{token}. */
+export function reviewFromLocation(pathname: string): string | null {
+  const match = /^\/p\/posts\/([^/]*)\/?$/.exec(pathname);
+  if (!match) return null;
+  return /^[0-9a-fA-F]{64}$/.test(match[1]) ? match[1].toLowerCase() : '';
 }

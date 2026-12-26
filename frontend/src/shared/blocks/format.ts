@@ -90,7 +90,8 @@ function optionsFor(f: BlockFormat | undefined, value: number): Intl.NumberForma
     // Compact notation and fixed fraction digits fight each other: "1,5 mil"
     // wants 1 digit, not the 2 a decimal value would ask for.
     if (typeof f.decimals !== 'number') {
-      delete options.minimumFractionDigits;
+      // Said, because engines do not agree on it for money: R$ 250 or R$ 250,0.
+      options.minimumFractionDigits = 0;
       options.maximumFractionDigits = 1;
     }
   }

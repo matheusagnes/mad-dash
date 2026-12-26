@@ -23,7 +23,12 @@ function HealthCard({
   pending: boolean;
 }) {
   const { t } = useTranslation('operations');
-  const running = item.lake.running + item.alerts.running + item.reports.running;
+  const running =
+    item.lake.running +
+    item.transforms.running +
+    item.tests.running +
+    item.alerts.running +
+    item.reports.running;
   const sections = [
     {
       key: 'connections',
@@ -48,6 +53,28 @@ function HealthCard({
             issue: item.lake.needsReview,
             unknown: item.lake.unverified,
             path: '/operations/details?category=lake',
+          },
+        ]
+      : []),
+    ...(item.transforms.total > 0
+      ? [
+          {
+            key: 'transforms',
+            count: item.transforms.total,
+            issue: item.transforms.needsReview,
+            unknown: item.transforms.unverified,
+            path: '/operations/details?category=transforms',
+          },
+        ]
+      : []),
+    ...(item.tests.total > 0
+      ? [
+          {
+            key: 'tests',
+            count: item.tests.total,
+            issue: item.tests.needsReview,
+            unknown: item.tests.unverified,
+            path: '/operations/details?category=tests',
           },
         ]
       : []),

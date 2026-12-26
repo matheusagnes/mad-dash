@@ -69,6 +69,16 @@ describe('block events', () => {
     expect(block.events?.[0].color).toBeUndefined();
   });
 
+  it('keeps the number of an event, and drops one that is not a number', () => {
+    const number = { label: 'Receita', value: 496, target: 310 };
+    const read = (sent: unknown) =>
+      (validateBlock(rawLine({ events: [{ ...EVENT, number: sent }] })) as LineBlock).events?.[0]
+        .number;
+    expect(read(number)).toEqual(number);
+    expect(read({ label: 'Receita', value: '<img src=x>' })).toBeUndefined();
+    expect(read('496')).toBeUndefined();
+  });
+
   it('normalizes allDay: only an explicit false survives', () => {
     const events = [
       { ...EVENT, id: 'a', allDay: false },

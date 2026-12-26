@@ -60,6 +60,10 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'cancel_lake_plan',
   'run_lake_table',
   'cancel_lake_run',
+  'list_transforms',
+  'get_transform',
+  'create_transform',
+  'run_transform',
   // Datasets (semantic models)
   'list_datasets',
   'get_dataset',
@@ -78,6 +82,23 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'update_goal',
   'set_goal_values',
   'delete_goal',
+  // Ads
+  'check_ad_account',
+  'list_ads',
+  'list_ad_creatives',
+  'propose_ad_change',
+  'propose_ad_boost',
+  'list_ad_changes',
+  // Social networks
+  'list_post_profiles',
+  'list_post_choices',
+  'list_post_snippets',
+  'list_posts',
+  'get_post',
+  'create_post',
+  'update_post',
+  'comment_on_post',
+  'delete_post',
   // Other systems
   'list_webhooks',
   'create_webhook',
@@ -112,6 +133,8 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'rollback_dashboard',
   'share_dashboard',
   'revoke_public_link',
+  'share_timeline',
+  'revoke_timeline_link',
   'create_embed_token',
   // Models and widgets
   'list_versions',

@@ -45,6 +45,8 @@ import { ReplaceConnectionDialog } from '../components/ReplaceConnectionDialog';
 import { SchemaDiagram } from '../components/SchemaDiagram';
 import { SchemaTree } from '../components/SchemaTree';
 import { TestConnectionPanel } from '../components/TestConnectionPanel';
+import { TargetsSection } from '@/features/writes/TargetsSection';
+import { WriterLoginSection } from '@/features/writes/WriterLoginSection';
 import { useDatasource, useDeleteDatasource } from '../queries';
 
 export function DatasourceFormPage() {
@@ -94,7 +96,9 @@ function DatasourceDetail({ canEdit: canAuthor, isAdmin }: { canEdit: boolean; i
             <ArrowLeft className="h-4 w-4" />
           </Link>
         </Button>
-        <h1 className="min-w-0 flex-1 truncate text-xl font-semibold text-foreground">{title}</h1>
+        <h1 title={title} className="min-w-0 flex-1 truncate text-xl font-semibold text-foreground">
+          {title}
+        </h1>
         {isAdmin && isEdit && detail.isSuccess && (
           <Button variant="outline" size="sm" onClick={() => setReplacing(true)}>
             {t('replace.open')}
@@ -197,6 +201,9 @@ function DatasourceDetail({ canEdit: canAuthor, isAdmin }: { canEdit: boolean; i
             <TabsTrigger value="connection">{t('tabs.connection')}</TabsTrigger>
             <TabsTrigger value="schema">{t('tabs.schema')}</TabsTrigger>
             <TabsTrigger value="diagram">{t('tabs.diagram')}</TabsTrigger>
+            {isAdmin && detail.data.engine !== 'lake' && (
+              <TabsTrigger value="writing">{t('tabs.writing')}</TabsTrigger>
+            )}
           </TabsList>
           <TabsContent value="connection" className="mt-4 flex flex-col gap-6">
             {detail.data.engine === 'lake' ? (
@@ -229,6 +236,12 @@ function DatasourceDetail({ canEdit: canAuthor, isAdmin }: { canEdit: boolean; i
           <TabsContent value="diagram" className="mt-4">
             <SchemaDiagram ulid={detail.data.ulid} />
           </TabsContent>
+          {isAdmin && detail.data.engine !== 'lake' && (
+            <TabsContent value="writing" className="mt-4 flex flex-col gap-6">
+              <WriterLoginSection ulid={detail.data.ulid} />
+              <TargetsSection ulid={detail.data.ulid} />
+            </TabsContent>
+          )}
         </Tabs>
       )}
     </div>

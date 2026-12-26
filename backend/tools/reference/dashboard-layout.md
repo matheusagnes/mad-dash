@@ -20,7 +20,7 @@ place it.
 12 columns. `x` goes from 0 to 11, `w` from 1 to 12, `h` from 1 to 40, and `y` starts at 0.
 Cards move up when there is room, so a gap in `y` does no harm. A good size for a chart is
 `w: 6, h: 4`; for a number, `w: 3, h: 3`; for a heading, `w: 12, h: 1`. A widget is on a
-dashboard only once.
+dashboard only once, also counting the ones in `with` and in `spots`.
 
 ## Tabs
 
@@ -36,6 +36,11 @@ without `tabId` is in the first tab. `icon` is one of: {{.Icons}}.
   another one) or `url` (an address with https). The `text` is what it says below.
 - `variant: "image"`: a `picture` that a person sent in the studio. You cannot send one: keep
   its ULID. The `text` says what is in it, and `dashboard` or `url` may be where it leads.
+  `spots: [{widget, x, y, label?, size?, tone?, bindings?}]` puts numbers over it, at most 24:
+  `x` and `y` go from 0 to 100, from the top left, `size` is `small` or `large`, `tone` is
+  `dark` or `accent`, and the widget has to show one number (kpis, trend, gauge or progress).
+- `variant: "page"`: a page of another site, with a `title` and an https `url`. Only sites that
+  the installation allows are accepted.
 - `variant: "sheet"`: a small spreadsheet, with a `title` and
   `sheet: {"columns": [{"label": "Branch"}, {"label": "Goal", "format": {"kind": "currency", "currency": "BRL"}}],
   "rows": [["South", 1000], ["Total", "=SUM(B1:B1)"]]}`. The format is number, currency or percent,
@@ -46,6 +51,10 @@ without `tabId` is in the first tab. `icon` is one of: {{.Icons}}.
 - `variant: "live"`: public numbers that come from who publishes them, with a `title` and
   `live: {"quotes": [{{.Quotes}}]}`, some of these, or `live: {"city": "3550308"}` for the
   weather in a municipality of Brazil, by its number at IBGE.
+
+The Markdown of a text has headings, bold, italics, lists, links, quotes (`>`), tables, code
+between ` ``` ` and pictures that a person sent: `![what it is](picture:<ulid>)`. HTML is
+shown as it is written.
 
 `{{"{{"}}key{{"}}"}}` in a text, in a title too, becomes the value of the filter with that key.
 In a `url` too, after the site: `https://example.com/orders?state={{"{{"}}state{{"}}"}}`.
@@ -76,8 +85,17 @@ between the texts that talk about it.
 
 ## Style of one card: `items[].style`
 
-`{accent, variant, spark, columns, hideTitle, hideEmpty}` changes how the widget looks in this
-place only. With `hideEmpty` the card is not there while its answer has no rows. A row of five numbers gets five colors this way, without five copies of the widget.
+`{accent, variant, spark, columns, hideTitle, hideEmpty, title, type, legend, showValues, stacked,
+horizontal, panels}` changes how the widget looks in this place only. `type` draws it in another
+chart: bar, donut, pie, funnel, bars, line or area. `panels` gives each series its own chart. With
+`hideEmpty` the card is not there while its answer has no rows. A row of five numbers gets five colors this way, without five copies of the widget.
+
+## Several widgets in one card: `items[].with`
+
+`with: [{widget, bindings?}]`, at most 4, draws other widgets in the same chart. Numbers (kpis,
+trend, gauge, progress) go with numbers, and bar, bars, line, area and combo go together by the
+same labels or dates. Each keeps its own permission and its own bindings. Nobody can click on
+such a chart.
 
 ## Filters: `filters`
 
@@ -103,6 +121,9 @@ A `location` is a select of places, and `place` says of what: `country`, `state`
 of a note or the ULID of a widget. `session: true` keeps what was chosen for the other
 dashboards with a filter of the same key that also has it. `filterBar` in the layout is `side`
 for a drawer, `floating` for a button that stays in sight, or nothing for a bar over the cards.
+
+`scenarios: [{id, name, values: {<key>: value}}]` in the layout, at most 10, are sets of values
+with a name. The reader chooses one in the bar, and all of those filters change together.
 
 With `manualFilters: true` in the layout nothing changes until the reader presses a button.
 

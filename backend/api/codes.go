@@ -31,6 +31,7 @@ const (
 	SSONoAccount                  = "sso.no_account"
 	SSOEmailUnverified            = "sso.email_unverified"
 	SSOUseOrganization            = "sso.use_organization"
+	SSOProviderRefused            = "sso.provider_refused"
 	PlanUpgradeRequired           = "plan.upgrade_required"
 	EmbedWidgetOutOfScope         = "embed.widget_out_of_scope"
 	EmbedSiteNotAllowed           = "embed.site_not_allowed"
@@ -40,6 +41,12 @@ const (
 	LakeOtherCustomer             = "lake.other_customer"
 	CustomerNotEmpty              = "customer.not_empty"
 	AIEmbedDisabled               = "ai.embed_disabled"
+	WriteUnavailable              = "write.unavailable"
+	WriteRefused                  = "write.refused"
+	WriteConflict                 = "write.conflict"
+	WriteRepeated                 = "write.repeated"
+	WriteUnknown                  = "write.unknown"
+	WriteFailed                   = "write.failed"
 	ResourceNotFound              = "resource.not_found"
 	AIConversationNotFound        = "ai.conversation_not_found"
 	InvitationInvalid             = "invitation.invalid"
@@ -96,6 +103,7 @@ const (
 	ConnectorUnexpected           = "connector.unexpected"
 	ConnectorTooLarge             = "connector.too_large"
 	ConnectorValues               = "connector.values"
+	ConnectorColumns              = "connector.columns"
 	ConnectorNoApp                = "connector.no_app"
 	ConnectorNeedsLogin           = "connector.needs_login"
 	ConnectorNeedsKey             = "connector.needs_key"
@@ -109,11 +117,23 @@ const (
 	ConnectorLinkFull             = "connector.link_full"
 	ConnectorTableTaken           = "connector.table_taken"
 	ConnectorDashboardHidden      = "connector.dashboard_hidden"
+	ConnectorNotSource            = "connector.not_source"
 	ConnectorNotShelf             = "connector.not_shelf"
 	ConnectorPaused               = "connector.paused"
 	ConnectorRunning              = "connector.running"
 	ConnectorNoSource             = "connector.no_source"
 	ConnectorNoSpace              = "connector.no_space"
+	PostProfileInUse              = "post.profile_in_use"
+	PostIsOut                     = "post.is_out"
+	PostChanged                   = "post.changed"
+	PostNotReady                  = "post.not_ready"
+	PostNeedsPerson               = "post.needs_person"
+	PostNoSpace                   = "post.no_space"
+	AdAccountInUse                = "ad.account_in_use"
+	AdIsOut                       = "ad.is_out"
+	AdChanged                     = "ad.changed"
+	AdNotReady                    = "ad.not_ready"
+	AdNeedsPerson                 = "ad.needs_person"
 	RateLimitExceeded             = "rate_limit.exceeded"
 	ExportTooMany                 = "export.too_many"
 	ExportTooLarge                = "export.too_large"
@@ -155,6 +175,25 @@ const (
 	LakeManyPlans                 = "lake.many_plans"
 	LakePlanOver                  = "lake.plan_over"
 	LakePlanChanged               = "lake.plan_changed"
+
+	TransformInvalid = "transform.invalid"
+	TransformRunning = "transform.running"
+	TransformInUse   = "transform.in_use" // another one is made of it
+
+	// Why the table of a transform was not made. The others are the ones of the query.
+	TransformNoSource      = "transform.no_source"      // it is in the trash, or its rows are not for everybody
+	TransformTooManyRows   = "transform.too_many_rows"  // for one time
+	TransformColumnMissing = "transform.column_missing" // the key or the date of change is not in the answer
+	TransformColumnMark    = "transform.column_mark"    // what tells the new rows is not a date nor a whole number
+	TransformColumnType    = "transform.column_type"    // of a kind that is not kept
+	TransformOriginFailed  = "transform.origin_failed"  // a table that it reads was not made in this round
+	TransformNoSpace       = "transform.no_space"
+	TransformCheckFailed   = "transform.check_failed" // the new rows are not what somebody expects
+
+	DataTestInvalid = "data_test.invalid"
+	// Why a test of a model has no answer. The others are the ones of the query.
+	DataTestNoSource = "data_test.no_source" // the connection is in the trash, or its rows are not for everybody
+	DataTestNoNumber = "data_test.no_number"
 
 	// Why a copy to the lake failed.
 	LakeNoSource          = "lake.no_source"      // it is in the trash, or its rows may not be copied

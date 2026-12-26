@@ -99,6 +99,10 @@ var (
 		quotes: "'\"", doubled: "'\"", escapeStrings: true,
 		dollars: taggedDollarMaybe, dashes: always,
 	}
+	// A backslash at the end of a line joins it to the next one, and hides no quote.
+	sybase   = sqlServer
+	druid    = Dialect{quotes: "'\"", doubled: "'\"", dashes: always}
+	vertica  = postgres
 	trino    = Dialect{quotes: "'\"", doubled: "'\"", dashes: always}
 	oracle   = Dialect{quotes: "'\"", doubled: "'\"", delimited: true, dashes: always}
 	firebird = oracle
@@ -123,6 +127,9 @@ var dialects = map[string]Dialect{
 	"spark":      spark,
 	"mongodb":    sqlite,
 	"motherduck": lake,
+	"druid":      druid,
+	"vertica":    vertica,
+	"sybase":     sybase,
 	"lake":       lake,
 }
 

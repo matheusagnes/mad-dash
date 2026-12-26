@@ -466,6 +466,9 @@ func (c *recorded) compareHeaders(t *testing.T, got http.Header) {
 			// rules as one person after another ran out of them.
 			want = "60"
 		}
+		if name == "X-Ratelimit-Limit" && shape(c.Request.Method, c.Route) == shape(http.MethodPost, "api/v1/timelines/{ulid}/events") {
+			want = "300" // an event may keep a number of a card, which asks the database for it
+		}
 		if name == "Www-Authenticate" && c.Route == "mcp/v1" {
 			continue // it tells a program where to ask the person for access
 		}

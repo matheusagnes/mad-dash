@@ -320,6 +320,7 @@ func (g *graph) document(root string) (*Document, error) {
 	}
 	for _, board := range oldest(g.boards, func(d *models.Dashboard) int64 { return d.ID }) {
 		draft := g.documents[board.ULID]
+		draft.Layout.WithoutWrites()
 		if g.inside {
 			document.themes[keys.Boards[board.ULID]] = board.ThemeID
 		} else {

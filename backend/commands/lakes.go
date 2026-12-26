@@ -10,8 +10,10 @@ import (
 
 	"go.laravel.com/console"
 
+	"app/datatests"
 	"app/lakes"
 	"app/services"
+	"app/transforms"
 )
 
 // CopyTables asks for the tables of the lake whose time has come.
@@ -29,6 +31,32 @@ func (*CopyTables) Run(ctx context.Context, c *console.Console) error {
 
 	return lakes.Tick(ctx)
 }
+
+// MakeTables goes on with the generated tables that wait for their turn.
+type MakeTables struct{}
+
+func (*MakeTables) Name() string        { return "mad-dash:make-tables" }
+func (*MakeTables) Description() string { return "Make the tables of the transforms that are waiting" }
+
+func (*MakeTables) Run(ctx context.Context, _ *console.Console) error { return transforms.Tick(ctx) }
+
+// CheckModels looks at the tests of the models whose time has come.
+type CheckModels struct{}
+
+func (*CheckModels) Name() string { return "mad-dash:check-models" }
+func (*CheckModels) Description() string {
+	return "Look at the tests of the models whose time has come"
+}
+
+func (*CheckModels) Run(ctx context.Context, _ *console.Console) error { return datatests.Tick(ctx) }
+
+// PruneTables forgets when the generated tables were made, after a while.
+type PruneTables struct{}
+
+func (*PruneTables) Name() string        { return "mad-dash:prune-tables" }
+func (*PruneTables) Description() string { return "Delete the history of the tables of the transforms" }
+
+func (*PruneTables) Run(ctx context.Context, _ *console.Console) error { return transforms.Prune(ctx) }
 
 // TidyLakes deletes the files of the lakes that nothing needs.
 type TidyLakes struct{}

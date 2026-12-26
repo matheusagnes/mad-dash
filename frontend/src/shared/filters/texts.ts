@@ -44,6 +44,11 @@ const ptBR = {
   locked: 'Quem compartilhou fixou este filtro',
   applyOne: 'Aplicar',
   manyIds: 'Um ou mais, separados por vírgula',
+  noNumber: 'sem número',
+  pageClosed: 'Esta página não pode aparecer aqui.',
+  pageOpen: 'Abrir a página',
+  scenario: 'Cenário',
+  noScenario: 'Nenhum',
 };
 
 const en: typeof ptBR = {
@@ -89,6 +94,11 @@ const en: typeof ptBR = {
   locked: 'Whoever shared this fixed this filter',
   applyOne: 'Apply',
   manyIds: 'One or more, separated by commas',
+  noNumber: 'no number',
+  pageClosed: 'This page cannot be shown here.',
+  pageOpen: 'Open the page',
+  scenario: 'Scenario',
+  noScenario: 'None',
 };
 
 const es: typeof ptBR = {
@@ -134,6 +144,11 @@ const es: typeof ptBR = {
   locked: 'Quien compartió fijó este filtro',
   applyOne: 'Aplicar',
   manyIds: 'Uno o más, separados por comas',
+  noNumber: 'sin número',
+  pageClosed: 'Esta página no se puede mostrar aquí.',
+  pageOpen: 'Abrir la página',
+  scenario: 'Escenario',
+  noScenario: 'Ninguno',
 };
 
 const fr: typeof ptBR = {
@@ -179,6 +194,11 @@ const fr: typeof ptBR = {
   locked: 'La personne qui a partagé a fixé ce filtre',
   applyOne: 'Appliquer',
   manyIds: 'Un ou plusieurs, séparés par des virgules',
+  noNumber: 'pas de nombre',
+  pageClosed: 'Cette page ne peut pas apparaître ici.',
+  pageOpen: 'Ouvrir la page',
+  scenario: 'Scénario',
+  noScenario: 'Aucun',
 };
 
 export function addFilterTexts(i18n: I18n): void {

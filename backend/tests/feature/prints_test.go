@@ -1,8 +1,11 @@
 package feature_test
 
 import (
+	"archive/zip"
 	"encoding/json/v2"
 	"fmt"
+	"io"
+	stdmaps "maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -380,4 +383,76 @@ func TestTheFileHasOnlyWhatTheLinkOpens(t *testing.T) {
 	if stopped, err := db.Table("exports").WhereEq("status", models.ExportFailed).Count(client.Context()); err != nil || stopped != 1 {
 		t.Errorf("%d files stopped waiting: %v", stopped, err)
 	}
+}
+
+// words are all the texts of a workbook, one after the other.
+func (w *told) words(made models.ExportSummary, as string) string {
+	w.t.Helper()
+	file := w.client.WithToken(as).Get(files + "/" + made.ULID + "/file").AssertOK()
+	if got := file.Header.Get("Content-Disposition"); !strings.Contains(got, ".xlsx") {
+		w.t.Errorf("it is sent as %q", got)
+	}
+	book, err := zip.NewReader(strings.NewReader(file.Body), int64(len(file.Body)))
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	var all strings.Builder
+	for _, part := range book.File {
+		opened, err := part.Open()
+		if err != nil {
+			w.t.Fatal(err)
+		}
+		if _, err := io.Copy(&all, opened); err != nil {
+			w.t.Fatal(err)
+		}
+		opened.Close()
+	}
+
+	return all.String()
+}
+
+func TestADashboardInAWorkbook(t *testing.T) {
+	// It needs none of the programs that make pages.
+	w := tell(t, map[string]string{"MD_TYPST_PATH": "no-such-file", "MD_CHARTS_PATH": "no-such-file"})
+	w.toPrint()
+	owner := w.client.WithToken(w.ana.Token)
+	ask := func(token string, more map[string]any) models.ExportSummary {
+		t.Helper()
+		asking := map[string]any{"format": "xlsx", "locale": "en"}
+		stdmaps.Copy(asking, more)
+
+		return summaryOf(t, w.client.WithToken(token).PostJSON(w.board+"/exports", asking).AssertStatus(http.StatusAccepted).Body)
+	}
+	made := ask(w.ana.Token, map[string]any{"filters": map[string]string{"place": "north"}})
+	if made.Status != models.ExportReady || made.Format != "xlsx" || made.Rows != 2 || made.Truncated || made.DashboardULID == nil {
+		t.Fatalf("got %+v", made)
+	}
+	book := w.words(made, w.ana.Token)
+	for _, want := range []string{`name="Filters"`, "place: north", `name="Revenue"`, ">north<"} {
+		contains(t, book, want)
+	}
+	for _, unwanted := range []string{"south", "Without rows"} {
+		lacks(t, book, unwanted)
+	}
+	contains(t, w.words(ask(w.ana.Token, nil), w.ana.Token), ">south<")
+	refused(t, owner.PostJSON(w.board+"/exports", map[string]any{"format": "csv"}), http.StatusUnprocessableEntity, "validation.failed")
+
+	// Another organization has no such dashboard, nor the file.
+	bia := w.client.WithToken(tests.Join(t, w.client, "bia@example.com", models.Owner, nil).Token)
+	bia.PostJSON(w.board+"/exports", map[string]any{"format": "xlsx"}).AssertStatus(http.StatusNotFound)
+	bia.Get(files + "/" + made.ULID + "/file").AssertStatus(http.StatusNotFound)
+
+	// Who loses the connection has neither the old file nor a new one.
+	leo := tests.Join(t, w.client, "leo@example.com", models.Viewer, &w.ana.Organization).Token
+	before := ask(leo, nil)
+	contains(t, w.words(before, leo), ">south<")
+	owner.PutJSON("/api/v1/datasources/"+w.source.ULID+"/access", map[string]any{"restricted": true}).AssertOK()
+	refused(t, w.client.WithToken(leo).Get(files+"/"+before.ULID+"/file"), http.StatusForbidden, "export.outdated")
+	if after := ask(leo, nil); after.Status != models.ExportFailed || after.Error == nil || *after.Error != "auth.forbidden" {
+		t.Errorf("got %+v", after)
+	}
+
+	// A visitor has the pages, and not the numbers behind them.
+	_, address := w.link()
+	refused(t, w.client.WithToken("").PostJSON(address, map[string]any{"format": "xlsx"}), http.StatusUnprocessableEntity, "export.no_pdf")
 }

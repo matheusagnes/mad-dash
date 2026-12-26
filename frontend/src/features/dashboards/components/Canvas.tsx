@@ -23,6 +23,7 @@ import 'react-grid-layout/css/styles.css';
 import { useTranslation } from 'react-i18next';
 import { CommentMark } from '@/features/comments/components/CommentMark';
 import { cn } from '@/lib/cn';
+import { useReach } from '@/features/organizations/queries';
 import { useCurrentOrganization } from '@/features/settings/queries';
 import { figureParams } from '@/shared/notes/figures';
 import { fillAddress, fillWith, inCard } from '@/shared/filters/filters';
@@ -37,6 +38,7 @@ import { todayIn } from '@/shared/period/period';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { useEditorStore } from '../editor-store';
+import type { LiveShown } from '@/shared/layout/LiveCard';
 import { useFigures } from '../queries';
 import {
   fromGridLayout,
@@ -51,13 +53,17 @@ import type {
   DashboardFilterDef,
   DashboardTab,
   LayoutDoc,
+  LayoutItem,
   LayoutSource,
   TextItem,
 } from '../types';
 import { CardFilterControls } from './CardFilterControls';
 import { EmptyWatch } from './EmptyWatch';
+import { useQueryClient } from '@tanstack/react-query';
+import { studioWriter } from '@/features/writes/api';
 import { NumberDialog } from './NumberDialog';
 import { TextCell } from './TextCell';
+import { LiveSpots } from './LiveSpots';
 import { WidgetCell } from './WidgetCell';
 
 const authoredCompactor = { ...noCompactor, preventCollision: true };
@@ -85,11 +91,15 @@ interface Props {
   onTextRemove?: (id: string) => void;
   /** Brings the picture of a card. It has to stay the same function. */
   loadPicture?: (picture: string) => Promise<Blob>;
+  /** Brings a live card by its id, for who only reads the ones of this dashboard. */
+  loadLive?: (item: string, locale: string) => Promise<LiveShown>;
   /** The pixels between two cards. */
   gap?: number;
   /** Opens the dialog of a card that is a link or a picture. */
   onLinkEdit?: (item: TextItem) => void;
+  isInside?: boolean;
   onArrange?: (item: AnyLayoutItem) => void;
+  onCombine?: (item: LayoutItem) => void;
   /** How many conversations go on about each card and text, for who may open them. */
   comments?: Record<string, number>;
   onComment?: (about: string) => void;
@@ -113,8 +123,11 @@ export function Canvas({
   onTextRemove,
   onLinkEdit,
   loadPicture,
+  loadLive,
+  isInside,
   gap = GRID_GAP,
   onArrange,
+  onCombine,
   savedLayout,
   comments,
   onComment,
@@ -122,6 +135,9 @@ export function Canvas({
   const { t, i18n } = useTranslation('dash');
   const zone = useCurrentOrganization().data?.timezone;
   const filterValues = useEditorStore((s) => s.filterValues);
+  const { inside } = useReach();
+  const client = useQueryClient();
+  const writer = useMemo(() => studioWriter(client, dashUlid), [client, dashUlid]);
   const figures = useFigures(
     dashUlid,
     savedLayout ?? doc,
@@ -186,16 +202,32 @@ export function Canvas({
   const drawItem = (item: AnyLayoutItem) =>
     isTextItem(item) ? (
       <TextCell
-        item={item}
-        editMode={interactive}
+        // The page of another system does not write.
+        item={inside !== null && item.write ? { ...item, closed: true } : item}
+        editMode={editMode}
+        canDrag={interactive}
         onChange={onTextChange}
         onRemove={onTextRemove}
         onLinkEdit={onLinkEdit}
         loadPicture={loadPicture}
+        loadLive={loadLive}
+        isInside={isInside}
         fill={fill}
         url={item.url && fillAddress(item.url, filterDefs, filterValues)}
         filters={<CardFilterControls dashUlid={dashUlid} defs={filterDefs} at={item.id} />}
+        over={
+          item.spots?.length ? (
+            <LiveSpots
+              spots={item.spots}
+              dashUlid={dashUlid}
+              defs={filterDefs}
+              mode={editMode ? 'draft' : undefined}
+            />
+          ) : undefined
+        }
         filterDefs={filterDefs}
+        filterValues={filterValues}
+        writer={writer}
         onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
         isPassage={isDocument}
         onNumber={editMode ? (insert) => setNumberFor(() => insert) : undefined}
@@ -211,6 +243,7 @@ export function Canvas({
         onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
         comments={comments?.[item.widget]}
         onComment={onComment && (() => onComment(item.widget))}
+        onCombine={onCombine}
       />
     );
 

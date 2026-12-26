@@ -190,6 +190,15 @@ func (s *standard) read(ctx context.Context, cancel func(), connection *sql.Conn
 	if err != nil {
 		return nil, err
 	}
+	result, err := s.rows(cancel, rows, to)
+	if err != nil {
+		return nil, err
+	}
+
+	return result, end()
+}
+
+func (s *standard) rows(cancel func(), rows *sql.Rows, to *sink) (*Result, error) {
 	defer rows.Close()
 	types, err := rows.ColumnTypes()
 	if err != nil {
@@ -228,7 +237,7 @@ func (s *standard) read(ctx context.Context, cancel func(), connection *sql.Conn
 		return nil, err
 	}
 
-	return result, end()
+	return result, nil
 }
 
 func (s *standard) version(ctx context.Context) (string, error) {

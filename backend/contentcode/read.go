@@ -433,7 +433,8 @@ func (w *work) readBoard(ctx context.Context, it item, now *board) (*board, erro
 }
 
 // layout reads where the cards go. Reading leaves out what makes no sense, and whoever wrote
-// the file has to know of it. The pictures of now stay where they are.
+// the file has to know of it. The pictures of now stay where they are,
+// and so does what writes.
 func (w *work) layout(home string, data input.Data, now *board) (*dashboard.Layout, error) {
 	sent, _ := data.Get("layout")
 	whole := &ordered.Map{}
@@ -451,7 +452,19 @@ func (w *work) layout(home string, data input.Data, now *board) (*dashboard.Layo
 	list, _ := items.([]any)
 	written, _ := input.NewData(whole).Get("figures")
 	figures, _ := written.([]any)
-	for _, one := range slices.Concat(list, figures) {
+	shows := slices.Concat(list, figures)
+	drawn := 0
+	for _, one := range list {
+		if input.NewData(one).String("widget") != "" {
+			drawn++
+		}
+		others, _ := input.NewData(one).Get("with") // the ones that are in its chart
+		for _, other := range ordered.Entries(others) {
+			shows = append(shows, other)
+			drawn++
+		}
+	}
+	for _, one := range shows {
 		slug := input.NewData(one).String("widget")
 		if slug != "" && w.cards.stored[slug] == nil && !w.has(Cards, slug) {
 			return nil, unknown("card", slug)
@@ -469,8 +482,11 @@ func (w *work) layout(home string, data input.Data, now *board) (*dashboard.Layo
 	if err != nil {
 		return nil, err
 	}
-	if len(layout.Items) != len(list) || len(layout.Figures) != len(figures) {
+	if len(layout.Items) != len(list) || len(layout.Figures) != len(figures) || len(layout.Cards()) < drawn {
 		return nil, lost("layout")
+	}
+	if layout.Writes() != nil {
+		return nil, refuse("A file does not say what writes in a database. Put it on the dashboard in the studio.", "reason", "write_in_file", "field", "layout")
 	}
 	if keys := layout.Unnamed(); len(keys) > 0 {
 		return nil, refuse(fmt.Sprintf("A text has a number of %q, which is not in the figures of the layout.", keys[0]), "reason", "unknown_figure", "field", "layout", "value", keys[0])

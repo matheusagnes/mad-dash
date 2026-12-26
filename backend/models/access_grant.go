@@ -13,6 +13,8 @@ type Subject string
 const (
 	DataSourceSubject Subject = "datasource"
 	CollectionSubject Subject = "collection"
+	// WritingSubject is a WriteTarget. Nobody but administrators uses one without a grant.
+	WritingSubject Subject = "writing"
 )
 
 // AccessGrant lets one member into a restricted resource. It stays when the resource is

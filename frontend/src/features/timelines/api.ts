@@ -4,6 +4,7 @@
 // so hiding the list that explains them would only make them unexplainable);
 // every write is editor+ server-side.
 import { api, http } from '@/lib/http';
+import type { PublicLink, PublicLinkPayload } from '@/features/dashboards/types';
 import type {
   EventListResult,
   EventPayload,
@@ -40,8 +41,10 @@ export const timelinesApi = {
     const envelope = await http<Timeline[]>(`${BASE}${queryString(filters)}`);
     return {
       items: envelope.data,
-      meta: (envelope.meta ?? { ...PAGE_META, total: envelope.data.length }) as
-        TimelineListResult['meta'],
+      meta: (envelope.meta ?? {
+        ...PAGE_META,
+        total: envelope.data.length,
+      }) as TimelineListResult['meta'],
     };
   },
 
@@ -52,6 +55,17 @@ export const timelinesApi = {
 
   /** Soft delete — the timeline and its events land in the trash together. */
   remove: (ulid: string) => api.delete<null>(`${BASE}/${ulid}`),
+
+  links: (ulid: string) => api.get<PublicLink[]>(`${BASE}/${ulid}/links`),
+
+  /** Makes the public link, or changes the one there is without another address. */
+  saveLink: (ulid: string, payload: PublicLinkPayload) =>
+    api.post<PublicLink>(`${BASE}/${ulid}/links/public`, payload),
+
+  revokeLink: (ulid: string, customerUlid: string) =>
+    api.delete<null>(
+      `${BASE}/${ulid}/links/public${customerUlid === '' ? '' : `?customerUlid=${customerUlid}`}`,
+    ),
 };
 
 export const timelineEventsApi = {
@@ -60,8 +74,10 @@ export const timelineEventsApi = {
     const envelope = await http<TimelineEvent[]>(`${BASE}/events${query}`);
     return {
       items: envelope.data,
-      meta: (envelope.meta ?? { ...PAGE_META, total: envelope.data.length }) as
-        EventListResult['meta'],
+      meta: (envelope.meta ?? {
+        ...PAGE_META,
+        total: envelope.data.length,
+      }) as EventListResult['meta'],
     };
   },
 

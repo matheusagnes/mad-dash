@@ -52,7 +52,7 @@ variable that the server reads is in no document, or the other way around.
 | `MD_EMBED_TTL` | `600` | default token lifetime (seconds) |
 | `MD_EMBED_MAX_TTL` | `86400` | hard cap on requested lifetimes |
 | `MD_HOST_SESSION_TTL` | `3600` | how long the [session of a person inside a page](host-login.md) lasts, in seconds. The page asks for another one before it ends |
-| `MD_ALLOWED_SITES` | *(empty)* | comma-separated sites whose pictures may be shown in the [cells of a table](tables.md#links-and-pictures-in-a-cell), such as `cdn.example.com`, or `*.example.com` for all of its own. Only `https`. Without them the cell has a link |
+| `MD_ALLOWED_SITES` | *(empty)* | comma-separated sites whose pictures may be shown in the [cells of a table](tables.md#links-and-pictures-in-a-cell), such as `cdn.example.com`, or `*.example.com` for all of its own. Only `https`. Without them the cell has a link. The same sites may be [pages inside of a dashboard](dashboard-cards.md#a-page-of-another-site), so list only the ones you trust |
 | `MD_POSTAL_CODES` | *(empty)* | a CSV file with a postal code of Brazil, a latitude and a longitude in each line, for [points on a map](charts.md#points-on-a-map). Without it a map with postal codes says that there is no table of them |
 | `MD_EMBED_ALLOWED_ORIGINS` | *(empty)* | comma-separated [sites that may show](embedding.md#3-allow-your-site) the dashboards without a list of their own; literal `*` allows any |
 
@@ -298,7 +298,7 @@ Another program keeps them (see [The lake](lake.md)). Nothing of this works with
 | `MD_LAKE_COPIES` | `2` | tables copied at the same time in the whole installation, from 1 to 32. Each one takes a place in the queue, so keep it below the `--concurrency` of the workers |
 | `MD_LAKE_COPIES_PER_ORG` | `2` | and in one organization. A database is always read one table at a time |
 | `MD_LAKE_PART_ROWS` | `1000000` | rows read before writing down how far it got. A server that stops loses at most this, or one minute |
-| `MD_LAKE_MAX_ROWS` | `50000000` | rows read by one copy; over it the copy fails (`lake.too_many_rows`) and what was published stays |
+| `MD_LAKE_MAX_ROWS` | `50000000` | rows read by one copy, or given by the query of one generated table; over it that one fails (`lake.too_many_rows`, `transform.too_many_rows`) and what was published stays |
 | `MD_LAKE_MAX_MINUTES` | `120` | minutes that one copy may read, without the waiting (`lake.too_long`) |
 | `MD_LAKE_MAX_GB` | `20` | what one organization may keep, with what is on the way. Over it there are no new copies (`lake.no_space`), and what is there can still be read |
 | `MD_LAKE_VERSIONS_DAYS` | `30` | days until the files of an old version of a table are deleted |
@@ -317,7 +317,7 @@ windows below are the only thing standing between a busy install and unbounded g
 | `MD_QUERY_RUN_RETENTION_DAYS` | `90` | `query_runs` (the per-execution audit log behind the query history and the performance panel) older than this are deleted by `mad-dash:prune-query-runs` |
 | `MD_QUERY_RUN_MAX_STATS_DAYS` | `90` | longest window Settings › Query performance may aggregate over |
 | `MD_MCP_LOG_RETENTION_DAYS` | `90` | what each agent token called (`mcp_access_logs`) longer ago than this is deleted by `mad-dash:prune-agent-calls` |
-| `MD_AUDIT_RETENTION_DAYS` | `365` | lines of the [audit trail](audit.md) older than this are deleted by `mad-dash:prune-audit` |
+| `MD_AUDIT_RETENTION_DAYS` | `365` | lines of the [audit trail](audit.md), and the history of what was [written in the databases](writing.md), older than this are deleted by `mad-dash:prune-audit` |
 | `MD_WEBHOOK_RETENTION_DAYS` | `30` | messages of [webhooks](webhooks.md) older than this are deleted by `mad-dash:prune-webhooks`, with what each one was answered |
 | `MD_TASK_RETENTION_DAYS` | `14` | lines of the [background work](operation-center.md#background-work), and of the commands of the scheduler, older than this are deleted by `mad-dash:prune-tasks` |
 | `MD_SIGN_IN_RETENTION_DAYS` | `90` | sign-ins and refused attempts (`sign_ins`) older than this are deleted by `mad-dash:prune-sign-ins`, with the sessions and password links that ended |
@@ -466,6 +466,37 @@ organization registers its own app there, in the studio.
 | `MD_CONNECTORS_AT_ONCE` | `3` | tables being read at the same time, in all of the installation |
 | `MD_CONNECTORS_MAX_MB` | `2048` | space for the tables of each data source. From there on, readings stop with `connector.no_space` |
 | `MD_CONNECTORS_PRIVATE_NETWORKS` | `false` | allow addresses of the internal network. Only when everybody who edits may reach them |
+
+### Social posts
+
+What is written and published in the social networks. See [social posts](social-posts.md). The apps
+are not the ones of the connected accounts, which only read: each has its own registration, with
+`/posts/callback` in the studio as its return address. Without one here, an administrator registers
+the one of their organization in the studio.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_POSTS_META_CLIENT_ID` / `MD_POSTS_META_CLIENT_SECRET` | — | Instagram and Facebook: an app at Meta with permission to publish |
+| `MD_POSTS_THREADS_CLIENT_ID` / `MD_POSTS_THREADS_CLIENT_SECRET` | — | Threads: the ones of Threads in an app at Meta |
+| `MD_POSTS_TIKTOK_CLIENT_ID` / `MD_POSTS_TIKTOK_CLIENT_SECRET` | — | TikTok: the client key and the secret of an app with the Content Posting API |
+| `MD_POSTS_LINKEDIN_CLIENT_ID` / `MD_POSTS_LINKEDIN_CLIENT_SECRET` | — | the pages of LinkedIn: an app with the Community Management API |
+| `MD_POSTS_GOOGLE_CLIENT_ID` / `MD_POSTS_GOOGLE_CLIENT_SECRET` | — | YouTube and Google Business Profile |
+| `MD_POSTS_PINTEREST_CLIENT_ID` / `MD_POSTS_PINTEREST_CLIENT_SECRET` | — | Pinterest |
+| `MD_POSTS_GOOGLE_DRIVE_CLIENT_ID` / `MD_POSTS_GOOGLE_DRIVE_CLIENT_SECRET` | — | choosing files of Google Drive |
+| `MD_POSTS_CANVA_CLIENT_ID` / `MD_POSTS_CANVA_CLIENT_SECRET` | — | choosing designs of Canva |
+| `MD_POST_FILE_MAX_MB` | `300` | the largest picture or video |
+| `MD_POSTS_MAX_MB` | `5120` | space for the files of each organization. They are in `posts/` under `MD_SQLITE_ROOT` |
+| `MD_POSTS_LATE_MINUTES` | `15` | how long after its time a post still goes out by itself, when the server was out. After it, a person is asked |
+
+### Changes of ads
+
+Pausing campaigns and ads, turning them on and changing what they show. See [changes of ads](ad-changes.md). The
+app is neither the one that reads the ads nor the one that publishes posts, and has `/posts/callback` in the
+studio as its return address too. `MD_POSTS_LATE_MINUTES` is also for a change that a server did not make in time.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_ADS_META_CLIENT_ID` / `MD_ADS_META_CLIENT_SECRET` | — | Meta Ads: an app at Meta with the permission `ads_management`, and the ones that read pages to boost posts |
 
 ### Monitoring
 

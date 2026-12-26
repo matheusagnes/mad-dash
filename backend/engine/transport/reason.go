@@ -120,6 +120,16 @@ var codes = map[string]map[Reason][]string{
 		UnknownDatabase: {"CATALOG_NOT_FOUND", "MISSING_CATALOG_NAME"},
 		AuthFailed:      {"401", "403"},
 	},
+	Druid: {AuthFailed: {"401", "403"}, PermissionDenied: {"FORBIDDEN"}},
+	// Its SQLSTATEs are the ones of PostgreSQL.
+	Vertica: {
+		UnknownColumn: {"42703"}, SyntaxError: {"42601"}, PermissionDenied: {"42501", "25006"},
+		AuthFailed: {"28P01", "28000"}, UnknownDatabase: {"3D000"},
+	},
+	Sybase: {
+		UnknownColumn: {"207"}, SyntaxError: {"102", "156"}, PermissionDenied: {"229", "230", "262", "10330", "916"},
+		AuthFailed: {"4002"}, UnknownDatabase: {"911"},
+	},
 	// The names of Trino, and the ones of what Amazon refuses before asking it.
 	Athena: {
 		UnknownColumn: {"COLUMN_NOT_FOUND"}, SyntaxError: {"SYNTAX_ERROR"}, PermissionDenied: {"PERMISSION_DENIED", "AccessDeniedException"},
@@ -220,14 +230,14 @@ func named(engine, code string) Reason {
 	return ""
 }
 
-// messages are for SQLite, BigQuery and the lake, which have one code for all of these and
+// messages are for SQLite, BigQuery, Druid and the lake, which have one code for all of these and
 // always write in English.
 var messages = []struct {
 	reason  Reason
 	pattern *regexp.Regexp
 }{
-	{UnknownColumn, regexp.MustCompile(`no such column|Unrecognized name|Referenced column`)},
-	{SyntaxError, regexp.MustCompile(`(?i)syntax error`)},
+	{UnknownColumn, regexp.MustCompile(`no such column|Unrecognized name|Referenced column|^Column '.*' not found in any table`)},
+	{SyntaxError, regexp.MustCompile(`(?i)syntax error|^Received an unexpected token`)},
 	{PermissionDenied, regexp.MustCompile(`readonly database|not authorized`)},
 	{AnswerTooLarge, regexp.MustCompile(`string or blob too big|too many columns in result set`)},
 	{UnknownDatabase, regexp.MustCompile(`unable to open database|Not found: (Project|Dataset)`)},

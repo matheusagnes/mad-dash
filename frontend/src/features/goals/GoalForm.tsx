@@ -11,6 +11,7 @@ import { DialogFooter } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { useDatasources } from '@/features/datasources/queries';
+import { useTimelines } from '@/features/timelines/queries';
 import { EACH_CUSTOMER, type Goal, type OpenGoal, useChangeGoal, useCreateGoal } from './api';
 
 const datesOf = (dataset?: Dataset) =>
@@ -38,7 +39,10 @@ export function GoalForm({
   const [field, setField] = useState(goal?.field ?? '');
   const [kind, setKind] = useState<GoalKind>(goal?.kind ?? 'reach');
   const [by, setBy] = useState(goal?.by ?? '');
+  const [timeline, setTimeline] = useState(goal?.timeline?.ulid ?? '');
   const sources = useDatasources();
+  const timelines = useTimelines({});
+  const places = timelines.data?.items ?? [];
 
   // A model without a date or a number has nothing to compare.
   const usable = (datasets.data ?? []).filter(
@@ -63,7 +67,15 @@ export function GoalForm({
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        const sent = { name: name.trim(), metric, field: chosenField, kind, by: by || null };
+        const sent = {
+          name: name.trim(),
+          metric,
+          field: chosenField,
+          kind,
+          by: by || null,
+          // Whoever saves it is who reads the number later, so it only goes when it changes.
+          ...(timeline === (goal?.timeline?.ulid ?? '') ? {} : { timeline: timeline || null }),
+        };
         if (goal) change.mutate({ ulid: goal.ulid, ...sent }, { onSuccess: onDone });
         else create.mutate({ ...sent, dataset: model }, { onSuccess: onDone });
       }}
@@ -176,6 +188,30 @@ export function GoalForm({
           </label>
         ))}
       </fieldset>
+      {!ofCustomers && (places.length > 0 || timeline !== '') && (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${id}-timeline`}>{t('timeline')}</Label>
+          <NativeSelect
+            id={`${id}-timeline`}
+            aria-describedby={`${id}-timeline-hint`}
+            value={timeline}
+            onChange={(event) => setTimeline(event.target.value)}
+          >
+            <option value="">{t('timelineNone')}</option>
+            {goal?.timeline && !places.some(({ ulid }) => ulid === goal.timeline?.ulid) && (
+              <option value={goal.timeline.ulid}>{goal.timeline.name}</option>
+            )}
+            {places.map((one) => (
+              <option key={one.ulid} value={one.ulid}>
+                {one.name}
+              </option>
+            ))}
+          </NativeSelect>
+          <p id={`${id}-timeline-hint`} className="text-xs text-muted-foreground">
+            {t('timelineHint')}
+          </p>
+        </div>
+      )}
       {(save.isError || datasets.isError) && (
         <p role="alert" className="text-sm text-destructive">
           {errorText(save.error ?? datasets.error)}

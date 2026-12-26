@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { ApplyFilters } from './ChoiceSelect';
 import { FilterFrame } from './FilterFrame';
 import { type AskChoices, type FilterLike, type FilterValues, groupsOf, isActive } from './filters';
+import type { Scenario } from '../layout/sources';
 import { PlainFilter } from './PlainFilter';
+import { ScenarioSelect } from './ScenarioSelect';
 import { useFilterForm } from './useFilterForm';
 
 type Def = FilterLike & { locked?: boolean };
@@ -50,13 +52,19 @@ export function PlainFilterBar({
   zone,
   manual = false,
   place,
-}: Props & { onClear: () => void; manual?: boolean; place?: 'side' | 'floating' }) {
+  scenarios,
+}: Props & {
+  onClear: () => void;
+  manual?: boolean;
+  place?: 'side' | 'floating';
+  scenarios?: Scenario[];
+}) {
   const { t } = useTranslation('filters');
   const form = useFilterForm({ defs, values, manual, ask, onApply });
   /** Changes when everything is cleared, so that what was typed and not applied goes too. */
   const [round, setRound] = useState(0);
   const [open, setOpen] = useState(false);
-  if (shown.length === 0) return null;
+  if (shown.length === 0 && !scenarios?.length) return null;
 
   const active = shown.filter((def) => isActive(def, values)).length;
   const clear = () => {
@@ -67,6 +75,13 @@ export function PlainFilterBar({
 
   const controls = (
     <>
+      <ScenarioSelect
+        scenarios={scenarios}
+        defs={defs}
+        values={values}
+        onApply={onApply}
+        className="efb-select"
+      />
       {groupsOf(shown).map((group, i) => (
         <Fragment key={group.name}>
           {i > 0 && <span className="efb-sep" aria-hidden="true" />}

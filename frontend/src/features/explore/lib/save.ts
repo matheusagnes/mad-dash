@@ -12,6 +12,7 @@
  * the widget against it. That is also the honest UX: the moment a question is
  * worth keeping, the model behind it is worth keeping too.
  */
+import type { TFunction } from 'i18next';
 import type { SchemaTable } from '@/features/datasources/types';
 import type { DatasetDefinition } from '@/features/datasets/types';
 import type { WidgetPayload } from '@/features/widgets/types';
@@ -28,8 +29,9 @@ const ALIAS = 't';
 /**
  * The definition of the ad-hoc model over `table`, byte-compatible with what
  * the preview ran against — promoting a question must not change its numbers.
+ * The names of the metrics are the ones that the person saw there, in their language.
  */
-export function adhocDefinition(table: SchemaTable): DatasetDefinition {
+export function adhocDefinition(table: SchemaTable, t: TFunction<'explore'>): DatasetDefinition {
   const fields = table.columns
     .filter((column) => IDENTIFIER.test(column.name))
     .map((column) => ({
@@ -46,7 +48,7 @@ export function adhocDefinition(table: SchemaTable): DatasetDefinition {
   const countName = ['rows', 'row_count', 'md_row_count'].find((name) => !taken.includes(name));
   if (countName !== undefined) {
     taken.push(countName);
-    metrics.push({ name: countName, label: 'Rows', agg: 'count', field: '*' });
+    metrics.push({ name: countName, label: t('guided.rows'), agg: 'count', field: '*' });
   }
   for (const field of fields) {
     if (field.type !== 'number') continue;
@@ -56,7 +58,7 @@ export function adhocDefinition(table: SchemaTable): DatasetDefinition {
       taken.push(name);
       metrics.push({
         name,
-        label: `${agg.charAt(0).toUpperCase()}${agg.slice(1)} ${field.label.charAt(0).toLowerCase()}${field.label.slice(1)}`,
+        label: t(`guided.aggregations.${agg}`, { field: field.label }),
         agg,
         field: field.name,
       });

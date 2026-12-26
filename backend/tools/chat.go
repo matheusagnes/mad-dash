@@ -175,7 +175,11 @@ func subject(ctx context.Context, c *call) (string, error) {
 
 		return found.Name, err
 	case c.sent["eventUlid"] != nil:
-		found, err := timelines.Events(ctx, may).WhereEq("ulid", c.text("eventUlid")).First(ctx)
+		events, err := timelines.Events(ctx, may)
+		if err != nil {
+			return "", err
+		}
+		found, err := events.WhereEq("ulid", c.text("eventUlid")).First(ctx)
 
 		return found.Title, err
 	}
