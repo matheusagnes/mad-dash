@@ -15,6 +15,7 @@ export function ConfirmDialog({
   title,
   hint,
   action,
+  destructive = true,
   busy,
   error,
   onConfirm,
@@ -23,6 +24,7 @@ export function ConfirmDialog({
   title: string;
   hint: string;
   action: string;
+  destructive?: boolean;
   busy: boolean;
   error: unknown;
   onConfirm: () => void;
@@ -43,7 +45,11 @@ export function ConfirmDialog({
         )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>{t('common:cancel')}</AlertDialogCancel>
-          <Button variant="destructive" disabled={busy} onClick={onConfirm}>
+          <Button
+            variant={destructive ? 'destructive' : 'default'}
+            disabled={busy}
+            onClick={onConfirm}
+          >
             {action}
           </Button>
         </AlertDialogFooter>

@@ -7205,6 +7205,12 @@
     "connecting": "Connecting…",
     "login": "Sign in to {{service}}",
     "loginHint": "You go to the page of {{service}} and come back here. We only ask to read, and your password never goes through here.",
+    "loginHintWrites": "You go to the page of {{service}} and come back here. Your password never goes through here.",
+    "writesToo": {
+      "ads": "This service only offers a permission that also lets campaigns be changed. We only read.",
+      "other": "This service only offers a permission that also lets things be changed there. We only read.",
+      "understood": "I understand"
+    },
     "next": "Continue",
     "chosenAccounts_one": "{{count}} account chosen",
     "chosenAccounts_other": "{{count}} accounts chosen",
