@@ -16,8 +16,6 @@ import (
 	"app/tenant"
 )
 
-const maxMaps = 50
-
 func Index(r *web.Request) *web.Response {
 	found, err := tenant.Query[models.RegionMap](r).Select("ulid", "name", "places", "updated_at").OrderBy("name").Get[models.RegionMap](r)
 	if err != nil {
@@ -48,8 +46,8 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if count >= maxMaps {
-		return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "There are too many maps.", map[string]int{"max": maxMaps}))
+	if count >= models.MaxRegionMaps {
+		return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "There are too many maps.", map[string]int{"max": models.MaxRegionMaps}))
 	}
 	region, err := places.Clean([]byte(data.String("file")), data.String("property"))
 	if err != nil {

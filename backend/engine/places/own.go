@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -143,6 +144,11 @@ func draw(shapes []*shape) (*Region, error) {
 	for i, one := range shapes {
 		places[i] = []string{"s" + strconv.Itoa(i+1), one.name, frame.outline(one.rings)}
 	}
+
+	return drawing(frame, places)
+}
+
+func drawing(frame Frame, places [][]string) (*Region, error) {
 	var content bytes.Buffer
 	if err := json.MarshalWrite(&content, map[string]any{
 		"view": fmt.Sprintf("0 0 %g %g", frame.Width, frame.Height), "at": frame.At, "places": places,
@@ -206,4 +212,37 @@ func straight(a, b, c [2]int) bool {
 
 func wrong(reason, message string) error {
 	return failure.New(failure.Invalid, message, failure.Details("field", "file", "reason", reason))
+}
+
+// path is what outline writes.
+var path = regexp.MustCompile(`\A(M-?\d{1,5} -?\d{1,5}(l-?\d{1,5} -?\d{1,5}( -?\d{1,5} -?\d{1,5})*z|h4v4h-4z))+\z`)
+
+// Drawn reads a drawing that Clean made and that somebody else kept, in a file for instance. It
+// may have been changed there, so nothing but outlines and names is left of it either.
+func Drawn(content []byte) (*Region, error) {
+	var file struct {
+		View   string     `json:"view"`
+		At     [4]float64 `json:"at"`
+		Places [][]string `json:"places"`
+	}
+	if err := json.Unmarshal(content, &file); err != nil {
+		return nil, wrong("type", "This is not a drawing of a map.")
+	}
+	if len(file.Places) == 0 || len(file.Places) > MaxShapes {
+		return nil, wrong("count", fmt.Sprintf("A map has from 1 to %d places.", MaxShapes))
+	}
+	var frame Frame
+	if _, err := fmt.Sscanf(file.View, "0 0 %g %g", &frame.Width, &frame.Height); err != nil ||
+		!(frame.Width >= 1 && frame.Width <= ownWidth+1 && frame.Height >= 1 && frame.Height <= ownWidth*maxTall+1) || file.At[0] <= 0 || file.At[2] >= 0 {
+		return nil, wrong("shape", "This is not a drawing of a map.")
+	}
+	frame.At = file.At
+	for i, place := range file.Places {
+		if len(place) != 3 || strings.TrimSpace(place[1]) == "" || len([]rune(place[1])) > maxName || !path.MatchString(place[2]) {
+			return nil, wrong("shape", "A place of this map has no name or no outline.")
+		}
+		place[0] = "s" + strconv.Itoa(i+1)
+	}
+
+	return drawing(frame, file.Places)
 }

@@ -6460,7 +6460,8 @@
     "kinds": {
       "models": "Modelo",
       "widgets": "Análisis",
-      "dashboards": "Dashboard"
+      "dashboards": "Dashboard",
+      "maps": "Mapa"
     },
     "statuses": {
       "created": "Crear",
@@ -6489,7 +6490,11 @@
       "unknown_keys": "El paquete contiene propiedades no compatibles.",
       "question_sources": "Una pregunta de este dashboard une o consulta otras fuentes, y el paquete todavía no lo lleva. Quita la pregunta del dashboard primero.",
       "too_many_dependencies": "La solución supera el límite de dependencias por paquete.",
-      "unsupported_version": "Esta versión del paquete no es compatible. Actualiza mad-dash antes de importar."
+      "unsupported_version": "Esta versión del paquete no es compatible. Actualiza mad-dash antes de importar.",
+      "map_gone": "Una tarjeta muestra un mapa de la organización que ya no existe. Elige otro mapa en la tarjeta y exporta de nuevo.",
+      "map_in_trash": "El mapa está en la papelera del destino. Restáuralo o bórralo, y revisa de nuevo.",
+      "invalid_map": "El dibujo de este mapa no es válido. Exporta la solución de nuevo.",
+      "too_many_maps": "El destino ya tiene el máximo de mapas. Borra uno que nadie use."
     },
     "changed": "Cambios: {{fields}}",
     "fields": {
@@ -9368,7 +9373,8 @@
       "glossary": "término del glosario",
       "timelines": "línea de tiempo",
       "cards": "tarjeta",
-      "dashboards": "panel"
+      "dashboards": "panel",
+      "maps": "mapa"
     },
     "parts": {
       "color": "color",
@@ -9389,7 +9395,8 @@
       "filters": "filtros",
       "layout": "disposición",
       "parent": "colección que la contiene",
-      "official": "oficial"
+      "official": "oficial",
+      "drawing": "dibujo"
     },
     "reasons": {
       "review_stale": "Algo cambió desde que miraste. Revisa los cambios de nuevo.",
@@ -9415,7 +9422,8 @@
       "source_private": "Esta tarjeta lee otra que es solo de un dashboard. Lleve esa a la biblioteca.",
       "source_missing": "El modelo, la tarjeta o la tabla que esta tarjeta lee no está en esta conexión.",
       "source_cycle": "Esta tarjeta acaba leyendo su propia respuesta.",
-      "other": "El contenido del archivo no es válido: {{message}}"
+      "other": "El contenido del archivo no es válido: {{message}}",
+      "too_many_maps": "El destino ya tiene el máximo de mapas. Borra uno que nadie use."
     },
     "invalid": {
       "url": "Esta dirección no se puede usar. Empieza con https://, no lleva usuario ni contraseña y no es de una red interna.",

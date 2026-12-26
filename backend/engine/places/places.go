@@ -145,6 +145,9 @@ func Of(key string) *Region {
 // organization.
 func Keys() []string { return slices.Sorted(maps.Keys(regions)) }
 
+// IsOwn tells whether a region is a map of an organization, and not one that everybody has.
+func IsOwn(key string) bool { return key != "" && regions[key] == nil }
+
 // Read opens a drawing.
 func Read(content []byte) (*Region, error) {
 	var file struct {

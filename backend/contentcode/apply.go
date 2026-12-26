@@ -92,7 +92,7 @@ func refusal(plan *Plan) error {
 // write goes from what leads to nothing to what leads to the rest.
 func (w *work) write(ctx context.Context) error {
 	for _, step := range []func(context.Context) error{
-		w.writeCollections, w.writeThemes, w.locate, w.writeModels, w.beginBoards, w.writeTimelines, w.writeCards, w.writeBoards,
+		w.writeCollections, w.writeThemes, w.writeMaps, w.locate, w.writeModels, w.beginBoards, w.writeTimelines, w.writeCards, w.writeBoards,
 		w.writeSnippets, w.writeTerms, w.remove,
 	} {
 		if err := step(ctx); err != nil {
@@ -171,6 +171,26 @@ func (w *work) writeThemes(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+	}
+
+	return nil
+}
+
+func (w *work) writeMaps(ctx context.Context) error {
+	for _, name := range sorted(w.maps.next) {
+		next, now := w.maps.next[name], w.maps.stored[name]
+		if now != nil {
+			if err := model.Update(ctx, now, db.Values{"drawing": next.Drawing, "places": next.Places}); err != nil {
+				return err
+			}
+
+			continue
+		}
+		next.CreatedBy = tenant.Author(ctx)
+		if err := tenant.Create(ctx, next); err != nil {
+			return err
+		}
+		w.slugs.Maps[next.ULID], w.ulids.Maps[ofMap+name] = ofMap+name, next.ULID
 	}
 
 	return nil
@@ -425,7 +445,7 @@ func (w *work) remove(ctx context.Context) error {
 		return nil
 	}
 	w.gone = map[string]bool{}
-	for _, kind := range []Kind{Dashboards, Cards, Timelines, Snippets, Glossary, Models} {
+	for _, kind := range []Kind{Dashboards, Cards, Timelines, Snippets, Glossary, Maps, Models} {
 		for _, entry := range w.plan.Entries {
 			if entry.Kind != kind || entry.Status != modelcode.Removed {
 				continue
@@ -462,6 +482,8 @@ func (w *work) removeOne(ctx context.Context, kind Kind, key string) error {
 		return timelines.Changed(ctx)
 	case Snippets:
 		return model.Update(ctx, w.snippets.stored[key], inTrash(ctx))
+	case Maps:
+		return model.Update(ctx, w.maps.stored[key], inTrash(ctx))
 	case Glossary:
 		return model.Update(ctx, w.terms.stored[key], inTrash(ctx))
 	default:

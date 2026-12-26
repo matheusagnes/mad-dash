@@ -6460,7 +6460,8 @@
     "kinds": {
       "models": "Modelo",
       "widgets": "Análise",
-      "dashboards": "Dashboard"
+      "dashboards": "Dashboard",
+      "maps": "Mapa"
     },
     "statuses": {
       "created": "Criar",
@@ -6489,7 +6490,11 @@
       "unknown_keys": "O pacote contém propriedades não suportadas.",
       "question_sources": "Uma pergunta deste dashboard junta ou consulta outras fontes, e o pacote ainda não leva isso. Tire a pergunta do dashboard primeiro.",
       "too_many_dependencies": "A solução excede o limite de dependências por pacote.",
-      "unsupported_version": "Esta versão de pacote não é suportada. Atualize o mad-dash antes de importar."
+      "unsupported_version": "Esta versão de pacote não é suportada. Atualize o mad-dash antes de importar.",
+      "map_gone": "Um cartão mostra um mapa da organização que não existe mais. Escolha outro mapa no cartão e exporte de novo.",
+      "map_in_trash": "O mapa está na lixeira do destino. Restaure ou apague, e revise de novo.",
+      "invalid_map": "O desenho deste mapa não é válido. Exporte a solução de novo.",
+      "too_many_maps": "O destino já tem o máximo de mapas. Apague um que ninguém usa."
     },
     "changed": "Mudanças: {{fields}}",
     "fields": {
@@ -9368,7 +9373,8 @@
       "glossary": "termo do glossário",
       "timelines": "linha do tempo",
       "cards": "cartão",
-      "dashboards": "dashboard"
+      "dashboards": "dashboard",
+      "maps": "mapa"
     },
     "parts": {
       "color": "cor",
@@ -9389,7 +9395,8 @@
       "filters": "filtros",
       "layout": "layout",
       "parent": "coleção em volta",
-      "official": "oficial"
+      "official": "oficial",
+      "drawing": "desenho"
     },
     "reasons": {
       "review_stale": "Algo mudou desde que você olhou. Veja as mudanças de novo.",
@@ -9415,7 +9422,8 @@
       "source_private": "Este cartão lê outro que é só de um dashboard. Leve o outro para a biblioteca.",
       "source_missing": "O modelo, o cartão ou a tabela que este cartão lê não existe nesta conexão.",
       "source_cycle": "Este cartão acaba lendo a própria resposta.",
-      "other": "O conteúdo do arquivo não é válido: {{message}}"
+      "other": "O conteúdo do arquivo não é válido: {{message}}",
+      "too_many_maps": "O destino já tem o máximo de mapas. Apague um que ninguém usa."
     },
     "invalid": {
       "url": "Esse endereço não pode ser usado. Ele começa com https://, não leva usuário nem senha e não é de rede interna.",

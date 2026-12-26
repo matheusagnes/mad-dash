@@ -30,6 +30,7 @@ type Kind string
 const (
 	Collections Kind = "collections"
 	Themes      Kind = "themes"
+	Maps        Kind = "maps"
 	Models      Kind = "models"
 	Snippets    Kind = "snippets"
 	Glossary    Kind = "glossary"
@@ -41,7 +42,7 @@ const (
 // Set is what is read of a folder, a repository or an archive. The rest is left alone.
 var Set = modelcode.Set{
 	Folders: []string{
-		string(Collections), string(Themes), string(Models), string(Snippets), string(Glossary), string(Timelines), string(Cards), string(Dashboards),
+		string(Collections), string(Themes), string(Maps), string(Models), string(Snippets), string(Glossary), string(Timelines), string(Cards), string(Dashboards),
 	},
 	Most: 5000, Bytes: 32 << 20,
 }
@@ -50,6 +51,9 @@ const (
 	header    = "# mad-dash content (format version 1). Reference: docs/content-as-code.md"
 	termsFile = "glossary/terms.yaml"
 )
+
+// ofMap is before the name of a map in a card, for one that is called SP not to be the state.
+const ofMap = "maps/"
 
 // The things that lead to others know them by their slugs.
 
@@ -104,6 +108,7 @@ type Content struct {
 	models      *semantic.Code
 	collections *shelf[folder]
 	themes      *shelf[models.Theme]
+	maps        *shelf[models.RegionMap]
 	snippets    *shelf[models.SQLSnippet]
 	terms       *shelf[models.GlossaryTerm]
 	timelines   *shelf[events]
@@ -126,11 +131,12 @@ func Read(ctx context.Context, may *permissions.Permissions) (*Content, error) {
 		return nil, err
 	}
 	names := func() solutions.References {
-		return solutions.References{Models: map[string]string{}, Widgets: map[string]string{}, Boards: map[string]string{}, Goals: map[string]string{}}
+		return solutions.References{Models: map[string]string{}, Widgets: map[string]string{}, Boards: map[string]string{}, Goals: map[string]string{}, Maps: map[string]string{}}
 	}
 	c := &Content{models: code, slugs: names(), ulids: names(), timelineSlugs: map[string]string{}, timelineULIDs: map[string]string{}}
 	c.collections = newShelf(Collections, writeCollection)
 	c.themes = newShelf(Themes, writeTheme)
+	c.maps = newShelf(Maps, writeMap)
 	c.snippets = newShelf(Snippets, writeSnippet)
 	c.terms = newShelf(Glossary, writeTerm)
 	c.timelines = newShelf(Timelines, writeTimeline)
@@ -151,6 +157,13 @@ func Read(ctx context.Context, may *permissions.Permissions) (*Content, error) {
 	looks := map[int64]string{}
 	err = each(ctx, tenant.Query[models.Theme](ctx), func(one *models.Theme) {
 		looks[one.ID], c.themes.stored[one.Name] = one.Name, one
+	})
+	if err != nil {
+		return nil, err
+	}
+	err = each(ctx, tenant.WithTrash[models.RegionMap](ctx), func(one *models.RegionMap) {
+		c.slugs.Maps[one.ULID], c.ulids.Maps[ofMap+one.Name] = ofMap+one.Name, one.ULID
+		c.maps.put(one.Name, one, one.DeletedAt)
 	})
 	if err != nil {
 		return nil, err
@@ -300,6 +313,7 @@ func (c *Content) Files(ctx context.Context, existing modelcode.Files) (files mo
 	err = cmp.Or(
 		writeAll(put(ctx, files, existing, c.collections, name)),
 		writeAll(put(ctx, files, existing, c.themes, fileOf)),
+		writeAll(put(ctx, files, existing, c.maps, fileNames(c.maps.stored))),
 		writeAll(put(ctx, files, existing, c.snippets, snippetFile)),
 		writeAll(put(ctx, files, existing, c.timelines, name)),
 		writeAll(put(ctx, files, existing, c.cards, name)),
@@ -408,6 +422,12 @@ func writeTheme(one *models.Theme) (*ordered.Map, error) {
 	look, err := ordered.Decode([]byte(one.Body))
 
 	return document("name", one.Name, "look", look), err
+}
+
+func writeMap(one *models.RegionMap) (*ordered.Map, error) {
+	drawing, err := ordered.Decode([]byte(one.Drawing))
+
+	return document("name", one.Name, "drawing", drawing), err
 }
 
 func writeSnippet(one *models.SQLSnippet) (*ordered.Map, error) {

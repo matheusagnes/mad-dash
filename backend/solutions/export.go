@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"slices"
 
+	"go.laravel.com/db"
+
 	"app/boards"
 	"app/content"
 	"app/engine/ordered"
@@ -17,6 +19,7 @@ import (
 	"app/permissions"
 	"app/rowaccess"
 	"app/semantic"
+	"app/tenant"
 )
 
 const maxDependencies = 360
@@ -31,6 +34,7 @@ type graph struct {
 	widgets   map[string]*models.Widget
 	models    map[string]*models.Dataset
 	sources   map[string]*models.DataSource
+	maps      map[string]*models.RegionMap
 	byID      struct {
 		models  map[int64]string
 		sources map[int64]string
@@ -73,6 +77,7 @@ func newGraph(may *permissions.Permissions, inside bool) *graph {
 	g := &graph{
 		may: may, inside: inside, boards: map[string]*models.Dashboard{}, documents: map[string]*boards.Document{},
 		widgets: map[string]*models.Widget{}, models: map[string]*models.Dataset{}, sources: map[string]*models.DataSource{},
+		maps: map[string]*models.RegionMap{},
 	}
 	g.byID.models, g.byID.sources = map[int64]string{}, map[int64]string{}
 
@@ -177,6 +182,9 @@ func (g *graph) addWidget(ctx context.Context, ulid string) (leads []string, err
 	if err != nil {
 		return nil, fmt.Errorf("the widget %d: %w", w.ID, err)
 	}
+	if err := g.addMap(ctx, ownMap(spec)); err != nil {
+		return nil, err
+	}
 	for _, target := range targets(spec) {
 		if board, _ := inside(target, "dashboard").(string); board != "" {
 			leads = append(leads, board)
@@ -196,6 +204,22 @@ func (g *graph) addWidget(ctx context.Context, ulid string) (leads []string, err
 	}
 
 	return leads, nil
+}
+
+func (g *graph) addMap(ctx context.Context, ulid string) error {
+	if ulid == "" || g.maps[ulid] != nil {
+		return nil
+	}
+	drawn, err := tenant.Query[models.RegionMap](ctx).WhereEq("ulid", ulid).First(ctx)
+	if db.IsNotFound(err) {
+		return refuse("map_gone", "region")
+	}
+	if len(g.maps) == maxMaps {
+		return refuse("too_many_dependencies", "")
+	}
+	g.maps[ulid] = &drawn
+
+	return err
 }
 
 func (g *graph) addModel(ctx context.Context, dataset *models.Dataset) error {
@@ -246,7 +270,10 @@ func (g *graph) document(root string) (*Document, error) {
 		Sources: []Source{}, Models: []Model{}, Widgets: []Widget{}, Dashboards: []Board{},
 		themes: map[string]*int64{},
 	}
-	keys := References{Sources: map[string]string{}, Models: map[string]string{}, Widgets: map[string]string{}, Boards: map[string]string{}}
+	keys := References{Sources: map[string]string{}, Models: map[string]string{}, Widgets: map[string]string{}, Boards: map[string]string{}, Maps: map[string]string{}}
+	for ulid := range g.maps {
+		keys.Maps[ulid] = opaque(mapKind, ulid)
+	}
 	for ulid := range g.sources {
 		keys.Sources[ulid] = opaque(sourceKind, ulid)
 	}
@@ -269,6 +296,9 @@ func (g *graph) document(root string) (*Document, error) {
 			Key: keys.Models[dataset.ULID], Name: dataset.Name, Description: dataset.Description,
 			Source: keys.Sources[g.byID.sources[dataset.DataSourceID]], Definition: jsontext.Value(dataset.Definition), Status: dataset.Status,
 		})
+	}
+	for _, drawn := range oldest(g.maps, func(m *models.RegionMap) int64 { return m.ID }) {
+		document.Maps = append(document.Maps, Map{keys.Maps[drawn.ULID], drawn.Name, jsontext.Value(drawn.Drawing)})
 	}
 	widgets := oldest(g.widgets, func(w *models.Widget) int64 { return w.ID })
 	slices.SortStableFunc(widgets, func(a, b *models.Widget) int {

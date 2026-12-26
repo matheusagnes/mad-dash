@@ -174,6 +174,35 @@ func TestCleanKeepsOnlyOutlinesAndNames(t *testing.T) {
 	}
 }
 
+func TestADrawingFromAFileIsOnlyOutlinesAndNames(t *testing.T) {
+	clean, err := Clean([]byte(geo(feature(`{"name":"A & B"}`, square), feature(`{"name":"Dot"}`, `{"type":"Polygon","coordinates":[[[-46.5,-22.5],[-46.5,-22.5],[-46.5,-22.5]]]}`))), "name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := Drawn(clean.File)
+	if err != nil || string(again.File) != string(clean.File) || again.Count() != 2 {
+		t.Fatalf("a drawing is not the same after a trip: %v\n%s\n%s", err, clean.File, again.File)
+	}
+	const at = `"at":[1000,47000,-1000,-22000]`
+	more, err := Drawn([]byte(`{"view":"0 0 1000 1000",` + at + `,"script":"alert(1)","places":[["x\"onload","A","M0 0l5 5 5 0z"]]}`))
+	if err != nil || strings.Contains(string(more.File), "onload") || strings.Contains(string(more.File), "alert") {
+		t.Errorf("got %v %s", err, more.File)
+	}
+	for name, file := range map[string]string{
+		"not a drawing":     `[]`,
+		"no place":          `{"view":"0 0 1000 1000",` + at + `,"places":[]}`,
+		"no name":           `{"view":"0 0 1000 1000",` + at + `,"places":[["a"," ","M0 0l5 5 5 0z"]]}`,
+		"a short place":     `{"view":"0 0 1000 1000",` + at + `,"places":[["a"]]}`,
+		"something else":    `{"view":"0 0 1000 1000",` + at + `,"places":[["a","A","M0 0l5 5 5 0z\"/><script>"]]}`,
+		"a huge view":       `{"view":"0 0 1e30 1000",` + at + `,"places":[["a","A","M0 0l5 5 5 0z"]]}`,
+		"a place of no use": `{"view":"0 0 1000 1000","at":[0,0,0,0],"places":[["a","A","M0 0l5 5 5 0z"]]}`,
+	} {
+		if _, err := Drawn([]byte(file)); err == nil {
+			t.Errorf("%s was taken", name)
+		}
+	}
+}
+
 func TestCleanRefuses(t *testing.T) {
 	many := strings.TrimSuffix(strings.Repeat(feature(`{"a":"x"}`, square)+",", MaxShapes+1), ",")
 	for reason, sent := range map[string]string{

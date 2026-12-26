@@ -85,7 +85,8 @@ An editor may send a GeoJSON file, of up to 5 MB and 1,500 places, with sales ar
 The points must be in longitude and latitude (WGS 84). Only the outlines and one property, with the
 names, are kept, and the drawing has up to 400 KB. Two outlines with the same name are one place. Everyone
 in the organization can use the map in a card, and who opens the card, a link or a PDF receives its
-drawing. A map that goes to the trash leaves its cards with a message until it comes back. The outlines
+drawing. The map goes along in [packages](solution-packages.md), in [templates](templates.md) and in the
+[files of the content](content-as-code.md). A map that goes to the trash leaves its cards with a message until it comes back. The outlines
 are not drawn or changed here: that is for a program of maps.
 
 ## Colors by rule

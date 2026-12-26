@@ -9,6 +9,9 @@ import (
 	"app/api"
 )
 
+// MaxRegionMaps is how many an organization has.
+const MaxRegionMaps = 50
+
 // RegionMap is a map that an organization made: its stores, its sales areas, its city by
 // neighborhoods.
 type RegionMap struct {
