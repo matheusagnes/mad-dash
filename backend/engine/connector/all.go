@@ -7,7 +7,7 @@ var All = []Connector{
 	metaAds{}, googleAds{}, instagram{}, facebookPages{}, analytics{}, searchConsole{}, businessProfile{}, localServices{},
 	youtube{}, threads{}, tiktokAds{}, tiktok, linkedinPages, linkedinAds{}, pinterestAds{}, pinterest,
 	microsoftAds{}, xAds{}, spotifyAds, chatgptAds,
-	hotmart, kiwify, eduzz, shopify, woocommerce, nuvemshop, olist, magazord, cardapioWeb, repediu,
+	hotmart, kiwify, eduzz, shopify, woocommerce, nuvemshop, olist, magazord, cardapioWeb, repediu, ifood,
 	rdCRM, pipedrive, hubspot, kommo, highlevel,
 	callrail, twilio, ahrefs, keywordCom,
 	rdMarketing, activeCampaign, mailchimp, egoi, klaviyo, hubspotMarketing,

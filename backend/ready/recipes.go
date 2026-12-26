@@ -255,6 +255,11 @@ var recipes = map[string][]card{
 		top("conversions_list", "campaign", 6, "amount"), daily("by_campaign", 6, "messages"),
 		list("by_campaign", []string{"campaign"}, "messages", "delivered", "messages_read", "clicks", "spend"),
 	},
+	"ifood": {
+		summary("orders", "total", count, "average_order", "net").when("is_concluded"), daily("orders", 8, "total").when("is_concluded"),
+		share("by_channel", "channel", 4, "revenue"), top("orders", "payment_method", 6, "total").when("is_concluded"),
+		daily("payouts", 6, "amount").when("is_payout"), top("charges", "charge", 6, "amount").when("is_in_payout"), top("orders", "status", 6, count),
+	},
 	"callrail": {
 		summary("calls", count, "duration_seconds"), tile("calls", 6, count).when("is_answered"), tile("calls", 6, count).when("is_first_call"),
 		daily("calls", 8, count), share("calls", "direction", 4, count), top("calls", "source", 6, count), top("calls", "campaign", 6, count),

@@ -7053,6 +7053,7 @@
       "klaviyo": "Correos, automatizaciones y los ingresos que trajeron",
       "hubspot_marketing": "Correos enviados y sus resultados",
       "airtable": "Una tabla de una base",
+      "ifood": "Ventas, cargos y pagos de una tienda",
       "phonetrack": "Las listas que le dé su API",
       "greatpages": "Las listas que le dé su API",
       "namtab": "Las listas que le dé su API",
@@ -7578,6 +7579,11 @@
         "Pida al equipo de Repediu una credencial de lectura por Open Delivery. Viene como client ID y client secret.",
         "En el panel de Repediu, cada restaurante activa su integración.",
         "Pegue los dos aquí. Abren los restaurantes que la activaron."
+      ],
+      "ifood": [
+        "En developer.ifood.com.br, registre una aplicación centralizada, con los módulos Merchant, Financial y Analytics y ningún otro.",
+        "El dueño de la tienda autoriza la aplicación en el portal de iFood.",
+        "Pegue aquí el client ID y el client secret. Abren las tiendas que la autorizaron."
       ],
       "phonetrack": [
         "Pida al soporte del servicio el acceso a su API: la dirección, la clave y las listas que tiene. No lo publica.",
