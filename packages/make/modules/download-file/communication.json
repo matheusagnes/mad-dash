@@ -1,0 +1,20 @@
+[
+  {
+    "url": "/exports/{{encodeURL(parameters.ulid)}}",
+    "response": {
+      "temp": {
+        "name": "{{body.data.name}}.{{body.data.format}}"
+      }
+    }
+  },
+  {
+    "url": "/exports/{{encodeURL(parameters.ulid)}}/file",
+    "response": {
+      "type": "binary",
+      "output": {
+        "name": "{{temp.name}}",
+        "data": "{{body}}"
+      }
+    }
+  }
+]

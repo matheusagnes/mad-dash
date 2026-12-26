@@ -40,3 +40,11 @@ export type SearchResults = Record<SearchGroup, SearchHit[]>;
 
 /** Shortest term the backend accepts (validated there too). */
 export const SEARCH_MIN_LENGTH = 2;
+
+/** The values of one field of a model that have the term. */
+export interface FoundRecords {
+  dataset: { ulid: string; name: string };
+  field: string;
+  label: string;
+  values: unknown[];
+}

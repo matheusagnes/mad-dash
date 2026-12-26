@@ -335,6 +335,7 @@ per install when every connection you have speaks the same money.
 | `GET` | `/api/v1/browse/datasources` | member |
 | `POST` | `/api/v1/browse/datasources/{ulid}/sync` | member (throttled `md-introspect`) |
 | `GET` | `/api/v1/browse/tables` | member (throttled `md-search`) |
+| `GET` | `/api/v1/browse/tables/dictionary` | member ([what it is](metrics.md#the-dictionary-of-a-table)) |
 | `GET` | `/api/v1/browse/tables/preview` | member (throttled `md-query`) |
 | `GET` | `/api/v1/browse/tables/profile` | member (throttled `md-query`) |
 | `POST` | `/api/v1/browse/models` | editor |

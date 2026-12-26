@@ -15,7 +15,7 @@ import (
 
 // Types are all of them, in the order they are offered.
 var Types = []Type{KPIs, Bar, Bars, Line, Area, Donut, Gauge, Funnel, Table, List, Progress, Scatter, Combo, Trend, Stages, Histogram,
-	Pie, Waterfall, Heatmap, Calendar, Brazil, Radar, Treemap, Sunburst, Sankey, BoxPlot, Gantt}
+	Pie, Waterfall, Heatmap, Calendar, Brazil, PointsMap, Radar, Treemap, Sunburst, Sankey, BoxPlot, Gantt}
 
 var (
 	tones       = []Tone{Positive, Warning, Negative, Neutral}
@@ -32,6 +32,8 @@ const (
 	maxGaps      = 20
 	maxStageNote = 80
 	maxGroups    = 20
+	minCells     = 10 // of a map of points
+	maxCells     = 100
 )
 
 func (n node) display(kind Kind) Display {
@@ -141,7 +143,12 @@ func (n node) style() Style {
 	for _, color := range n.at("colors").items("must be a list of colors.") {
 		style.Colors = append(style.Colors, color.color())
 	}
-	style.Region = choice(n.at("region"), "", places.UFs()...)
+	if region, _ := n.at("region").value.(string); ulid.MatchString(region) {
+		style.Region = strings.ToLower(region)
+	} else {
+		style.Region = choice(n.at("region"), "", places.Keys()...)
+	}
+	style.Cells = n.at("cells").whole(minCells, maxCells, "must be a whole number between 10 and 100.")
 	style.Labels = each(n.at("labels"), "must map fields to labels.", node.words)
 	roles := n.at("comboRoles")
 	style.ComboRoles = map[string]Role{}
@@ -466,6 +473,9 @@ func (n node) columns() *Map {
 	}
 	m := Map{
 		LabelCol:  n.at("labelCol").column(),
+		LatCol:    n.at("latCol").column(),
+		LngCol:    n.at("lngCol").column(),
+		PostalCol: n.at("postalCol").column(),
 		ValueCol:  n.at("valueCol").column(),
 		XCol:      n.at("xCol").column(),
 		YCol:      n.at("yCol").column(),

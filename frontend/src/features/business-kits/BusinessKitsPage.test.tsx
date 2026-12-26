@@ -155,6 +155,41 @@ describe('business kit mapping and review', () => {
     expect(screen.getByRole('button', { name: 'Criar dashboard editável' })).toBeEnabled();
   });
 
+  it('opens an example of the chosen kit without any table', async () => {
+    setup();
+    const asked: unknown[] = [];
+    server.use(
+      http.post(`${BASE}/example`, async ({ request }) => {
+        asked.push(await request.json());
+        return asked.length === 1
+          ? HttpResponse.json(
+              {
+                error: {
+                  code: 'auth.forbidden',
+                  message: '',
+                  details: { reason: 'row_scope_connection_administration' },
+                },
+              },
+              { status: 403 },
+            )
+          : HttpResponse.json({ data: { ulid: 'example-board' } });
+      }),
+    );
+    renderWithProviders(<BusinessKitsPage />, { route: '/kits' });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('radio', { name: /Fluxo de caixa/ }));
+    await user.click(screen.getByRole('button', { name: 'Ver um exemplo pronto' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('só quem administra');
+    await user.click(screen.getByRole('button', { name: 'Ver um exemplo pronto' }));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/dashboards/example-board/edit'));
+    expect(asked[1]).toMatchObject({
+      kit: 'cash',
+      name: 'Fluxo de caixa · exemplo',
+      locale: 'pt-BR',
+      labels: { in: 'Entradas', out: 'Saídas', sum: 'Saldo do período' },
+    });
+  });
+
   it('does not mount schema queries or creation controls for a viewer', async () => {
     setup('viewer');
     let fieldsRead = false;

@@ -5,6 +5,7 @@ import { createMemoryRouter, Link, RouterProvider } from 'react-router';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
 import { organizationKeys } from '@/features/organizations/queries';
+import type { InsideAbility } from '@/features/organizations/types';
 import { makeMembership } from '@/features/settings/__tests__/test-utils';
 import { dashboardsApi } from '../api';
 import { makeDashboard, layoutItem } from '../__tests__/fixtures';
@@ -43,12 +44,12 @@ beforeEach(() => {
     layout: input.layout ?? dashboard.layout,
   }));
 });
-function mount() {
+function mount(membership = makeMembership('admin')) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } },
   });
   client.setQueryData(dashboardKeys.draft('draft'), dashboard);
-  client.setQueryData(organizationKeys.membership(), makeMembership('admin'));
+  client.setQueryData(organizationKeys.membership(), membership);
   const router = createMemoryRouter(
     [
       { path: '/dashboards/:ulid/edit', element: <DashboardEditPage /> },
@@ -64,6 +65,23 @@ function mount() {
   );
   return router;
 }
+
+describe('the editor in the page of another system', () => {
+  it('has the dashboard, and nothing of who it goes to', async () => {
+    const inside = (can: InsideAbility[]) => {
+      const membership = makeMembership('editor');
+      membership.organizations = membership.organizations.map((one) => ({ ...one, can }));
+      return membership;
+    };
+    mount(inside(['edit', 'ask']));
+    expect(await screen.findByRole('button', { name: 'Adicionar análise' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nova pergunta' })).toBeInTheDocument();
+    for (const name of ['Assinaturas', 'Assistente', /cache/i, /tema/i]) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+      expect(screen.queryByRole('combobox', { name })).not.toBeInTheDocument();
+    }
+  });
+});
 
 describe('dashboard editor save recovery', () => {
   it('keeps failed changes open, hides the previous saved time, and retries before Done', async () => {

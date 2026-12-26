@@ -181,7 +181,9 @@ func (d *Databases) connection(ctx context.Context, source *models.DataSource) (
 			return to, invalid("This installation has no lake.")
 		}
 		// Nothing of it comes from what is stored: each organization has only its own.
-		return transport.Source{Engine: transport.Lake, Host: d.settings.LakeSocket, Database: tenant.Organization(ctx).ULID, ReadOnly: true}, nil
+		hidden, err := personalOf(ctx)
+
+		return transport.Source{Engine: transport.Lake, Host: d.settings.LakeSocket, Database: tenant.Organization(ctx).ULID, ReadOnly: true, Hidden: hidden}, err
 	}
 
 	var err error

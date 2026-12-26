@@ -85,6 +85,14 @@ type Source struct {
 	Role      string // in Snowflake and Firebird
 	SRV       bool   // the host of MongoDB is a name that has the ones of its servers in the DNS
 	AuthDB    string // where MongoDB keeps the user: admin when empty
+
+	Hidden []Hidden // from whoever asks, only in the lake
+}
+
+// Hidden is a column that is not there for whoever asks.
+type Hidden struct {
+	Table  string `json:"table"`
+	Column string `json:"column"`
 }
 
 // SSH is a server to go through. The private key is used when there is one.

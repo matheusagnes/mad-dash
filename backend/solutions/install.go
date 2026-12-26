@@ -18,6 +18,7 @@ import (
 	"app/engine/dashboard"
 	"app/engine/failure"
 	"app/engine/ordered"
+	"app/engine/places"
 	"app/models"
 	"app/permissions"
 	"app/rowaccess"
@@ -139,6 +140,7 @@ type resources struct {
 	Models     map[string]resource `json:"models"`
 	Widgets    map[string]resource `json:"widgets"`
 	Dashboards map[string]resource `json:"dashboards"`
+	Maps       map[string]string   `json:"maps,omitzero"` // the ULID of each one, whatever its name is now
 }
 
 // target is something of the package in the organization. Now is nil until it is created.
@@ -158,6 +160,7 @@ type work struct {
 	models    map[string]*target[models.Dataset]
 	widgets   map[string]*target[models.Widget]
 	boards    map[string]*target[models.Dashboard]
+	maps      map[string]*models.RegionMap // the ones to make
 	ulids     References
 }
 
@@ -222,7 +225,8 @@ func (i Install) prepare(ctx context.Context, may *permissions.Permissions, secr
 	w := &work{
 		Install: i, may: may, plan: &Plan{Key: i.Key, Name: i.Document.Name, Entries: []*Entry{}, CanApply: true},
 		models: map[string]*target[models.Dataset]{}, widgets: map[string]*target[models.Widget]{}, boards: map[string]*target[models.Dashboard]{},
-		ulids: References{Models: map[string]string{}, Widgets: map[string]string{}, Boards: map[string]string{}},
+		ulids: References{Models: map[string]string{}, Widgets: map[string]string{}, Boards: map[string]string{}, Maps: map[string]string{}},
+		maps:  map[string]*models.RegionMap{},
 	}
 	if err := w.connect(ctx, lock); err != nil {
 		return nil, err
@@ -266,6 +270,9 @@ func (i Install) prepare(ctx context.Context, may *permissions.Permissions, secr
 		w.boards[entry.Key], w.ulids.Boards[entry.Key] = place(dashboards[entry.Key], func(d *models.Dashboard) string { return d.ULID }, n)
 	}
 
+	if err := w.findMaps(ctx); err != nil {
+		return nil, err
+	}
 	for _, entry := range i.Document.Models {
 		to := w.models[entry.Key]
 		to.entry = &Entry{Kind: modelKind, Key: entry.Key, Name: entry.Name}
@@ -326,6 +333,63 @@ func (i Install) prepare(ctx context.Context, may *permissions.Permissions, secr
 	w.plan.ReviewToken, err = w.sign(ctx, secret)
 
 	return w, err
+}
+
+// findMaps looks for each map of the package. One that the package brought before, or that has the
+// same name, is the one: somebody here may have drawn it better.
+func (w *work) findMaps(ctx context.Context) error {
+	if len(w.Document.Maps) == 0 {
+		return nil
+	}
+	count, err := tenant.Query[models.RegionMap](ctx).Count(ctx)
+	if err != nil {
+		return err
+	}
+	for n, one := range w.Document.Maps {
+		entry := &Entry{Kind: mapKind, Key: one.Key, Name: one.Name, Status: Unchanged, Changes: []string{}}
+		w.plan.Entries = append(w.plan.Entries, entry)
+		refused := func(reason string) {
+			entry.Status, entry.Reason, w.plan.CanApply = Conflict, &reason, false
+		}
+		w.ulids.Maps[one.Key] = fmt.Sprintf("%026d", n+1)
+		known := w.installed.Maps[one.Key]
+		isThere, err := tenant.Query[models.RegionMap](ctx).WhereEq("ulid", known).Exists(ctx)
+		if err != nil {
+			return err
+		}
+		if isThere {
+			w.ulids.Maps[one.Key] = known
+
+			continue
+		}
+		same, err := tenant.WithTrash[models.RegionMap](ctx).WhereEq("name", one.Name).Select("ulid", "deleted_at").Get[models.RegionMap](ctx)
+		if err != nil {
+			return err
+		}
+		if len(same) > 0 {
+			w.ulids.Maps[one.Key] = same[0].ULID
+			if same[0].DeletedAt != nil {
+				refused("map_in_trash")
+			}
+
+			continue
+		}
+		drawn, err := places.Drawn(one.Drawing)
+		if err != nil {
+			refused("invalid_map")
+
+			continue
+		}
+		if count++; count > models.MaxRegionMaps {
+			refused("too_many_maps")
+
+			continue
+		}
+		entry.Status = Created
+		w.maps[one.Key] = &models.RegionMap{Name: one.Name, Drawing: string(drawn.File), Places: drawn.Count(), CreatedBy: tenant.Author(ctx)}
+	}
+
+	return nil
 }
 
 // knowAll refuses who may not know of everything in what is installed. The rules about rows were asked
@@ -637,6 +701,12 @@ func appendState[M any](signed []any, now *M, state func(*M) (string, error)) ([
 }
 
 func (w *work) write(ctx context.Context) error {
+	for _, key := range sorted(w.maps) {
+		if err := tenant.Create(ctx, w.maps[key]); err != nil {
+			return err
+		}
+		w.ulids.Maps[key] = w.maps[key].ULID
+	}
 	// The dashboards come first, still empty, for the widgets lead to them.
 	for _, entry := range w.Document.Dashboards {
 		to := w.boards[entry.Key]
@@ -707,6 +777,9 @@ func (w *work) remember(ctx context.Context) error {
 		if *known == nil {
 			*known = map[string]resource{}
 		}
+	}
+	if len(w.Document.Maps) > 0 {
+		w.installed.Maps = w.ulids.Maps
 	}
 	for _, entry := range w.Document.Models {
 		state, err := stateOfModel(&w.models[entry.Key].next)

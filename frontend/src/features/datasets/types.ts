@@ -362,6 +362,7 @@ export interface Dataset {
   verification?: Verification | null;
   /** Who answers for it. */
   owner?: Owner | null;
+  searchField?: string | null;
 }
 
 export interface DatasetCreatePayload {
@@ -380,6 +381,8 @@ export interface DatasetUpdatePayload {
   anyway?: boolean;
   /** `null` is nobody. */
   ownerUlid?: string | null;
+  /** The text that the general search looks for in its rows. `null` turns it off. */
+  searchField?: string | null;
 }
 
 export interface DatasetQueryFilter {

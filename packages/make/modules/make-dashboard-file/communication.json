@@ -1,0 +1,10 @@
+{
+  "url": "/dashboards/{{encodeURL(parameters.ulid)}}/exports",
+  "method": "POST",
+  "body": {
+    "locale": "{{parameters.locale}}"
+  },
+  "response": {
+    "output": "{{body.data}}"
+  }
+}

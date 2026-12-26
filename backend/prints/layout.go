@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"slices"
 
+	"app/engine/dashboard"
 	"app/engine/paper"
 )
 
@@ -18,6 +19,10 @@ const (
 	head   = 38
 	// pageWide is how many points a page has for the board.
 	pageWide = 773.8
+
+	// The same two of a document, which is one column.
+	columnWide = 736
+	textWide   = 481.9
 )
 
 // placed is a place with its cells of the grid.
@@ -102,4 +107,15 @@ func beside(row []placed, from, to int) paper.Place {
 	add(to-at, paper.Place{Kind: paper.Blank})
 
 	return place
+}
+
+func (b *Board) isText() bool { return b.Document.Layout.Form == dashboard.DocumentForm }
+
+// wide is how many pixels all the columns have on the screen.
+func (b *Board) wide() int {
+	if b.isText() {
+		return columnWide
+	}
+
+	return boardWide
 }

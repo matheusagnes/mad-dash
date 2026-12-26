@@ -132,6 +132,37 @@ func assistantTables(ctx context.Context) error {
 
 			table.Index("organization_id", "revoked_at")
 		}},
+		table{"slack_apps", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Unique().Constrained().CascadeOnDelete()
+			table.String("team_id").Length(32)
+			table.String("team_name").Length(200)
+			table.String("bot_id").Length(32)
+			table.Text("secrets")
+			table.Boolean("in_channels").Default(false)
+			table.Timestamps()
+		}},
+		table{"slack_people", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("slack_app_id").Constrained().CascadeOnDelete()
+			table.ForeignID("user_id").Constrained().CascadeOnDelete()
+			table.String("member").Length(32)
+			table.Timestamp("created_at")
+
+			table.Unique("slack_app_id", "member")
+			table.Unique("organization_id", "user_id")
+		}},
+		table{"slack_threads", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("slack_person_id").References("slack_people").CascadeOnDelete()
+			table.String("channel").Length(32)
+			table.String("thread").Length(32)
+			table.String("conversation_id").Length(36).Index().References("agent_conversations").CascadeOnDelete()
+			table.Timestamp("created_at")
+
+			table.Unique("slack_person_id", "channel", "thread")
+		}},
 		table{"oauth_clients", func(table *schema.Blueprint) {
 			table.ID()
 			table.ULID("ulid").Unique()
