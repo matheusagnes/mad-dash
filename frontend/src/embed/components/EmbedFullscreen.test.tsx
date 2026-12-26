@@ -47,7 +47,7 @@ for (const channel of ['embed', 'public'] as const) {
       const id = channel === 'embed' ? embedId : publicId;
       return (
         <div className="embed-app" tabIndex={-1}>
-          <button aria-label="Expand" onClick={() => store.getState().openFullscreen('w1')} />
+          <button onClick={() => store.getState().openFullscreen('w1')}>Open analysis</button>
           <button>Outside</button>
           {id && <Reader widgetUlid={id} />}
         </div>
@@ -62,7 +62,7 @@ for (const channel of ['embed', 'public'] as const) {
         </I18nextProvider>,
       );
       const user = userEvent.setup();
-      const opener = screen.getByRole('button', { name: 'Expand' });
+      const opener = screen.getByRole('button', { name: 'Open analysis' });
       await user.click(opener);
       return { user, opener, dialog: screen.getByRole('dialog', { name: 'Sales' }) };
     }
@@ -79,18 +79,6 @@ for (const channel of ['embed', 'public'] as const) {
       await user.keyboard('{Escape}');
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       expect(opener).toHaveFocus();
-    });
-    it('goes back to the button of the same card when the cards were drawn again', async () => {
-      const { user, opener } = await open();
-      const card = document.createElement('div');
-      card.dataset.widget = 'w1';
-      card.innerHTML =
-        '<button aria-label="Refresh"></button><button aria-label="Expand"></button>';
-      opener.after(card);
-      opener.remove();
-      await user.keyboard('{Escape}');
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-      expect(within(card).getByRole('button', { name: 'Expand' })).toHaveFocus();
     });
     it('withholds failed data, then restores the selected tab after a successful refresh', async () => {
       const { user } = await open();

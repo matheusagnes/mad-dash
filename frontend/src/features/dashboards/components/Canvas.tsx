@@ -24,7 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
 import { useCurrentOrganization } from '@/features/settings/queries';
 import { fillAddress, fillWith, inCard } from '@/shared/filters/filters';
-import { PhoneGrid } from '@/shared/layout/PhoneGrid';
+import { StaticGrid } from '@/shared/layout/StaticGrid';
 import {
   resolveLayoutDoc,
   resolvedTabItems,
@@ -260,9 +260,9 @@ export function Canvas({
       ) : (
         <>
           {mounted && resolved.breakpoint === 'sm' && (
-            <PhoneGrid cells={cells} keyOf={itemKey}>
+            <StaticGrid cells={cells} keyOf={itemKey}>
               {draw}
-            </PhoneGrid>
+            </StaticGrid>
           )}
           {mounted && resolved.breakpoint !== 'sm' && (
             <GridLayout
