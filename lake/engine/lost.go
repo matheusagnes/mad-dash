@@ -14,7 +14,8 @@ import (
 // older catalog, or deleted files of the bucket.
 var ErrLost = errors.New("a file of this table is not there any more. The next copy of all of it makes it again")
 
-var notThere = regexp.MustCompile(`\b404\b|NoSuchKey`)
+// notThere is about a file of a table: a bucket that is not there is not a table that lost files.
+var notThere = regexp.MustCompile(`(?s)\.parquet\b.*(\b404\b|NoSuchKey)`)
 
 func isLost(err error) bool {
 	failed, ok := errors.AsType[*duckdb.Error](err)

@@ -114,7 +114,8 @@ func (s *Store) claim(ctx context.Context, conn *sql.Conn) error {
 	if err := s.trust(ctx, conn, "mark", mark); err != nil {
 		return err
 	}
-	there, err := count(ctx, conn, "SELECT count(*) FROM glob("+quoted(mark)+")")
+	// A path without a pattern is given back by glob even when nothing is there.
+	there, err := count(ctx, conn, "SELECT count(*) FROM glob("+quoted(mark+"*")+") WHERE file = "+quoted(mark))
 	if err != nil {
 		return err
 	}
@@ -134,13 +135,21 @@ func (s *Store) claim(ctx context.Context, conn *sql.Conn) error {
 	return run(ctx, conn, "COPY (SELECT "+quoted(s.Owner)+" AS installation) TO "+quoted(mark)+" (FORMAT json)")
 }
 
+// ofTheSystem has the certificates that everybody trusts, in the image of the engine.
+const ofTheSystem = "/etc/ssl/certs/ca-certificates.crt"
+
 func (s *Store) settings() []string {
 	settings := []string{"SET allow_persistent_secrets = false", "LOAD httpfs", "SET enable_server_cert_verification = true"}
-	if s.CA != "" {
-		settings = append(settings, "SET ca_cert_file = "+quoted(s.CA))
+	if s.Plain {
+		return settings
+	}
+	certificates := s.CA
+	if certificates == "" {
+		certificates = ofTheSystem
 	}
 
-	return settings
+	// DuckDB reads them again after it was closed to the rest of the disk.
+	return append(settings, "SET ca_cert_file = "+quoted(certificates), "SET allowed_paths = ["+quoted(certificates)+"]")
 }
 
 // trust gives DuckDB the key, for one place.
