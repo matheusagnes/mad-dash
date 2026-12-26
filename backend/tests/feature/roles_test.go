@@ -37,7 +37,7 @@ func TestEachPersonReadsWithTheirRoleOfTheDatabase(t *testing.T) {
 	for name, role := range map[string]string{"sue": south, "nora": north, "none": ""} {
 		people[name] = tests.Join(t, l.client, name+"@example.com", models.Editor, &l.ana.Organization)
 		if role != "" {
-			l.owner.PutJSON("/api/v1/organizations/members/"+people[name].User.ULID+"/attributes", map[string]any{"attributes": map[string]any{"db_role": []string{role}}}).AssertOK()
+			l.owner.PutJSON("/api/v1/organizations/members/"+people[name].User.ULID+"/attributes", map[string]any{"attributes": []any{map[string]any{"name": "db_role", "values": []string{role}}}}).AssertOK()
 		}
 	}
 	rules := policy{t, l.owner, "/api/v1/datasources/" + l.source.ULID + "/row-policy"}
