@@ -45,8 +45,9 @@ func layoutOf(ctx context.Context, card *boards.Card, title, language string) (*
 	}
 	l.note = now(ctx, l.reader)
 	l.fill = strings.NewReplacer("{title}", l.title, "{date}", l.note, "{organization}", tenant.Organization(ctx).Name)
+	brand := tenant.Organization(ctx).Brand()
 	var err error
-	if l.font, err = appearance.Font(ctx, tenant.Organization(ctx)); err != nil || l.report.Letterhead == "" {
+	if l.font, err = appearance.Font(ctx, brand); err != nil || l.report.Letterhead == "" {
 		return l, err
 	}
 	shared, err := tenant.Query[models.Letterhead](ctx).WhereEq("ulid", l.report.Letterhead).With("logo").First(ctx)
@@ -59,7 +60,7 @@ func layoutOf(ctx context.Context, card *boards.Card, title, language string) (*
 	known := shared.Summary()
 	l.report.Header, l.report.Footer = cmp.Or(l.report.Header, known.Header), cmp.Or(l.report.Footer, known.Footer)
 	if l.logo = shared.Logo; l.logo == nil {
-		l.logo, err = appearance.Logo(ctx, tenant.Organization(ctx))
+		l.logo, err = appearance.Logo(ctx, brand)
 	}
 
 	return l, err
