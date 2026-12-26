@@ -30,6 +30,7 @@
   --line: #e2e8f0;
   --grid: #edf1f7;
   --accent: #1e55e8;
+  --on-accent: #fff;
 
   /* Accent derivations — recompute automatically when the host overrides
      --accent (inline style on <html> wins over any stylesheet value). */
@@ -71,6 +72,7 @@
     --line: #2a3448;
     --grid: #212b3f;
     --accent: #7aa2ff;
+    --on-accent: #0b1220;
 
     --c-2: #2dd4bf;
     --c-3: #fbbf24;
@@ -98,6 +100,7 @@
   --line: #2a3448;
   --grid: #212b3f;
   --accent: #7aa2ff;
+  --on-accent: #0b1220;
 
   --c-2: #2dd4bf;
   --c-3: #fbbf24;
@@ -369,13 +372,14 @@ body {
    by a hairline that eats the remaining width (the cheap alternative to a real
    collapsible section container — see the layout doc's docblock). */
 .etext.etext-heading {
+  /* At the end of its cell, beside the cards that it names. */
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 10px;
   border: 0;
   background: transparent;
   box-shadow: none;
-  padding: 10px 2px 6px;
+  padding: 10px 2px 0;
   overflow: hidden;
 }
 .etext-heading .etext-body {
@@ -397,6 +401,7 @@ body {
   content: '';
   flex: 1 1 auto;
   height: 1px;
+  margin-bottom: 0.7em;
   background: var(--line);
 }
 .etext-body {
@@ -558,7 +563,7 @@ body {
 }
 .efb-seg-btn.on {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .efb-select,

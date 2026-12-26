@@ -12,7 +12,7 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Switch } from '@/shared/ui/switch';
 import { problem, useEditAccount, useServices, type Account, type AccountChange } from './api';
-import { selectClass } from './Fields';
+import { Fields, selectClass } from './Fields';
 import { TableChooser } from './TableChooser';
 import { titleOf } from './state';
 
@@ -31,6 +31,14 @@ export function AccountDialog({ account, onClose }: { account: Account; onClose:
   );
   const [personal, setPersonal] = useState(() =>
     Object.fromEntries(account.tables.map((table) => [table.stream, table.personal])),
+  );
+  const asked = account.canChange && !service?.explores ? (service?.options ?? []) : [];
+  const [options, setOptions] = useState<Record<string, string>>({});
+  const chosen = Object.fromEntries(
+    asked.map((field) => [
+      field.name,
+      options[field.name] ?? String(account.options?.[field.name] ?? field.default),
+    ]),
   );
   const [choosing, setChoosing] = useState(false);
   const save = (change: AccountChange) =>
@@ -76,6 +84,8 @@ export function AccountDialog({ account, onClose }: { account: Account; onClose:
                 enabled,
                 tables,
                 ...(withPersonal.length > 0 ? { personal } : {}),
+                // Changing them reads everything again.
+                ...(Object.keys(options).length > 0 ? { options: chosen } : {}),
               });
             }}
           >
@@ -109,6 +119,7 @@ export function AccountDialog({ account, onClose }: { account: Account; onClose:
                 ))}
               </select>
             </div>
+            <Fields fields={asked} values={chosen} wrong={[]} onChange={setOptions} />
             {account.tables.length > 1 && (
               <fieldset className="flex flex-col gap-1">
                 <legend className="mb-1 text-sm font-medium">{t('tables')}</legend>
@@ -125,7 +136,7 @@ export function AccountDialog({ account, onClose }: { account: Account; onClose:
                         setTables({ ...tables, [table.stream]: event.target.checked })
                       }
                     />
-                    {titleOf(table.stream, t)}
+                    {titleOf(table.stream, account)}
                   </label>
                 ))}
               </fieldset>
@@ -159,7 +170,7 @@ export function AccountDialog({ account, onClose }: { account: Account; onClose:
                             })
                           }
                         />
-                        {titleOf(table.stream, t)} · {titleOf(column, t)}
+                        {titleOf(table.stream, account)} · {titleOf(column, account)}
                       </label>
                     );
                   }),

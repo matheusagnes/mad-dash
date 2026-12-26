@@ -17,7 +17,8 @@ import { useTranslation } from 'react-i18next';
 import type { DrillHit } from '@/shared/blocks/drill';
 import type { TableColumn } from '@/shared/blocks/types';
 import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
-import { ApiError, errorKey } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
+import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import type { CatalogItem } from '@/features/widgets/lib/model-fields';
@@ -107,7 +108,9 @@ export function ResultStage({
 
   const error = preview.error instanceof ApiError ? preview.error : null;
   const step = typeof error?.details?.step === 'number' ? error.details.step + 1 : null;
-  const hint = typeof error?.details?.hint === 'string' ? error.details.hint : null;
+  const hint = error?.details?.hint
+    ? tErrors(`hints.${String(error.details.hint)}`, { defaultValue: '' })
+    : '';
 
   return (
     <div className="relative flex h-full min-h-0 flex-col gap-2">
@@ -124,9 +127,7 @@ export function ResultStage({
         >
           <p className="font-medium text-destructive">
             {step !== null && `${t('stage.name', { n: step })}: `}
-            {error !== null
-              ? tErrors(errorKey(error), { ...error.details, defaultValue: error.message })
-              : tErrors('http.unexpected')}
+            {error !== null ? errorText(error) : tErrors('http.unexpected')}
           </p>
           {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
         </div>

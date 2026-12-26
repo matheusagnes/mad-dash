@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -276,6 +277,8 @@ func (j *job) plan(progress *models.LakeProgress) error {
 	// What is written from here on is for the next time.
 	latest, err := j.latest()
 	if err != nil {
+		j.look(err)
+
 		return err
 	}
 	progress.Until = latest
@@ -330,17 +333,27 @@ func (j *job) latest() (*lake.Mark, error) {
 
 // described are the columns that the table has now. The run ends when what it needs is gone.
 func (j *job) described() (map[string]*transport.Field, error) {
-	columns, err := j.columns(false)
+	columns, err := j.columns(math.MaxInt64)
 	if errors.Is(err, problem(api.LakeSourceChanged)) {
 		// What is remembered may be from before it came back.
-		return j.columns(true)
+		return j.columns(0)
 	}
 
 	return columns, err
 }
 
-func (j *job) columns(refresh bool) (map[string]*transport.Field, error) {
-	table, err := described(j.ctx, j.source, j.table.SourceTable, refresh)
+// look is for after a reading that failed: the next try sees the table as it is now.
+func (j *job) look(failure error) {
+	if _, ok := errors.AsType[problem](failure); ok || j.ctx.Err() != nil {
+		return
+	}
+	if err := services.From(j.ctx).Databases.Remember(j.ctx, j.source); err != nil {
+		slog.WarnContext(j.ctx, "The tables of a source could not be read.", "source", j.source.ULID, "error", err)
+	}
+}
+
+func (j *job) columns(oldest time.Duration) (map[string]*transport.Field, error) {
+	table, err := described(j.ctx, j.source, j.table.SourceTable, oldest)
 	if refused, ok := errors.AsType[*api.Error](err); ok && refused.Code == api.LakeInvalid {
 		return nil, problem(api.LakeSourceChanged)
 	}
@@ -413,12 +426,7 @@ func (j *job) part(progress *models.LakeProgress) (next, error) {
 	}
 	at, done, err := read(table, *progress, file, &lake.Pace{PerSecond: int(pace.RowsPerSecond)})
 	if err != nil {
-		if _, ok := errors.AsType[problem](err); !ok && j.ctx.Err() == nil {
-			// The next try sees the table as it is now.
-			if err := services.From(j.ctx).Databases.Remember(j.ctx, j.source); err != nil {
-				slog.WarnContext(j.ctx, "The tables of a source could not be read.", "source", j.source.ULID, "error", err)
-			}
-		}
+		j.look(err)
 
 		return nothing, err
 	}
@@ -574,7 +582,8 @@ func (j *job) publish() (next, error) {
 		return nothing, err
 	}
 	home, progress := tenant.Organization(j.ctx).ULID, j.run.Progress.V
-	receipt, err := j.engine.Deliver(j.ctx, home, j.delivery(&progress))
+	delivery := j.delivery(&progress)
+	receipt, err := j.engine.Deliver(j.ctx, home, delivery)
 	if said, ok := errors.AsType[*lake.Failure](err); ok && !said.Passing() {
 		slog.WarnContext(j.ctx, "The lake refused a delivery.", "run", j.run.ULID, "code", said.Code, "message", said.Message)
 		switch said.Code {
@@ -603,6 +612,7 @@ func (j *job) publish() (next, error) {
 	now := date.Now(j.ctx)
 	values := db.Values{"rows": receipt.Rows, "bytes": receipt.Bytes, "published_at": now}
 	if j.run.Kind != models.LakeKeys {
+		values["fields"] = db.NewJSON(j.fields(delivery))
 		values["mark"] = nil
 		if progress.Until != nil {
 			values["mark"] = db.NewJSON(*progress.Until)
@@ -627,6 +637,7 @@ func (j *job) publish() (next, error) {
 	if err := end(j.ctx, j.run, models.LakePublished, db.Values{"receipt": stored, "error": nil}); err != nil {
 		return nothing, err
 	}
+	tell(j.ctx)
 	switch {
 	case receipt.Missing > 0 && progress.Missing == 0:
 		return nothing, j.follow(models.LakeWhole)
@@ -635,6 +646,23 @@ func (j *job) publish() (next, error) {
 	}
 
 	return nothing, nil
+}
+
+// fields are the columns of the table after a delivery. Only a whole one takes any away.
+func (j *job) fields(delivery *lake.Delivery) []lake.Field {
+	if delivery.Mode == lake.ModeReplace || j.table.Fields == nil {
+		return delivery.Columns
+	}
+	fields := slices.Clone(j.table.Fields.V)
+	for _, field := range delivery.Columns {
+		if i := slices.IndexFunc(fields, func(had lake.Field) bool { return had.Name == field.Name }); i >= 0 {
+			fields[i] = field
+		} else {
+			fields = append(fields, field)
+		}
+	}
+
+	return fields
 }
 
 // coded tells whether the keys of the lake are codes, by which the database finds nothing.

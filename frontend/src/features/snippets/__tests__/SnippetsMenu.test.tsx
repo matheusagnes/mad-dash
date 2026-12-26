@@ -182,6 +182,7 @@ describe('SnippetsMenu — save selection as a snippet', () => {
       name: 'Filtro de status',
       description: 'Reaproveitável',
       sql: 'WHERE o.status = :status',
+      params: [{ name: 'status', kind: 'value', type: 'string' }],
     });
   });
 

@@ -40,9 +40,9 @@ func NotFound(id string) error {
 	return api.Fail(http.StatusNotFound, api.AIConversationNotFound, "Conversation not found.", map[string]string{"conversationId": id})
 }
 
-// Start makes one that has the first message for a title.
-func Start(ctx context.Context, message string, told bool) (*models.Conversation, error) {
-	conversation := models.Conversation{ID: str.UUID7(), UserID: tenant.UserID(ctx), Title: titleOf(message), Told: told}
+// Start makes one that has the first message for a title. The channel is one of Channels, or empty.
+func Start(ctx context.Context, message, channel string, told bool) (*models.Conversation, error) {
+	conversation := models.Conversation{ID: str.UUID7(), UserID: tenant.UserID(ctx), Title: titleOf(message), Channel: channel, Told: told}
 
 	return &conversation, tenant.Create(ctx, &conversation)
 }

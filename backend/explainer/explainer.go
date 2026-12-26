@@ -8,7 +8,9 @@ import (
 	_ "embed"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -17,6 +19,8 @@ import (
 	"app/aikeys"
 	"app/api"
 	"app/boards"
+	"app/connectors"
+	"app/engine/connector"
 	"app/engine/failure"
 	"app/engine/llm"
 	"app/models"
@@ -76,10 +80,15 @@ func Ask(ctx context.Context, visit *outside.Visit, document *boards.Document, q
 
 	turn, cancel := context.WithTimeout(ctx, limits.Timeout)
 	defer cancel()
+	sources, _ := document.Sources()
+	guides, err := connectors.Shown(ctx, sources)
+	if err != nil {
+		return nil, err
+	}
 	reader := &reader{visit: visit, document: document, limits: limits}
 	asked := chosen.Question()
 	of := tenant.Organization(ctx).Assistant()
-	asked.Instructions, asked.Tools, asked.MaxTokens = of.Guide(instructions, of.VisitorInstructions), functions, min(settings.Answer, maxAnswer)
+	asked.Instructions, asked.Tools, asked.MaxTokens = of.Guide(instructed(guides), of.VisitorInstructions), functions, min(settings.Answer, maxAnswer)
 	asked.Messages = []llm.Message{{Role: llm.User, Text: question}}
 	talk := llm.Talk{Client: services.From(ctx).Models, Question: asked, MaxSteps: limits.Steps, MaxTokens: maxTokens, Run: reader.run}
 	outcome, failed := talk.Go(turn)
@@ -101,6 +110,19 @@ func Ask(ctx context.Context, visit *outside.Visit, document *boards.Document, q
 	}
 
 	return &Answer{strings.TrimSpace(outcome.Text), left}, nil
+}
+
+// instructed adds how the numbers of the services in the dashboard are counted.
+func instructed(guides map[string]string) string {
+	text := instructions
+	if len(guides) > 0 {
+		text += "\nHow the numbers of this dashboard are counted:\n"
+	}
+	for _, name := range slices.Sorted(maps.Keys(guides)) {
+		text += "\n- " + connector.Find(name).Spec().Title + ": " + guides[name] + "\n"
+	}
+
+	return text
 }
 
 func unavailable(message string) error {

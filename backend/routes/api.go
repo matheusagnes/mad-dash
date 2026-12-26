@@ -52,6 +52,7 @@ import (
 	"app/handlers/snippets"
 	"app/handlers/solutions"
 	"app/handlers/sso"
+	"app/handlers/studies"
 	"app/handlers/timelines"
 	"app/handlers/trash"
 	"app/handlers/uploads"
@@ -142,6 +143,15 @@ func talks(signedIn, member *routing.Router) {
 		route.Get("/{conversation}", assistant.ShowConversation).Name("show")
 		route.Put("/{conversation}/messages/{message}/rating", assistant.Rate).Name("rate")
 	})
+	member.Prefix("/ai/studies").Name("ai.studies.").Middleware(access.Role{Minimum: models.Editor}).Group(func(route *routing.Router) {
+		route.Get("/", studies.Index).Name("index")
+		route.Middleware(access.ThrottleAssistant{}).Post("/", studies.Store).Name("store")
+		route.Get("/{ulid}", studies.Show).Name("show")
+		route.Middleware(access.ThrottleAssistant{}).Post("/{ulid}/start", studies.Start).Name("start")
+		route.Post("/{ulid}/stop", studies.Stop).Name("stop")
+		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/file", studies.File).Name("file")
+		route.Delete("/{ulid}", studies.Destroy).Name("destroy")
+	})
 	member.Middleware(access.Role{Minimum: models.Editor}).Get("/ai/assistant", assistant.Show).Name("ai.assistant")
 	member.Prefix("/ai").Name("ai.").Middleware(access.Person{}, access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
 		route.Get("/settings", assistant.ShowSettings).Name("settings.show")
@@ -192,6 +202,7 @@ func accountsOfOthers(route *routing.Router) {
 	calling.Post("/accounts", connectors.StoreAccounts).Name("accounts.store")
 	editor.Patch("/accounts/{account}", connectors.UpdateAccount).Name("accounts.update")
 	editor.Delete("/accounts/{account}", connectors.DestroyAccount).Name("accounts.destroy")
+	editor.Post("/accounts/{account}/dashboard", connectors.StoreDashboard).Name("accounts.dashboard")
 	editor.Post("/accounts/{account}/sync", connectors.Sync).Name("accounts.sync")
 	editor.Post("/accounts/{account}/redo", connectors.Redo).Name("accounts.redo")
 	editor.Post("/accounts/{account}/cancel", connectors.Cancel).Name("accounts.cancel")
@@ -233,7 +244,7 @@ func connections(route *routing.Router) {
 	accountsOfOthers(route.Prefix("/connectors").Name("connectors."))
 	route.Prefix("/lake").Name("lake.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
-		asking := route.Middleware(access.ThrottleSchemas{}, access.Role{Minimum: models.Editor})
+		asking := route.Middleware(access.ThrottlePolicies{}, access.Role{Minimum: models.Editor})
 		editor.Get("/", lakes.Show).Name("show")
 		asking.Get("/datasources/{ulid}/table", lakes.Look).Name("datasources.table")
 		editor.Get("/datasources/{ulid}/pace", lakes.ShowPace).Name("datasources.pace.show")

@@ -11,7 +11,7 @@
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -68,7 +68,7 @@ function SnippetForm({
     // The server's own message is the useful one here (a duplicate name is
     // the common failure), so it is surfaced verbatim when present.
     const onError = (error: unknown) =>
-      toast.error(error instanceof ApiError ? error.message : t('snippets.failed'));
+      toast.error(errorText(error, t('snippets.failed')));
 
     if (snippet) {
       updateMutation.mutate(

@@ -3,6 +3,7 @@
  * a JavaScript engine without a browser (backend/engine/chart), from the same `blockToOption`
  * and the same words and colors, so that both draw the same.
  */
+import { looseUnit } from '@/shared/blocks/unit';
 import { collapseEventMarkers, markerBudget } from '@/shared/blocks/annotations';
 import { echarts } from '@/shared/blocks/echarts/core';
 import { blockToOption, heightFor, isEChartable } from '@/shared/blocks/echarts/options';
@@ -48,7 +49,7 @@ function whole(block: Block, pieces: Piece[]): Drawn {
   return {
     pieces: all,
     title: 'title' in block && !isNamed ? (block.title ?? '') : '',
-    unit: 'unit' in block && block.type !== 'trend' ? (block.unit ?? '') : '',
+    unit: block.type !== 'trend' && block.type !== 'stages' ? (looseUnit(block) ?? '') : '',
     cells: all.reduce((sum, piece) => sum + sizeOf(piece), 0),
   };
 }

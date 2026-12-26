@@ -194,10 +194,10 @@ func (c *Card) Feeds() []*Feed {
 func (c *Card) Sees(may *permissions.Permissions) bool {
 	return !slices.ContainsFunc(c.Feeds(), func(feed *Feed) bool {
 		if feed.Widget != nil {
-			return !may.SeeContent(permissions.Place{Collection: feed.Widget.CollectionID, Source: &feed.Widget.DataSourceID})
+			return !may.Includes(permissions.Place{Collection: feed.Widget.CollectionID, Source: &feed.Widget.DataSourceID})
 		}
 
-		return feed.Spec == nil && feed.Dataset.ID != 0 && !may.SeeContent(PlaceOf(feed.Dataset))
+		return feed.Spec == nil && feed.Dataset.ID != 0 && !may.Includes(PlaceOf(feed.Dataset))
 	})
 }
 
@@ -255,7 +255,7 @@ func kept(ctx context.Context, source *models.DataSource) finder {
 			if err != nil {
 				return nil, err
 			}
-			dataset, _, err := tableIn(schema.Schema, source, named.Table)
+			dataset, _, err := tableIn(ctx, schema.Schema, source, named.Table)
 			if err != nil || dataset == nil {
 				return nil, err
 			}

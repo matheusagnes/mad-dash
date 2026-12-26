@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -50,7 +51,8 @@ const sampleRows = 200
 
 // Look reads what a table has. The values that it looks at to find what is personal go nowhere.
 func Look(ctx context.Context, source *models.DataSource, name string) (*Offer, error) {
-	table, err := described(ctx, source, name, true)
+	// Somebody who chooses ten tables reads how they are once.
+	table, err := described(ctx, source, name, time.Minute)
 	if err != nil {
 		return nil, err
 	}
@@ -113,11 +115,16 @@ func likely(name string) int {
 	return 10
 }
 
-func described(ctx context.Context, source *models.DataSource, name string, refresh bool) (*transport.Table, error) {
+// described reads the tables of a source again when what is remembered is older than that.
+func described(ctx context.Context, source *models.DataSource, name string, oldest time.Duration) (*transport.Table, error) {
 	if !slices.Contains(lake.Engines, source.Engine) {
 		return nil, refused("dataSourceUlid", "Tables of this kind of database cannot be copied yet.")
 	}
-	schema, err := services.From(ctx).Databases.Schema(ctx, source, refresh)
+	databases := services.From(ctx).Databases
+	schema, err := databases.Schema(ctx, source, false)
+	if err == nil && date.Now(ctx).Sub(schema.At) >= oldest {
+		schema, err = databases.Schema(ctx, source, true)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -222,6 +229,9 @@ func Create(ctx context.Context, source *models.DataSource, name string, wish *W
 		table.Name = base
 		for i := 2; slices.Contains(taken, table.Name); i++ {
 			table.Name = fmt.Sprintf("%s_%d", base, i)
+		}
+		if err := open(ctx); err != nil {
+			return err
 		}
 		if err := tenant.Create(ctx, table); err != nil {
 			return err
@@ -350,6 +360,7 @@ func Delete(ctx context.Context, table *models.LakeTable) error {
 	if table.PublishedAt == nil {
 		return nil
 	}
+	tell(ctx)
 	if err := engine.Drop(ctx, home, table.Name); err != nil {
 		slog.WarnContext(ctx, "A table was not taken out of the lake. The next tidying does it.", "table", table.ULID, "error", err)
 	}

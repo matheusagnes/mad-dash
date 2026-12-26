@@ -20,12 +20,14 @@
 // measured, and alerts/CSV see the same block the viewer does.
 
 import type { CSSProperties } from 'react';
+import { BlockHead } from './BlockHead';
 import { inkOn, mix, toHex } from './color';
 import { resolveColor } from './echarts/theme';
 import { useTheme } from './echarts/use-theme';
 import { focusIfScrolls } from './focus-if-scrolls';
 import type { StageAnnotation, StagesBlock } from './types';
 import { formatNumber, formatPlain } from './format';
+import { withUnit } from './unit';
 
 const DEFAULT_INDENT = 8;
 
@@ -68,7 +70,7 @@ function Annotation({ a, block }: { a: StageAnnotation; block: StagesBlock }) {
 }
 
 export function Stages({ block }: { block: StagesBlock }) {
-  const { steps, title, unit } = block;
+  const { steps, title } = block;
   const theme = useTheme();
   const surface = toHex(theme.surface) ?? '#ffffff';
   const max = Math.max(...steps.map((s) => s.value), 0);
@@ -80,12 +82,7 @@ export function Stages({ block }: { block: StagesBlock }) {
 
   return (
     <div className="block-pad block">
-      {(title || unit) && (
-        <div className="block-head">
-          {title && <span className="block-title">{title}</span>}
-          {unit && <span className="block-unit">{unit}</span>}
-        </div>
-      )}
+      <BlockHead title={title} />
       <div className="stg-box" ref={focusIfScrolls}>
         <div
           className="stg"
@@ -109,7 +106,11 @@ export function Stages({ block }: { block: StagesBlock }) {
                   <div className="stg-bar" style={{ background: color, color: inkOn(color) }}>
                     <div className="stg-cap">{step.label}</div>
                     <div className={'stg-val tone-' + (step.tone ?? 'neutral')}>
-                      {formatNumber(step.value, step.format ?? block.format)}
+                      {withUnit(
+                      formatNumber(step.value, step.format ?? block.format),
+                      block.unit,
+                      step.format ?? block.format,
+                    )}
                     </div>
                   </div>
                 </div>

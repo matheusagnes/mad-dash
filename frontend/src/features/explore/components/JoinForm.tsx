@@ -15,7 +15,7 @@ import {
   type QuestionJoin,
   type QuestionSource,
 } from '@/features/widgets/types';
-import { ApiError, errorKey } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import {
   Command,
@@ -219,7 +219,6 @@ export function JoinForm({
   onSubmit: (join: QuestionJoin) => void;
 }) {
   const { t } = useTranslation('explore');
-  const { t: tErrors } = useTranslation('errors');
   const [chosen, setChosen] = useState<Chosen | null>(
     value ? { source: value.source, on: value.on, label: value.label ?? value.name } : null,
   );
@@ -304,9 +303,7 @@ export function JoinForm({
       {described.isPending && <Skeleton className="h-20" aria-label={t('result.loading')} />}
       {described.isError && (
         <p role="alert" className="text-sm text-destructive">
-          {described.error instanceof ApiError
-            ? tErrors(errorKey(described.error), { defaultValue: described.error.message })
-            : tErrors('http.unexpected')}
+          {errorText(described.error)}
         </p>
       )}
       {described.data && (

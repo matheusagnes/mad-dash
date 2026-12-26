@@ -17,6 +17,7 @@
     "test:e2e:assistant": "playwright test --config playwright.assistant.config.ts",
     "test:e2e:policy": "playwright test --config playwright.policy.config.ts",
     "test:e2e:demo": "playwright test --config playwright.demo.config.ts",
+    "test:e2e:lake": "playwright test --config playwright.lake.config.ts",
     "typecheck": "tsc -b"
   },
   "dependencies": {
