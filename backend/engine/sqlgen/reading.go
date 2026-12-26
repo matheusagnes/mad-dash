@@ -48,6 +48,12 @@ const (
 	digitsOfTime = " [0-9][0-9]:[0-9][0-9]:[0-9][0-9]"
 
 	firstSecond, lastSecond = "-62135596800", "253402300799" // of the years 1 to 9999
+
+	// A whole document, for a database where any other text is an error: (?1) is one more of its values
+	// and (?2) one more of its texts. x7b and x7d are braces, which are places in these templates.
+	verticaDocument = `^\s*(?=\x7b)(\x7b\s*(?:("(?:[^"\\\x00-\x1f]++|\\["\\/bfnrt]|\\u[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F])*+")\s*:\s*(?1)` +
+		`(?:\s*,\s*(?2)\s*:\s*(?1))*+\s*)?\x7d|\x5b\s*(?:(?1)(?:\s*,\s*(?1))*+\s*)?\x5d|(?2)` +
+		`|-?(?:0|[1-9][0-9]*+)(?:\.[0-9]++)?(?:[eE][-+]?[0-9]++)?|true|false|null)\s*$`
 )
 
 func quotedKeys(before, open, end, between string) func([]string) string {
@@ -132,9 +138,8 @@ var (
 		},
 		Vertica: {
 			matches: "regexp_like({0}, '^({1})$')", moment: "cast({0} as timestamp)",
-			epoch: "timestampadd(second, cast({0} as integer), timestamp '1970-01-01 00:00:00')",
-			// A text that is not a document would be an error, and not an empty value. x7b and x7d are braces.
-			inside: `maplookup(mapjsonextractor(case when regexp_like({0}, '^\s*\x7b.*\x7d\s*$', 'n') then {0} end), '{1}')`, path: quotedKeys(``, ``, ``, `.`),
+			epoch:  "timestampadd(second, cast({0} as integer), timestamp '1970-01-01 00:00:00')",
+			inside: "maplookup(mapjsonextractor(case when regexp_like({0}, '" + verticaDocument + "') then {0} end), '{1}')", path: quotedKeys(``, ``, ``, `.`),
 		},
 		Druid: {
 			matches: "regexp_like({0}, '^({1})$')",

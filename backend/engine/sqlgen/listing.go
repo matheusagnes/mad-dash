@@ -1,6 +1,7 @@
 package sqlgen
 
 import (
+	"cmp"
 	"slices"
 
 	"app/engine/model"
@@ -156,7 +157,7 @@ func (w *writer) around(inner fragment, columns []Listed, order, ties []sorting)
 	}
 
 	if listing.Totals != nil {
-		page.columns = []fragment{w.together(model.Count, raw("*"))}
+		page.columns = []fragment{format(w.function(model.Count), everyRow(w.function(model.Count)))}
 		for _, total := range listing.Totals {
 			page.columns = append(page.columns, w.together(total.Aggregation, raw(w.quote(columns[total.Column].Name))))
 		}
@@ -191,10 +192,9 @@ func (w *writer) around(inner fragment, columns []Listed, order, ties []sorting)
 }
 
 func (d *dialect) together(aggregation model.Aggregation, value fragment) fragment {
-	template := aggregates[aggregation]
-	if own := d.aggregates[aggregation]; own != "" {
-		template = own
-	}
+	return format(d.function(aggregation), value)
+}
 
-	return format(template, value)
+func (d *dialect) function(aggregation model.Aggregation) string {
+	return cmp.Or(d.aggregates[aggregation], aggregates[aggregation])
 }

@@ -245,16 +245,15 @@ var catalogs = map[string]catalog{
 		quote: [2]string{`"`, `"`},
 	},
 	// The rows of a table are in more than one projection, and the ones with all of them have the most.
-	// It only takes current_schema() where something is selected.
 	Vertica: {
-		tables: `SELECT table_name, false, NULL FROM tables WHERE table_schema = (SELECT current_schema()) AND NOT is_system_table
-			UNION ALL SELECT table_name, true, NULL FROM views WHERE table_schema = (SELECT current_schema()) ORDER BY 1`,
-		columns: `SELECT table_name, column_name, data_type, is_nullable, ordinal_position FROM columns WHERE table_schema = (SELECT current_schema())
-			UNION ALL SELECT table_name, column_name, data_type, true, ordinal_position FROM view_columns WHERE table_schema = (SELECT current_schema())
+		tables: `SELECT table_name, false, NULL FROM tables WHERE table_schema = {name} AND NOT is_system_table
+			UNION ALL SELECT table_name, true, NULL FROM views WHERE table_schema = {name} ORDER BY 1`,
+		columns: `SELECT table_name, column_name, data_type, is_nullable, ordinal_position FROM columns WHERE table_schema = {name}
+			UNION ALL SELECT table_name, column_name, data_type, true, ordinal_position FROM view_columns WHERE table_schema = {name}
 			ORDER BY 1, 5`,
-		primary: `SELECT table_name, column_name FROM primary_keys WHERE table_schema = (SELECT current_schema())`,
+		primary: `SELECT table_name, column_name FROM primary_keys WHERE table_schema = {name}`,
 		foreign: `SELECT table_name, column_name, reference_table_name, reference_column_name FROM foreign_keys
-			WHERE table_schema = (SELECT current_schema()) ORDER BY constraint_name, ordinal_position`,
+			WHERE table_schema = {name} ORDER BY constraint_name, ordinal_position`,
 		quote: [2]string{`"`, `"`},
 	},
 	// Its catalog is the one that SQL Server had: a name without an owner is of the user, or else of dbo.
@@ -390,10 +389,22 @@ func (p *Pools) catalog(ctx context.Context, source Source) (questions catalog, 
 
 		return nil
 	})
+	if err != nil {
+		return questions, err
+	}
+	if source.Engine == Vertica { // it only says its schema where something is selected, and not in a condition
+		said, err := p.run(ctx, source, "SELECT current_schema()", nil, 0)
+		if err != nil {
+			return questions, err
+		}
+		names = []string{"{name}", trinoText(name(said.Rows[0][0]))}
+	}
 	fill := strings.NewReplacer(names...)
-	questions.tables, questions.columns, questions.rows = fill.Replace(questions.tables), fill.Replace(questions.columns), fill.Replace(questions.rows)
+	for _, question := range []*string{&questions.tables, &questions.columns, &questions.rows, &questions.primary, &questions.foreign} {
+		*question = fill.Replace(*question)
+	}
 
-	return questions, err
+	return questions, nil
 }
 
 // countUpTo is where counting the rows one by one gives way to the estimate.

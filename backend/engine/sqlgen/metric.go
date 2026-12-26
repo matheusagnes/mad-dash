@@ -111,7 +111,7 @@ func (w *writer) figure(name string, at *level) (fragment, error) {
 }
 
 func (w *writer) measure(metric *model.Metric) (*measure, error) {
-	m := &measure{metric: metric, function: cmp.Or(w.aggregates[metric.Agg], aggregates[metric.Agg]), spread: w.spreads[metric.Agg]}
+	m := &measure{metric: metric, function: w.function(metric.Agg), spread: w.spreads[metric.Agg]}
 	if metric.Agg == model.Median || metric.Agg == model.Percentile {
 		part := strconv.FormatFloat(cmp.Or(metric.Percentile, 50)/100, 'f', -1, 64)
 		if m.function = strings.ReplaceAll(w.quantile, "{1}", part); w.quantile == "" {
@@ -166,11 +166,20 @@ func (m *measure) aggregate(argument fragment) fragment {
 
 // direct is the metric over the joined rows as they are.
 func (m *measure) direct() fragment {
-	if m.value.sql == "" && m.condition.sql == "" && strings.HasPrefix(m.function, "count") {
-		return m.aggregate(raw("*"))
+	if m.value.sql == "" && m.condition.sql == "" {
+		return m.aggregate(everyRow(m.function))
 	}
 
 	return m.aggregate(m.row())
+}
+
+// everyRow is what a function takes to count all the rows. Where counting is a sum, there is no asterisk.
+func everyRow(function string) fragment {
+	if strings.HasPrefix(function, "count") {
+		return raw("*")
+	}
+
+	return raw("1")
 }
 
 // plan is the part of the join tree that a query needs.
@@ -296,7 +305,12 @@ func (w *writer) windows(p plan, dims []fragment, by []string, measures []*measu
 			if w.windowsByAlias {
 				accepted = raw(w.quote(fmt.Sprintf("e%d", i)) + " is not null")
 			}
-			partition = append(partition, accepted)
+			if w.name == Druid {
+				// It does not sort again for a window by the first columns of the one before, and gets it wrong.
+				partition = append([]fragment{accepted}, partition...)
+			} else {
+				partition = append(partition, accepted)
+			}
 		}
 
 		window := format("row_number() over (partition by {0}{1})", joinAll(partition, ", "), raw(w.windowOrder))
