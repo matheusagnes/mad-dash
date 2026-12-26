@@ -231,11 +231,11 @@ func FuzzFrame(f *testing.F) {
 
 func TestEachProviderGetsItsKeyAndItsLimit(t *testing.T) {
 	for name, want := range map[string]heard{
-		OpenAI:     {"/chat/completions", `"max_completion_tokens":9`, "Bearer " + secret},
-		Gemini:     {"/chat/completions", `"max_tokens":9`, "Bearer " + secret},
-		Azure:      {"/openai/v1/chat/completions", `"max_completion_tokens":9`, secret},
-		Compatible: {"/chat/completions", `"max_tokens":9`, "Bearer " + secret},
-		MiniMax:    {"/chat/completions", `"reasoning_split":true`, "Bearer " + secret},
+		OpenAI:     {"/chat/completions", `"max_completion_tokens":9`, "Bearer " + secret, ""},
+		Gemini:     {"/chat/completions", `"max_tokens":9`, "Bearer " + secret, ""},
+		Azure:      {"/openai/v1/chat/completions", `"max_completion_tokens":9`, secret, ""},
+		Compatible: {"/chat/completions", `"max_tokens":9`, "Bearer " + secret, ""},
+		MiniMax:    {"/chat/completions", `"reasoning_split":true`, "Bearer " + secret, ""},
 	} {
 		place := ""
 		if name == Azure || name == Compatible {
