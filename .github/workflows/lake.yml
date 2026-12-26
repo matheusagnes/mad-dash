@@ -151,6 +151,16 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
+          docker build -t mad-runner:latest ../runner
+          mkdir -m 777 /tmp/mad-runner
+          docker run -d --name mad-runner --network none --ipc none --read-only \
+            --cap-drop ALL --cap-add SETUID --cap-add SETGID --cap-add KILL --cap-add CHOWN \
+            --security-opt no-new-privileges --memory 3g --memory-swap 3g --cpus 2 --pids-limit 64 \
+            --sysctl kernel.shmall=0 --sysctl kernel.msgmni=0 -v /tmp/mad-runner:/run/mad-runner \
+            mad-runner:latest -group "$(id -g)"
+          timeout 30 sh -c 'until [ -S /tmp/mad-runner/runner.sock ]; do sleep 1; done'
+          TOUR=1 npm run test:e2e:lake || true
+          mv test-results/tour /tmp/tour || true
           npm run test:e2e:lake
         env:
           PLAYWRIGHT_LAKE: /tmp/lake
@@ -158,6 +168,9 @@ jobs:
           PLAYWRIGHT_LAKE_START: docker start lake
       - if: failure()
         run: docker logs lake
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: tour, path: /tmp/tour, retention-days: 3 }
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: screens, path: frontend/test-results, retention-days: 3 }

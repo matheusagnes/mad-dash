@@ -17,8 +17,9 @@ export default defineConfig({
   ...base,
   globalSetup: undefined,
   testIgnore: [],
-  testMatch: lakeSpec,
+  testMatch: process.env.TOUR ? '**/lake-tour.spec.ts' : lakeSpec,
   timeout: 90_000,
+  outputDir: process.env.TOUR ? 'test-results-tour' : 'test-results',
   workers: 1,
   fullyParallel: false,
   // Each test goes on from where the one before it stopped.
@@ -26,7 +27,7 @@ export default defineConfig({
   use: { ...base.use, baseURL: studioUrl },
   webServer: [
     {
-      command: `bash e2e/backend.sh ${new URL(apiUrl).port} demo MD_LAKE_SOCKET=${lake}/engine.sock MD_LAKE_ROOT=${lake}`,
+      command: `bash e2e/backend.sh ${new URL(apiUrl).port} demo MD_LAKE_SOCKET=${lake}/engine.sock MD_LAKE_ROOT=${lake} MD_RUNNER_SOCKET=/tmp/mad-runner/runner.sock`,
       url: `${apiUrl}/api/v1/health`,
       reuseExistingServer: false,
       gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
