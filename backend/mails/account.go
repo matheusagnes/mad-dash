@@ -139,7 +139,7 @@ func ConnectionNeedsYou(ctx context.Context, from Brand, user *models.User, orga
 
 // TablesNotMade tells which generated tables a schedule could not make.
 func TablesNotMade(ctx context.Context, from Brand, user *models.User, organization string, tables []string, studio string) error {
-	ctx = speaking(ctx, user)
+	ctx = Speaking(ctx, user)
 	subject := lang.Get(ctx, "A generated table was not made: :name", "name", tables[0])
 	if len(tables) > 1 {
 		subject = lang.Get(ctx, ":count generated tables were not made", "count", len(tables))
