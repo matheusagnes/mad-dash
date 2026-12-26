@@ -48,15 +48,20 @@ void i18n
       'operations',
       'account',
       'apiKeys',
+      'webhooks',
       'auth',
       'demo',
       'connections',
+      // Copies of whole tables: /lake and its assistant.
+      'lake',
       // The accounts of other services that are read on a schedule.
       'connectors',
       'models',
       'builder',
       // Ad-hoc exploration ("perguntar sem salvar") — the /explore surface.
       'explore',
+      // The one editor of formulas: columns, metrics and summaries.
+      'formulas',
       // "Explorar dados": the data browser (/browse) and the deterministic
       // auto-dashboard it generates.
       'browse',
@@ -71,6 +76,8 @@ void i18n
       'embed',
       'errors',
       'assistant',
+      // What the assistant does by itself: researches and presentations.
+      'studies',
       'notifications',
       // Notification CHANNELS (settings panel + the pickers inside the
       // subscription/alert dialogs) — separate from `notifications`, which is

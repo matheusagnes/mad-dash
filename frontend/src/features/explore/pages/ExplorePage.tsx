@@ -356,6 +356,8 @@ export function ExplorePage() {
           catalog={names}
           runnable={runnable}
           joins={question.steps.some(isJoinStep)}
+          question={question}
+          onAdd={store.addSteps}
           onFilterBy={applyFilterHit}
           onDetail={chained ? undefined : applyDetailHit}
         />

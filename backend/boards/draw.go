@@ -48,6 +48,8 @@ type Card struct {
 	Source  *models.DataSource
 	stored  *sqlgen.Model // of the dataset, whatever the question reads
 	feeds   *feeds        // nil when it only reads its model
+
+	document *Document // nil for a widget by itself
 }
 
 // Live is a widget as it is now.
@@ -177,6 +179,8 @@ type Request struct {
 	Table *Reading
 	// Points asks what a click on the numbers opens.
 	Points bool
+	// borrowed is for a card whose number another one shows as its goal.
+	borrowed bool
 }
 
 // Read takes what somebody sent: the values of the parameters and of the filters, and how
@@ -416,7 +420,11 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 			return nil, noPoint()
 		}
 
-		return d, d.period(ctx)
+		if err := d.period(ctx); err != nil {
+			return nil, err
+		}
+
+		return d, d.borrow(ctx)
 	}
 	if err = d.veil(ctx); err != nil {
 		return nil, err
@@ -434,7 +442,11 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 		return nil, err
 	}
 
-	return d, d.follow(ctx)
+	if err := d.follow(ctx); err != nil {
+		return nil, err
+	}
+
+	return d, d.borrow(ctx)
 }
 
 // veil leaves in the model of the card what the person may know of. Whoever is still writing
@@ -661,6 +673,9 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 
 	d.fit(len(answer.Rows))
 	data := modeled(answer.query, answer.Rows, question)
+	if err := d.fromZero(ctx, question, &data); err != nil {
+		return nil, err
+	}
 	totals, err := d.totals(ctx, question, data.Columns, answer)
 	if err != nil {
 		return nil, err

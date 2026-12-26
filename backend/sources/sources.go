@@ -18,6 +18,7 @@ import (
 	"app/engine/network"
 	"app/engine/transport"
 	"app/models"
+	"app/tenant"
 )
 
 // Settings are the rules of an installation.
@@ -33,6 +34,7 @@ type Settings struct {
 	Copies                     string        // where it keeps the copies of the rows of a source
 	CopyRows                   int           // the most of one
 	Lake                       string        // where the copies of whole tables are
+	LakeSocket                 string        // of the engine that reads them, or empty without one
 	Export                     time.Duration // how long the query of a file may take
 	BlockPrivate               bool
 	BigQueryMaxBytes           int64
@@ -109,6 +111,9 @@ func (d *Databases) Check(ctx context.Context, source *models.DataSource) error 
 }
 
 func (d *Databases) allow(ctx context.Context, source transport.Source) error {
+	if source.Engine == transport.Lake {
+		return nil // it goes to a socket that nobody chose
+	}
 	if source.Engine == transport.SQLite {
 		if err := d.allowFile(source.Database); err != nil {
 			return err
@@ -157,8 +162,15 @@ func (d *Databases) connection(ctx context.Context, source *models.DataSource) (
 	if err := d.leaveOthersAlone(ctx, source, to); err != nil {
 		return to, err
 	}
-	if source.Engine == transport.BigQuery {
+	switch source.Engine {
+	case transport.BigQuery:
 		to.MaxBytes = cmp.Or(max(0, whole(source.Option("max_bytes_billed"))), d.settings.BigQueryMaxBytes)
+	case transport.Lake:
+		if d.settings.LakeSocket == "" {
+			return to, invalid("This installation has no lake.")
+		}
+		// Nothing of it comes from what is stored: each organization has only its own.
+		return transport.Source{Engine: transport.Lake, Host: d.settings.LakeSocket, Database: tenant.Organization(ctx).ULID, ReadOnly: true}, nil
 	}
 
 	var err error

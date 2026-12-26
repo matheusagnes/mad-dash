@@ -38,15 +38,6 @@ var aggregates = []string{
 	"median", "total", "group_concat", "string_agg", "array_agg", "stddev", "variance",
 }
 
-// The fewest and the most arguments of each function.
-var functions = map[string][2]int{
-	"coalesce": {2, 32}, "nullif": {2, 2}, "abs": {1, 1}, "round": {1, 2}, "floor": {1, 1}, "ceil": {1, 1},
-	"lower": {1, 1}, "upper": {1, 1}, "trim": {1, 1}, "length": {1, 1}, "concat": {2, 32}, "substr": {2, 3},
-	"replace": {3, 3}, "left": {2, 2}, "right": {2, 2}, "contains": {2, 2}, "starts_with": {2, 2}, "ends_with": {2, 2},
-	"sqrt": {1, 1}, "power": {2, 2}, "exp": {1, 1}, "ln": {1, 1}, "log10": {1, 1}, "sign": {1, 1}, "greatest": {2, 8}, "least": {2, 8},
-	"today": {0, 0},
-}
-
 var (
 	castTypes    = []string{"number", "text", "date"}
 	extractUnits = []string{"year", "quarter", "month", "day", "hour", "minute", "second", "week", "weekday"}
@@ -58,20 +49,19 @@ type parser struct {
 	tokens []token // the last one is always the end
 	nodes  int
 	depth  int
-	// ofMetrics is for an expression whose names are metrics.
-	ofMetrics bool
+	kind   Kind
 }
 
 // Parse reads an expression. Every error is a failure.Error with the place it is at.
-func Parse(source string) (Node, error) { return parse(source, false) }
+func Parse(source string) (Node, error) { return parse(source, OfField) }
 
-func parse(source string, ofMetrics bool) (Node, error) {
+func parse(source string, kind Kind) (Node, error) {
 	tokens, err := tokenize(source)
 	if err != nil {
 		return nil, err
 	}
 
-	p := &parser{tokens: tokens, ofMetrics: ofMetrics}
+	p := &parser{tokens: tokens, kind: kind}
 	node, err := p.expression(0)
 	if err != nil {
 		return nil, err
@@ -112,21 +102,21 @@ func (p *parser) expect(kind kind, value string) error {
 		found = "'" + p.next().value + "'"
 	}
 
-	return fail(p.next(), fmt.Sprintf("Expected '%s', found %s.", value, found))
+	return fail(p.next(), "expected", fmt.Sprintf("Expected '%s', found %s.", value, found), "expected", value)
 }
 
 func (p *parser) unexpected() error {
 	if p.next().kind == end {
-		return fail(p.next(), "Unexpected end of expression.")
+		return fail(p.next(), "end", "Unexpected end of expression.")
 	}
 
-	return fail(p.next(), fmt.Sprintf("Unexpected token '%s'.", p.next().value))
+	return fail(p.next(), "token", fmt.Sprintf("Unexpected token '%s'.", p.next().value))
 }
 
 // add counts a finished node, so that a short text cannot become a huge query.
 func (p *parser) add(node Node) (Node, error) {
 	if p.nodes++; p.nodes > maxNodes {
-		return nil, fail(p.next(), fmt.Sprintf("Expression is too complex (max %d nodes).", maxNodes))
+		return nil, fail(p.next(), "too_complex", fmt.Sprintf("Expression is too complex (max %d nodes).", maxNodes))
 	}
 
 	return node, nil
@@ -136,7 +126,7 @@ func (p *parser) add(node Node) (Node, error) {
 // precedence. Every level of nesting passes here, so the depth has a limit.
 func (p *parser) expression(precedence int) (Node, error) {
 	if p.depth++; p.depth > maxDepth {
-		return nil, fail(p.next(), fmt.Sprintf("Expression is too deeply nested (max depth %d).", maxDepth))
+		return nil, fail(p.next(), "too_complex", fmt.Sprintf("Expression is too deeply nested (max depth %d).", maxDepth))
 	}
 	defer func() { p.depth-- }()
 
@@ -148,7 +138,7 @@ func (p *parser) expression(precedence int) (Node, error) {
 		}
 		left, err = p.operation(left, current)
 		if err == nil && current == precedenceComparison && p.precedence() == precedenceComparison {
-			err = fail(p.next(), "Comparisons cannot be chained; use parentheses.")
+			err = fail(p.next(), "chained", "Comparisons cannot be chained; use parentheses.")
 		}
 	}
 
@@ -219,7 +209,7 @@ func parseNumber(t token) (any, error) {
 	}
 	f, err := strconv.ParseFloat(t.value, 64)
 	if err != nil {
-		return nil, fail(t, "Number is too large.")
+		return nil, fail(t, "number", "Number is too large.")
 	}
 
 	return f, nil
@@ -250,7 +240,7 @@ func (p *parser) operation(left Node, precedence int) (Node, error) {
 	case "not":
 		negated = true
 		if !p.next().is(keyword, "in") && !p.next().is(keyword, "like") {
-			return nil, fail(p.next(), "Expected 'in' or 'like' after 'not'.")
+			return nil, fail(p.next(), "expected", "Expected 'in' or 'like' after 'not'.", "expected", "in")
 		}
 		op.value = p.take().value
 	}
@@ -315,7 +305,7 @@ func (p *parser) caseWhen() (Node, error) {
 		node.Whens = append(node.Whens, When{condition, result})
 	}
 	if node.Whens == nil {
-		return nil, fail(p.next(), "Expected 'when' after 'case' (only searched case is supported).")
+		return nil, fail(p.next(), "expected", "Expected 'when' after 'case' (only searched case is supported).", "expected", "when")
 	}
 	if p.skip(keyword, "else") {
 		var err error
@@ -407,7 +397,7 @@ func (p *parser) call(at token) (Node, error) {
 
 		return p.add(&DateAdd{at.Pos, unit, count, operand})
 	case "total":
-		if !p.ofMetrics {
+		if p.kind == OfField {
 			break
 		}
 		operand, err := p.expression(0)
@@ -422,12 +412,16 @@ func (p *parser) call(at token) (Node, error) {
 	}
 
 	if slices.Contains(aggregates, function) {
-		return nil, fail(at, fmt.Sprintf(
+		if p.kind == OfSummary && slices.ContainsFunc(Functions, func(f Function) bool { return f.Name == function }) {
+			return p.aggregate(at, function)
+		}
+
+		return nil, fail(at, "aggregate", fmt.Sprintf(
 			"Aggregate function '%s' is not allowed in expressions; define a metric with this aggregation instead.", function))
 	}
-	arity, ok := functions[function]
+	known, ok := functions[function]
 	if !ok {
-		return nil, fail(at, fmt.Sprintf("Unknown function '%s'.", at.value))
+		return nil, fail(at, "function", fmt.Sprintf("Unknown function '%s'.", at.value))
 	}
 	var args []Node
 	if !p.skip(punctuation, ")") {
@@ -436,16 +430,39 @@ func (p *parser) call(at token) (Node, error) {
 			return nil, err
 		}
 	}
-	if fewest, most := arity[0], arity[1]; len(args) < fewest || len(args) > most {
+	if fewest, most := known.fewest, known.most; len(args) < fewest || len(args) > most {
 		expected := fmt.Sprintf("exactly %d", fewest)
 		if fewest != most {
 			expected = fmt.Sprintf("between %d and %d", fewest, most)
 		}
 
-		return nil, fail(at, fmt.Sprintf("Function '%s' expects %s argument(s), got %d.", function, expected, len(args)))
+		return nil, fail(at, "arguments", fmt.Sprintf("Function '%s' expects %s argument(s), got %d.", function, expected, len(args)),
+			"fewest", fewest, "most", most, "given", len(args))
 	}
 
 	return p.add(&Call{at.Pos, function, args})
+}
+
+// aggregate reads what a summary is of: an expression over the fields, or all the rows.
+func (p *parser) aggregate(at token, function string) (Node, error) {
+	if function == "count" && (p.skip(operator, "*") || p.next().is(punctuation, ")")) {
+		if err := p.expect(punctuation, ")"); err != nil {
+			return nil, err
+		}
+
+		return p.add(&Aggregate{Pos: at.Pos, Function: function})
+	}
+	p.kind = OfField
+	operand, err := p.expression(0)
+	p.kind = OfSummary
+	if err != nil {
+		return nil, err
+	}
+	if err := p.expect(punctuation, ")"); err != nil {
+		return nil, err
+	}
+
+	return p.add(&Aggregate{Pos: at.Pos, Function: function, Operand: operand})
 }
 
 func (p *parser) cast(at token) (Node, error) {
@@ -481,7 +498,7 @@ func (p *parser) oneOf(what string, allowed []string) (string, error) {
 	t := p.next()
 	value := strings.ToLower(t.value)
 	if t.kind != name || !slices.Contains(allowed, value) {
-		return "", fail(t, fmt.Sprintf("%s must be one of: %s.", what, strings.Join(allowed, ", ")))
+		return "", fail(t, "word", fmt.Sprintf("%s must be one of: %s.", what, strings.Join(allowed, ", ")), "allowed", strings.Join(allowed, ", "))
 	}
 	p.take()
 

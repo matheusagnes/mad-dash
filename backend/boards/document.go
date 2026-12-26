@@ -175,7 +175,12 @@ func (d *Document) Card(ctx context.Context, ulid string) (*Card, error) {
 			return nil, err
 		}
 
-		return Live(ctx, &w)
+		card, err := Live(ctx, &w)
+		if card != nil {
+			card.document = d
+		}
+
+		return card, err
 	}
 
 	frozen := d.version.Widgets[ulid]
@@ -186,7 +191,7 @@ func (d *Document) Card(ctx context.Context, ulid string) (*Card, error) {
 	if err != nil {
 		return nil, err
 	}
-	card := &Card{Widget: &w, Kind: widget.Kind(frozen.Kind), Name: frozen.Name}
+	card := &Card{Widget: &w, Kind: widget.Kind(frozen.Kind), Name: frozen.Name, document: d}
 	if frozen.DataSource != nil {
 		source, err := tenant.Query[models.DataSource](ctx).WhereEq("ulid", *frozen.DataSource).First(ctx)
 		if err != nil && !db.IsNotFound(err) {
@@ -255,7 +260,10 @@ func (d *Document) Frozen() []Frozen {
 		if spec, err := specOf(w.Kind, string(w.Spec)); err == nil { // or it is told by whoever opens the card
 			if read, err := feedsOf(spec, sqlgen.Source{Widget: ulid}, w.Name, d.frozenFeeds()); err == nil {
 				for _, source := range read.order {
-					one.Feeds = append(one.Feeds, jsontext.Value(read.of[source].Dataset.Definition))
+					// A question about another one has no model: the one of that other is in the order too.
+					if dataset := read.of[source].Dataset; dataset != nil {
+						one.Feeds = append(one.Feeds, jsontext.Value(dataset.Definition))
+					}
 				}
 			}
 		}

@@ -13,6 +13,7 @@ import { AuditPanel } from '@/features/audit/AuditPanel';
 import { SignInsPanel } from '@/features/account/SignInsPanel';
 import { SignInRulesPanel } from '@/features/second-factor/SignInRulesPanel';
 import { McpPanel } from '@/features/mcp/components/McpPanel';
+import { WebhooksPanel } from '@/features/webhooks/WebhooksPanel';
 import { ChannelsPanel } from '@/features/notifications/components/ChannelsPanel';
 import { GroupsPanel } from '@/features/access/components/GroupsPanel';
 import { DataAccessInventoryPanel } from '@/features/access/components/DataAccessInventoryPanel';
@@ -140,6 +141,7 @@ export function SettingsPage() {
               <>
                 <EmbedIntegrationPanel />
                 {isAdmin && <ApiKeysPanel />}
+                {isAdmin && <WebhooksPanel />}
                 <SolutionPackagesPanel />
                 <ModelsAsCodePanel />
                 {isAdmin && (

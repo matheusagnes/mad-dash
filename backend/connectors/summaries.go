@@ -2,13 +2,17 @@ package connectors
 
 import (
 	"context"
+	"slices"
 
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/customers"
 	"app/engine/connector"
 	"app/models"
 	"app/permissions"
+	"app/ready"
+	"app/solutions"
 	"app/tenant"
 )
 
@@ -60,7 +64,27 @@ func Summaries(ctx context.Context, may *permissions.Permissions, accounts []mod
 	}
 	all := tenant.Role(ctx).Includes(models.Admin)
 
-	person, err := model.Query[models.User]().WhereEq("id", tenant.UserID(ctx)).WhereEq("service", false).Exists(ctx)
+	reader, err := model.Query[models.User]().WhereEq("id", tenant.UserID(ctx)).WhereEq("service", false).First(ctx)
+	person := err == nil
+	if ignoreMissing(err) != nil {
+		return nil, err
+	}
+
+	placed := make([]*int64, len(sources))
+	var keys []string
+	for i := range sources {
+		placed[i] = sources[i].CustomerID
+		for n := range accounts {
+			if accounts[n].DataSourceID == sources[i].ID {
+				keys = append(keys, ready.Key(accounts[n].Connector, sources[i].ULID))
+			}
+		}
+	}
+	names, err := customers.Names(ctx, placed)
+	if err != nil {
+		return nil, err
+	}
+	boards, err := solutions.Made(ctx, may, keys...)
 	if err != nil {
 		return nil, err
 	}
@@ -70,11 +94,17 @@ func Summaries(ctx context.Context, may *permissions.Permissions, accounts []mod
 		one := models.ConnectorAccountSummary{
 			ULID: account.ULID, Connector: account.Connector, Name: account.Name, Reference: account.Reference, Currency: account.Currency, Timezone: account.Timezone,
 			EveryHours: account.EveryHours, Enabled: account.Enabled, NextAt: api.Time(account.NextAt),
-			Tables: []models.ConnectorTableSummary{}, CanEdit: may.Edit(models.DataSourceSubject, account.DataSourceID),
+			Titles: map[string]string{}, Tables: []models.ConnectorTableSummary{}, CanEdit: may.Edit(models.DataSourceSubject, account.DataSourceID),
 		}
 		for n := range sources {
 			if sources[n].ID == account.DataSourceID {
 				one.DataSource = models.ConnectorPlace{ULID: sources[n].ULID, Name: sources[n].Name}
+				if of := sources[n].CustomerID; of != nil && names[*of] != nil {
+					one.Customer = &models.ConnectorPlace{ULID: names[*of].ULID, Name: names[*of].Name}
+				}
+				if made := boards[ready.Key(account.Connector, sources[n].ULID)]; len(made) > 0 {
+					one.Dashboard = &models.ConnectorPlace{ULID: made[0].ULID, Name: made[0].Name}
+				}
 			}
 		}
 		for n := range ways {
@@ -89,6 +119,7 @@ func Summaries(ctx context.Context, may *permissions.Permissions, accounts []mod
 			}
 		}
 		service := connector.Find(account.Connector)
+		one.Ready = ready.Has(account.Connector)
 		one.PersonalChoice = service != nil && !isExplorer(service)
 		described, err := Described(account)
 		if err != nil {
@@ -109,6 +140,11 @@ func Summaries(ctx context.Context, may *permissions.Permissions, accounts []mod
 			for _, column := range known.Columns {
 				if column.Personal {
 					personal = append(personal, column.Name)
+				}
+			}
+			for _, name := range slices.Concat([]string{table.Stream}, personal, table.Missing.V) {
+				if title := connector.Title(name, cmpOr(reader.Locale, "en")); title != "" {
+					one.Titles[name] = title
 				}
 			}
 			one.Tables = append(one.Tables, table.Summary(string(known.Mode), personal, run))

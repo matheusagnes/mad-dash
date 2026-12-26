@@ -67,13 +67,15 @@ func (k *ModelKey) Summary() ModelKeySummary {
 type Conversation struct {
 	model.Model
 
-	ID             string    `json:"-"`
-	OrganizationID int64     `json:"-"`
-	UserID         int64     `json:"-"`
-	Title          string    `json:"-"`
-	Told           bool      `json:"-"` // as the message that began it
-	CreatedAt      time.Time `json:"-"`
-	UpdatedAt      time.Time `json:"-"`
+	ID             string `json:"-"`
+	OrganizationID int64  `json:"-"`
+	UserID         int64  `json:"-"`
+	Title          string `json:"-"`
+	// Channel is the subject that the person chose, or empty.
+	Channel   string    `json:"-"`
+	Told      bool      `json:"-"` // as the message that began it
+	CreatedAt time.Time `json:"-"`
+	UpdatedAt time.Time `json:"-"`
 
 	User *User `json:"-" model:"belongs_to"`
 }

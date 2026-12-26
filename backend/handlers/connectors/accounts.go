@@ -10,10 +10,14 @@ import (
 
 	"app/api"
 	"app/connectors"
+	"app/customers"
 	"app/engine/ordered"
 	"app/input"
 	"app/models"
 	"app/permissions"
+	"app/ready"
+	"app/services"
+	"app/tenant"
 )
 
 // options reads an object as the connectors take it.
@@ -92,6 +96,7 @@ func StoreAccounts(r *web.Request) *web.Response {
 		input.F("dataSourceUlid", "sometimes|nullable|string|max:26"),
 		input.F("dataSourceName", "sometimes|nullable|string|max:255"),
 		input.F("restricted", "sometimes|boolean"),
+		input.F(customers.Field, "sometimes|nullable|string|max:26"),
 		input.F("hours", "required|integer"),
 		input.F("accounts", "required|list|min:1|max:200"),
 		input.F("accounts.*", "array"),
@@ -109,8 +114,12 @@ func StoreAccounts(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	customer, err := customers.Chosen(r, checked, nil, true)
+	if err != nil {
+		return web.Fail(err)
+	}
 	adding := &connectors.Adding{
-		Source: checked.String("dataSourceUlid"), SourceName: checked.String("dataSourceName"), Restricted: checked.Bool("restricted"), Hours: int(*checked.IntOrNil("hours")),
+		Customer: customer, Source: checked.String("dataSourceUlid"), SourceName: checked.String("dataSourceName"), Restricted: checked.Bool("restricted"), Hours: int(*checked.IntOrNil("hours")),
 	}
 	list, _ := data.Get("accounts")
 	for i := range list.([]any) {
@@ -269,6 +278,32 @@ func Cancel(r *web.Request) *web.Response {
 	}
 
 	return answer(r, may, account)
+}
+
+// StoreDashboard gives the ready dashboard of the service of an account, which is made the first time.
+func StoreDashboard(r *web.Request) *web.Response {
+	may, account, err := change(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	tables, currency, err := connectors.Streams(r, account)
+	if err != nil {
+		return web.Fail(err)
+	}
+	source, err := tenant.Query[models.DataSource](r).WhereEq("id", account.DataSourceID).First(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	language, err := connectors.Language(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	made, err := ready.Make(r, may, &source, account.Connector, tables, language, currency, []byte(services.From(r).Settings.Key))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.Created(made)
 }
 
 func IndexRuns(r *web.Request) *web.Response {

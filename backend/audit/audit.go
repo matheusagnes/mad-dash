@@ -17,6 +17,7 @@ import (
 	"app/models"
 	"app/services"
 	"app/tenant"
+	"app/webhooks"
 )
 
 // Subject is what something was done to.
@@ -82,8 +83,18 @@ func Record(ctx context.Context, action models.AuditAction, subject Subject, det
 		}
 		event.Details = new(string(written))
 	}
+	if err := tenant.Create(ctx, event); err != nil {
+		return err
+	}
+	if told := webhooks.Of(action, subject.Kind); told != "" {
+		about := webhooks.Subject{Kind: subject.Kind, ULID: subject.Ref, Name: subject.Name}
+		if subject.Kind == Dashboard {
+			about.URL = webhooks.Page(ctx, "/dashboards/"+subject.Ref)
+		}
+		webhooks.Emit(ctx, told, about, details)
+	}
 
-	return tenant.Create(ctx, event)
+	return nil
 }
 
 // Change makes a change and writes it down, or does neither.
@@ -132,11 +143,13 @@ const (
 	Member     = "member"
 	Group      = "group"
 	Key        = "key"
+	Webhook    = "webhook"
 	Trail      = "audit"
 	Theme      = "theme"
 	Customer   = "customer"
 	LakeTable  = "lake_table"
 	Home       = "organization"
+	Study      = "study"
 )
 
 func OfDashboard(d *models.Dashboard) Subject   { return Subject{Dashboard, d.ULID, d.Name} }

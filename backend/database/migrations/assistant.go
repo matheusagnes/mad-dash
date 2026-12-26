@@ -69,6 +69,7 @@ func assistantTables(ctx context.Context) error {
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
 			table.ForeignID("user_id").Constrained().CascadeOnDelete()
 			table.String("title")
+			table.String("channel").Length(20).Default("")
 			table.Boolean("told").Default(false)
 			table.Timestamps()
 
@@ -89,6 +90,31 @@ func assistantTables(ctx context.Context) error {
 			table.String("remark").Length(1000).Nullable()
 			table.Boolean("told").Default(false)
 			table.Timestamps()
+		}},
+		table{"studies", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("user_id").Constrained().CascadeOnDelete()
+			table.String("kind").Length(20)
+			table.Text("question")
+			table.String("title").Length(200)
+			table.String("locale").Length(8)
+			table.String("dashboard_ulid").Length(26).Nullable()
+			table.JSON("filters")
+			table.String("status").Length(12)
+			table.String("cut").Length(20).Nullable()
+			table.String("error").Length(60).Nullable()
+			table.JSON("plan")
+			table.JSON("pages") // with the charts as they were
+			table.JSON("summary")
+			table.Integer("queries").Default(0)
+			table.Integer("calls").Default(0)
+			table.BigInteger("tokens").Default(0)
+			table.Timestamp("stopped_at").Nullable()
+			table.Timestamps()
+
+			table.Index("organization_id", "user_id")
 		}},
 		table{"mcp_access_tokens", func(table *schema.Blueprint) {
 			table.ID()
