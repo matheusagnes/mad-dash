@@ -12,6 +12,7 @@ import (
 	"app/engine/connector"
 	"app/handlers/connectors"
 	"app/handlers/customers"
+	"app/handlers/datasets"
 	"app/handlers/datasources"
 	"app/handlers/search"
 	"app/models"
