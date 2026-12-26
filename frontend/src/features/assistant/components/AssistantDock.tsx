@@ -192,6 +192,7 @@ export function AssistantDock() {
                     <button
                       key={suggestion.key}
                       type="button"
+                      disabled={about.isPending}
                       className="rounded-full border border-border bg-muted/40 px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                       onClick={() => void send(label)}
                     >
@@ -247,7 +248,8 @@ export function AssistantDock() {
 
       <ChatInput
         streaming={streaming}
-        disabled={(!canAsk && !accountsPending) || about.isPending}
+        disabled={!canAsk && !accountsPending}
+        held={about.isPending}
         onSend={(message) => void send(message)}
         onAbort={abort}
       />

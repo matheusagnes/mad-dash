@@ -23,6 +23,7 @@ line, and the application refuses to do either.
 | `data_rules_changed`, `data_protection_changed` | [data access rules](studio-row-security.md) |
 | `sign_in_rules_changed`, `sign_on_changed` | how people enter |
 | `brand_changed`, `theme_created`, `theme_changed`, `theme_deleted` | how the organization [looks](brand-and-themes.md) to others: which parts changed, and not what is in the files |
+| `assistant_changed`, `conversation_read` | how the [assistant](assistant.md#what-an-administrator-decides) works: which parts changed, and not the text; and each conversation of somebody else that an administrator opened |
 | `key_created`, `key_changed`, `key_revoked` | keys of the API, of agents, of directories and of the language models |
 
 Each line has the moment, the person, the address on the network, and the way in (`channel`):

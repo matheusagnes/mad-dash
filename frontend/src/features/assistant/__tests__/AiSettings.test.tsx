@@ -4,42 +4,13 @@ import { HttpResponse, http } from 'msw';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
 import { setupTestServer } from '@/test/msw';
-import type { LlmKeySummary } from '../api';
+import type { LlmAccount } from '../api';
 import { AiSettings } from '../components/AiSettings';
-import { renderWithProviders } from './test-utils';
+import { accountsOf, openRouter, renderWithProviders } from './test-utils';
 
-// The dialog now carries an admin-only organization-key section, so every case
-// resolves the caller's role. A plain member is the default: the org section
-// stays hidden and never fires its request.
-const server = setupTestServer(membershipHandler('viewer'));
+const server = setupTestServer(membership('viewer'));
 
-const ENTRIES: LlmKeySummary[] = [
-  { provider: 'openrouter', hasKey: true, keySuffix: '9f2c', defaultModel: 'minimax/minimax-m2' },
-  { provider: 'minimax', hasKey: false, keySuffix: '', defaultModel: null },
-];
-
-const ORG_ENTRIES = [
-  {
-    provider: 'openrouter',
-    hasKey: true,
-    keySuffix: '77aa',
-    defaultModel: 'minimax/minimax-m2',
-    updatedAt: '2026-08-01T10:00:00Z',
-  },
-  { provider: 'minimax', hasKey: false, keySuffix: '', defaultModel: null, updatedAt: null },
-];
-
-const ORG_META = {
-  usage: {
-    period: '2026-08',
-    embedAssistant: { used: 120, limit: 1000, remaining: 880 },
-    digest: { used: 4 },
-  },
-  embedAssistantEnabled: true,
-};
-
-/** GET /auth/me — the only endpoint that reports the caller's role. */
-function membershipHandler(role: 'admin' | 'viewer' = 'admin') {
+function membership(role: 'admin' | 'viewer') {
   return http.get('*/api/v1/auth/me', () =>
     HttpResponse.json({
       data: {
@@ -58,190 +29,114 @@ function membershipHandler(role: 'admin' | 'viewer' = 'admin') {
   );
 }
 
-function orgHandler(meta: unknown = ORG_META, entries: unknown[] = ORG_ENTRIES) {
-  return http.get('*/api/v1/ai/org-keys', () => HttpResponse.json({ data: entries, meta }));
-}
-
-function baseHandlers(entries: LlmKeySummary[] = ENTRIES) {
+function has(accounts: LlmAccount[]) {
   server.use(
-    http.get('*/api/v1/me/llm-keys', () => HttpResponse.json({ data: entries })),
-    http.get('*/api/v1/me/llm-keys/openrouter/models', () =>
-      HttpResponse.json({
-        data: [
-          { id: 'minimax/minimax-m2', label: 'MiniMax M2' },
-          { id: 'anthropic/claude', label: 'Claude' },
-        ],
-      }),
+    http.get('*/api/v1/me/llm-keys', () => HttpResponse.json({ data: accounts })),
+    http.get('*/api/v1/me/llm-keys/:provider/models', () =>
+      HttpResponse.json({ data: [{ id: 'some/model', label: 'Some model' }] }),
     ),
   );
 }
 
+const show = () => renderWithProviders(<AiSettings open onOpenChange={() => {}} />);
+
 beforeAll(async () => {
-  await i18n.changeLanguage('pt-BR');
+  await i18n.changeLanguage('en');
 });
 
 describe('AiSettings', () => {
-  it('renders one row per provider with the masked key state', async () => {
-    baseHandlers();
-    renderWithProviders(<AiSettings open onOpenChange={() => {}} />);
-
-    expect(await screen.findByText('Chave configurada (…9f2c)')).toBeInTheDocument();
-    expect(screen.getByText('Sem chave')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'OpenRouter' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'MiniMax' })).toBeInTheDocument();
+  it('starts with the account in use, and never shows its key', async () => {
+    has(accountsOf({ openrouter: openRouter }));
+    show();
+    expect(await screen.findByLabelText('Provider')).toHaveValue('openrouter');
+    expect(screen.getByRole('option', { name: 'OpenRouter (in use)' })).toBeInTheDocument();
+    const key = screen.getByLabelText<HTMLInputElement>('API key');
+    expect(key.type).toBe('password');
+    expect(key).toHaveValue('');
+    expect(key.placeholder).toContain('…9f2c');
+    expect(screen.getByLabelText('Model')).toHaveValue('minimax/minimax-m2');
+    await waitFor(() => expect(document.querySelector('option[value="some/model"]')).not.toBeNull());
   });
 
-  it('keeps the model picker locked until a key is saved', async () => {
-    baseHandlers();
-    renderWithProviders(<AiSettings open onOpenChange={() => {}} />);
-    expect(await screen.findByText('Salve uma chave para escolher o modelo.')).toBeInTheDocument();
-  });
-
-  it('lists the catalog for a provider that has a key', async () => {
-    baseHandlers();
-    renderWithProviders(<AiSettings open onOpenChange={() => {}} />);
-    expect(await screen.findByText('Claude')).toBeInTheDocument();
-    expect(screen.getByText('Atual: minimax/minimax-m2')).toBeInTheDocument();
-  });
-
-  it('PUTs the key write-only and never renders it back', async () => {
-    baseHandlers();
-    const body = vi.fn();
+  it('asks for the address, and tells that the key does not go along', async () => {
+    has(accountsOf({ compatible: { ready: true, hasKey: true, place: 'http://old.lan/v1' } }));
+    const sent = vi.fn();
     server.use(
-      http.put('*/api/v1/me/llm-keys/minimax', async ({ request }) => {
-        body(await request.json());
-        return HttpResponse.json({
-          data: { provider: 'minimax', hasKey: true, keySuffix: 'abcd', defaultModel: null },
-        });
+      http.put('*/api/v1/me/llm-keys/compatible', async ({ request }) => {
+        sent(await request.json());
+        return HttpResponse.json(
+          { error: { code: 'validation.failed', message: '', details: { place: ['insecure'] } } },
+          { status: 422 },
+        );
       }),
     );
-    renderWithProviders(<AiSettings open onOpenChange={() => {}} />);
-
-    // Two rows, two "Chave de API" fields — MiniMax is the second.
-    const inputs = await screen.findAllByLabelText<HTMLInputElement>('Chave de API');
-    const input = inputs[1];
-    await userEvent.type(input, 'sk-secret-abcd');
-    // The field is a password input — the value never leaves the DOM as text.
-    expect(input.type).toBe('password');
-
-    const saveButtons = screen.getAllByRole('button', { name: 'Salvar' });
-    await userEvent.click(saveButtons[1]);
-
-    await waitFor(() => expect(body).toHaveBeenCalledWith({ key: 'sk-secret-abcd' }));
-    expect(screen.queryByText('sk-secret-abcd')).not.toBeInTheDocument();
+    show();
+    await userEvent.selectOptions(await screen.findByLabelText('Provider'), 'compatible');
+    const address = screen.getByLabelText('Address of the server');
+    await userEvent.clear(address);
+    await userEvent.type(address, 'http://models.example.com/v1');
+    expect(screen.getByText(/does not go to another address/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Without https/);
+    expect(sent).toHaveBeenCalledWith({ place: 'http://models.example.com/v1' });
   });
 
-  it('hides the organization key from a member', async () => {
-    baseHandlers();
+  it('says what each model can do', async () => {
+    has(accountsOf({ openrouter: openRouter }));
     server.use(
-      http.get('*/api/v1/ai/org-keys', () => {
-        throw new Error('a member must never ask for the organization key');
-      }),
-    );
-    renderWithProviders(<AiSettings open onOpenChange={() => {}} />);
-
-    // Wait for the personal section, then assert the org one is absent.
-    expect(await screen.findByText('Chave configurada (…9f2c)')).toBeInTheDocument();
-    expect(screen.queryByText('Chave da organização')).not.toBeInTheDocument();
-  });
-
-  it('shows the organization key to an admin, with the month usage and the cost boundary', async () => {
-    baseHandlers();
-    server.use(membershipHandler('admin'), orgHandler());
-    renderWithProviders(<AiSettings open onOpenChange={() => {}} />);
-
-    expect(await screen.findByText('Chave da organização')).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        'Esta chave paga o assistente embutido (embeds e links públicos) e os resumos com IA agendados. A chave pessoal acima é usada só no chat do estúdio.',
-      ),
-    ).toBeInTheDocument();
-    expect(await screen.findByText('120 de 1000 perguntas usadas neste mês')).toBeInTheDocument();
-    expect(screen.getByText('4 resumos com IA enviados neste mês')).toBeInTheDocument();
-    expect(screen.getByText('Uso em 2026-08')).toBeInTheDocument();
-    expect(screen.getByText('Chave configurada (…77aa)')).toBeInTheDocument();
-  });
-
-  it('renders the uncapped usage line when the install has no limit', async () => {
-    baseHandlers();
-    server.use(
-      membershipHandler('admin'),
-      orgHandler({
-        usage: {
-          period: '2026-08',
-          embedAssistant: { used: 31, limit: 0, remaining: -1 },
-          digest: { used: 0 },
-        },
-        embedAssistantEnabled: true,
-      }),
-    );
-    renderWithProviders(<AiSettings open onOpenChange={() => {}} />);
-
-    expect(await screen.findByText('31 perguntas usadas neste mês · sem limite')).toBeInTheDocument();
-  });
-
-  it('PUTs the organization key write-only', async () => {
-    baseHandlers();
-    const body = vi.fn();
-    server.use(
-      membershipHandler('admin'),
-      orgHandler(),
-      http.put('*/api/v1/ai/org-keys/minimax', async ({ request }) => {
-        body(await request.json());
-        return HttpResponse.json({ data: ORG_ENTRIES });
-      }),
-    );
-    renderWithProviders(<AiSettings open onOpenChange={() => {}} />);
-
-    const inputs = await screen.findAllByLabelText<HTMLInputElement>(
-      'Chave de API da organização',
-    );
-    // Two providers, MiniMax is the second.
-    const input = inputs[1];
-    expect(input.type).toBe('password');
-    await userEvent.type(input, 'sk-org-secret');
-
-    // The org section's save buttons come after the personal ones.
-    const saveButtons = screen.getAllByRole('button', { name: 'Salvar' });
-    await userEvent.click(saveButtons[saveButtons.length - 1]);
-
-    await waitFor(() => expect(body).toHaveBeenCalledWith({ key: 'sk-org-secret' }));
-    expect(screen.queryByText('sk-org-secret')).not.toBeInTheDocument();
-  });
-
-  it('surfaces an organization-key outage with a retry', async () => {
-    baseHandlers();
-    server.use(
-      membershipHandler('admin'),
-      http.get('*/api/v1/ai/org-keys', () =>
-        HttpResponse.json(
-          { error: { code: 'http.unexpected', message: 'boom' } },
-          { status: 500 },
-        ),
+      http.post('*/api/v1/me/llm-keys/openrouter/test', () =>
+        HttpResponse.json({
+          data: [
+            { model: 'big', answers: true, tools: true },
+            { model: 'small', answers: true, tools: false },
+            { model: 'gone', answers: false, tools: false, problem: 'model_unavailable' },
+          ],
+        }),
       ),
     );
-    renderWithProviders(<AiSettings open onOpenChange={() => {}} />);
-
-    expect(
-      await screen.findByText('Não foi possível carregar a chave da organização.'),
-    ).toBeInTheDocument();
+    show();
+    await userEvent.click(await screen.findByRole('button', { name: 'Test' }));
+    expect(await screen.findByText('It answers and can use tools.')).toBeInTheDocument();
+    expect(screen.getByText(/cannot use tools/)).toBeInTheDocument();
+    expect(screen.getByText('The provider does not have this model.')).toBeInTheDocument();
   });
 
-  it('surfaces a catalog outage with a retry', async () => {
+  it('chooses the account to use among the ones that are ready', async () => {
+    has(accountsOf({ openrouter: openRouter, anthropic: { ready: true, hasKey: true } }));
+    const sent = vi.fn();
     server.use(
-      http.get('*/api/v1/me/llm-keys', () => HttpResponse.json({ data: ENTRIES })),
-      http.get('*/api/v1/me/llm-keys/openrouter/models', () =>
-        HttpResponse.json(
-          { error: { code: 'ai.catalog_unavailable', message: 'upstream down' } },
-          { status: 502 },
-        ),
-      ),
+      http.put('*/api/v1/me/llm-keys/anthropic', async ({ request }) => {
+        sent(await request.json());
+        return HttpResponse.json({ data: {} });
+      }),
     );
-    renderWithProviders(<AiSettings open onOpenChange={() => {}} />);
+    show();
+    await userEvent.selectOptions(await screen.findByLabelText('Provider'), 'anthropic');
+    await userEvent.click(screen.getByRole('button', { name: 'Use this one' }));
+    await waitFor(() => expect(sent).toHaveBeenCalledWith({ use: true }));
+  });
 
-    expect(
-      await screen.findByText('Não foi possível carregar o catálogo de modelos.'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument();
+  it('shows the way to the settings of the organization only to an administrator', async () => {
+    has(accountsOf());
+    const { unmount } = show();
+    await screen.findByLabelText('Provider');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    unmount();
+
+    server.use(membership('admin'));
+    show();
+    expect(await screen.findByRole('link', { name: 'Settings, Assistant' })).toHaveAttribute(
+      'href',
+      '/settings/assistant',
+    );
+  });
+
+  it('offers to try again when the accounts do not come', async () => {
+    server.use(
+      http.get('*/api/v1/me/llm-keys', () => HttpResponse.json({}, { status: 500 })),
+    );
+    show();
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 });
