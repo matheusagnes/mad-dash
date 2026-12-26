@@ -12,6 +12,7 @@ import (
 
 	"app/models"
 	"app/tests"
+	"app/tokens"
 )
 
 const goals = "/api/v1/goals"
@@ -61,6 +62,21 @@ func byMonth(dataset, goal, kind string) map[string]any {
 	return card
 }
 
+// arrive travels and signs in again, because a session ends after a week without use. It gives
+// what Ana does from there on.
+func (w *told) arrive(when time.Time) *laraveltest.Client {
+	w.t.Helper()
+	w.client.TravelTo(when)
+	for _, person := range []*tests.Person{&w.ana, &w.eva} {
+		var err error
+		if person.Token, err = tokens.Issue(w.client.Context(), &person.User, tokens.Session{Method: models.ByPassword}); err != nil {
+			w.t.Fatal(err)
+		}
+	}
+
+	return w.client.WithToken(w.ana.Token)
+}
+
 func TestAGaugeFollowsAGoal(t *testing.T) {
 	w := tell(t, nil)
 	dataset := w.dated()
@@ -77,7 +93,7 @@ func TestAGaugeFollowsAGoal(t *testing.T) {
 	contains(t, body, `"pace":{"state":"behind","expected":130,"projection":217}`)
 
 	// The next month has no goal: the card is only its number, and says so.
-	w.client.TravelTo(time.Date(2027, 2, 2, 12, 0, 0, 0, time.UTC))
+	owner = w.arrive(time.Date(2027, 2, 2, 12, 0, 0, 0, time.UTC))
 	w.exec("INSERT INTO days VALUES ('2027-02-01', 7)")
 	body = owner.Get(plain(card)).AssertOK().Body
 	contains(t, body, `"type":"kpis"`)
@@ -106,9 +122,9 @@ func TestAGoalIsALineAndAColumn(t *testing.T) {
 	contains(t, draw(bar), `[100,310]`)
 	// December has 31,000 of 100, and January 496 of 310.
 	body := draw(table)
-	contains(t, body, `"Wanted"`)
-	contains(t, body, `310`)
-	contains(t, body, `1.6`)
+	contains(t, body, `"% Wanted"`)
+	contains(t, body, `"revenue %":310`)
+	contains(t, body, `"revenue %":1.6`)
 	lacks(t, body, "md_goal_")
 
 	// A goal is for all the rows: it is not the one of a part of them.
@@ -128,7 +144,7 @@ func TestAGoalIsALineAndAColumn(t *testing.T) {
 
 	// By weekday there are no periods.
 	weekly := byMonth(dataset, goal, "bar")
-	weekly["spec"].(map[string]any)["query"].(map[string]any)["dimensions"] = []any{map[string]any{"field": "day", "bucket": "weekday"}}
+	weekly["spec"].(map[string]any)["query"].(map[string]any)["dimensions"] = []any{map[string]any{"field": "day", "bucket": "day-of-week"}}
 	contains(t, draw(w.make(weekly)), `"reason":"no_goal"`)
 }
 
@@ -201,7 +217,7 @@ func TestHowAGoalIsDoing(t *testing.T) {
 	refused(t, w.client.WithToken(other.Token).Get(now), http.StatusNotFound, "resource.not_found")
 
 	// A month that begins without a row is not behind, and one without a goal says nothing.
-	w.client.TravelTo(time.Date(2027, 2, 1, 12, 0, 0, 0, time.UTC))
+	owner = w.arrive(time.Date(2027, 2, 1, 12, 0, 0, 0, time.UTC))
 	contains(t, owner.Get(now).AssertOK().Body, `"data":null`)
 	owner.PutJSON(goals+"/"+goal+"/values", amounts("month", "2027-02-01", 28)).AssertOK()
 	body = owner.Get(now).AssertOK().Body
@@ -246,14 +262,14 @@ func TestTheValuesOfAGoal(t *testing.T) {
 	contains(t, owner.PatchJSON(goal, map[string]any{"kind": "limit"}).AssertOK().Body, `"kind":"limit"`)
 
 	sheet := sent{name: "goals.csv", content: "month;amount\n01/2027;1.234,50\n2027-02;10\nTotal;<img src=x>\n03/2027;abc\n02/2027;11\n", fields: map[string]string{"unit": "month", "locale": "pt-BR"}}
-	body = sheet.to(t, w.client, w.ana, "../goals/spreadsheet").AssertOK().Body
+	body = sheet.at(t, w.client, w.ana, goals+"/spreadsheet").AssertOK().Body
 	contains(t, body, `"values":[{"unit":"month","startsOn":"2027-01-01","value":1234.5},{"unit":"month","startsOn":"2027-02-01","value":10}]`)
 	for _, reason := range []string{"period", "number", "repeated"} {
 		contains(t, body, `"reason":"`+reason+`"`)
 	}
 	lacks(t, owner.Get(goal).AssertOK().Body, "1234.5") // nothing was saved
 	leo := tests.Join(t, w.client, "leo@example.com", models.Viewer, &w.ana.Organization)
-	refused(t, sheet.to(t, w.client, leo, "../goals/spreadsheet"), http.StatusForbidden, "auth.forbidden")
+	refused(t, sheet.at(t, w.client, leo, goals+"/spreadsheet"), http.StatusForbidden, "auth.forbidden")
 }
 
 func TestAnAlertTellsWhenAGoalChanges(t *testing.T) {
@@ -291,11 +307,11 @@ func TestAnAlertTellsWhenAGoalChanges(t *testing.T) {
 	// A month that begins well is no news, and one without a goal cannot be looked at.
 	w.client.WithToken(w.ana.Token).PutJSON(goals+"/"+goal+"/values", amounts("month", "2027-02-01", 28)).AssertOK()
 	w.exec("INSERT INTO days VALUES ('2027-02-01', 9)")
-	w.client.TravelTo(time.Date(2027, 2, 1, 12, 0, 0, 0, time.UTC))
+	w.arrive(time.Date(2027, 2, 1, 12, 0, 0, 0, time.UTC))
 	w.run()
 	w.expect(0, told+2)
 	w.shows(alert, `"status":"quiet"`)
-	w.client.TravelTo(time.Date(2027, 3, 1, 12, 0, 0, 0, time.UTC))
+	w.arrive(time.Date(2027, 3, 1, 12, 0, 0, 0, time.UTC))
 	w.run()
 	w.expect(0, told+2)
 	w.shows(alert, `"reason":"goal_unavailable"`)
@@ -327,12 +343,12 @@ func TestPeopleOutsideSeeGoalsOnlyWhenTheAuthorSaysSo(t *testing.T) {
 		for _, card := range []string{bar, gauge} {
 			// Asking for it in the address changes nothing.
 			body := visitor.Get(address + "/widgets/" + card + "/render?goals=true").AssertOK().Body
-			for _, sign := range []string{"Wanted", "Team goal", "310", `"pace"`, "no_goal"} {
+			for _, sign := range []string{"Wanted", "Team goal", "[100,310]", `"max":310`, `"pace"`, "no_goal"} {
 				if !want && strings.Contains(body, sign) {
 					t.Errorf("%s: %q tells that there is a goal: %s", who, sign, body)
 				}
 			}
-			if want && !strings.Contains(body, "310") {
+			if want && !strings.Contains(body, "[100,310]") && !strings.Contains(body, `"max":310`) {
 				t.Errorf("%s: the goal is missing: %s", who, body)
 			}
 		}
