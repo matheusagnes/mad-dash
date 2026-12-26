@@ -120,7 +120,9 @@ func EnterWithLink(ctx context.Context, token string) (context.Context, error) {
 }
 
 // AgainWithLink enters with a link that somebody used before, if it still works.
-func AgainWithLink(ctx context.Context, id int64) (context.Context, error) { return enter(ctx, "id", id) }
+func AgainWithLink(ctx context.Context, id int64) (context.Context, error) {
+	return enter(ctx, "id", id)
+}
 
 func enter(ctx context.Context, column string, value any) (context.Context, error) {
 	link, err := working(tenant.Unscoped[models.PublicLink]("the link says which organization it is of")).WhereEq(column, value).First(ctx)

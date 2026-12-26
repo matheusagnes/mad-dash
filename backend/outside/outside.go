@@ -30,7 +30,7 @@ type Visit struct {
 	AI        bool // whether they may ask the assistant
 	Downloads bool // whether they may make files of what they see
 
-	TokenID   int64 // of an embed
+	TokenID int64 // of an embed
 
 	versionID *int64 // nil follows what is published
 	allowed   []string

@@ -148,7 +148,9 @@
       })
     }
     set block(spacing: 5pt)
-    for one in it.pieces { block(width: 100%, breakable: it.long, piece(one)) }
+    if it.pieces != none {
+      for one in it.pieces { block(width: 100%, breakable: it.long, piece(one)) }
+    }
     if it.warning != "" { text(fill: rgb("#92400e"), it.warning) }
   },
 )

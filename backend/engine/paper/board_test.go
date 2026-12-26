@@ -23,6 +23,7 @@ func boardOf(rows int) Board {
 	paragraphs := jsontext.Value(fmt.Sprintf(`[{"kind":"heading","level":6,"runs":[{"text":%s}]},{"kind":"list","isOrdered":true,"items":[[{"text":"a","code":true}]]},{"kind":"list","isOrdered":false,"items":[]},`+
 		`{"kind":"rule"},{"kind":"quote","runs":[]},{"kind":"text","runs":[{"text":"a","bold":true,"italic":true,"href":"https://example.com"}]}]`, quoted))
 	card := Place{Kind: Card, Title: evil, Unit: "R$", Pieces: pieces, Warning: evil, Long: rows > 20}
+	refused := Place{Kind: Card, Warning: "no"} // nothing of it was drawn
 	note := Place{Kind: Text, Title: evil, Paragraphs: paragraphs, URL: "https://example.com", Color: "#92400e", Fill: "#ffffff"}
 	callout, heading := note, note
 	callout.Variant, heading.Variant = "callout", "heading"
@@ -30,7 +31,7 @@ func boardOf(rows int) Board {
 	return Board{
 		Title: evil, Lang: "pt", Page: "Página {page} de {pages}", About: []string{evil}, Scale: 0.6,
 		Sections: []Section{
-			{"", Place{Kind: Rows, Parts: []Place{heading, {Kind: Columns, Widths: []int{8, 4}, Parts: []Place{card, {Kind: Blank}}}, callout, note}}},
+			{"", Place{Kind: Rows, Parts: []Place{heading, {Kind: Columns, Widths: []int{8, 2, 2}, Parts: []Place{card, refused, {Kind: Blank}}}, callout, note}}},
 			{evil, card},
 		},
 	}

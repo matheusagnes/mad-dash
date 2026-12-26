@@ -43,7 +43,7 @@ type Board struct {
 	// in them, by their keys.
 	Filters any
 	Values  map[string]any
-	Locale   string // pt-BR, en or es
+	Locale  string // pt-BR, en or es
 	// Card draws one widget as the reader sees it. It gives the name even when it fails.
 	Card func(ctx context.Context, ulid string) (string, *boards.Drawing, error)
 	// Studio is the address of the studio, for the links to other dashboards that the reader
