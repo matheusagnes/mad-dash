@@ -48,8 +48,9 @@ have no points to click either.
 
 ## Visitors
 
-In a public link or an embed a click opens nothing until the author marks what it may:
-filter, records, break down, shorter periods. Then only the fields that the author wrote down
+In a public link or an embed a click goes down the levels of the card, when the author made
+them. The menu is empty until the author marks what it may have: filter, records, break down,
+shorter periods. Then only the fields that the author wrote down
 are there, and never the ones that would be guessed for a member. A locked filter, a hidden
 column and the rules for rows hold for every step, also for a request written by hand. Comparing
 with the rest, the X-ray and Explore are for members with access to the model.
