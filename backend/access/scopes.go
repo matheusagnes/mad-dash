@@ -67,6 +67,7 @@ var resources = map[string]string{
 	"ai.usage":                              models.OrganizationResource,
 	"ai.reviews":                            models.OrganizationResource,
 	"ai.org-keys":                           models.OrganizationResource,
+	"ai.slack":                              models.OrganizationResource,
 	"lake":                                  models.OrganizationResource, // it copies whole tables
 	"cache":                                 models.OperationResource,
 	"query-runs":                            models.OperationResource,
