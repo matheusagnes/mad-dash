@@ -2,6 +2,7 @@
 import { History, UserRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { useSessionStore } from '@/features/auth/session-store';
 import { useMembers } from '@/features/organization/queries';
 import { useUpdateDataset } from '@/features/datasets/queries';
 import { useUpdateWidget, useWidget } from '@/features/widgets/queries';
@@ -29,6 +30,16 @@ export function HistoryLink({ to }: { to: string }) {
   );
 }
 
+/** Mounted when the menu opens: most people never change an owner. */
+function Members() {
+  const members = useMembers();
+  return (members.data ?? []).map((member) => (
+    <DropdownMenuRadioItem key={member.ulid} value={member.ulid}>
+      {member.name}
+    </DropdownMenuRadioItem>
+  ));
+}
+
 function OwnerMenu({
   owner,
   onChange,
@@ -37,7 +48,8 @@ function OwnerMenu({
   onChange: (ulid: string | null) => void;
 }) {
   const { t } = useTranslation('history');
-  const members = useMembers();
+  // Whoever tries the demonstration is alone in it.
+  if (useSessionStore((state) => state.user?.demo)) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -58,11 +70,7 @@ function OwnerMenu({
           onValueChange={(ulid) => onChange(ulid || null)}
         >
           <DropdownMenuRadioItem value="">{t('owner.nobody')}</DropdownMenuRadioItem>
-          {(members.data ?? []).map((member) => (
-            <DropdownMenuRadioItem key={member.ulid} value={member.ulid}>
-              {member.name}
-            </DropdownMenuRadioItem>
-          ))}
+          <Members />
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
