@@ -70,7 +70,10 @@ func (a Audience) of(links *model.Builder[models.PublicLink]) *model.Builder[mod
 	}
 
 	return links.WhereGroup(func(links *model.Builder[models.PublicLink]) *model.Builder[models.PublicLink] {
-		return links.WhereEq("customer_id", a.Customer.ID).OrWhereNull("customer_id")
+		return links.WhereEq("customer_id", a.Customer.ID).
+			OrWhereGroup(func(links *model.Builder[models.PublicLink]) *model.Builder[models.PublicLink] {
+				return links.WhereNull("customer_id")
+			})
 	})
 }
 

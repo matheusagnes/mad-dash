@@ -12,7 +12,6 @@ import (
 	"app/appearance"
 	"app/audit"
 	"app/boards"
-	"app/customers"
 	"app/engine/dashboard"
 	"app/engine/look"
 	pictures "app/handlers/appearance"
