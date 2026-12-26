@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"time"
 
 	"go.laravel.com/crypt"
 	"go.laravel.com/date"
@@ -113,44 +114,69 @@ func OrganizationAt(ctx context.Context, provider string) (*Chosen, error) {
 	return choose(ctx, found, provider), nil
 }
 
-// choose takes the first provider with an account that opens.
+// choose takes the account that the person asked for last, among the ones that open.
 func choose(ctx context.Context, rows []models.ModelKey, only string) *Chosen {
-	in := services.From(ctx)
-	for i := range in.Providers {
-		provider := &in.Providers[i]
-		if only != "" && provider.Name != only {
+	providers := services.From(ctx).Providers
+	order := func(k models.ModelKey) int {
+		return slices.IndexFunc(providers, func(p llm.Provider) bool { return p.Name == k.Provider })
+	}
+	rows = slices.SortedFunc(slices.Values(rows), func(a, b models.ModelKey) int {
+		return cmp.Or(newest(a.ChosenAt, b.ChosenAt), cmp.Compare(order(a), order(b)))
+	})
+	for i := range rows {
+		if only != "" && rows[i].Provider != only {
 			continue
 		}
-		for _, row := range rows {
-			if row.Provider != provider.Name {
-				continue
-			}
-			there, ok := provider.At(row.Place)
-			if !ok {
-				continue
-			}
-			key := open(ctx, &row)
-			if key == "" && (!provider.Keyless || row.EncryptedKey != nil) {
-				continue
-			}
-			name := ""
-			if provider.Name == in.Settings.AI.Provider || provider.Name == llm.OpenRouter {
-				name = in.Settings.AI.Model
-			}
-			chosen := &Chosen{Provider: there, Key: key}
-			if row.DefaultModel != nil && *row.DefaultModel != "" {
-				name = *row.DefaultModel
-			}
-			if row.SmallModel != nil {
-				chosen.Small = *row.SmallModel
-			}
-			chosen.Model = provider.Fitting(name)
-
+		if chosen := opened(ctx, &rows[i]); chosen != nil {
 			return chosen
 		}
 	}
 
 	return nil
+}
+
+func newest(a, b *time.Time) int {
+	switch {
+	case a == nil && b == nil:
+		return 0
+	case a == nil:
+		return 1
+	case b == nil:
+		return -1
+	}
+
+	return b.Compare(*a)
+}
+
+// opened is nil for an account that cannot be asked: without its key, or in no place.
+func opened(ctx context.Context, row *models.ModelKey) *Chosen {
+	in := services.From(ctx)
+	provider := llm.Find(in.Providers, row.Provider)
+	if provider == nil {
+		return nil
+	}
+	there, ok := provider.At(row.Place)
+	if !ok {
+		return nil
+	}
+	key := open(ctx, row)
+	if key == "" && (!provider.Keyless || row.EncryptedKey != nil) {
+		return nil
+	}
+	chosen := &Chosen{Provider: there, Key: key}
+	// The default of the installation is of one provider.
+	if provider.Name == in.Settings.AI.Provider {
+		chosen.Model = in.Settings.AI.Model
+	}
+	if row.DefaultModel != nil && *row.DefaultModel != "" {
+		chosen.Model = *row.DefaultModel
+	}
+	if row.SmallModel != nil {
+		chosen.Small = *row.SmallModel
+	}
+	chosen.Model = provider.Fitting(chosen.Model)
+
+	return chosen
 }
 
 // open gives an empty key when APP_KEY changed since it was stored: it has to be typed
@@ -203,10 +229,15 @@ type Change struct {
 	// Place moves the account. The key stays behind: whoever may change the place would get it
 	// sent to a server of theirs.
 	Place *string
+	// Use makes this account the one in use, as a new one is.
+	Use bool
 }
 
 func (c Change) values(ctx context.Context, before *models.ModelKey) (db.Values, error) {
 	values := db.Values{"updated_at": date.Now(ctx)}
+	if c.Use || before.Provider == "" {
+		values["chosen_at"] = date.Now(ctx)
+	}
 	if c.Place != nil && *c.Place != before.Place {
 		values["place"], values["encrypted_key"], values["key_suffix"] = *c.Place, nil, ""
 	}
@@ -330,8 +361,9 @@ type Account struct {
 	Keyless bool `json:"keyless"`
 	// Lists is false when the name of the model has to be typed.
 	Lists bool `json:"listsModels"`
-	// Ready tells whether it can be asked.
+	// Ready tells whether it can be asked, and InUse whether it is the one that is.
 	Ready bool `json:"ready"`
+	InUse bool `json:"inUse"`
 }
 
 // PersonalAccounts has every provider, also the ones without an account.
@@ -355,6 +387,7 @@ func OrganizationAccounts(ctx context.Context) ([]Account, error) {
 
 func accounts(ctx context.Context, rows []models.ModelKey) []Account {
 	providers := services.From(ctx).Providers
+	used := choose(ctx, rows, "")
 	all := make([]Account, len(providers))
 	for i := range providers {
 		provider := &providers[i]
@@ -362,11 +395,12 @@ func accounts(ctx context.Context, rows []models.ModelKey) []Account {
 			ModelKeySummary: models.ModelKeySummary{Provider: provider.Name},
 			Asks:            provider.Place, Keyless: provider.Keyless, Lists: !provider.Typed,
 		}
-		if row := in(rows, provider.Name); row.Provider != "" {
+		row := in(rows, provider.Name)
+		one.Ready = row.Provider != "" && opened(ctx, row) != nil
+		if row.Provider != "" {
 			one.ModelKeySummary = row.Summary()
 		}
-		_, placed := provider.At(one.Place)
-		one.Ready = placed && (one.HasKey || provider.Keyless)
+		one.InUse = used != nil && used.Provider.Name == provider.Name
 		all[i] = one
 	}
 

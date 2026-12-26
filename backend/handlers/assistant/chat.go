@@ -125,7 +125,7 @@ func stream(r *web.Request, turn *conversations.Turn) *web.Response {
 				return err
 			}
 		}
-		if err := turn.Emit(conversations.Frame{Type: "finish"}); err != nil {
+		if err := turn.Emit(conversations.Frame{Type: "finish", MessageID: turn.Answer()}); err != nil {
 			return err
 		}
 		turn.Name(r)

@@ -170,18 +170,19 @@ func readKey(r *web.Request) (*llm.Provider, aikeys.Change, error) {
 		return nil, change, err
 	}
 	fields := []any{"key", "required_without:defaultModel|nullable|string|min:8|max:400", "defaultModel", "required_without:key|nullable|string|max:200"}
-	if data.Has("place") || data.Has("smallModel") {
+	if data.Has("place") || data.Has("smallModel") || data.Has("use") {
 		// Each of these is a change by itself.
 		fields = []any{"key", "nullable|string|min:8|max:400", "defaultModel", "nullable|string|max:200"}
 	}
 	data, err = data.Validate(r,
 		input.F(fields[0].(string), fields[1]), input.F(fields[2].(string), fields[3]),
 		input.F("smallModel", "sometimes|nullable|string|max:200"), input.F("place", "sometimes|nullable|string|max:300"),
+		input.F("use", "sometimes|boolean"),
 	)
 	if err != nil {
 		return nil, change, err
 	}
-	change.Key = data.StringOrNil("key")
+	change.Key, change.Use = data.StringOrNil("key"), data.Bool("use")
 	for name, to := range map[string]**string{"defaultModel": &change.Model, "smallModel": &change.Small, "place": &change.Place} {
 		if data.Has(name) {
 			*to = new(strings.TrimSpace(data.String(name)))

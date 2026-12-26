@@ -19,6 +19,7 @@ func assistantTables(ctx context.Context) error {
 			table.String("default_model").Length(200).Nullable()
 			table.String("small_model").Length(200).Nullable()
 			table.String("place").Length(300).Default("")
+			table.Timestamp("chosen_at").Nullable()
 			table.Timestamps()
 
 			table.Unique("user_id", "provider")
@@ -32,6 +33,7 @@ func assistantTables(ctx context.Context) error {
 			table.String("default_model").Length(200).Nullable()
 			table.String("small_model").Length(200).Nullable()
 			table.String("place").Length(300).Default("")
+			table.Timestamp("chosen_at").Nullable()
 			table.ForeignID("updated_by").Nullable().References("users").NullOnDelete()
 			table.Timestamps()
 

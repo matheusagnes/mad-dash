@@ -77,7 +77,8 @@ func configured(r *web.Request, organization *models.Organization) *web.Response
 		Instructions        int   `json:"maxInstructions"`
 		VisitorInstructions int   `json:"maxVisitorInstructions"`
 		Visitors            int64 `json:"installationMonthly"` // for embeds and links together, or 0
-	}{maxInstructions, maxVisitorInstructions, services.From(r).Settings.AI.Visitors.Monthly})
+		Embed               bool  `json:"visitorsMayAsk"`
+	}{maxInstructions, maxVisitorInstructions, services.From(r).Settings.AI.Visitors.Monthly, services.From(r).Settings.Embed.AI})
 }
 
 func ShowSettings(r *web.Request) *web.Response { return configured(r, tenant.Organization(r)) }

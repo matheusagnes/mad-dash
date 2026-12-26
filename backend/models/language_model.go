@@ -18,9 +18,11 @@ type ModelKey struct {
 	// SmallModel does the simple work, or nil for the other one to do it all.
 	SmallModel *string `json:"-"`
 	// Place is where the account is, at the providers that have to be told.
-	Place     string    `json:"-"`
-	CreatedAt time.Time `json:"-"`
-	UpdatedAt time.Time `json:"-"`
+	Place string `json:"-"`
+	// ChosenAt is when the person asked for this account: the last one is in use.
+	ChosenAt  *time.Time `json:"-"`
+	CreatedAt time.Time  `json:"-"`
+	UpdatedAt time.Time  `json:"-"`
 }
 
 // PersonalModelKey is for what a person asks.

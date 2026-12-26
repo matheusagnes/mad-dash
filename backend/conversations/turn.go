@@ -116,18 +116,27 @@ func (t *Turn) Go(r *web.Request) error {
 	return errors.Join(err, t.Reserved.Settle(t.stays(), outcome.Usage, answered))
 }
 
+// Answer is the ID of the last message that was stored, or empty.
+func (t *Turn) Answer() string {
+	if t.message == nil {
+		return ""
+	}
+
+	return t.message.ID
+}
+
 // maxName is what a model may spend to think of a title.
 const maxName = 1024
 
 // Name asks the smaller model for a title, when there is one. The start of the message stays
 // when that does not work.
 func (t *Turn) Name(r *web.Request) {
-	if t.First == "" || t.Chosen.Small == "" || r.Context().Err() != nil {
+	if t.Opening == "" || t.Chosen.Small == "" || r.Context().Err() != nil {
 		return
 	}
 	question := t.Chosen.Simple()
 	question.Instructions, question.MaxTokens = titling, maxName
-	question.Messages = []llm.Message{{Role: llm.User, Text: t.First}}
+	question.Messages = []llm.Message{{Role: llm.User, Text: t.Opening}}
 	answer, err := services.From(r).Models.Ask(r, question, nil)
 	title := titleOf(strings.Trim(strings.Join(strings.Fields(answer.Text), " "), `"“”*#`))
 	if err == nil && title != "" {
