@@ -336,7 +336,7 @@ func TestThreeChangesOfTheAds(t *testing.T) {
 
 	a.tick(48 * time.Hour)
 	a.told("7 PAUSED", "7 ACTIVE", `8 {"creative_id":"91"}`)
-	if a.audited(models.AdConfirmed) != 3 || a.audited(models.AdChanged) != 3 {
+	if a.audited(models.AdProposed) != 3 || a.audited(models.AdConfirmed) != 3 || a.audited(models.AdChanged) != 3 || a.audited(models.AdAccountChanged) != 2 {
 		t.Error("the trail does not have them")
 	}
 	a.mails.AssertNothingSent()
@@ -473,6 +473,9 @@ func TestAnAnswerThatWasLost(t *testing.T) {
 			a.as(a.eva).PostJSON(adChanges+"/"+c.ULID+"/resolve", map[string]any{"isDone": true}).AssertOK()
 			a.is(c.ULID, "done")
 			a.told("7 PAUSED")
+			if a.audited(models.AdInDoubt) != 1 || a.audited(models.AdResolved) != 1 {
+				t.Error("the trail does not have the doubt and who ended it")
+			}
 		})
 	}
 }
@@ -502,6 +505,10 @@ func TestAChangeThatTheNetworkRefuses(t *testing.T) {
 	a.confirm(a.eva, shown).AssertOK()
 	a.is(c.ULID, "done")
 	a.told("7 PAUSED", "7 PAUSED")
+	a.as(a.eva).Delete(adChanges + "/" + a.propose("resume").ULID)
+	if a.audited(models.AdNotChanged) != 1 || a.audited(models.AdDiscarded) != 1 {
+		t.Error("the trail does not have the failure and what was given up")
+	}
 
 	a.place.set(func() { a.place.expired = true })
 	if answer := a.as(a.eva).PostJSON(adChanges, a.proposal("resume")); answer.Status != http.StatusUnprocessableEntity || strings.Contains(answer.Body, "l0gin") {

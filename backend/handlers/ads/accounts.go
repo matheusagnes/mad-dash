@@ -205,7 +205,7 @@ func IndexCampaigns(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if data, err = data.Validate(r, input.F("campaign", "sometimes|nullable|string|max:40|regex:/^[0-9]+$/")); err != nil {
+	if data, err = data.Validate(r, input.F("campaign", "sometimes|nullable|string|max:40", isID)); err != nil {
 		return web.Fail(err)
 	}
 	found, err := adchanges.Things(r, stored, data.String("campaign"))

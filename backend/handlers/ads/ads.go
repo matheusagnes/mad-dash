@@ -4,6 +4,7 @@ package ads
 import (
 	"context"
 	"net/http"
+	"regexp"
 	"strconv"
 
 	"go.laravel.com/model"
@@ -18,6 +19,11 @@ import (
 	"app/posting"
 	"app/tenant"
 )
+
+// isID accepts the ids of the network, which go in its addresses.
+var isID = input.Matching(regexp.MustCompile(`\A[0-9]+\z`).MatchString)
+
+var isCountry = input.Matching(regexp.MustCompile(`\A[A-Z]{2}\z`).MatchString)
 
 // shown writes money as people do. It leaves here as a number of the currency.
 func shown(money advertising.Money) float64 { return float64(money) / 100 }
@@ -237,7 +243,7 @@ func Store(r *web.Request) *web.Response {
 		input.F("accountUlid", "required|string|max:26"),
 		input.F("kind", "required|string", input.In(texts(advertising.Kinds)...)),
 		input.F("level", "required|string", input.In(texts(advertising.Levels)...)),
-		input.F("id", "required|string|max:40|regex:/^[0-9]+$/"),
+		input.F("id", "required|string|max:40", isID),
 		input.F("creativeId", "sometimes|nullable|string|max:40"),
 		input.F("why", "sometimes|nullable|string|max:500"),
 	)
@@ -270,7 +276,7 @@ func StoreBoost(r *web.Request) *web.Response {
 		input.F("amount", "required|numeric|min:0.01|max:1000000000"),
 		input.F("days", "required|integer|min:1|max:"+strconv.Itoa(advertising.MostDays)),
 		input.F("countries", "required|array|min:1|max:25"),
-		input.F("countries.*", "required|string|regex:/^[A-Z]{2}$/"),
+		input.F("countries.*", "required|string", isCountry),
 		input.F("ageMin", "sometimes|integer|min:18|max:65"),
 		input.F("ageMax", "sometimes|integer|min:18|max:65"),
 		input.F("why", "sometimes|nullable|string|max:500"),
