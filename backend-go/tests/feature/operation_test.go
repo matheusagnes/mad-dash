@@ -12,7 +12,7 @@ import (
 
 func TestAServerWithoutItsCacheIsNotReady(t *testing.T) {
 	client := tests.New(t, map[string]string{
-		"CACHE_STORE": "redis", "REDIS_HOST": "127.0.0.1", "REDIS_PORT": "1", "REDIS_PASSWORD": "do-not-show",
+		"CACHE_STORE": "redis", "REDIS_URL": "redis://:do-not-show@127.0.0.1:1",
 	})
 
 	outside := client.WithIP("203.0.113.9").Get("/api/v1/ready")
@@ -32,7 +32,7 @@ func TestAServerWithoutItsCacheIsNotReady(t *testing.T) {
 
 func TestAServerWithMigrationsLeftKeepsServing(t *testing.T) {
 	client := tests.New(t, nil).WithIP("127.0.0.1")
-	if _, err := db.Table("migrations").Where("migration", "like", "%go_queue%").Delete(client.Context()); err != nil {
+	if _, err := db.Table("migrations").Where("migration", "like", "%queue%").Delete(client.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if body := client.Get("/api/v1/ready").AssertOK().Body; !strings.Contains(body, `"detail":"1 pending"`) {

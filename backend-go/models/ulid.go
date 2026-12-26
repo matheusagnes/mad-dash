@@ -11,7 +11,7 @@ import (
 
 var crockford = base32.NewEncoding("0123456789abcdefghjkmnpqrstvwxyz").WithPadding(base32.NoPadding)
 
-// newULID returns the public id of a row, in lower case as PHP stores it.
+// newULID returns the public id of a row, in lower case.
 func newULID(ctx context.Context) string {
 	var id [16]byte
 	binary.BigEndian.PutUint64(id[:8], uint64(date.Now(ctx).UnixMilli())<<16)

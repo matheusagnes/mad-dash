@@ -19,6 +19,7 @@ func TestTheServerStartsWithTheSettingsOfAnInstallation(t *testing.T) {
 		"production":  "../../docker/.env.prod.example",
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Setenv("DATABASE_URL", "sqlite::memory:") // the image and compose.prod.yml have one
 			for key, value := range settings(t, file) {
 				t.Setenv(key, value)
 			}
@@ -54,19 +55,27 @@ func settings(t *testing.T, path string) map[string]string {
 	return settings
 }
 
-func TestSettingsWithAnotherNameOrValueAreTranslated(t *testing.T) {
-	env := environment(config.NewEnv(map[string]string{
-		"LOG_CHANNEL": "json", "CACHE_STORE": "file", "CACHE_PREFIX": "acme_",
-		"REDIS_HOST": "tls://cache.internal", "REDIS_PORT": "6380", "REDIS_PASSWORD": "p@ss/word", "REDIS_USERNAME": "null",
-	}))
-
-	for name, want := range map[string]string{
-		"LOG_CHANNEL": "stderr", "LOG_FORMAT": "json", "CACHE_STORE": "database", "CACHE_PREFIX": "acme_go_",
-		"REDIS_URL": "rediss://:p%40ss%2Fword@cache.internal:6380",
-	} {
-		if got := env.String(name); got != want {
-			t.Errorf("%s = %q, want %q", name, got, want)
+func TestAnInstallationSaysWhatItNeeds(t *testing.T) {
+	complete := map[string]string{
+		"APP_KEY": "base64:MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=", "DATABASE_URL": "sqlite::memory:",
+	}
+	for _, missing := range []string{"APP_KEY", "DATABASE_URL"} {
+		app, err := laravel.New(OptionsFrom(config.NewEnv(complete).With(map[string]string{missing: ""})))
+		if err == nil {
+			app.Close()
 		}
+		if err == nil || !strings.Contains(err.Error(), missing+" is not set") {
+			t.Errorf("without %s: %v", missing, err)
+		}
+	}
+
+	app, err := laravel.New(OptionsFrom(config.NewEnv(complete)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Close()
+	if cache, queue := app.Config().Cache.Store, app.Config().Queue.Default; cache != "database" || queue != "database" {
+		t.Errorf("the cache is in %s and the queue in %s", cache, queue)
 	}
 }
 

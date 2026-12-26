@@ -6,6 +6,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -43,9 +44,7 @@ func Options() laravel.Options {
 }
 
 // OptionsFrom takes the variables of an installation.
-func OptionsFrom(installation *config.Env) laravel.Options {
-	env := environment(installation)
-
+func OptionsFrom(env *config.Env) laravel.Options {
 	return laravel.Options{
 		Env:        env,
 		LogHandler: logs.Private,
@@ -87,6 +86,9 @@ func mayRun(app *laravel.Registrar) error {
 	if app.Config().App.Key == "" {
 		return errors.New("APP_KEY is not set. Make one with `key:generate --show`, and keep it with the backups of the database")
 	}
+	if app.Config().Database.URL == "" {
+		return errors.New("DATABASE_URL is not set. It is postgres://user:password@host:5432/name, or sqlite: and the path of a file")
+	}
 	// SQLite and long uploads need it, in the middle of something.
 	file, err := os.CreateTemp("", "mad-dash-*")
 	if err != nil {
@@ -107,9 +109,12 @@ func render(r *web.Request, err error) *web.Response {
 }
 
 func configure(cfg *config.Config, env *config.Env) {
-	configureDatabase(&cfg.Database, env)
-	// No variable names these two.
-	cfg.Queue.Batches = config.JobBatches{Table: "go_job_batches", JobsTable: "go_job_batch_jobs"}
+	// The API and the hashes of what is published have whole seconds.
+	cfg.Database.TimePrecision = time.Second
+	// The server, the worker and the schedule have limits and locks in common.
+	if env.String("CACHE_STORE") == "" {
+		cfg.Cache.Store = "database"
+	}
 }
 
 // proxies are the addresses allowed to say who a request is really from.

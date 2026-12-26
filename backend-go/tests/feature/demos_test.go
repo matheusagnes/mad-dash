@@ -248,7 +248,7 @@ func TestWhatIsOverIsErased(t *testing.T) {
 			t.Errorf("%d in %s (%v)", count, table, err)
 		}
 	}
-	if tokens, err := db.Table("personal_access_tokens").WhereEq("tokenable_id", gone.ID).Count(client.Context()); err != nil || tokens != 0 {
+	if tokens, err := db.Table("personal_access_tokens").WhereEq("user_id", gone.ID).Count(client.Context()); err != nil || tokens != 0 {
 		t.Errorf("%d tokens (%v)", tokens, err)
 	}
 	left(t, client, "query_runs", 3)

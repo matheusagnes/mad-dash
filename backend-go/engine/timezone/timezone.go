@@ -10,7 +10,7 @@ import (
 	_ "time/tzdata" // A server without a zone database must not count days in UTC.
 )
 
-// The names PHP lists, those most used in our markets first.
+// The names of the places, those most used in our markets first.
 //
 //go:embed identifiers.txt
 var list string

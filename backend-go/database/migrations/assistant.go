@@ -1,0 +1,99 @@
+package migrations
+
+import (
+	"context"
+
+	"go.laravel.com/schema"
+)
+
+// assistantTables hold the keys of the language models, the conversations, and the
+// programs that come in through MCP.
+func assistantTables(ctx context.Context) error {
+	return create(ctx,
+		table{"user_llm_keys", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("user_id").Index().Constrained().CascadeOnDelete()
+			table.String("provider").Length(32)
+			table.Text("encrypted_key").Nullable()
+			table.String("key_suffix").Length(8).Default("")
+			table.String("default_model").Length(120).Nullable()
+			table.Timestamps()
+
+			table.Unique("user_id", "provider")
+		}},
+		table{"organization_llm_keys", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("provider").Length(32)
+			table.Text("encrypted_key").Nullable()
+			table.String("key_suffix").Length(8).Default("")
+			table.String("default_model").Length(120).Nullable()
+			table.ForeignID("updated_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+
+			table.Unique("organization_id", "provider")
+		}},
+		table{"ai_usage_counters", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("period").Length(7)
+			table.String("surface").Length(32)
+			table.Integer("questions").Default(0)
+			table.BigInteger("input_tokens").Default(0)
+			table.BigInteger("output_tokens").Default(0)
+			table.Timestamps()
+
+			table.Unique("organization_id", "period", "surface")
+		}},
+		table{"agent_conversations", func(table *schema.Blueprint) {
+			table.String("id").Length(36).Primary()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("user_id").Constrained().CascadeOnDelete()
+			table.String("title")
+			table.Timestamps()
+
+			table.Index("user_id", "updated_at")
+		}},
+		table{"agent_conversation_messages", func(table *schema.Blueprint) {
+			table.String("id").Length(36).Primary()
+			table.String("conversation_id").Length(36).Index().References("agent_conversations").CascadeOnDelete()
+			table.String("role").Length(25)
+			table.Text("content")
+			table.Text("attachments")
+			table.Text("tool_calls")
+			table.Text("tool_results")
+			table.Text("usage")
+			table.Text("meta")
+			table.Text("approval_state").Nullable()
+			table.Timestamps()
+		}},
+		table{"mcp_access_tokens", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.String("name")
+			table.String("token_prefix").Length(16).Index()
+			table.Char("token_hash").Length(64).Unique()
+			table.JSON("allowed_tools").Nullable()
+			table.Timestamp("last_used_at").Nullable()
+			table.Timestamp("revoked_at").Nullable()
+			table.Timestamp("expires_at").Nullable().Index()
+			table.Timestamps()
+
+			table.Index("organization_id", "revoked_at")
+		}},
+		table{"mcp_access_logs", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("token_id").References("mcp_access_tokens").CascadeOnDelete()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("tool").Length(64).Index()
+			table.Boolean("ok").Default(true)
+			table.Integer("duration_ms").Nullable()
+			table.String("error_code").Length(64).Nullable()
+			table.Text("args_summary").Nullable()
+			table.Timestamp("created_at").Nullable().Index()
+
+			table.Index("token_id", "created_at")
+		}},
+	)
+}

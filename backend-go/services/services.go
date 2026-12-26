@@ -18,7 +18,7 @@ import (
 
 type Services struct {
 	Settings Settings
-	// CacheStore is the name PHP gives to the cache in use.
+	// CacheStore is where the cache is: database, redis or memory.
 	CacheStore string
 	// Run runs a command in this process.
 	Run func(ctx context.Context, c *console.Console, args ...string) error
@@ -37,11 +37,6 @@ type Services struct {
 }
 
 func New(env *config.Env, app *laravel.App) Services {
-	store := env.String("CACHE_STORE")
-	if store == "memory" {
-		store = "array"
-	}
-
 	read := settings(env)
 	var counts *metrics.Metrics
 	if read.Metrics {
@@ -53,7 +48,7 @@ func New(env *config.Env, app *laravel.App) Services {
 
 	return Services{
 		Settings:   read,
-		CacheStore: store,
+		CacheStore: app.Config().Cache.Store,
 		Run:        app.Call,
 		Databases:  sources.New(ofSources),
 		OIDC:       oidc.New(oidcSettings(env, read.URL)),

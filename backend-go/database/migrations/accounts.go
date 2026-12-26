@@ -1,0 +1,108 @@
+package migrations
+
+import (
+	"context"
+
+	"go.laravel.com/schema"
+)
+
+// accountTables hold the people, the organizations, and who is in which.
+func accountTables(ctx context.Context) error {
+	return create(ctx,
+		table{"organizations", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.String("name")
+			table.String("slug").Unique()
+			table.String("plan_code").Length(32).Default("free")
+			table.JSON("settings").Nullable()
+			table.String("timezone").Length(64).Nullable()
+			table.JSON("cache_policy").Nullable()
+			table.BigInteger("timelines_epoch").Nullable()
+			table.Boolean("row_security_enforced").Default(false)
+			table.Timestamps()
+			table.SoftDeletes()
+		}},
+		table{"users", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.String("name")
+			table.String("email").Unique()
+			table.Timestamp("email_verified_at").Nullable()
+			table.String("password")
+			table.ForeignID("current_organization_id").Nullable().References("organizations").NullOnDelete()
+			table.String("locale").Length(8).Default("en")
+			table.Timestamp("deactivated_at").Nullable().Index()
+			table.Timestamp("demo_expires_at").Nullable()
+			table.Timestamps()
+		}},
+		table{"personal_access_tokens", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("user_id").Index().Constrained().CascadeOnDelete()
+			table.Text("name")
+			table.String("token").Length(64).Unique()
+			table.Text("abilities").Nullable()
+			table.Timestamp("last_used_at").Nullable()
+			table.Timestamp("expires_at").Nullable().Index()
+			table.Timestamps()
+		}},
+		table{"organization_user", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("user_id").Constrained().CascadeOnDelete()
+			table.String("role").Length(16)
+			table.Timestamp("invited_at").Nullable()
+			table.Timestamp("joined_at").Nullable()
+			table.String("provision_source").Length(16).Default("local")
+			table.String("external_id").Nullable()
+			table.Timestamp("deactivated_at").Nullable()
+			table.Boolean("operational_monitoring").Default(false)
+			table.Timestamp("monitoring_granted_at").Nullable()
+			table.ForeignID("monitoring_granted_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+
+			table.Unique("organization_id", "user_id")
+			table.Index("organization_id", "deactivated_at")
+			table.Index("organization_id", "external_id")
+		}},
+		table{"organization_invitations", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("email")
+			table.String("role").Length(16)
+			table.Char("token").Length(64).Unique()
+			table.ForeignID("invited_by").Nullable().References("users").NullOnDelete()
+			table.Timestamp("expires_at")
+			table.Timestamp("accepted_at").Nullable()
+			table.Timestamps()
+
+			table.Index("organization_id", "email")
+			table.Index("email", "accepted_at")
+		}},
+		table{"onboarding_states", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("user_id").Constrained().CascadeOnDelete()
+			table.JSON("steps").Nullable()
+			table.Timestamp("started_at").Nullable()
+			table.Timestamp("skipped_at").Nullable()
+			table.Timestamp("completed_at").Nullable()
+			table.Timestamp("sample_data_at").Nullable()
+			table.String("intent").Length(20).Nullable()
+			table.Timestamps()
+
+			table.Unique("organization_id", "user_id")
+		}},
+		table{"demo_sessions", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Unique().Constrained().CascadeOnDelete()
+			table.ForeignID("user_id").Unique().Constrained().CascadeOnDelete()
+			table.String("database_path")
+			table.ULID("dashboard_ulid")
+			table.Timestamp("expires_at").Index()
+			table.Timestamps()
+		}},
+	)
+}

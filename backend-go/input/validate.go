@@ -15,7 +15,7 @@ import (
 	"app/engine/phpjson"
 )
 
-// Field is one line of a PHP rules array. Its rules are the same text,
+// Field is a name with its rules. They are the text that Laravel has in PHP,
 // "required|string|max:255", or a Rule for what text cannot say.
 type Field struct {
 	Name  string
@@ -35,7 +35,7 @@ type Rule struct {
 // In accepts one of the values.
 func In(values ...string) Rule { return Rule{Name: "in", Parameters: values} }
 
-// Matching accepts a text that the test accepts. Its failure is called regex, as in PHP.
+// Matching accepts a text that the test accepts. Its failure is called regex.
 func Matching(test func(string) bool) Rule {
 	return Rule{Name: "regex", Check: func(_ context.Context, value any) (bool, error) {
 		text, ok := value.(string)
@@ -384,7 +384,7 @@ func filled(value any) bool {
 	return true
 }
 
-// Text is what PHP writes when it needs a value as text.
+// Text is a value where a rule needs a text.
 func Text(value any) string {
 	switch value := value.(type) {
 	case string:
@@ -396,7 +396,7 @@ func Text(value any) string {
 	case int64:
 		return strconv.FormatInt(value, 10)
 	case float64:
-		return strings.Replace(phpjson.FormatFloat(value), "e", "E", 1)
+		return phpjson.FormatFloat(value)
 	}
 
 	return ""
@@ -426,7 +426,7 @@ func numeric(value any) (string, bool) {
 	return text, ok
 }
 
-// looselyEqual is PHP's == between two texts: numbers compare by value.
+// looselyEqual compares two texts, and two numbers by their value.
 func looselyEqual(a, b string) bool {
 	if a == b {
 		return true
@@ -442,7 +442,7 @@ func looselyEqual(a, b string) bool {
 	return m.Cmp(n) == 0
 }
 
-// IsEmail follows the RFC as PHP's validator does: a domain needs no dot.
+// IsEmail follows the RFC, where a domain needs no dot.
 func IsEmail(text string) bool {
 	at := strings.LastIndexByte(text, '@')
 	if at < 1 || strings.ContainsAny(text, "\r\n") || !utf8.ValidString(text) {

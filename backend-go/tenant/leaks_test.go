@@ -17,11 +17,11 @@ import (
 // The compiler cannot tell a query that forgot its organization, and one of those shows
 // a client the data of another. So the source is read here.
 func TestNoQueryForgetsTheOrganization(t *testing.T) {
-	schema, err := os.ReadFile("../database/migrations/sqlite.sql")
-	if err != nil {
-		t.Fatal(err)
+	tables := ownedTables(t, "../database/migrations")
+	if len(tables) < 30 || !tables["dashboards"] || tables["users"] {
+		t.Fatalf("the tables with an organization were not recognized: %v", tables)
 	}
-	problems := inspect(t, "..", ownedTables(string(schema)), ownedModels(t, "../models"))
+	problems := inspect(t, "..", tables, ownedModels(t, "../models"))
 	for _, problem := range problems {
 		t.Error(problem)
 	}
@@ -63,10 +63,23 @@ func checked(r *web.Request) {
 	}
 }
 
-func ownedTables(schema string) map[string]bool {
+// ownedTables are the ones that the migrations create with an organization.
+func ownedTables(t *testing.T, directory string) map[string]bool {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(directory, "*.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	owned := map[string]bool{}
-	for _, match := range regexp.MustCompile(`(?i)create table "(\w+)" \(.*"organization_id"`).FindAllStringSubmatch(schema, -1) {
-		owned[strings.TrimPrefix(match[1], "__temp__")] = true
+	for _, path := range files {
+		source, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, definition := range strings.Split(string(source), "\t\ttable{\"")[1:] {
+			name, columns, _ := strings.Cut(definition, `"`)
+			owned[name] = strings.Contains(columns, `("organization_id")`)
+		}
 	}
 
 	return owned

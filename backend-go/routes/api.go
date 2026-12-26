@@ -44,7 +44,7 @@ import (
 	"app/tokens"
 )
 
-// API holds the ported routes. Anything missing here is answered by PHP.
+// API holds the routes of the studio and of the integrations.
 func API(route *routing.Router, cfg *config.Config) {
 	route.Prefix("/v1").Name("v1.").Group(func(route *routing.Router) {
 		route.Get("/health", health.Show).Name("health")

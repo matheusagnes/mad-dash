@@ -81,7 +81,7 @@ func TestARestoredCopyWithSomethingMissingIsRefused(t *testing.T) {
 			}
 		}, "is damaged"},
 		"an older database": {func(t *testing.T, _ string, client *laraveltest.Client) {
-			if _, err := db.Table("migrations").WhereLike("migration", "%add_the_reason%", true).Delete(client.Context()); err != nil {
+			if _, err := db.Table("migrations").WhereLike("migration", "%history_tables", true).Delete(client.Context()); err != nil {
 				t.Fatal(err)
 			}
 		}, "1 migrations did not run"},

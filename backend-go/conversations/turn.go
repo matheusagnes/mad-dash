@@ -311,12 +311,11 @@ func (t *Turn) stays() context.Context { return context.WithoutCancel(t.r.Contex
 
 func (t *Turn) store(answer llm.Answer) error {
 	usage, err := json.Marshal(struct {
-		Input     int64 `json:"prompt_tokens"`
-		Output    int64 `json:"completion_tokens"`
-		Written   int64 `json:"cache_write_input_tokens"`
-		Cached    int64 `json:"cache_read_input_tokens"`
-		Reasoning int64 `json:"reasoning_tokens"`
-	}{answer.Usage.Input, answer.Usage.Output, 0, answer.Usage.Cached, answer.Usage.Reasoning})
+		Input     int64 `json:"input"`
+		Output    int64 `json:"output"`
+		Cached    int64 `json:"cached"`
+		Reasoning int64 `json:"reasoning"`
+	}{answer.Usage.Input, answer.Usage.Output, answer.Usage.Cached, answer.Usage.Reasoning})
 	if err != nil {
 		return err
 	}

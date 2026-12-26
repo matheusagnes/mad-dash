@@ -1,7 +1,8 @@
 # Configuration
 
 mad-dash reads its settings from environment variables when it starts: in the files of
-`docker/`, they go in `docker/.env.prod`. **Two are required, `APP_KEY` and `APP_URL`.**
+`docker/`, they go in `docker/.env.prod`. **Two are required, `APP_KEY` and `APP_URL`**, and out
+of the image `DATABASE_URL` too.
 The rest has a value that works, so set only what you want to change, and start the
 containers again after it.
 
@@ -29,7 +30,7 @@ variable that the server reads is in no document, or the other way around.
 | `APP_URL` | `http://localhost` | where people open mad-dash. Links in emails and sign-in with SSO use it |
 | `DATABASE_URL` | `sqlite:/data/mad-dash.sqlite` in the image | mad-dash's own database: `postgres://user:password@host:5432/name?sslmode=…` or `sqlite:` and a path |
 | `CACHE_STORE` | `database` | `database`, `redis` or `memory`. With more than one container it has to be one that they share |
-| `QUEUE_CONNECTION` | `database` | `database` or `redis` |
+| `QUEUE_CONNECTION` | `database` | `database` or `redis`. In the database, its tables are `jobs` and `failed_jobs` |
 | `REDIS_URL` | — | `redis://user:password@host:6379/0`, or `rediss://` with TLS |
 | `SERVER_HOST` / `SERVER_PORT` | every address, `8080` in the image | where the server listens |
 | `SERVER_SHUTDOWN_TIMEOUT` | `20` | how many seconds the requests that are running have to end when the server stops |

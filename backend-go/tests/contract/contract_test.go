@@ -339,7 +339,7 @@ func (c *recorded) replay(t *testing.T) {
 		// A browser does not look at anything else.
 		readable := func(address string) string { text, _ := url.PathUnescape(address); return c.comparable(text) }
 		differ(t, "address", readable(fmt.Sprint(c.Response.Headers["location"])), readable(location))
-		differ(t, "rows", c.recordedChanges(t), c.changes(before, rows(t, client.Context())))
+		differ(t, "rows", c.recordedChanges(t, client.Context()), c.changes(before, rows(t, client.Context())))
 
 		return
 	}
@@ -348,13 +348,16 @@ func (c *recorded) replay(t *testing.T) {
 	if c.Response.Body != nil {
 		want = c.Response.Body.Value
 	}
-	if tests.Server() != "" {
-		want = strings.Replace(want, `"detail":"sqlite"`, `"detail":"pgsql"`, 1) // GET /ready
+	if strings.HasSuffix(c.Route, "/ready") {
+		want = strings.Replace(want, `"detail":"array"`, `"detail":"memory"`, 1)
+		if tests.Server() != "" {
+			want = strings.Replace(want, `"detail":"sqlite"`, `"detail":"pgsql"`, 1)
+		}
 	}
 	if c.Response.Status != http.StatusNoContent && (c.Response.Body == nil || c.Response.Body.Kind != "binary") {
 		differ(t, "body", c.comparable(written(told(want))), c.comparable(written(told(response.Body))))
 	}
-	differ(t, "rows", c.recordedChanges(t), c.changes(before, rows(t, client.Context())))
+	differ(t, "rows", c.recordedChanges(t, client.Context()), c.changes(before, rows(t, client.Context())))
 }
 
 // headers a client or a proxy acts on. How many attempts are left is not one of them:
@@ -528,8 +531,13 @@ func (c *recorded) changes(before, after map[string][]string) string {
 
 // recordedChanges are the ones of PHP, but for the sessions of SAML, which worked in every
 // organization of the person, and for what sampled changes.
-func (c *recorded) recordedChanges(t *testing.T) string {
+func (c *recorded) recordedChanges(t *testing.T, ctx context.Context) string {
 	t.Helper()
+	all, err := columns(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	today := tablesOf(all)
 	var lines []string
 	tables, err := phpjson.Decode(c.Changes)
 	if err != nil {
@@ -538,6 +546,9 @@ func (c *recorded) recordedChanges(t *testing.T) string {
 	for table, change := range phpjson.Entries(tables) {
 		for verb, rows := range phpjson.Entries(change) {
 			for _, row := range phpjson.Entries(rows) {
+				if row = today.now(t, table, row); row.(*phpjson.Map) == nil {
+					continue
+				}
 				modern(t, table, row, phpjson.Canonical)
 				if !place(table, row.(*phpjson.Map)) && !strings.Contains(c.Route, "uploads") {
 					continue

@@ -195,7 +195,7 @@ func shared(ctx context.Context, tasks, queues []string) *prometheus.Registry {
 			pending.WithLabelValues(name).Set(float64(sizes.Pending))
 		}
 	}
-	if count, err := db.Table("go_failed_jobs").Count(ctx); err != nil {
+	if count, err := db.Table("failed_jobs").Count(ctx); err != nil {
 		slog.WarnContext(ctx, "the jobs that failed cannot be read", "error", err)
 	} else {
 		broken.WithLabelValues().Set(float64(count))

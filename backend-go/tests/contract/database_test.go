@@ -57,6 +57,7 @@ func (c *recorded) fill(t *testing.T, ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	today := tablesOf(all)
 	types := map[[2]string]string{}
 	for _, column := range all {
 		types[[2]string{column.Table, column.Name}] = column.Type
@@ -69,6 +70,9 @@ func (c *recorded) fill(t *testing.T, ctx context.Context) error {
 	last := c.usedIDs()
 	for table, rows := range phpjson.Entries(tables) {
 		for _, row := range phpjson.Entries(rows) {
+			if row = today.now(t, table, row); row.(*phpjson.Map) == nil {
+				continue
+			}
 			modern(t, table, row, plain)
 			var names, marks []string
 			var values []any

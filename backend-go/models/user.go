@@ -11,9 +11,6 @@ import (
 	"go.laravel.com/model"
 )
 
-// UserType is how PHP names a person in a table that could be about something else.
-const UserType = `App\Models\User`
-
 type User struct {
 	model.Model
 
@@ -25,7 +22,6 @@ type User struct {
 	Password              string     `json:"-"`
 	CurrentOrganizationID *int64     `json:"-"`
 	Locale                string     `json:"locale"`
-	RememberToken         *string    `json:"-"`
 	DeactivatedAt         *time.Time `json:"-"`
 	DemoExpiresAt         *time.Time `json:"-"`
 	CreatedAt             time.Time  `json:"-"`
@@ -42,8 +38,8 @@ func (u User) AuthIdentifier() string    { return strconv.FormatInt(u.ID, 10) }
 func (u User) AuthPassword() string      { return u.Password }
 func (u User) AuthRememberToken() string { return "" }
 
-// SetPassword stores the hash of password. Bcrypt only looks at the first 72 bytes: PHP
-// accepts longer ones, and the framework refuses them.
+// SetPassword stores the hash of password. Bcrypt only looks at the first 72
+// bytes, and the framework refuses more: here somebody may choose a longer one.
 func (u *User) SetPassword(ctx context.Context, password string) (err error) {
 	u.Password, err = hash.Make(ctx, password[:min(len(password), hash.MaxBytes)])
 

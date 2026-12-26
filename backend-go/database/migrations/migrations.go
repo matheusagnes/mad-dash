@@ -1,74 +1,44 @@
-// Package migrations creates the database, with the SQL that the migrations of PHP ran and
-// the ones of own.go.
+// Package migrations creates the database, in SQLite and in PostgreSQL.
+//
+// Nobody has an installation yet, so a table changes where it is created. After the first
+// release a change is a new migration, at the end of the list.
 package migrations
 
 import (
 	"context"
-	"embed"
 	"fmt"
-	"slices"
-	"strings"
 
+	"go.laravel.com/cache"
 	"go.laravel.com/db"
+	"go.laravel.com/queue"
+	"go.laravel.com/schema"
 )
 
-//go:embed *.sql
-var files embed.FS
-
-var recordings = map[db.Dialect]string{
-	db.SQLite:   "sqlite.sql",
-	db.Postgres: "pgsql.sql",
+var All = []db.Migration{
+	{Name: "2026_12_25_000001_create_cache_tables", Run: cache.CreateTables},
+	{Name: "2026_12_25_000002_create_queue_tables", Run: queue.CreateTables},
+	{Name: "2026_12_25_000003_create_account_tables", Run: accountTables},
+	{Name: "2026_12_25_000004_create_directory_tables", Run: directoryTables},
+	{Name: "2026_12_25_000005_create_source_tables", Run: sourceTables},
+	{Name: "2026_12_25_000006_create_access_tables", Run: accessTables},
+	{Name: "2026_12_25_000007_create_content_tables", Run: contentTables},
+	{Name: "2026_12_25_000008_create_sharing_tables", Run: sharingTables},
+	{Name: "2026_12_25_000009_create_delivery_tables", Run: deliveryTables},
+	{Name: "2026_12_25_000010_create_assistant_tables", Run: assistantTables},
+	{Name: "2026_12_25_000011_create_history_tables", Run: historyTables},
 }
 
-// All lists every migration, the recorded ones first.
-var All = slices.Concat(recorded(), own)
-
-func recorded() []db.Migration {
-	statements := map[db.Dialect]map[string][]string{}
-	for dialect, file := range recordings {
-		_, statements[dialect] = parse(file)
-	}
-
-	names, _ := parse(recordings[db.SQLite])
-	migrations := make([]db.Migration, 0, len(names))
-	for _, name := range names {
-		migrations = append(migrations, db.Migration{Name: name, Run: func(ctx context.Context) error {
-			dialect := db.From(ctx).Dialect()
-			run, ok := statements[dialect][name]
-			if !ok {
-				return fmt.Errorf("it was not recorded for %v", dialect)
-			}
-			for _, statement := range run {
-				if _, err := db.Unprepared(ctx, statement); err != nil {
-					return err
-				}
-			}
-
-			return nil
-		}})
-	}
-
-	return migrations
+type table struct {
+	name   string
+	define func(*schema.Blueprint)
 }
 
-// parse reads one recording: a "-- migration: name" line, then one statement per line.
-func parse(file string) (names []string, statements map[string][]string) {
-	contents, err := files.ReadFile(file)
-	if err != nil {
-		panic(err)
-	}
-
-	statements = map[string][]string{}
-	for line := range strings.Lines(string(contents)) {
-		line = strings.TrimSpace(line)
-		if name, ok := strings.CutPrefix(line, "-- migration: "); ok {
-			names = append(names, name)
-			statements[name] = nil
-		} else if line != "" && !strings.HasPrefix(line, "--") {
-			name := names[len(names)-1]
-			statements[name] = append(statements[name], line)
+func create(ctx context.Context, tables ...table) error {
+	for _, table := range tables {
+		if err := schema.Create(ctx, table.name, table.define); err != nil {
+			return fmt.Errorf("%s: %w", table.name, err)
 		}
 	}
 
-	return names, statements
+	return nil
 }

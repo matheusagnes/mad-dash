@@ -1,0 +1,56 @@
+package migrations
+
+import (
+	"context"
+
+	"go.laravel.com/schema"
+)
+
+// sharingTables hold the ways to a dashboard from outside.
+func sharingTables(ctx context.Context) error {
+	return create(ctx,
+		table{"dashboard_shares", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("dashboard_id").Constrained().CascadeOnDelete()
+			table.String("mode").Length(16)
+			table.Char("token_hash").Length(64).Nullable().Unique()
+			table.JSON("allowed_origins").Nullable()
+			table.JSON("allow_params").Nullable()
+			table.Timestamp("expires_at").Nullable()
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+
+			table.Index("dashboard_id", "mode")
+		}},
+		table{"embed_tokens", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("jti").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("dashboard_id").Constrained().CascadeOnDelete()
+			table.ForeignID("dashboard_version_id").Nullable().Constrained().NullOnDelete()
+			table.String("subject").Nullable()
+			table.JSON("params_json").Nullable()
+			table.JSON("allow_json").Nullable()
+			table.ForeignID("issued_by").Nullable().References("users").NullOnDelete()
+			table.Timestamp("expires_at").Index()
+			table.Timestamp("revoked_at").Nullable()
+			table.Timestamp("last_used_at").Nullable()
+			table.Timestamp("created_at").Nullable()
+			table.Boolean("ai_enabled").Default(false)
+		}},
+		table{"public_links", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("dashboard_id").Constrained().CascadeOnDelete()
+			table.Char("token").Length(64).Unique()
+			table.Boolean("enabled").Default(true)
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.Timestamp("revoked_at").Nullable()
+			table.Boolean("ai_enabled").Default(false)
+			table.Timestamps()
+
+			table.Index("dashboard_id", "revoked_at")
+		}},
+	)
+}

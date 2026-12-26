@@ -59,13 +59,12 @@ func (k *ModelKey) Summary() ModelKeySummary {
 type Conversation struct {
 	model.Model
 
-	ID              string    `json:"-"`
-	ParticipantType string    `json:"-"`
-	ParticipantID   int64     `json:"-"`
-	OrganizationID  int64     `json:"-"`
-	Title           string    `json:"-"`
-	CreatedAt       time.Time `json:"-"`
-	UpdatedAt       time.Time `json:"-"`
+	ID             string    `json:"-"`
+	OrganizationID int64     `json:"-"`
+	UserID         int64     `json:"-"`
+	Title          string    `json:"-"`
+	CreatedAt      time.Time `json:"-"`
+	UpdatedAt      time.Time `json:"-"`
 }
 
 func (Conversation) TableName() string { return "agent_conversations" }
@@ -77,21 +76,18 @@ func (c *Conversation) SetOrganization(id int64) { c.OrganizationID = id }
 type ConversationMessage struct {
 	model.Model
 
-	ID              string    `json:"-"`
-	ConversationID  string    `json:"-"`
-	ParticipantType *string   `json:"-"`
-	ParticipantID   *int64    `json:"-"`
-	Agent           string    `json:"-"`
-	Role            string    `json:"-"`
-	Content         string    `json:"-"`
-	Attachments     string    `json:"-"`
-	ToolCalls       string    `json:"-"`
-	ToolResults     string    `json:"-"`
-	Usage           string    `json:"-"`
-	Meta            string    `json:"-"`
-	ApprovalState   *string   `json:"-"` // the calls that wait for the person
-	CreatedAt       time.Time `json:"-"`
-	UpdatedAt       time.Time `json:"-"`
+	ID             string    `json:"-"`
+	ConversationID string    `json:"-"`
+	Role           string    `json:"-"`
+	Content        string    `json:"-"`
+	Attachments    string    `json:"-"`
+	ToolCalls      string    `json:"-"`
+	ToolResults    string    `json:"-"`
+	Usage          string    `json:"-"`
+	Meta           string    `json:"-"`
+	ApprovalState  *string   `json:"-"` // the calls that wait for the person
+	CreatedAt      time.Time `json:"-"`
+	UpdatedAt      time.Time `json:"-"`
 }
 
 func (ConversationMessage) TableName() string { return "agent_conversation_messages" }

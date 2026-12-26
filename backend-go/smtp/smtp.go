@@ -34,7 +34,7 @@ type Transport struct {
 	TLS *tls.Config
 }
 
-// FromEnv reads the variables of the PHP backend.
+// FromEnv reads the MAIL_* variables.
 func FromEnv(env *config.Env) Transport {
 	t := Transport{
 		Host:     env.String("MAIL_HOST", "127.0.0.1"),

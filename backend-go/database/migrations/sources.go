@@ -1,0 +1,145 @@
+package migrations
+
+import (
+	"context"
+
+	"go.laravel.com/schema"
+)
+
+// sourceTables hold the databases of the customers, and what is known of them.
+func sourceTables(ctx context.Context) error {
+	return create(ctx,
+		table{"data_sources", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("name")
+			table.String("engine").Length(16)
+			table.String("mode").Length(16).Default("direct")
+			table.String("host").Nullable()
+			table.Integer("port").Nullable()
+			table.String("database").Nullable()
+			table.String("username").Nullable()
+			table.Text("password").Nullable()
+			table.String("ssh_host").Nullable()
+			table.Integer("ssh_port").Nullable()
+			table.String("ssh_user").Nullable()
+			table.Text("ssh_password").Nullable()
+			table.Text("ssh_private_key").Nullable()
+			table.Boolean("ssh_use_key").Default(false)
+			table.Boolean("read_only").Default(true)
+			table.JSON("options").Nullable()
+			table.String("status").Length(16).Default("unknown")
+			table.String("server_version").Nullable()
+			table.Timestamp("last_checked_at").Nullable()
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.Boolean("restricted").Default(false)
+			table.JSON("cache_policy").Nullable()
+			table.Text("credentials").Nullable()
+			table.Boolean("row_security_enabled").Default(false)
+			table.Char("row_security_connection_hash").Length(64).Nullable()
+			table.Timestamps()
+			table.SoftDeletes()
+			table.BigInteger("deleted_by").Nullable()
+
+			table.Index("organization_id", "name")
+			table.Index("organization_id", "deleted_at")
+			table.Unique("organization_id", "id")
+		}},
+		table{"data_source_schemas", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("data_source_id").Unique().Constrained().CascadeOnDelete()
+			table.Text("schema_json")
+			table.Integer("tables_count").Default(0)
+			table.Timestamp("introspected_at").Nullable()
+			table.Timestamps()
+		}},
+		table{"browse_tables", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("data_source_id").Constrained().CascadeOnDelete()
+			table.String("schema_name").Length(191).Nullable()
+			table.String("table_name").Length(191)
+			table.String("table_type").Length(16).Default("table")
+			table.BigInteger("row_estimate").Nullable()
+			table.Integer("columns_count").Default(0)
+			table.JSON("columns_json").Nullable()
+			table.Text("search_text")
+			table.Timestamp("synced_at").Nullable()
+			table.Timestamps()
+
+			table.Unique("data_source_id", "table_name")
+			table.Index("organization_id", "table_name")
+		}},
+		table{"table_metadata", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("data_source_id").Constrained().CascadeOnDelete()
+			table.String("table_name").Length(191)
+			table.String("display_name").Length(191).Nullable()
+			table.String("description").Length(1000).Nullable()
+			table.Boolean("is_hidden").Default(false)
+			table.String("label_column").Length(191).Nullable()
+			table.Timestamp("orphaned_at").Nullable()
+			table.Timestamps()
+
+			table.Unique("data_source_id", "table_name")
+			table.Index("organization_id", "data_source_id")
+		}},
+		table{"column_metadata", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("data_source_id").Constrained().CascadeOnDelete()
+			table.String("table_name").Length(191)
+			table.String("column_name").Length(191)
+			table.String("display_name").Length(191).Nullable()
+			table.String("description").Length(1000).Nullable()
+			table.Boolean("is_hidden").Default(false)
+			table.String("semantic_type").Length(32).Nullable()
+			table.JSON("format_options").Nullable()
+			table.String("fk_table").Length(191).Nullable()
+			table.String("fk_key_column").Length(191).Nullable()
+			table.String("fk_label_column").Length(191).Nullable()
+			table.Timestamp("orphaned_at").Nullable()
+			table.Timestamps()
+
+			table.Unique("data_source_id", "table_name", "column_name")
+			table.Index("organization_id", "data_source_id")
+		}},
+		table{"sql_snippets", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("name").Length(80)
+			table.Text("description").Nullable()
+			table.Text("sql")
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+			table.SoftDeletes()
+			table.BigInteger("deleted_by").Nullable()
+
+			table.Unique("organization_id", "name")
+			table.Index("organization_id", "updated_at")
+			table.Index("organization_id", "deleted_at")
+		}},
+		table{"upload_imports", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("data_source_id").Nullable().Constrained().NullOnDelete()
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.String("table_name").Length(40)
+			table.String("file_name")
+			table.String("file_hash").Length(64)
+			table.String("sheet_name").Nullable()
+			table.String("mode").Length(16)
+			table.Integer("row_count")
+			table.JSON("columns")
+			table.Char("storage_fingerprint").Length(64).Nullable()
+			table.Timestamps()
+
+			table.Index("organization_id", "table_name", "id")
+			table.Index("organization_id", "storage_fingerprint", "table_name", "id")
+		}},
+	)
+}

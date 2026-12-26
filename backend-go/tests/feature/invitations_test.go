@@ -85,14 +85,13 @@ func TestNobodyFloodsMailboxes(t *testing.T) {
 	refused(t, admin.PostJSON("/api/v1/organizations/current/invitations", nil), http.StatusTooManyRequests, "rate_limit.exceeded")
 }
 
-// PHP shares the database and cannot run these jobs.
-func TestEmailsWaitInTheTablesOfGo(t *testing.T) {
+func TestEmailsWaitInTheQueue(t *testing.T) {
 	client := tests.New(t, map[string]string{"QUEUE_CONNECTION": "database"})
 	admin := tests.Join(t, client, "ana@example.com", models.Owner, nil)
 	client.WithToken(admin.Token).PostJSON("/api/v1/organizations/current/invitations",
 		map[string]any{"email": "new@example.com", "role": "viewer"}).AssertStatus(http.StatusCreated)
 
-	client.AssertDatabaseCount("go_jobs", 1).AssertDatabaseEmpty("jobs")
+	client.AssertDatabaseCount("jobs", 1)
 	client.Command("queue:work --stop-when-empty").AssertSuccessful()
-	client.AssertDatabaseEmpty("go_jobs").AssertDatabaseEmpty("go_failed_jobs")
+	client.AssertDatabaseEmpty("jobs").AssertDatabaseEmpty("failed_jobs")
 }
