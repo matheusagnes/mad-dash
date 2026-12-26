@@ -141,11 +141,13 @@ func TestRulesAreComparedTableByTable(t *testing.T) {
 		change func(rule map[string]any)
 		want   string
 	}{
-		"every row":      {func(rule map[string]any) { rule["mode"], rule["column"], rule["grants"] = "all", nil, []any{} }, moving.MoreRows},
-		"another value":  {func(rule map[string]any) { rule["grants"] = []any{to("user", w.eva.User.ULID, "south", "north")} }, moving.MoreRows},
-		"another person": {func(rule map[string]any) { rule["grants"] = []any{to("user", w.eva.User.ULID, "south"), to("group", group, "south")} }, moving.MoreRows},
-		"an attribute":   {func(rule map[string]any) { rule["attribute"] = "area" }, moving.MoreRows},
-		"no hidden one":  {func(rule map[string]any) { rule["hidden"] = []any{} }, moving.MoreColumns},
+		"every row":     {func(rule map[string]any) { rule["mode"], rule["column"], rule["grants"] = "all", nil, []any{} }, moving.MoreRows},
+		"another value": {func(rule map[string]any) { rule["grants"] = []any{to("user", w.eva.User.ULID, "south", "north")} }, moving.MoreRows},
+		"another person": {func(rule map[string]any) {
+			rule["grants"] = []any{to("user", w.eva.User.ULID, "south"), to("group", group, "south")}
+		}, moving.MoreRows},
+		"an attribute":  {func(rule map[string]any) { rule["attribute"] = "area" }, moving.MoreRows},
+		"no hidden one": {func(rule map[string]any) { rule["hidden"] = []any{} }, moving.MoreColumns},
 	} {
 		of(next).save(open(one.change))
 		found := plan()
