@@ -8,6 +8,9 @@ export const EXPORT_FORMATS = ['xlsx', 'csv', 'pdf', 'html', 'ods', 'rtf', 'xls'
 /** A file of Word only comes out of a template. */
 export type ExportFormat = (typeof EXPORT_FORMATS)[number] | 'docx';
 
+/** What a whole dashboard may be. */
+export type DashboardFormat = Extract<ExportFormat, 'pdf' | 'xlsx'>;
+
 export interface ExportedFile extends FileInTheMaking {
   /** Null for a whole dashboard. */
   widgetUlid: string | null;
@@ -105,8 +108,12 @@ export const exportsApi = {
       ...asked(params, dashUlid, mode, filters ?? {}, reading ?? {}),
       ...chosen,
     }),
-  createOfDashboard: (ulid: string, filters: FilterValues, locale: string) =>
-    api.post<ExportedFile>(`/api/v1/dashboards/${ulid}/exports`, { filters, locale }),
+  createOfDashboard: (
+    ulid: string,
+    format: DashboardFormat,
+    filters: FilterValues,
+    locale: string,
+  ) => api.post<ExportedFile>(`/api/v1/dashboards/${ulid}/exports`, { format, filters, locale }),
   find: (ulid: string) => api.get<ExportedFile>(`${root}/${ulid}`),
   file: (ulid: string) => getBlob(`${root}/${ulid}/file`),
   delete: (ulid: string) => api.delete<void>(`${root}/${ulid}`),

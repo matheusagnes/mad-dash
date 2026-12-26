@@ -4969,16 +4969,14 @@
       "title": "Supprimer le tableau de bord ?",
       "description": "Les versions publiées et les intégrations cesseront de fonctionner."
     },
-    "exportEmpty": "Aucune analyse chargée à exporter.",
     "exportFailed": "L’export a échoué. Réessayez.",
-    "pdf": {
-      "button": "Exporter en PDF",
-      "waiting": "PDF en file d’attente…",
-      "progress": "Création du PDF… {{done}} sur {{total}} cartes",
+    "file": {
+      "waiting": "Fichier {{kind}} en file d’attente…",
+      "progress": "Création du fichier {{kind}}… {{done}} sur {{total}} cartes",
       "cancel": "Annuler",
       "cancelled": "Export annulé.",
-      "done": "PDF prêt.",
-      "failed": "Impossible de créer le PDF."
+      "done": "Fichier {{kind}} prêt.",
+      "failed": "Impossible de créer le fichier {{kind}}."
     },
     "list": {
       "searchPlaceholder": "Rechercher des tableaux de bord…",
@@ -5005,8 +5003,9 @@
       "refreshing": "Actualisation des résultats…",
       "refreshHint": "Recharger les résultats selon les réglages de cache et d’actualisation de la connexion.",
       "distribution": "Envoi et intégration",
-      "downloads": "Télécharger les résultats chargés",
+      "downloads": "Télécharger le tableau de bord",
       "exportXlsx": "Exporter en Excel",
+      "exportPdf": "Exporter en PDF",
       "layoutPublished": "Mise en page publiée le {{date}}",
       "publicationHint": "Cette date concerne la mise en page du tableau de bord, pas le changement des données sources.",
       "filtersNotKept": "Les filtres n’ont pas pu être conservés pour votre prochaine visite.",
@@ -5413,7 +5412,10 @@
       "writes": "Qui l’ouvre peut écrire dans",
       "writesHint": "Le visiteur écrit dans la vraie base, à l’intérieur des valeurs fixées ci-dessus.",
       "writesUnavailable": "Ce jeton ne peut pas écrire là. Vérifiez que c’est utilisable dans une intégration et que chaque valeur fixée a un champ dans la carte.",
-      "writesEverywhere": "Aucune valeur n’est fixée : qui l’ouvre peut écrire dans toutes les lignes de la table. Fixez une valeur ci-dessus pour le limiter à ses lignes."
+      "writesEverywhere": "Aucune valeur n’est fixée : qui l’ouvre peut écrire dans toutes les lignes de la table. Fixez une valeur ci-dessus pour le limiter à ses lignes.",
+      "tokensFailed": "Impossible de charger les jetons.",
+      "revokeError": "Impossible de révoquer le jeton.",
+      "withNumbers": "avec les chiffres"
     },
     "drill": {
       "trail": "Fil d’exploration en détail",
@@ -6373,6 +6375,10 @@
           "running": "Révocation du lien de la chronologie…",
           "done": "Lien de la chronologie révoqué"
         },
+        "create_timeline_embed_token": {
+          "running": "Création du jeton de la chronologie…",
+          "done": "Jeton de la chronologie créé"
+        },
         "create_embed_token": {
           "running": "Création du jeton d’intégration…",
           "done": "Jeton d’intégration créé"
@@ -7286,9 +7292,14 @@
     },
     "share": {
       "title": "Partager « {{name}} »",
-      "description": "Une adresse qui montre les événements de cette chronologie sans connexion.",
+      "description": "Montrez les événements de cette chronologie à des personnes sans compte : par une adresse ou dans un autre site.",
       "nobodyHint": "Seulement les événements sans nombres d’un client.",
-      "customerHint": "Les événements généraux et ceux qui ont des nombres de ce client."
+      "customerHint": "Les événements généraux et ceux qui ont des nombres de ce client.",
+      "link": "Lien public",
+      "embed": "Intégrer",
+      "sitesHint": "Sites qui peuvent afficher cette chronologie. Effet immédiat. Sans aucun site, la liste de l’installation s’applique.",
+      "sitesFailed": "Impossible de charger les sites autorisés.",
+      "sitesError": "Impossible d’enregistrer les sites. Indiquez seulement l’adresse, sans page : https://app.exemple.com"
     },
     "dashboard": {
       "button": "Événements",

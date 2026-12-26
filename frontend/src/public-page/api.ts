@@ -14,7 +14,8 @@ import { type ColumnSummary, type Reading, written } from '@/shared/table/readin
 import type { LiveShown } from '@/shared/layout/LiveCard';
 import type { Told } from '@/shared/notes/figures';
 import { validateBlock } from '@/shared/blocks/contract/validate';
-import type { PublicDashboard, PublicRenderResult, PublicTimeline } from './types';
+import type { PublicDashboard, PublicRenderResult } from './types';
+import type { ShownTimeline } from '@/shared/timeline/types';
 
 /** Typed error over the backend envelope `{error: {code, message, details}}`. */
 export class PublicApiError extends Error {
@@ -178,8 +179,8 @@ export class PublicApi extends LinkClient {
     return { ...data, aiEnabled: meta?.ai === true, downloads: meta?.downloads === true };
   }
 
-  async getTimeline(): Promise<PublicTimeline> {
-    return (await this.get<PublicTimeline>('')).data;
+  async getTimeline(): Promise<ShownTimeline> {
+    return (await this.get<ShownTimeline>('')).data;
   }
 
   /**

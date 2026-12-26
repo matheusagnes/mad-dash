@@ -16,10 +16,13 @@ import { useMemo, useRef } from 'react';
 import {
   normalizeToken,
   REFRESH_AT_FRACTION,
+  type MadDashTimelineTokenContext,
   type MadDashTokenContext,
   type MadDashTokenProvider,
   type MadDashTokenResult,
 } from './token';
+
+type Context = MadDashTokenContext | MadDashTimelineTokenContext;
 
 export interface UseMadDashTokenOptions {
   /**
@@ -37,7 +40,8 @@ interface CacheEntry {
   scope: string;
 }
 
-function scopeOf(context: MadDashTokenContext): string {
+function scopeOf(context: Context): string {
+  if ('timeline' in context) return JSON.stringify(['timeline', context.timeline]);
   const params = context.params ?? {};
   return JSON.stringify([
     context.dashboard,
@@ -64,13 +68,13 @@ function scopeOf(context: MadDashTokenContext): string {
  *
  * <MadDashDashboard baseUrl="https://dash.example.com" dashboard={id} token={token} />
  * ```
+ *
+ * For a timeline: `useMadDashToken<MadDashTimelineTokenContext>(async ({ timeline }) => …)`.
  */
-export function useMadDashToken(
-  fetchToken: (
-    context: MadDashTokenContext,
-  ) => Promise<string | MadDashTokenResult> | string | MadDashTokenResult,
+export function useMadDashToken<C extends Context = MadDashTokenContext>(
+  fetchToken: (context: C) => Promise<string | MadDashTokenResult> | string | MadDashTokenResult,
   options: UseMadDashTokenOptions = {},
-): MadDashTokenProvider {
+): (context: C) => Promise<string | MadDashTokenResult> {
   const { refreshAtFraction = REFRESH_AT_FRACTION } = options;
 
   // Refs keep the returned provider referentially stable, so passing it
@@ -83,9 +87,9 @@ export function useMadDashToken(
   const cache = useRef<CacheEntry | null>(null);
   const inflight = useRef<{ scope: string; promise: Promise<MadDashTokenResult> } | null>(null);
 
-  return useMemo<MadDashTokenProvider>(
+  return useMemo(
     () =>
-      async function provide(context: MadDashTokenContext) {
+      async function provide(context: C) {
         const scope = scopeOf(context);
         const now = Date.now();
 

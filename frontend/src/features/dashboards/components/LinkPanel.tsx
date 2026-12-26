@@ -359,7 +359,7 @@ interface TermProps {
   children: ReactNode;
 }
 
-function Term({ icon, title, hint, warning, problem, children }: TermProps) {
+export function Term({ icon, title, hint, warning, problem, children }: TermProps) {
   return (
     <div className="space-y-1 rounded-md border p-2">
       <div className="flex flex-wrap items-center gap-2">

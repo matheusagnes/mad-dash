@@ -3,7 +3,7 @@
  * and the `<mad-dash>` element of the server both use it.
  *
  *   1. the iframe opens `{baseUrl}/embed.html`. Its address says which site shows it, and nothing
- *      about the dashboard or the token;
+ *      about what it shows or the token;
  *   2. it answers `embed:ready`, and gets `host:init` with the token;
  *   3. `host:theme`, `host:filters` and `host:token` change it without loading it again.
  *
@@ -18,14 +18,31 @@ import {
   type MadDashTheme,
 } from './protocol';
 import { addressOf, FrameHost, frameUrl, type FrameOptions, type MadDashError } from './frame';
-import { normalizeToken, refreshDelayMs, type MadDashTokenProvider } from './token';
+import {
+  normalizeToken,
+  refreshDelayMs,
+  type MadDashTimelineTokenProvider,
+  type MadDashTokenProvider,
+  type MadDashTokenResult,
+} from './token';
 
 export type { MadDashError };
 
-export interface HostOptions extends FrameOptions {
+interface OfDashboard {
   dashboard: string;
+  timeline?: undefined;
   token: string | MadDashTokenProvider;
   params?: Record<string, string>;
+}
+
+interface OfTimeline {
+  timeline: string;
+  dashboard?: undefined;
+  token: string | MadDashTimelineTokenProvider;
+  params?: undefined;
+}
+
+interface Common extends FrameOptions {
   theme?: MadDashTheme;
   locale?: string;
   filters?: MadDashFilters;
@@ -39,7 +56,21 @@ export interface HostOptions extends FrameOptions {
     params?: Record<string, unknown>;
   }) => void;
   onClick?: (point: MadDashClick) => void;
-  onHeight?: (height: number) => void;
+}
+
+export type EmbedOptions = Common & (OfDashboard | OfTimeline);
+export type HostOptions = EmbedOptions & { onHeight?: (height: number) => void };
+
+/** The token that the page gives, or the one that its provider makes for what is shown. */
+export function askToken(
+  options: EmbedOptions,
+): Promise<string | MadDashTokenResult> | string | MadDashTokenResult {
+  if (options.timeline !== undefined) {
+    const { token, timeline } = options;
+    return typeof token === 'function' ? token({ timeline }) : token;
+  }
+  const { token, dashboard, params } = options;
+  return typeof token === 'function' ? token({ dashboard, params }) : token;
 }
 
 /** A token that was just made and is refused again would go round without a pause. */
@@ -69,6 +100,7 @@ export class EmbedHost extends FrameHost<HostOptions> {
     if (!this.isReady) return;
     if (
       before.dashboard !== options.dashboard ||
+      before.timeline !== options.timeline ||
       textOf(before.params) !== textOf(options.params)
     ) {
       void this.init();
@@ -104,10 +136,9 @@ export class EmbedHost extends FrameHost<HostOptions> {
   private async mint(code: string, use: (token: string, ttl: number) => void): Promise<boolean> {
     const asked = ++this.asked;
     clearTimeout(this.refresh);
-    const { token: provider, dashboard, params } = this.options;
+    const isMadeHere = typeof this.options.token === 'function';
     try {
-      const made =
-        typeof provider === 'function' ? await provider({ dashboard, params }) : provider;
+      const made = await askToken(this.options);
       if (asked !== this.asked) return false;
       if (!made || (typeof made !== 'string' && !made.token)) {
         throw new Error('Token provider returned no token');
@@ -115,7 +146,7 @@ export class EmbedHost extends FrameHost<HostOptions> {
       const { token, ttl } = normalizeToken(made);
       use(token, ttl);
       // A token that was given as it is cannot be made again.
-      if (typeof provider === 'function') {
+      if (isMadeHere) {
         this.refresh = setTimeout(() => void this.rotate(), refreshDelayMs(ttl));
       }
       return true;
@@ -132,13 +163,13 @@ export class EmbedHost extends FrameHost<HostOptions> {
 
   private init(): Promise<boolean> {
     return this.mint('sdk.token_failed', (token, ttl) => {
-      const { baseUrl, dashboard, theme, locale, filters, hooks } = this.options;
+      const { baseUrl, dashboard, timeline, theme, locale, filters, hooks } = this.options;
       this.post({
         type: 'host:init',
         session: {
           // Its page may only talk to its own server.
           apiBase: addressOf(baseUrl, 'api/embed/v1'),
-          dashboardUlid: dashboard,
+          ...(timeline === undefined ? { dashboardUlid: dashboard } : { timelineUlid: timeline }),
           token,
           ttl,
         },

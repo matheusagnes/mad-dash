@@ -36,6 +36,15 @@ export type MadDashTokenProvider = (
   context: MadDashTokenContext,
 ) => Promise<string | MadDashTokenResult> | string | MadDashTokenResult;
 
+/** What the provider of a timeline gets. There is nothing to lock: a timeline has no filters. */
+export interface MadDashTimelineTokenContext {
+  timeline: string;
+}
+
+export type MadDashTimelineTokenProvider = (
+  context: MadDashTimelineTokenContext,
+) => Promise<string | MadDashTokenResult> | string | MadDashTokenResult;
+
 /** What the SDK carries internally once a provider result is normalized. */
 export interface ResolvedToken {
   token: string;

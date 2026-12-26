@@ -4969,16 +4969,14 @@
       "title": "Excluir dashboard?",
       "description": "Versões publicadas e embeds deixarão de funcionar."
     },
-    "exportEmpty": "Nenhuma análise carregada para exportar.",
     "exportFailed": "A exportação falhou. Tente de novo.",
-    "pdf": {
-      "button": "Exportar PDF",
-      "waiting": "PDF na fila…",
-      "progress": "Gerando PDF… {{done}} de {{total}} cartões",
+    "file": {
+      "waiting": "{{kind}} na fila…",
+      "progress": "Gerando {{kind}}… {{done}} de {{total}} cartões",
       "cancel": "Cancelar",
       "cancelled": "Exportação cancelada.",
-      "done": "PDF gerado.",
-      "failed": "Não foi possível gerar o PDF."
+      "done": "{{kind}} gerado.",
+      "failed": "Não foi possível gerar o {{kind}}."
     },
     "list": {
       "searchPlaceholder": "Buscar dashboards…",
@@ -5005,8 +5003,9 @@
       "refreshing": "Atualizando resultados…",
       "refreshHint": "Recarrega os resultados seguindo as configurações de cache e atualização da conexão.",
       "distribution": "Entregas e integração",
-      "downloads": "Baixar resultados carregados",
+      "downloads": "Baixar o painel",
       "exportXlsx": "Exportar Excel",
+      "exportPdf": "Exportar PDF",
       "layoutPublished": "Layout publicado em {{date}}",
       "publicationHint": "Esta data se refere ao layout do dashboard, não à alteração dos dados na origem.",
       "filtersNotKept": "Não foi possível guardar os filtros para a próxima visita.",
@@ -5413,7 +5412,10 @@
       "writes": "Quem abre pode gravar em",
       "writesHint": "O visitante grava com o banco de verdade, dentro dos valores travados acima.",
       "writesUnavailable": "Isto não pode ser gravado por este token. Confira a permissão para incorporar e se cada valor travado tem um campo no cartão.",
-      "writesEverywhere": "Nenhum valor está travado: quem abrir pode gravar em qualquer linha da tabela. Trave um valor acima para limitar às linhas da pessoa."
+      "writesEverywhere": "Nenhum valor está travado: quem abrir pode gravar em qualquer linha da tabela. Trave um valor acima para limitar às linhas da pessoa.",
+      "tokensFailed": "Não foi possível carregar os tokens.",
+      "revokeError": "Não foi possível revogar o token.",
+      "withNumbers": "com números"
     },
     "drill": {
       "trail": "Trilha de drill-down",
@@ -6373,6 +6375,10 @@
           "running": "Revogando link da linha do tempo…",
           "done": "Link da linha do tempo revogado"
         },
+        "create_timeline_embed_token": {
+          "running": "Criando token da linha do tempo…",
+          "done": "Token da linha do tempo criado"
+        },
         "create_embed_token": {
           "running": "Criando token de incorporação…",
           "done": "Token de incorporação criado"
@@ -7286,9 +7292,14 @@
     },
     "share": {
       "title": "Compartilhar “{{name}}”",
-      "description": "Um endereço que mostra os eventos desta linha do tempo sem login.",
+      "description": "Mostre os eventos desta linha do tempo a quem não tem login: por um endereço ou dentro de outro site.",
       "nobodyHint": "Só os eventos que não têm números de um cliente.",
-      "customerHint": "Os eventos gerais e os que têm números deste cliente."
+      "customerHint": "Os eventos gerais e os que têm números deste cliente.",
+      "link": "Link público",
+      "embed": "Incorporar",
+      "sitesHint": "Sites que podem mostrar esta linha do tempo. Vale na hora. Sem nenhum, vale a lista da instalação.",
+      "sitesFailed": "Não foi possível carregar os sites permitidos.",
+      "sitesError": "Não foi possível salvar os sites. Use só o endereço, sem página: https://app.exemplo.com"
     },
     "dashboard": {
       "button": "Eventos",

@@ -11,6 +11,7 @@ message is delivered to; the last two are for who is looking at the dashboard.
 | Subscriptions | a dashboard → **Assinaturas** | the published dashboard, on a schedule |
 | Alerts | a widget → **Alertas** | a message when one number crosses a threshold |
 | PDF export | a dashboard → **Exportar PDF** | the whole dashboard on pages, made by the server |
+| Excel export | a dashboard → **Exportar Excel** | the whole dashboard in one workbook, made by the server: the filters in the first sheet, and one sheet for each card. The order that somebody gave to a table on the screen stays out of it: the export of that card keeps it |
 | CSV / XLSX | a widget → fullscreen → **Exportar** | that widget's table, right now, in your browser |
 | Every row of a table | a widget → fullscreen → **Exportar todas as linhas** | a file that the queue makes, see [reading a table](analysis-editor.md#all-the-rows-in-a-file) |
 

@@ -4969,16 +4969,14 @@
       "title": "¿Eliminar dashboard?",
       "description": "Las versiones publicadas y las incrustaciones dejarán de funcionar."
     },
-    "exportEmpty": "No hay análisis cargados para exportar.",
     "exportFailed": "La exportación falló. Inténtalo de nuevo.",
-    "pdf": {
-      "button": "Exportar PDF",
-      "waiting": "PDF en la cola…",
-      "progress": "Generando PDF… {{done}} de {{total}} tarjetas",
+    "file": {
+      "waiting": "{{kind}} en la cola…",
+      "progress": "Generando {{kind}}… {{done}} de {{total}} tarjetas",
       "cancel": "Cancelar",
       "cancelled": "Exportación cancelada.",
-      "done": "PDF generado.",
-      "failed": "No se pudo generar el PDF."
+      "done": "{{kind}} generado.",
+      "failed": "No se pudo generar el {{kind}}."
     },
     "list": {
       "searchPlaceholder": "Buscar dashboards…",
@@ -5005,8 +5003,9 @@
       "refreshing": "Actualizando resultados…",
       "refreshHint": "Recarga los resultados siguiendo la configuración de caché y actualización de la conexión.",
       "distribution": "Envíos e integración",
-      "downloads": "Descargar resultados cargados",
+      "downloads": "Descargar el panel",
       "exportXlsx": "Exportar Excel",
+      "exportPdf": "Exportar PDF",
       "layoutPublished": "Diseño publicado el {{date}}",
       "publicationHint": "Esta fecha se refiere al diseño del dashboard, no a cambios en los datos de origen.",
       "filtersNotKept": "No se pudieron guardar los filtros para la próxima visita.",
@@ -5413,7 +5412,10 @@
       "writes": "Quien lo abre puede escribir en",
       "writesHint": "El visitante escribe en la base real, dentro de los valores fijados arriba.",
       "writesUnavailable": "Este token no puede escribir ahí. Revisa que se pueda incrustar y que cada valor fijado tenga un campo en la tarjeta.",
-      "writesEverywhere": "No hay ningún valor fijado: quien lo abra puede escribir en cualquier fila de la tabla. Fija un valor arriba para limitarlo a sus filas."
+      "writesEverywhere": "No hay ningún valor fijado: quien lo abra puede escribir en cualquier fila de la tabla. Fija un valor arriba para limitarlo a sus filas.",
+      "tokensFailed": "No se pudieron cargar los tokens.",
+      "revokeError": "No se pudo revocar el token.",
+      "withNumbers": "con números"
     },
     "drill": {
       "trail": "Ruta de drill-down",
@@ -6373,6 +6375,10 @@
           "running": "Revocando el enlace de la línea de tiempo…",
           "done": "Enlace de la línea de tiempo revocado"
         },
+        "create_timeline_embed_token": {
+          "running": "Creando el token de la línea de tiempo…",
+          "done": "Token de la línea de tiempo creado"
+        },
         "create_embed_token": {
           "running": "Creando token de inserción…",
           "done": "Token de inserción creado"
@@ -7286,9 +7292,14 @@
     },
     "share": {
       "title": "Compartir “{{name}}”",
-      "description": "Una dirección que muestra los eventos de esta línea de tiempo sin iniciar sesión.",
+      "description": "Muestra los eventos de esta línea de tiempo a quien no tiene acceso: con una dirección o dentro de otro sitio.",
       "nobodyHint": "Solo los eventos sin números de un cliente.",
-      "customerHint": "Los eventos generales y los que tienen números de este cliente."
+      "customerHint": "Los eventos generales y los que tienen números de este cliente.",
+      "link": "Enlace público",
+      "embed": "Incrustar",
+      "sitesHint": "Sitios que pueden mostrar esta línea de tiempo. Vale de inmediato. Sin ninguno, vale la lista de la instalación.",
+      "sitesFailed": "No se pudieron cargar los sitios permitidos.",
+      "sitesError": "No se pudieron guardar los sitios. Usa solo la dirección, sin página: https://app.ejemplo.com"
     },
     "dashboard": {
       "button": "Eventos",

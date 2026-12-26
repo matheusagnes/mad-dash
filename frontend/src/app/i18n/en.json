@@ -4969,16 +4969,14 @@
       "title": "Delete dashboard?",
       "description": "Published versions and embeds will stop working."
     },
-    "exportEmpty": "No loaded analyses to export.",
     "exportFailed": "The export failed. Try again.",
-    "pdf": {
-      "button": "Export PDF",
-      "waiting": "PDF in the queue…",
-      "progress": "Building PDF… {{done}} of {{total}} cards",
+    "file": {
+      "waiting": "{{kind}} in the queue…",
+      "progress": "Building {{kind}}… {{done}} of {{total}} cards",
       "cancel": "Cancel",
       "cancelled": "Export cancelled.",
-      "done": "PDF ready.",
-      "failed": "Could not build the PDF."
+      "done": "{{kind}} ready.",
+      "failed": "Could not build the {{kind}} file."
     },
     "list": {
       "searchPlaceholder": "Search dashboards…",
@@ -5005,8 +5003,9 @@
       "refreshing": "Refreshing results…",
       "refreshHint": "Reload results using the connection’s cache and refresh settings.",
       "distribution": "Delivery and integration",
-      "downloads": "Download loaded results",
+      "downloads": "Download the dashboard",
       "exportXlsx": "Export Excel",
+      "exportPdf": "Export PDF",
       "layoutPublished": "Layout published on {{date}}",
       "publicationHint": "This date describes the dashboard layout, not when the source data changed.",
       "filtersNotKept": "The filters could not be kept for your next visit.",
@@ -5413,7 +5412,10 @@
       "writes": "Whoever opens it can write in",
       "writesHint": "The visitor writes in the real database, inside of the values locked above.",
       "writesUnavailable": "This token cannot write there. Check that it can be embedded and that each locked value has a field in the card.",
-      "writesEverywhere": "Nothing is locked: whoever opens this can write in every row of the table. Lock a value above to keep them to their own rows."
+      "writesEverywhere": "Nothing is locked: whoever opens this can write in every row of the table. Lock a value above to keep them to their own rows.",
+      "tokensFailed": "Could not load the tokens.",
+      "revokeError": "Could not revoke the token.",
+      "withNumbers": "with numbers"
     },
     "drill": {
       "trail": "Drill-down trail",
@@ -6373,6 +6375,10 @@
           "running": "Revoking the link of the timeline…",
           "done": "Link of the timeline revoked"
         },
+        "create_timeline_embed_token": {
+          "running": "Creating the token of the timeline…",
+          "done": "Token of the timeline created"
+        },
         "create_embed_token": {
           "running": "Creating embed token…",
           "done": "Embed token created"
@@ -7286,9 +7292,14 @@
     },
     "share": {
       "title": "Share “{{name}}”",
-      "description": "An address that shows the events of this timeline without signing in.",
+      "description": "Show the events of this timeline to people without a login: by an address, or inside another site.",
       "nobodyHint": "Only the events without numbers of a customer.",
-      "customerHint": "The general events and the ones with numbers of this customer."
+      "customerHint": "The general events and the ones with numbers of this customer.",
+      "link": "Public link",
+      "embed": "Embed",
+      "sitesHint": "Sites that may show this timeline. It applies at once. Without any, the list of the installation applies.",
+      "sitesFailed": "Could not load the allowed sites.",
+      "sitesError": "Could not save the sites. Use only the address, without a page: https://app.example.com"
     },
     "dashboard": {
       "button": "Events",

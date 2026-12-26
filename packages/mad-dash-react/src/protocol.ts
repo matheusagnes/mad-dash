@@ -32,8 +32,10 @@ export interface HostSession {
   /** Embed API base, e.g. `https://dash.example.com/api/embed/v1`. */
   apiBase: string;
   /** ULID of the dashboard to render. */
-  dashboardUlid: string;
-  /** Short-lived, dashboard-scoped embed JWT. Memory only, on both sides. */
+  dashboardUlid?: string;
+  /** ULID of the timeline to render, in place of a dashboard. */
+  timelineUlid?: string;
+  /** Short-lived embed JWT, of only that dashboard or timeline. Memory only, on both sides. */
   token: string;
   /** Seconds until the token expires; the host refreshes before that. */
   ttl?: number;

@@ -20,6 +20,7 @@ import {
   type WriteTarget,
   type Written,
 } from '@/shared/writes/types';
+import type { ShownTimeline } from '@/shared/timeline/types';
 import type { EmbedDashboard, EmbedRenderResult } from './types';
 
 /** Typed error over the backend envelope `{error: {code, message, details}}`. */
@@ -163,6 +164,11 @@ export class EmbedApi {
       downloads: meta?.downloads === true,
       can: Array.isArray(meta?.can) ? (meta.can as string[]) : [],
     };
+  }
+
+  async getTimeline(ulid: string, host?: string): Promise<ShownTimeline> {
+    const search = new URLSearchParams(host ? { host } : {});
+    return (await this.get<ShownTimeline>(`/timelines/${encodeURIComponent(ulid)}?${search}`)).data;
   }
 
   /**
