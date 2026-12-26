@@ -892,8 +892,7 @@
       "label": "Column name",
       "type": "Type",
       "expression": "Formula",
-      "placeholder": "e.g. total * 0.1",
-      "fields": "Insert a field in the formula"
+      "placeholder": "e.g. total * 0.1"
     },
     "measure": {
       "other": "Another calculation…",
@@ -918,7 +917,10 @@
         "max": "Highest {{field}}",
         "count": "Count of {{field}}",
         "countDistinct": "{{field}} (different values)"
-      }
+      },
+      "formula": "Write a formula (=)",
+      "name": "Name",
+      "expression": "Formula"
     },
     "join": {
       "hint": "Pick what to join to the question. Only what is in the same connection is here.",
@@ -950,6 +952,22 @@
     },
     "fromQuestion": {
       "action": "Ask about this result"
+    },
+    "header": {
+      "options": "Options of {{column}}",
+      "extract": "Extract",
+      "joinWith": "Join with",
+      "year": "Year",
+      "quarter": "Quarter",
+      "month": "Month",
+      "weekday": "Day of the week",
+      "day": "Day of the month",
+      "hour": "Hour",
+      "domain": "Domain of the email",
+      "site": "Site of the address",
+      "firstWord": "First word",
+      "label": "{{part}} of {{column}}",
+      "joined": "{{a}} and {{b}}"
     }
   },
   "cache": {
@@ -2849,14 +2867,7 @@
       "expressionHint": "Reference the fields of the model by name.",
       "issueAt": "line {{line}}, column {{col}} —",
       "submitCreate": "Add field",
-      "submitSave": "Save field",
-      "functions": {
-        "title": "Available functions",
-        "dates": "Dates",
-        "texts": "Texts",
-        "numbers": "Numbers",
-        "empty": "Empty values, conditions and conversion"
-      }
+      "submitSave": "Save field"
     },
     "metricsTab": {
       "empty": "No metrics yet. Named metrics are reusable aggregations.",
@@ -4433,7 +4444,9 @@
       "provider_invalid": "Unknown AI provider.",
       "catalog_unavailable": "Could not load the model catalog.",
       "conversation_not_found": "Conversation not found.",
-      "stream_failed": "The assistant response was interrupted."
+      "stream_failed": "The assistant response was interrupted.",
+      "unavailable": "The provider of the assistant did not answer, or refused the key. Check the key in the settings.",
+      "no_formula": "No formula came out of that. Say it with the names of the fields, or write it yourself."
     },
     "rate": {
       "limited": "Too many requests. Wait a moment."
@@ -6243,5 +6256,130 @@
       "usual": "Usual theme",
       "none": "Only the color of the brand"
     }
+  },
+  "formulas": {
+    "format": "Format",
+    "suggestions": "Suggestions",
+    "found_one": "{{count}} suggestion. Use the arrows and Enter.",
+    "found_other": "{{count}} suggestions. Use the arrows and Enter.",
+    "function": "function",
+    "at": "Line {{line}}, column {{col}}:",
+    "didYouMean": "Did you mean “{{name}}”?",
+    "list": "Fields and functions",
+    "placeholder": {
+      "field": "e.g. round(total / 2, 1)",
+      "metric": "e.g. revenue / orders",
+      "summary": "e.g. sum(total) / count(*)"
+    },
+    "groups": {
+      "summary": "Summarize rows",
+      "empty": "Conditions and empty values",
+      "text": "Texts",
+      "date": "Dates",
+      "number": "Numbers"
+    },
+    "draft": {
+      "open": "Write with the assistant",
+      "ask": "Say what the formula should do",
+      "example": {
+        "field": "e.g. the domain of the email",
+        "metric": "e.g. revenue for each order",
+        "summary": "e.g. average of the paid ones only"
+      },
+      "write": "Write",
+      "writing": "Writing…",
+      "sent": "The names of the fields and this formula go to the assistant. No data does.",
+      "accept": "Use this formula",
+      "discard": "Close"
+    },
+    "functions": {
+      "case": "picks a value by a condition",
+      "coalesce": "the first one that is not empty",
+      "nullif": "empty when both are equal",
+      "cast": "changes the type of the value",
+      "concat": "joins texts",
+      "lower": "in lower case",
+      "upper": "in upper case",
+      "trim": "without the spaces at the ends",
+      "length": "how many characters it has",
+      "substr": "a part, from a position on",
+      "left": "the first characters",
+      "right": "the last characters",
+      "text_before": "what comes before a part",
+      "text_after": "what comes after a part, as the domain of an email",
+      "replace": "changes a part for another",
+      "contains": "whether the text has the part",
+      "starts_with": "whether it begins with the part",
+      "ends_with": "whether it ends with the part",
+      "today": "the date of today",
+      "extract": "a part of the date, as a number",
+      "date_trunc": "the first day of the period",
+      "date_add": "the date some periods later",
+      "date_diff": "how many periods there are between two dates",
+      "round": "rounds",
+      "floor": "the whole number below",
+      "ceil": "the whole number above",
+      "abs": "without the sign",
+      "sign": "−1, 0 or 1",
+      "sqrt": "square root",
+      "power": "power",
+      "exp": "e to the number",
+      "ln": "natural logarithm",
+      "log10": "logarithm in base 10",
+      "greatest": "the largest of them",
+      "least": "the smallest of them",
+      "sum": "sum of the rows",
+      "avg": "average of the rows",
+      "count": "how many rows",
+      "count_distinct": "how many different values",
+      "min": "the smallest value",
+      "max": "the largest value",
+      "median": "the value in the middle",
+      "stddev": "standard deviation",
+      "variance": "variance",
+      "total": "the value over all the rows, without the groups"
+    },
+    "arguments": {
+      "when": "condition",
+      "then": "value",
+      "else": "otherwise",
+      "value": "value",
+      "other": "other",
+      "empty": "empty",
+      "type": "type",
+      "text": "text",
+      "start": "start",
+      "length": "how many",
+      "part": "part",
+      "by": "by",
+      "unit": "unit",
+      "date": "date",
+      "count": "how many",
+      "end": "end",
+      "number": "number",
+      "decimals": "decimals",
+      "exponent": "exponent"
+    },
+    "problems": {
+      "too_long": "The formula is too long.",
+      "too_complex": "The formula is too complex. Split it into two columns.",
+      "open_text": "The quote that closes the text is missing.",
+      "number": "This number is not right.",
+      "character": "“{{token}}” is not part of the language.",
+      "expected": "“{{expected}}” was expected here.",
+      "end": "The formula is not finished.",
+      "token": "“{{token}}” cannot come here.",
+      "chained": "Use parentheses between two comparisons.",
+      "aggregate": "“{{token}}” puts rows together, and here the value is of each row. Use it in Summarize.",
+      "function": "The function “{{token}}” does not exist.",
+      "arguments": "“{{token}}” takes from {{fewest}} to {{most}} values, and has {{given}}.",
+      "word": "Use one of these words: {{allowed}}.",
+      "needs_number": "A number is needed here.",
+      "needs_condition": "A condition is needed here, such as revenue > 100.",
+      "name": "“{{token}}” does not exist here.",
+      "metric_inside": "“{{token}}” is already a metric. Only fields go inside a summary.",
+      "field_outside": "“{{token}}” is a field: say how to put its rows together, as in sum({{token}})."
+    },
+    "names": "Fields and metrics"
   }
 }

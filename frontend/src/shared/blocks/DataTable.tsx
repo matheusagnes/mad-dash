@@ -1,4 +1,11 @@
-import { type ClipboardEvent, Fragment, type MouseEvent, useRef, useState } from 'react';
+import {
+  type ClipboardEvent,
+  Fragment,
+  type MouseEvent,
+  type ReactNode,
+  useRef,
+  useState,
+} from 'react';
 import { ColumnMenu } from '../table/ColumnMenu';
 import { asHtml, asText, selectedCells } from '../table/copy';
 import { type ColumnType, isPart, type TableReader } from '../table/reading';
@@ -88,8 +95,11 @@ export function DataTable({
   block,
   onRowClick,
   reader,
+  headerOf,
 }: {
   block: TableBlock;
+  /** What goes next to the name of a column, when there is no reader. */
+  headerOf?: (column: TableColumn) => ReactNode;
   /** Without it the table is only what `rows` has. */
   reader?: TableReader;
   /** Fired with the ORIGINAL row index (aligned with block.rows / block.k) — feeds drill-down. */
@@ -136,16 +146,23 @@ export function DataTable({
         const isLink = c.format?.kind === 'url' || c.format?.kind === 'email';
         const look = looks.get(c.key)?.[index];
         const { cls, style } = lookProps(look);
-        const action = ci === 0 && onRowClick ? (
-          <button
-            type="button"
-            className="data-action"
-            aria-label={dataActionLabel([grouped ? String(row[block.groupBy!] ?? '') : '', c.label, written(v, c)], index + 1)}
-            onClick={(event) => { event.stopPropagation(); onRowClick(index); }}
-          >
-            {isLink ? <Icon name="search" size={14} /> : <Cell c={c} v={v} />}
-          </button>
-        ) : null;
+        const action =
+          ci === 0 && onRowClick ? (
+            <button
+              type="button"
+              className="data-action"
+              aria-label={dataActionLabel(
+                [grouped ? String(row[block.groupBy!] ?? '') : '', c.label, written(v, c)],
+                index + 1,
+              )}
+              onClick={(event) => {
+                event.stopPropagation();
+                onRowClick(index);
+              }}
+            >
+              {isLink ? <Icon name="search" size={14} /> : <Cell c={c} v={v} />}
+            </button>
+          ) : null;
         return (
           <td
             key={ci}
@@ -154,7 +171,14 @@ export function DataTable({
             data-value={typeof v === 'number' ? v : undefined}
           >
             <Looked look={look}>
-              {action && !isLink ? action : <><Cell c={c} v={v} />{action}</>}
+              {action && !isLink ? (
+                action
+              ) : (
+                <>
+                  <Cell c={c} v={v} />
+                  {action}
+                </>
+              )}
             </Looked>
           </td>
         );
@@ -194,6 +218,7 @@ export function DataTable({
                 ) : (
                   <th key={i} className={c.align === 'right' ? 'r' : ''}>
                     {c.label}
+                    {headerOf?.(c)}
                   </th>
                 ),
               )}
@@ -202,25 +227,25 @@ export function DataTable({
           <tbody>
             {!grouped && block.rows.map((row, ri) => bodyRow(row, ri, ri))}
             {groups?.map((g, gi) => (
-                <Fragment key={gi}>
-                  <tr className="tbl-group">
-                    <td colSpan={cols.length}>
-                      {g.label} <span className="tbl-group-n">({g.rows.length})</span>
-                    </td>
-                  </tr>
-                  {g.rows.map((row, ri) => bodyRow(row, `${gi}-${ri}`, g.indices[ri]))}
-                  {totals.length > 0 && g.rows.length > 1 && !partial && (
-                    <TotalRow
-                      label="Subtotal"
-                      cols={cols}
-                      totals={totals}
-                      rows={g.rows}
-                      known={block.subtotalRows?.find((row) => row.group === g.label)?.values}
-                      cls="tbl-subtotal"
-                    />
-                  )}
-                </Fragment>
-              ))}
+              <Fragment key={gi}>
+                <tr className="tbl-group">
+                  <td colSpan={cols.length}>
+                    {g.label} <span className="tbl-group-n">({g.rows.length})</span>
+                  </td>
+                </tr>
+                {g.rows.map((row, ri) => bodyRow(row, `${gi}-${ri}`, g.indices[ri]))}
+                {totals.length > 0 && g.rows.length > 1 && !partial && (
+                  <TotalRow
+                    label="Subtotal"
+                    cols={cols}
+                    totals={totals}
+                    rows={g.rows}
+                    known={block.subtotalRows?.find((row) => row.group === g.label)?.values}
+                    cls="tbl-subtotal"
+                  />
+                )}
+              </Fragment>
+            ))}
             {showGrand && (
               <TotalRow
                 label="Total"

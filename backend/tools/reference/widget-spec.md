@@ -112,7 +112,9 @@ once. `orderBy` takes the name of a calculation too.
 A step takes the same keys as `query`, but `steps`. It only knows the columns of the step before, by
 the same names, so its metrics are its own `measures`. Without dimensions and metrics it keeps every
 column, to filter, sort or add to them. `columns`: `{name, label?, type, expression}`, also in the
-first question. `calculations` go in the last step. The sum and the average of an average, of a
+first question. A measure is also `{name, label?, expression}`, a formula over summaries and metrics:
+`sum(total) / count_distinct(customer_id)`, with `sum`, `avg`, `count`, `count_distinct`, `min`, `max`,
+`median`, `stddev` and `variance`. `count(*)` is of the rows. `calculations` go in the last step. The sum and the average of an average, of a
 distinct count or of a ratio are refused. In a pivot, `pivot.from` is the question before the table.
 
 ### Joins and saved questions

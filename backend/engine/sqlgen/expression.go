@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"app/engine/expr"
 	"app/engine/failure"
@@ -244,6 +245,8 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 		case node.Name == "ends_with":
 			end := w.call("right", []fragment{args[0], w.call("length", args[1:])})
 			out = format("({0} = {1})", w.call("lower", []fragment{end}), w.call("lower", args[1:]))
+		case node.Name == "text_before" || node.Name == "text_after":
+			out = w.cut(node, args)
 		case node.Name == "today":
 			var today time.Time
 			today, failed = w.options.Today()
@@ -264,6 +267,24 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 	}
 
 	return out, nil
+}
+
+// cut is the text before the first place where another is, or after it. Without that place all
+// of it comes before, and nothing after.
+func (w *writer) cut(call *expr.Call, args []fragment) fragment {
+	size := w.call("length", args[1:])
+	if part, ok := call.Args[1].(*expr.Text); ok {
+		// SQL Server does not count the spaces at the end.
+		size = w.literal(int64(utf8.RuneCountInString(part.Value)))
+	}
+	at := format(w.position, args...)
+	if call.Name == "text_before" {
+		return format("case when {0} > 0 and {1} > 0 then {2} else {3} end", size, at,
+			w.call("left", []fragment{args[0], format("({0} - 1)", at)}), args[0])
+	}
+
+	return format("case when {0} > 0 and {1} > 0 then {2} end", size, at,
+		w.call("substr", []fragment{args[0], format("({0} + {1})", at, size)}))
 }
 
 // isNumber tells whether an expression gives a number, as far as its text says.

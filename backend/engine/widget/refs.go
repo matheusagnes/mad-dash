@@ -74,7 +74,7 @@ func refsOf(question sqlgen.Question) []string {
 			add(filter.Field)
 		}
 		if measure.Expression != "" {
-			if node, err := expr.ParseMetric(measure.Expression); err == nil {
+			if node, err := expr.ParseSummary(measure.Expression); err == nil {
 				add(expr.Fields(node)...)
 			}
 		}

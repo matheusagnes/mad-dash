@@ -3,6 +3,7 @@ package sqlgen
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"app/engine/expr"
@@ -125,6 +126,10 @@ func (m *Model) Written(question Question) (*Model, Question, error) {
 }
 
 func (m *Model) adding(columns []model.Field, measures []model.Metric) (*Model, error) {
+	columns, measures, err := m.spread(columns, measures)
+	if err != nil {
+		return nil, err
+	}
 	// Refusing the name of what is hidden would tell that it is there.
 	seen := *m
 	seen.veiled = slices.DeleteFunc(slices.Clone(m.veiled), func(name string) bool {
@@ -191,17 +196,21 @@ func (m *Model) adding(columns []model.Field, measures []model.Metric) (*Model, 
 	}
 	more.traits = own
 	for _, measure := range measures {
+		called := measure.Name
+		if strings.HasPrefix(called, hiddenPrefix) {
+			called = measure.Label
+		}
 		if own.loose[measure.Field] && (measure.Agg == model.Sum || measure.Agg == model.Avg) {
 			return nil, failure.New(failure.Calculation, fmt.Sprintf(
 				"Metric '%s': '%s' of several groups does not add up to the one of all, so its sum and its average would be wrong. "+
-					"Take it from the first step with larger groups, or use the smallest, the largest or the median.", measure.Name, measure.Field),
-				failure.Details("reason", "summarized_twice", "calculation", measure.Name, "field", measure.Field))
+					"Take it from the first step with larger groups, or use the smallest, the largest or the median.", called, measure.Field),
+				failure.Details("reason", "summarized_twice", "calculation", called, "field", measure.Field))
 		}
 		if own.repeated[measure.Field] && measure.Agg != model.Min && measure.Agg != model.Max && measure.Agg != model.CountDistinct {
 			return nil, failure.New(failure.Calculation, fmt.Sprintf(
 				"Metric '%s': what is joined repeats the values of '%s', so they would count more than once. "+
-					"Summarize it in a question of its own, and join the answer.", measure.Name, measure.Field),
-				failure.Details("reason", "repeated", "calculation", measure.Name, "field", measure.Field))
+					"Summarize it in a question of its own, and join the answer.", called, measure.Field),
+				failure.Details("reason", "repeated", "calculation", called, "field", measure.Field))
 		}
 	}
 

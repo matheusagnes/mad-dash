@@ -50,6 +50,8 @@ void i18n
       'builder',
       // Ad-hoc exploration ("perguntar sem salvar") — the /explore surface.
       'explore',
+      // The one editor of formulas: columns, metrics and summaries.
+      'formulas',
       // "Explorar dados": the data browser (/browse) and the deterministic
       // auto-dashboard it generates.
       'browse',

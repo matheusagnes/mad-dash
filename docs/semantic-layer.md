@@ -249,6 +249,7 @@ comment syntax — subqueries and multi-statement payloads are unrepresentable.
 | `substr(s, start [, len])` | 2–3 | |
 | `cast(expr as type)` | — | `type` ∈ `number`, `text`, `date` |
 | `replace(s, from, to)` | 3 | |
+| `text_before(s, part)` / `text_after(s, part)` | 2 | around the first place of `part`: `text_after(email, '@')` is the domain. Without it, all of the text is before, and `NULL` after |
 | `left(s, n)` / `right(s, n)` | 2 | |
 | `contains(s, part)` / `starts_with(s, part)` / `ends_with(s, part)` | 2 | `true` or `false`; upper and lower case are the same |
 | `sign(x)` / `sqrt(x)` / `exp(x)` / `ln(x)` / `log10(x)` | 1 | `NULL` where there is no answer, as in `sqrt(-1)` and `ln(0)` |
@@ -465,6 +466,29 @@ A pivot has the same: `from` in the `pivot` is the question whose answer the tab
 `columns` and `measures` there are its own. A copy of the model and its
 [pre-aggregations](caching.md#pre-aggregations) do not answer these questions: they go to the
 source.
+
+### Summaries in a formula
+
+A metric of a question can be a formula over summaries, besides the metrics of the model, without making a
+metric for each of them first:
+
+```json
+{"measures": [{"name": "ticket", "label": "Average order", "expression": "sum(total) / count(*)"}]}
+```
+
+`sum`, `avg`, `count`, `count_distinct`, `min`, `max`, `median`, `stddev` and `variance` take a field or an
+[expression](#calculated-field-expressions) over the fields, as in
+`sum(case when status = 'paid' then total end) / revenue`. `count(*)` is of the rows. Each one follows
+the rules of any metric: it does not add up an average, nor count twice what a join repeats. The
+metrics of a model do not take them, so that each summary that others use has a name.
+
+### Writing a formula
+
+| Route | What it does |
+|---|---|
+| `GET /api/v1/formulas/functions` | the functions of the language: `name`, `group`, `arguments`, `units`, what it `gives`, and the kinds of formula it is `in` |
+| `POST /api/v1/formulas/check` | takes `kind` (`field`, `metric` or `summary`), `text` and `names`, as `{name, type, metric}`. Answers with the `text` with its spaces and lines in place, the `type` of what it gives, and `problem`, with the `reason`, the `line` and the `col` |
+| `POST /api/v1/formulas/draft` | for editors, with the assistant: takes `ask`, in words, and gives a `text` that passed by the same parser. It uses the key of the person, sends the names, the labels and the types of the fields, and no data |
 
 ### Joins in a question
 

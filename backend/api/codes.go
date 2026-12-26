@@ -86,6 +86,8 @@ const (
 	InternalUnexpected            = "internal.unexpected"
 	DatasourceUnreachable         = "datasource.unreachable"
 	AICatalogUnavailable          = "ai.catalog_unavailable"
+	AIUnavailable                 = "ai.unavailable"
+	AINoFormula                   = "ai.no_formula"
 	AIEmbedUnavailable            = "ai.embed_unavailable"
 	QueryTimeout                  = "query.timeout"
 	ServiceNotReady               = "service.not_ready"

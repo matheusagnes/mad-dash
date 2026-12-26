@@ -892,8 +892,7 @@
       "label": "Nombre de la columna",
       "type": "Tipo",
       "expression": "Fórmula",
-      "placeholder": "ej.: total * 0.1",
-      "fields": "Insertar un campo en la fórmula"
+      "placeholder": "ej.: total * 0.1"
     },
     "measure": {
       "other": "Otro cálculo…",
@@ -918,7 +917,10 @@
         "max": "Mayor {{field}}",
         "count": "Cantidad de {{field}}",
         "countDistinct": "{{field}} (valores diferentes)"
-      }
+      },
+      "formula": "Escribir una fórmula (=)",
+      "name": "Nombre",
+      "expression": "Fórmula"
     },
     "join": {
       "hint": "Elige qué unir a la pregunta. Solo aparece lo que está en la misma conexión.",
@@ -950,6 +952,22 @@
     },
     "fromQuestion": {
       "action": "Preguntar sobre este resultado"
+    },
+    "header": {
+      "options": "Opciones de {{column}}",
+      "extract": "Extraer",
+      "joinWith": "Unir con",
+      "year": "Año",
+      "quarter": "Trimestre",
+      "month": "Mes",
+      "weekday": "Día de la semana",
+      "day": "Día del mes",
+      "hour": "Hora",
+      "domain": "Dominio del correo",
+      "site": "Sitio de la dirección",
+      "firstWord": "Primera palabra",
+      "label": "{{part}} de {{column}}",
+      "joined": "{{a}} y {{b}}"
     }
   },
   "cache": {
@@ -2849,14 +2867,7 @@
       "expressionHint": "Haz referencia a los campos del modelo por su nombre.",
       "issueAt": "línea {{line}}, columna {{col}} —",
       "submitCreate": "Agregar campo",
-      "submitSave": "Guardar campo",
-      "functions": {
-        "title": "Funciones disponibles",
-        "dates": "Fechas",
-        "texts": "Textos",
-        "numbers": "Números",
-        "empty": "Vacíos, condiciones y conversión"
-      }
+      "submitSave": "Guardar campo"
     },
     "metricsTab": {
       "empty": "Aún no hay métricas. Las métricas con nombre son agregaciones reutilizables.",
@@ -4433,7 +4444,9 @@
       "provider_invalid": "Proveedor de IA desconocido.",
       "catalog_unavailable": "No se pudo cargar el catálogo de modelos.",
       "conversation_not_found": "Conversación no encontrada.",
-      "stream_failed": "La respuesta del asistente se interrumpió."
+      "stream_failed": "La respuesta del asistente se interrumpió.",
+      "unavailable": "El proveedor del asistente no respondió, o rechazó la clave. Revisa la clave en la configuración.",
+      "no_formula": "De eso no salió una fórmula. Dilo con los nombres de los campos, o escríbela tú."
     },
     "rate": {
       "limited": "Demasiadas solicitudes. Espera un momento."
@@ -6243,5 +6256,130 @@
       "usual": "Tema predeterminado",
       "none": "Solo el color de la marca"
     }
+  },
+  "formulas": {
+    "format": "Formatear",
+    "suggestions": "Sugerencias",
+    "found_one": "{{count}} sugerencia. Usa las flechas y Enter.",
+    "found_other": "{{count}} sugerencias. Usa las flechas y Enter.",
+    "function": "función",
+    "at": "Línea {{line}}, columna {{col}}:",
+    "didYouMean": "¿Querías decir “{{name}}”?",
+    "list": "Campos y funciones",
+    "placeholder": {
+      "field": "ej.: round(total / 2, 1)",
+      "metric": "ej.: ingresos / pedidos",
+      "summary": "ej.: sum(total) / count(*)"
+    },
+    "groups": {
+      "summary": "Resumir filas",
+      "empty": "Condiciones y vacíos",
+      "text": "Textos",
+      "date": "Fechas",
+      "number": "Números"
+    },
+    "draft": {
+      "open": "Escribir con el asistente",
+      "ask": "Di qué debe hacer la fórmula",
+      "example": {
+        "field": "ej.: el dominio del correo",
+        "metric": "ej.: ingresos por pedido",
+        "summary": "ej.: valor medio solo de los pagados"
+      },
+      "write": "Escribir",
+      "writing": "Escribiendo…",
+      "sent": "Al asistente van los nombres de los campos y esta fórmula. Ningún dato.",
+      "accept": "Usar esta fórmula",
+      "discard": "Cerrar"
+    },
+    "functions": {
+      "case": "elige un valor por condición",
+      "coalesce": "el primero que no está vacío",
+      "nullif": "vacío cuando los dos son iguales",
+      "cast": "cambia el tipo del valor",
+      "concat": "une textos",
+      "lower": "en minúsculas",
+      "upper": "en mayúsculas",
+      "trim": "sin espacios en los extremos",
+      "length": "cuántas letras tiene",
+      "substr": "una parte, desde una posición",
+      "left": "las primeras letras",
+      "right": "las últimas letras",
+      "text_before": "lo que viene antes de un trozo",
+      "text_after": "lo que viene después de un trozo, como el dominio de un correo",
+      "replace": "cambia un trozo por otro",
+      "contains": "si el texto tiene el trozo",
+      "starts_with": "si empieza con el trozo",
+      "ends_with": "si termina con el trozo",
+      "today": "la fecha de hoy",
+      "extract": "una parte de la fecha, en número",
+      "date_trunc": "el primer día del período",
+      "date_add": "la fecha tantos períodos después",
+      "date_diff": "cuántos períodos hay entre dos fechas",
+      "round": "redondea",
+      "floor": "el entero inferior",
+      "ceil": "el entero superior",
+      "abs": "sin el signo",
+      "sign": "−1, 0 o 1",
+      "sqrt": "raíz cuadrada",
+      "power": "potencia",
+      "exp": "e elevado al número",
+      "ln": "logaritmo natural",
+      "log10": "logaritmo en base 10",
+      "greatest": "el mayor de ellos",
+      "least": "el menor de ellos",
+      "sum": "suma de las filas",
+      "avg": "promedio de las filas",
+      "count": "cuántas filas",
+      "count_distinct": "cuántos valores diferentes",
+      "min": "el valor más bajo",
+      "max": "el valor más alto",
+      "median": "el valor del medio",
+      "stddev": "desviación estándar",
+      "variance": "varianza",
+      "total": "el valor sobre todas las filas, sin los grupos"
+    },
+    "arguments": {
+      "when": "condición",
+      "then": "valor",
+      "else": "si no",
+      "value": "valor",
+      "other": "otro",
+      "empty": "vacío",
+      "type": "tipo",
+      "text": "texto",
+      "start": "inicio",
+      "length": "cuántas",
+      "part": "trozo",
+      "by": "por",
+      "unit": "unidad",
+      "date": "fecha",
+      "count": "cuántos",
+      "end": "fin",
+      "number": "número",
+      "decimals": "decimales",
+      "exponent": "exponente"
+    },
+    "problems": {
+      "too_long": "La fórmula es demasiado larga.",
+      "too_complex": "La fórmula es demasiado compleja. Divídela en dos columnas.",
+      "open_text": "Falta la comilla que cierra el texto.",
+      "number": "Este número no es correcto.",
+      "character": "“{{token}}” no forma parte del lenguaje.",
+      "expected": "Aquí se esperaba “{{expected}}”.",
+      "end": "Falta terminar la fórmula.",
+      "token": "“{{token}}” no puede ir aquí.",
+      "chained": "Usa paréntesis entre dos comparaciones.",
+      "aggregate": "“{{token}}” une filas, y aquí el valor es de cada fila. Úsala en Resumir.",
+      "function": "La función “{{token}}” no existe.",
+      "arguments": "“{{token}}” recibe de {{fewest}} a {{most}} valores, y tiene {{given}}.",
+      "word": "Usa una de estas palabras: {{allowed}}.",
+      "needs_number": "Aquí tiene que ir un número.",
+      "needs_condition": "Aquí tiene que ir una condición, como ingresos > 100.",
+      "name": "“{{token}}” no existe aquí.",
+      "metric_inside": "“{{token}}” ya es una métrica. Dentro de un resumen solo van campos.",
+      "field_outside": "“{{token}}” es un campo: indica cómo unir las filas, como en sum({{token}})."
+    },
+    "names": "Campos y métricas"
   }
 }

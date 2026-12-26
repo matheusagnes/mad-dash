@@ -22,6 +22,7 @@ import (
 	"app/handlers/demo"
 	"app/handlers/downloads"
 	"app/handlers/exports"
+	"app/handlers/formulas"
 	"app/handlers/glossary"
 	"app/handlers/governance"
 	"app/handlers/grants"
@@ -283,6 +284,11 @@ func boards(route *routing.Router) {
 		route.Get("/{ulid}", exports.Show).Name("show")
 		route.Get("/{ulid}/file", exports.File).Name("file")
 		route.Delete("/{ulid}", exports.Destroy).Name("destroy")
+	})
+	route.Prefix("/formulas").Name("formulas.").Group(func(route *routing.Router) {
+		route.Get("/functions", formulas.Index).Name("functions")
+		route.Post("/check", formulas.Check).Name("check")
+		route.Middleware(access.ThrottleAssistant{}, access.Role{Minimum: models.Editor}).Post("/draft", formulas.Draft).Name("draft")
 	})
 	route.Prefix("/questions").Name("questions.").Group(func(route *routing.Router) {
 		route.Get("/source", questions.Source).Name("source")

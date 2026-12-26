@@ -7,7 +7,7 @@
  * half-filled row: an incomplete step would only produce a query the server
  * has to refuse.
  */
-import { useState } from 'react';
+import { useState, type KeyboardEventHandler } from 'react';
 import {
   ArrowDownUp,
   Filter,
@@ -20,6 +20,7 @@ import {
   Waypoints,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { NamedMetric } from '@/features/datasets/types';
 import type { CatalogItem } from '@/features/widgets/lib/model-fields';
 import {
   MODEL_FILTER_OP_KEYS,
@@ -59,6 +60,7 @@ import { fieldTypeOf } from '../lib/catalog';
 import { ColumnForm } from './ColumnForm';
 import { JoinForm } from './JoinForm';
 import { MeasureForm } from './MeasureForm';
+import { SummaryForm } from './SummaryForm';
 import { sortedBy } from './StepTrail';
 import { isJoinStep, stagesOf, type ExploreQuestion } from '../types';
 
@@ -80,6 +82,7 @@ function AdderPopover({
   open,
   onOpenChange,
   wide,
+  onKeyDownCapture,
 }: {
   icon: typeof Filter;
   label: string;
@@ -88,6 +91,7 @@ function AdderPopover({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   wide?: boolean;
+  onKeyDownCapture?: KeyboardEventHandler;
 }) {
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
@@ -99,6 +103,7 @@ function AdderPopover({
       </PopoverTrigger>
       <PopoverContent
         aria-label={label}
+        onKeyDownCapture={onKeyDownCapture}
         className={cn(
           'flex flex-col gap-3',
           wide ? 'max-h-[min(70vh,36rem)] w-[min(92vw,26rem)] overflow-y-auto' : 'w-72',
@@ -353,6 +358,7 @@ function ColumnAdder({ catalog }: Pick<AdderProps, 'catalog'>) {
       label={t('steps.addColumn')}
       open={open}
       onOpenChange={setOpen}
+      wide
     >
       <ColumnForm
         catalog={catalog}
@@ -406,8 +412,9 @@ function JoinAdder({
   );
 }
 
-/** A metric of the source, or another one that is made here. */
+/** A metric of the source, or another one that is made here, with a form or with a formula. */
 const WRITTEN = '*';
+const FORMULA = '=';
 
 function AggregateAdder({ question, catalog }: AdderProps) {
   const { t } = useTranslation('explore');
@@ -417,7 +424,13 @@ function AggregateAdder({ question, catalog }: AdderProps) {
 
   const used = new Set(summarized(question.steps));
   const metrics = catalog.filter((item) => item.kind === 'metric' && !used.has(item.name));
-  const writes = metric === WRITTEN || metrics.length === 0;
+  const formula = metric === FORMULA;
+  const writes = !formula && (metric === WRITTEN || metrics.length === 0);
+  const add = (measure: NamedMetric) => {
+    addStep({ kind: 'measure', measure });
+    setOpen(false);
+    setMetric('');
+  };
 
   return (
     <AdderPopover
@@ -429,8 +442,16 @@ function AggregateAdder({ question, catalog }: AdderProps) {
         setOpen(next);
         if (!next) setMetric('');
       }}
+      wide={formula}
+      onKeyDownCapture={(event) => {
+        // As in a spreadsheet, in any part of the panel but the fields to write in.
+        if (event.key !== '=' || (event.target as HTMLElement).closest('input, textarea')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setMetric(FORMULA);
+      }}
     >
-      {metrics.length > 0 && (
+      {(metrics.length > 0 || formula) && (
         <div className="flex flex-col gap-1.5">
           <Label>{t('steps.metric')}</Label>
           <Select value={metric} onValueChange={setMetric}>
@@ -444,20 +465,23 @@ function AggregateAdder({ question, catalog }: AdderProps) {
                 </SelectItem>
               ))}
               <SelectItem value={WRITTEN}>{t('measure.other')}</SelectItem>
+              <SelectItem value={FORMULA}>{t('measure.formula')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
       )}
-      {writes ? (
-        <MeasureForm
-          catalog={catalog}
-          onSubmit={(measure) => {
-            addStep({ kind: 'measure', measure });
-            setOpen(false);
-            setMetric('');
-          }}
-        />
-      ) : (
+      {formula && <SummaryForm catalog={catalog} onSubmit={add} />}
+      {writes && (
+        <>
+          <MeasureForm catalog={catalog} onSubmit={add} />
+          {metrics.length === 0 && (
+            <Button type="button" size="sm" variant="ghost" onClick={() => setMetric(FORMULA)}>
+              {t('measure.formula')}
+            </Button>
+          )}
+        </>
+      )}
+      {!formula && !writes && (
         <Button
           type="button"
           size="sm"

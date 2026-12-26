@@ -8,7 +8,17 @@ import (
 // ParseMetric reads the expression of a metric made of others, such as "revenue / orders".
 // Its names are metrics, which are numbers, and so is its result.
 func ParseMetric(source string) (Node, error) {
-	node, err := parse(source, true)
+	return parseChecked(source, OfMetric)
+}
+
+// ParseSummary reads the expression of a metric of a question. Besides metrics, it has
+// summaries of the fields, such as "sum(total) / count(*)".
+func ParseSummary(source string) (Node, error) {
+	return parseChecked(source, OfSummary)
+}
+
+func parseChecked(source string, kind Kind) (Node, error) {
+	node, err := parse(source, kind)
 	if err != nil {
 		return nil, err
 	}
@@ -16,9 +26,31 @@ func ParseMetric(source string) (Node, error) {
 	return node, checkNumber(node)
 }
 
+// ParseAs reads an expression of any kind.
+func ParseAs(source string, kind Kind) (Node, error) {
+	if kind == OfField {
+		return Parse(source)
+	}
+
+	return parseChecked(source, kind)
+}
+
+// Aggregates are the summaries of an expression, in order.
+func Aggregates(node Node) []*Aggregate {
+	if found, ok := node.(*Aggregate); ok {
+		return []*Aggregate{found}
+	}
+	var all []*Aggregate
+	for _, child := range Children(node) {
+		all = append(all, Aggregates(child)...)
+	}
+
+	return all
+}
+
 func checkNumber(node Node) error {
 	switch node := node.(type) {
-	case *Number, *Null, *Field:
+	case *Number, *Null, *Field, *Aggregate:
 		return nil
 	case *Unary:
 		if node.Op == "-" {
@@ -45,8 +77,7 @@ func checkNumber(node Node) error {
 
 		return nil
 	case *Call:
-		switch node.Name {
-		case "abs", "ceil", "coalesce", "floor", "nullif", "round":
+		if functions[node.Name].metrics {
 			return checkEach(checkNumber, node.Args...)
 		}
 	}
@@ -89,7 +120,12 @@ func checkEach(check func(Node) error, nodes ...Node) error {
 }
 
 func misplaced(node Node, wanted string) error {
-	return fail(token{Pos: node.At()}, fmt.Sprintf("A metric is calculated with the numbers of other metrics: expected %s here.", wanted))
+	reason := "needs_number"
+	if wanted == "a condition" {
+		reason = "needs_condition"
+	}
+
+	return fail(token{Pos: node.At()}, reason, fmt.Sprintf("A metric is calculated with the numbers of other metrics: expected %s here.", wanted))
 }
 
 // Metrics lists the metrics an expression reads for each group, and the ones it reads for

@@ -4,6 +4,7 @@ import { beforeAll, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
 import { ResultStage } from '../components/ResultStage';
 import type { ExplorePreview } from '../queries';
+import { emptyQuestion } from '../types';
 
 beforeAll(async () => {
   await i18n.changeLanguage('en');
@@ -37,7 +38,15 @@ it('focuses result actions, keeps focus through refresh and restores it on Escap
   const user = userEvent.setup();
   const detail = vi.fn();
   const filter = vi.fn();
-  const props = { catalog: [], runnable: true, joins: false, onFilterBy: filter, onDetail: detail };
+  const props = {
+    catalog: [],
+    runnable: true,
+    joins: false,
+    question: emptyQuestion(),
+    onAdd: vi.fn(),
+    onFilterBy: filter,
+    onDetail: detail,
+  };
   const view = render(<ResultStage preview={preview} {...props} />);
   const source = screen.getByRole('button', { name: /^Explore data:/ });
   source.focus();
@@ -56,4 +65,64 @@ it('focuses result actions, keeps focus through refresh and restores it on Escap
   expect(detail).toHaveBeenCalledExactlyOnceWith({ country: 'BR' });
   expect(view.container.querySelector('.md-blocks')).toHaveFocus();
   expect(screen.queryByRole('button', { name: 'See detail' })).toBeNull();
+});
+
+it('adds what a header offers, and only for the columns that a formula can read', async () => {
+  const user = userEvent.setup();
+  const add = vi.fn();
+  const country = { kind: 'field', name: 'country', label: 'Country', type: 'string' } as const;
+  render(
+    <ResultStage
+      preview={{
+        ...preview,
+        data: {
+          ...preview.data!,
+          block: {
+            type: 'table',
+            title: 'Orders',
+            columns: [
+              { key: 'd0', label: 'Email' },
+              { key: 'd1', label: 'Country' },
+              { key: 'm0', label: 'Orders' },
+            ],
+            rows: [{ d0: 'ana@shop.com', d1: 'BR', m0: 2 }],
+          },
+          columns: [
+            { name: 'd0', ref: 'email', label: 'Email', type: 'string' },
+            { name: 'd1', ref: 'country', label: 'Country', type: 'string' },
+            { name: 'm0', ref: 'orders', label: 'Orders', type: 'number' },
+          ],
+        },
+      }}
+      catalog={[
+        { ...country, origin: 't' },
+        { ...country, name: 'email', label: 'Email', origin: 't' },
+        { kind: 'metric', name: 'orders', label: 'Orders', type: 'number', origin: '__metrics__' },
+      ]}
+      runnable
+      joins={false}
+      question={{
+        ...emptyQuestion(),
+        steps: [
+          { id: 'a', kind: 'group', field: 'email' },
+          { id: 'b', kind: 'group', field: 'country' },
+          { id: 'c', kind: 'aggregate', metric: 'orders' },
+        ],
+      }}
+      onAdd={add}
+      onFilterBy={vi.fn()}
+      onDetail={vi.fn()}
+    />,
+  );
+  expect(screen.queryByRole('button', { name: 'Options of Orders' })).toBeNull();
+  screen.getByRole('button', { name: 'Options of Email' }).focus();
+  await user.keyboard('{Enter}');
+  expect(await screen.findByRole('menuitem', { name: 'Country' })).toBeInTheDocument();
+  await user.click(screen.getByRole('menuitem', { name: /domain/i }));
+  expect(add).toHaveBeenCalledExactlyOnceWith([
+    expect.objectContaining({
+      column: expect.objectContaining({ expression: "text_after(email, '@')", type: 'string' }),
+    }),
+    expect.objectContaining({ kind: 'group' }),
+  ]);
 });
