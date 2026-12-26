@@ -139,10 +139,12 @@ type OrganizationSummary struct {
 	Locale   *string `json:"locale"`
 	Timezone *string `json:"timezone"`
 	// Palette takes the place of the first colors of the charts. It is left out when nobody chose.
-	Palette   []string `json:"palette,omitzero"`
-	CreatedAt *string  `json:"createdAt"`
+	Palette []string `json:"palette,omitzero"`
+	// Brand is left out when nobody chose anything.
+	Brand     *BrandSummary `json:"brand,omitzero"`
+	CreatedAt *string       `json:"createdAt"`
 }
 
 func (o *Organization) Summary() OrganizationSummary {
-	return OrganizationSummary{o.ULID, o.Name, o.Slug, o.PlanCode, o.Locale(), o.Timezone, o.Palette(), api.Time(&o.CreatedAt)}
+	return OrganizationSummary{o.ULID, o.Name, o.Slug, o.PlanCode, o.Locale(), o.Timezone, o.Palette(), o.Brand().Summary(), api.Time(&o.CreatedAt)}
 }

@@ -14,10 +14,13 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/appearance"
 	"app/audit"
 	"app/boards"
 	"app/content"
 	"app/engine/dashboard"
+	"app/engine/look"
+	pictures "app/handlers/appearance"
 	"app/input"
 	"app/models"
 	"app/permissions"
@@ -44,15 +47,19 @@ type summary struct {
 }
 
 type full struct {
-	ULID             string              `json:"ulid"`
-	Permissions      models.Abilities    `json:"permissions"`
-	Name             string              `json:"name"`
-	Slug             string              `json:"slug"`
-	Description      *string             `json:"description"`
-	Layout           dashboard.Layout    `json:"layout"`
-	Filters          []dashboard.Filter  `json:"filters"`
-	RefreshIntervalS *int64              `json:"refreshIntervalS"`
-	Timelines        jsontext.Value      `json:"timelines"` // null for all that apply
+	ULID             string             `json:"ulid"`
+	Permissions      models.Abilities   `json:"permissions"`
+	Name             string             `json:"name"`
+	Slug             string             `json:"slug"`
+	Description      *string            `json:"description"`
+	Layout           dashboard.Layout   `json:"layout"`
+	Filters          []dashboard.Filter `json:"filters"`
+	RefreshIntervalS *int64             `json:"refreshIntervalS"`
+	Timelines        jsontext.Value     `json:"timelines"` // null for all that apply
+	// Theme is the name of the one that was chosen for it, and Look what the page draws with:
+	// null when nobody chose anything, not even for the whole organization.
+	Theme            *string             `json:"theme,omitzero"`
+	Look             *look.Look          `json:"look,omitzero"`
 	Collection       *content.Collection `json:"collection"`
 	PublishedVersion *int64              `json:"publishedVersion"`
 	PublishedAt      *string             `json:"publishedAt"`
@@ -142,6 +149,25 @@ func Show(r *web.Request) *web.Response {
 	})
 }
 
+// Picture gives one of the pictures of a dashboard to who sees it there.
+func Picture(r *web.Request) *web.Response {
+	board, may, err := find(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var layout *dashboard.Layout
+	editor := tenant.Role(r).Includes(models.Editor)
+	if board.PublishedVersionID != nil || editor {
+		document, err := boards.Open(r, may, board, editor && r.URL.Query().Get("mode") == "draft")
+		if err != nil {
+			return web.Fail(err)
+		}
+		layout = &document.Layout
+	}
+
+	return pictures.Picture(r, layout, r.PathValue("picture"))
+}
+
 func Store(r *web.Request) *web.Response {
 	data, may, err := read(r,
 		input.F("name", "required|string|max:255"),
@@ -177,6 +203,8 @@ func Update(r *web.Request) *web.Response {
 		input.F("timelines", "sometimes|nullable|array|max:100"),
 		input.F("timelines.*", "string|size:26"),
 		input.F("collectionUlid", "sometimes|nullable|string|max:26"),
+		// The name of one. Any other is the usual look.
+		input.F("theme", "sometimes|nullable|string|max:60"),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -191,6 +219,16 @@ func Update(r *web.Request) *web.Response {
 	}
 	if data.Has("refreshIntervalS") {
 		edited.RefreshIntervalS = data.IntOrNil("refreshIntervalS")
+	}
+	if data.Has("theme") {
+		edited.ThemeID = nil
+		chosen, err := appearance.Named(r, data.String("theme"))
+		if err != nil {
+			return web.Fail(err)
+		}
+		if chosen != nil {
+			edited.ThemeID = &chosen.ID
+		}
 	}
 	if value, sent := data.Get("timelines"); sent {
 		edited.Timelines = nil
@@ -221,6 +259,15 @@ func Update(r *web.Request) *web.Response {
 		}
 		if err := boards.CheckWidgets(r, &layout); err != nil {
 			return web.Fail(err)
+		}
+		if layout.Pictures() != nil {
+			written, err := boards.Draft(board)
+			if err != nil {
+				return web.Fail(err)
+			}
+			if err := appearance.CheckPictures(r, &written.Layout, &layout); err != nil {
+				return web.Fail(err)
+			}
 		}
 		if err := boards.Arrange(&edited, &layout, nil); err != nil {
 			return web.Fail(err)
@@ -332,6 +379,18 @@ func show(ctx context.Context, may *permissions.Permissions, document *boards.Do
 	}
 	if board.Timelines != nil {
 		shown.Timelines = jsontext.Value(*board.Timelines)
+	}
+	if shown.Look, err = appearance.Look(ctx, board.ThemeID); err != nil {
+		return web.Fail(err)
+	}
+	if board.ThemeID != nil {
+		chosen, err := tenant.Query[models.Theme](ctx).WhereEq("id", *board.ThemeID).First(ctx)
+		if err != nil && !db.IsNotFound(err) {
+			return web.Fail(err)
+		}
+		if err == nil {
+			shown.Theme = &chosen.Name
+		}
 	}
 	if board.PublishedVersionID != nil {
 		published, err := boards.Versions(board).WhereEq("id", *board.PublishedVersionID).First(ctx)

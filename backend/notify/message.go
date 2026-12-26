@@ -8,6 +8,7 @@ import (
 	"app/engine/insight"
 	"app/engine/locale"
 	"app/engine/sheet"
+	"app/mails"
 )
 
 // Settings are the MD_* variables about messages.
@@ -50,6 +51,7 @@ type Message struct {
 	Limit     int // that they went over
 	Cut       []string
 	About     About
+	Brand     mails.Brand // of the emails
 }
 
 // Condition is an alert that is met.

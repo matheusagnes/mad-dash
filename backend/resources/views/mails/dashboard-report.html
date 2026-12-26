@@ -33,6 +33,6 @@
 <p style="margin:12px 0 0;padding:10px 12px;border-radius:6px;background:#fffbeb;border:1px solid #fde68a;font:400 13px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#78350f;">{{.}}</p>
 {{end}}
 
-{{template "button" (list .URL (__ "Open the dashboard"))}}
+{{template "button" (list .URL (__ "Open the dashboard") .Brand)}}
 {{template "footer" (__ "You receive this because your address is in a subscription of this dashboard. It can be changed there, in Subscriptions.")}}
 {{end}}

@@ -20,6 +20,7 @@ type DashboardReport struct {
 	Tables   []Table
 	Notes    []string
 	Files    []sheet.File `json:"-"`
+	Brand    Brand
 }
 
 type Insights struct {
@@ -44,5 +45,5 @@ func (m DashboardReport) Build(context.Context) mail.Message {
 		message.Attachments = append(message.Attachments, mail.AttachData(file.Content, file.Name).WithMime(file.Type))
 	}
 
-	return message
+	return m.Brand.on(message)
 }
