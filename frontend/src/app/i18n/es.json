@@ -4224,6 +4224,17 @@
       "title": "Pregunta con etapas o cálculos propios",
       "description": "Aquí cambias la apariencia y las interacciones. Los pasos de la pregunta se editan en Explorar.",
       "edit": "Editar en Explorar"
+    },
+    "mix": {
+      "title": "Cálculo con otras tarjetas",
+      "hint": "Une el número de esta tarjeta con el de otras, como cada persona las ve: el gasto de dos redes, o los ingresos divididos por el gasto.",
+      "add": "Otra tarjeta",
+      "formula": "Cuenta",
+      "label": "Nombre del resultado",
+      "remove": "Quitar {{name}}",
+      "unused": "Use {{name}} en la cuenta, o quite la tarjeta.",
+      "most": "Como máximo 10 tarjetas.",
+      "unknown": "Una tarjeta que usted no ve"
     }
   },
   "dash": {

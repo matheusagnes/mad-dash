@@ -223,6 +223,7 @@ func (d *Document) checkReferences() error {
 			return refuse("unknown_reference", "source")
 		}
 	}
+	made := map[string]string{} // the ones that are installed before
 	for _, w := range d.Widgets {
 		if keys.sources[w.Source] == "" {
 			return refuse("unknown_reference", "source")
@@ -230,8 +231,11 @@ func (d *Document) checkReferences() error {
 		if w.Model != nil && keys.models[*w.Model] == "" {
 			return refuse("unknown_reference", "model")
 		}
-		if _, err := keys.spec(w.Spec); err != nil {
+		if _, err := (references{boards: keys.boards, widgets: made}).spec(w.Spec); err != nil {
 			return err
+		}
+		if !isMixed(w.Spec) {
+			made[w.Key] = w.Key
 		}
 	}
 	for _, board := range d.Dashboards {
@@ -264,7 +268,23 @@ func (r references) spec(written jsontext.Value) (any, error) {
 		}
 	}
 
+	// A number that is made with the ones of other widgets is nothing without them.
+	cards := inside(inside(inside(inside(tree, "display"), "style"), "mix"), "cards")
+	for _, name := range ordered.Entries(cards) {
+		if err := change(cards, name, r.widgets, "mix"); err != nil {
+			return nil, err
+		}
+	}
+
 	return withoutGoals(tree), nil
+}
+
+// isMixed tells whether the number of a widget is made with the ones of others. It cannot be in
+// the one of another, and is installed after the ones that it reads.
+func isMixed(spec jsontext.Value) bool {
+	tree, err := ordered.Decode(spec)
+
+	return err == nil && inside(inside(inside(tree, "display"), "style"), "mix") != nil
 }
 
 // withoutGoals takes out the goals of the organization, whose numbers are its own business, and

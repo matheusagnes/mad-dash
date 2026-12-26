@@ -298,9 +298,11 @@ function displayAs(
 ): WidgetDisplay {
   const click = drill && { ...drill };
   if (type !== 'table') delete click?.columns; // only a table has them
+  const next = { ...vizMeta(type).defaults, ...style };
+  if (type !== 'kpis') delete next.mix; // only a number is made with others
   return {
     type,
-    style: { ...vizMeta(type).defaults, ...style },
+    style: next,
     ...(click ? { drill: click } : {}),
     ...(points ? { points } : {}),
     // It is there again if the person comes back to the table.

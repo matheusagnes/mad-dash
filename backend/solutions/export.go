@@ -177,6 +177,15 @@ func (g *graph) addWidget(ctx context.Context, ulid string) (leads []string, err
 			leads = append(leads, board)
 		}
 	}
+	cards := inside(inside(inside(inside(spec, "display"), "style"), "mix"), "cards")
+	for _, card := range ordered.Entries(cards) {
+		ulid, _ := card.(string)
+		more, err := g.addWidget(ctx, ulid)
+		if err != nil {
+			return nil, err
+		}
+		leads = append(leads, more...)
+	}
 	if question, err := boards.Reads(w); err != nil || len(question) > 0 {
 		return nil, cmp.Or(err, refuse("question_sources", ""))
 	}
@@ -242,7 +251,11 @@ func (g *graph) document(root string) (*Document, error) {
 			Source: keys.sources[g.byID.sources[dataset.DataSourceID]], Definition: jsontext.Value(dataset.Definition), Status: dataset.Status,
 		})
 	}
-	for _, w := range oldest(g.widgets, func(w *models.Widget) int64 { return w.ID }) {
+	widgets := oldest(g.widgets, func(w *models.Widget) int64 { return w.ID })
+	slices.SortStableFunc(widgets, func(a, b *models.Widget) int {
+		return cmp.Compare(rank(jsontext.Value(a.Spec)), rank(jsontext.Value(b.Spec)))
+	})
+	for _, w := range widgets {
 		spec, err := rewritten(keys.spec(jsontext.Value(w.Spec)))
 		if err != nil {
 			return nil, err
@@ -322,4 +335,13 @@ func digest(text string) string {
 	sum := sha256.Sum256([]byte(text))
 
 	return hex.EncodeToString(sum[:])[:24]
+}
+
+// rank puts the widgets that read others after them.
+func rank(spec jsontext.Value) int {
+	if isMixed(spec) {
+		return 1
+	}
+
+	return 0
 }

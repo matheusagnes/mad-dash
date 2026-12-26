@@ -1,13 +1,16 @@
 package boards
 
 import (
+	"cmp"
 	"context"
+	"slices"
 
 	"go.laravel.com/db"
 
 	"app/audit"
 	"app/content"
 	"app/engine/dashboard"
+	"app/engine/ordered"
 	"app/models"
 	"app/permissions"
 	"app/tenant"
@@ -90,6 +93,15 @@ func copyWidgets(ctx context.Context, may *permissions.Permissions, ulids []stri
 		return nil, nil, err
 	}
 
+	// The ones that read others come after them, to read the new ones.
+	reads := map[int64][]string{}
+	for i := range found {
+		if spec, err := specOf(found[i].Kind, found[i].Spec); err == nil {
+			reads[found[i].ID] = spec.Display.Style.Borrowed()
+		}
+	}
+	slices.SortStableFunc(found, func(a, b models.Widget) int { return cmp.Compare(len(reads[a.ID]), len(reads[b.ID])) })
+
 	err = db.Transaction(ctx, func(ctx context.Context) error {
 		for i := range found {
 			w := &found[i]
@@ -100,6 +112,11 @@ func copyWidgets(ctx context.Context, may *permissions.Permissions, ulids []stri
 			copied := &models.Widget{
 				Name: w.Name, Description: w.Description, Kind: w.Kind, Spec: w.Spec, SpecHash: w.SpecHash,
 				DatasetID: w.DatasetID, DataSourceID: w.DataSourceID, CollectionID: w.CollectionID,
+			}
+			if len(reads[w.ID]) > 0 {
+				if err := readNew(copied, made); err != nil {
+					return err
+				}
 			}
 			move := content.Move{To: w.CollectionID}
 			switch {
@@ -130,4 +147,44 @@ func copyWidgets(ctx context.Context, may *permissions.Permissions, ulids []stri
 	})
 
 	return made, own, err
+}
+
+// readNew makes a copy read the copies of the cards that the first one read, where there is one.
+func readNew(w *models.Widget, made map[string]string) error {
+	tree, err := ordered.Decode([]byte(w.Spec))
+	if err != nil {
+		return err
+	}
+	at := func(object any, name string) any {
+		if object, ok := object.(*ordered.Map); ok {
+			value, _ := object.Get(name)
+
+			return value
+		}
+
+		return nil
+	}
+	change := func(object any, name string) {
+		if ulid, _ := at(object, name).(string); made[ulid] != "" {
+			object.(*ordered.Map).Set(name, made[ulid])
+		}
+	}
+	display := at(tree, "display")
+	cards := at(at(at(display, "style"), "mix"), "cards")
+	for _, name := range ordered.Entries(cards) {
+		change(cards, name)
+	}
+	if lines, ok := at(at(display, "style"), "goals").([]any); ok {
+		for _, line := range lines {
+			change(line, "card")
+		}
+	}
+	written, err := ordered.Canonical(tree)
+	if err != nil {
+		return err
+	}
+	w.Spec = string(written)
+	w.SpecHash, err = hash(written)
+
+	return err
 }

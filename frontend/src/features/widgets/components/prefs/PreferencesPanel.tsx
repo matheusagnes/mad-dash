@@ -22,6 +22,7 @@ import { ConditionsEditor, ScaleRange } from './ConditionsEditor';
 import { ChoiceField, NumberField } from './fields';
 import { ColumnFormats, FormatFields } from './FormatFields';
 import { GoalsEditor, GuideFields } from './GuideFields';
+import { MixEditor } from './MixEditor';
 
 const CHART_TYPES = [
   'bar',
@@ -577,6 +578,7 @@ export function PreferencesPanel({
       {CONDITION_TYPES.includes(type) && (
         <ConditionsEditor columns={shown} hasCells={type === 'table'} />
       )}
+      {type === 'kpis' && <MixEditor columns={shown} />}
       <GoalsEditor columns={shown} />
       {type === 'map_br' && (
         <ChoiceField

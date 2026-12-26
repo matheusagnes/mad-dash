@@ -368,6 +368,9 @@ func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
 	default:
 		drawing, err = d.sql(ctx)
 	}
+	if err == nil {
+		err = d.mix(ctx, drawing)
+	}
 	if err == nil && d.table != nil {
 		err = d.finish(ctx, drawing)
 	}

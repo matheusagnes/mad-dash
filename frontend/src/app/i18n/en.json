@@ -4224,6 +4224,17 @@
       "title": "A question with steps or its own calculations",
       "description": "Here you change the look and the interactions. The steps of the question are edited in Explore.",
       "edit": "Edit in Explore"
+    },
+    "mix": {
+      "title": "Calculation with other cards",
+      "hint": "Puts the number of this card together with the ones of others, as each person sees them: what two networks spent, or revenue divided by spend.",
+      "add": "Another card",
+      "formula": "Calculation",
+      "label": "Name of the result",
+      "remove": "Take out {{name}}",
+      "unused": "Use {{name}} in the calculation, or take the card out.",
+      "most": "At most 10 cards.",
+      "unknown": "A card that you do not see"
     }
   },
   "dash": {
