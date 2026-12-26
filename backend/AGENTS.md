@@ -89,6 +89,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
     for each source, shared by every request.
   - `llm/`: talks to language models. Its errors have its own words, because a provider may
     repeat the key.
+  - `outline/`: the rows of a table in groups, with the total of each one.
   - `chart/`: the charts of the studio as SVG, from the code of the frontend itself
     (`frontend/src/server`). `paper/`: PDF files, with Typst. `font/`: the letters of both.
   - `dbtest/`: the real databases of the tests that compare answers.

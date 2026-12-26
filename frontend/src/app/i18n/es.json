@@ -3796,7 +3796,24 @@
       "pagesHint": "Solo el comienzo del informe, con los datos de ahora. El archivo entero sale en “Exportar todas las filas…”.",
       "needsQuery": "Elige los campos del análisis para ver las páginas.",
       "firstPage": "Primera página del informe",
-      "coverPage": "Portada del informe"
+      "coverPage": "Portada del informe",
+      "letterhead": "Membrete",
+      "letterheadHint": "Logo, encabezado y pie que comparten varios informes. Lo propio de este informe, abajo, se usa en su lugar.",
+      "noLetterhead": "Ninguno",
+      "goneLetterhead": "Fue eliminado",
+      "newLetterhead": "Nuevo membrete",
+      "editLetterhead": "Editar membrete",
+      "letterheadShared": "Lo que cambies aquí cambia en todos los informes que usan este membrete.",
+      "letterheadsFailed": "No se pudieron cargar los membretes.",
+      "letterheadName": "Nombre",
+      "letterheadTaken": "Ya existe un membrete con este nombre.",
+      "letterheadDeleted": "“{{name}}” fue a la papelera.",
+      "logo": "Logo",
+      "noLogo": "Quitar el logo",
+      "logoHint": "Imagen PNG o JPEG de hasta 200 KB.",
+      "badLogo": "Usa una imagen PNG o JPEG de hasta 200 KB y 2.000 píxeles por lado.",
+      "top": "En la parte superior de cada página",
+      "bottom": "En la parte inferior de cada página"
     }
   },
   "dash": {
@@ -4842,7 +4859,8 @@
       "channel": "Canales de notificación",
       "timeline": "Líneas de tiempo",
       "event": "Eventos",
-      "term": "Glosario"
+      "term": "Glosario",
+      "letterhead": "Membretes"
     },
     "deletedBy": "Eliminado por {{name}} · {{when}}",
     "deletedUnknown": "Eliminado {{when}}",
@@ -4915,6 +4933,9 @@
       },
       "event": {
         "parentTrashed": "La línea de tiempo de este evento está en la papelera. Restáurala primero."
+      },
+      "letterhead": {
+        "reports": "Los informes que lo usaban tienen el encabezado y el pie habituales hasta que vuelva."
       }
     },
     "empty": {

@@ -24,13 +24,14 @@ type Look struct {
 	Title, Note, Lang string
 	Accent, Ink       string
 	Stripes           bool
+	Logo              string // a PNG or JPEG as a data URI
 	Header, Footer    []string
 	Cover             []string
 }
 
 const style = `body{font:14px/1.45 system-ui,sans-serif;margin:2rem auto;max-width:72rem;padding:0 1rem;color:#1a1a1a}
 h1{font-size:1.4rem;margin:0}.note,.band{color:#555}.band{display:flex;justify-content:space-between;gap:1rem}
-.cover{margin:3rem 0;white-space:pre-line}.scroll{overflow-x:auto}
+.logo{display:block;max-height:3rem;max-width:16rem;margin-bottom:1rem}.cover{margin:3rem 0;white-space:pre-line}.scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;margin:1rem 0}th,td{padding:.35rem .6rem;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}
 .n{text-align:right;font-variant-numeric:tabular-nums}.g td{font-weight:600;background:#f1f3f5}.t td{font-weight:600}
 @media print{body{margin:0;max-width:none}.b{break-before:page}tr{break-inside:avoid}}`
@@ -46,8 +47,11 @@ func NewPage(to io.Writer, look Look, headers []string, right []bool, reader *lo
 		extra += "tr.r:nth-child(even) td{background:#fafafa}"
 	}
 	p.write(`<!doctype html><html lang="%s"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">`+
-		`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>%s</title>`, look.Lang, look.Title)
+		`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><title>%s</title>`, look.Lang, look.Title)
 	p.out.WriteString("<style>" + style + extra + "</style></head><body>")
+	if look.Logo != "" {
+		p.write(`<img class="logo" alt="" src="%s">`, look.Logo)
+	}
 	p.band(look.Header)
 	if len(look.Cover) > 0 {
 		p.out.WriteString(`<div class="cover">`)

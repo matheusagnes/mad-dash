@@ -7,6 +7,7 @@ import (
 	csvfile "encoding/csv"
 	"encoding/json/v2"
 	"fmt"
+	"image"
 	"image/png"
 	"net/http"
 	"path/filepath"
@@ -15,8 +16,10 @@ import (
 	"testing"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
+	"go.laravel.com/db"
 
 	"app/models"
+	"app/tenant"
 	"app/tests"
 )
 
@@ -284,4 +287,73 @@ func TestTheFirstPageOfAReportIsSeenWhileItIsWritten(t *testing.T) {
 	refused(t, c.client.WithToken(leo.Token).PostJSON(first, body), http.StatusForbidden, "auth.forbidden")
 	bia := tests.Join(t, c.client, "bia@example.com", models.Owner, nil)
 	c.client.WithToken(bia.Token).PostJSON(first, body).AssertStatus(http.StatusNotFound)
+}
+
+func TestReportsShareALetterhead(t *testing.T) {
+	c, stored := dealer(t, map[string]string{"MD_TYPST_PATH": typst(t)})
+	const letterheads = "/api/v1/letterheads"
+	picture := func(width int) string {
+		var written bytes.Buffer
+		if err := png.Encode(&written, image.NewGray(image.Rect(0, 0, width, 20))); err != nil {
+			t.Fatal(err)
+		}
+
+		return "data:image/png;base64," + base64.StdEncoding.EncodeToString(written.Bytes())
+	}
+	sent := map[string]any{
+		"name": "Board", "logo": picture(40), "header": map[string]any{"left": "{organization} " + hostile}, "footer": map[string]any{"right": "Internal"},
+	}
+	leo := tests.Join(t, c.client, "leo@example.com", models.Viewer, &c.ana.Organization)
+	bia := tests.Join(t, c.client, "bia@example.com", models.Owner, nil)
+	editor, viewer, other := c.client.WithToken(c.eva.Token), c.client.WithToken(leo.Token), c.client.WithToken(bia.Token)
+
+	ulid := makes(t, c.client, c.eva, letterheads, sent).Data.ULID
+	address := letterheads + "/" + ulid
+	refused(t, editor.PostJSON(letterheads, sent), http.StatusUnprocessableEntity, "validation.failed")
+	for name, logo := range map[string]string{
+		"a drawing":  "data:image/svg+xml;base64,PHN2Zy8+",
+		"an address": "https://example.com/logo.png",
+		"a page":     "data:image/png;base64," + base64.StdEncoding.EncodeToString([]byte(hostile)),
+		"half":       picture(40)[:80],
+		"too wide":   picture(2001),
+	} {
+		if answer := editor.PatchJSON(address, map[string]any{"logo": logo}); answer.Status != http.StatusUnprocessableEntity {
+			t.Errorf("%s: got %d", name, answer.Status)
+		}
+	}
+	refused(t, editor.PatchJSON(address, map[string]any{"header": map[string]any{"top": "x"}}), http.StatusUnprocessableEntity, "validation.failed")
+	refused(t, viewer.Get(letterheads), http.StatusForbidden, "auth.forbidden")
+	refused(t, viewer.PostJSON(letterheads, sent), http.StatusForbidden, "auth.forbidden")
+	refused(t, viewer.PatchJSON(address, sent), http.StatusForbidden, "auth.forbidden")
+	refused(t, viewer.Delete(address), http.StatusForbidden, "auth.forbidden")
+	contains(t, other.Get(letterheads).AssertOK().Body, `"data":[]`)
+	refused(t, other.PatchJSON(address, sent), http.StatusNotFound, "resource.not_found")
+	refused(t, other.Delete(address), http.StatusNotFound, "resource.not_found")
+
+	html := map[string]any{"format": "html", "locale": "en"}
+	c.card = c.make(paged(stored.ULID, map[string]any{"letterhead": ulid, "footer": map[string]any{"left": "Its own"}}))
+	page := c.file(html)
+	contains(t, page, `<img class="logo" alt="" src="data:image/png;base64,`)
+	contains(t, page, "&lt;img src=x onerror=alert(1)&gt;</span>")
+	contains(t, page, "Its own")
+	if strings.Contains(page, "Internal") || strings.Contains(page, "<img src=x") {
+		t.Error("the footer is the one of the letterhead, or a text became a part of the page")
+	}
+	if pdf := c.file(map[string]any{"format": "pdf", "locale": "en"}); !strings.HasPrefix(pdf, "%PDF") {
+		t.Errorf("got %.20q", pdf)
+	}
+
+	// Another organization may write the ULID, and gets nothing of it.
+	stolen := tenant.WithOrganization(c.client.Context(), &bia.Organization)
+	if _, err := tenant.Query[models.Letterhead](stolen).WhereEq("ulid", ulid).First(stolen); !db.IsNotFound(err) {
+		t.Errorf("got %v", err)
+	}
+
+	editor.PatchJSON(address, map[string]any{"logo": nil, "header": nil}).AssertOK()
+	if strings.Contains(c.file(html), "<img") {
+		t.Error("the logo is still there")
+	}
+	editor.Delete(address).AssertNoContent()
+	contains(t, editor.Get("/api/v1/trash?type=letterhead").AssertOK().Body, `"key":"letterhead.reports"`)
+	contains(t, c.file(html), "Its own")
 }

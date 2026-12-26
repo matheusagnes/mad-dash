@@ -3796,7 +3796,24 @@
       "pagesHint": "Só o começo do relatório, com os dados de agora. O arquivo inteiro sai em “Exportar todas as linhas…”.",
       "needsQuery": "Escolha os campos da análise para ver as páginas.",
       "firstPage": "Primeira página do relatório",
-      "coverPage": "Capa do relatório"
+      "coverPage": "Capa do relatório",
+      "letterhead": "Papel timbrado",
+      "letterheadHint": "Logo, cabeçalho e rodapé que vários relatórios usam. O que este relatório tiver de próprio, abaixo, vale no lugar.",
+      "noLetterhead": "Nenhum",
+      "goneLetterhead": "Foi excluído",
+      "newLetterhead": "Novo papel timbrado",
+      "editLetterhead": "Editar papel timbrado",
+      "letterheadShared": "O que você mudar aqui muda em todos os relatórios que usam este papel timbrado.",
+      "letterheadsFailed": "Não foi possível carregar os papéis timbrados.",
+      "letterheadName": "Nome",
+      "letterheadTaken": "Já existe um papel timbrado com este nome.",
+      "letterheadDeleted": "“{{name}}” foi para a lixeira.",
+      "logo": "Logo",
+      "noLogo": "Tirar o logo",
+      "logoHint": "Imagem PNG ou JPEG de até 200 KB.",
+      "badLogo": "Use uma imagem PNG ou JPEG de até 200 KB e 2.000 pixels de lado.",
+      "top": "No alto de cada página",
+      "bottom": "No pé de cada página"
     }
   },
   "dash": {
@@ -4842,7 +4859,8 @@
       "channel": "Canais de notificação",
       "timeline": "Linhas do tempo",
       "event": "Eventos",
-      "term": "Glossário"
+      "term": "Glossário",
+      "letterhead": "Papéis timbrados"
     },
     "deletedBy": "Excluído por {{name}} · {{when}}",
     "deletedUnknown": "Excluído {{when}}",
@@ -4915,6 +4933,9 @@
       },
       "event": {
         "parentTrashed": "A linha do tempo deste evento está na lixeira. Restaure ela primeiro."
+      },
+      "letterhead": {
+        "reports": "Os relatórios que o usavam ficam com o cabeçalho e o rodapé comuns enquanto ele não volta."
       }
     },
     "empty": {

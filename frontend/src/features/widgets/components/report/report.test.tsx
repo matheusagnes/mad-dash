@@ -117,3 +117,63 @@ it('shows the cover and the first page, and says when the server cannot draw the
     },
   );
 });
+
+it('shares a letterhead with other reports', async () => {
+  const kept = {
+    ulid: 'l1',
+    name: 'Diretoria',
+    logo: null,
+    header: { left: 'Loja' },
+    footer: null,
+  };
+  const sent: unknown[] = [];
+  let all = [kept];
+  server.use(
+    http.get('*/api/v1/letterheads', () => HttpResponse.json({ data: all })),
+    http.post('*/api/v1/letterheads', async ({ request }) => {
+      sent.push(await request.json());
+      const made = { ...kept, ulid: 'l2', name: 'Vendas' };
+      all = [...all, made];
+      return HttpResponse.json({ data: made }, { status: 201 });
+    }),
+    http.delete('*/api/v1/letterheads/l2', () => {
+      all = [kept];
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  begin({ letterhead: 'gone' });
+  const user = userEvent.setup({ applyAccept: false });
+  renderWithProviders(<ReportPanel columns={columns} onStart={vi.fn()} />);
+  await user.click(screen.getByText('Páginas do relatório'));
+  const field = screen.getByLabelText('Papel timbrado');
+  await waitFor(() => expect(field).toHaveDisplayValue('Foi excluído'));
+  await user.selectOptions(field, 'Diretoria');
+  expect(saved().letterhead).toBe('l1');
+
+  await user.click(screen.getByRole('button', { name: 'Novo papel timbrado' }));
+  const form = within(screen.getByRole('dialog'));
+  await user.type(form.getByLabelText('Nome'), 'Vendas');
+  const drawing = new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' });
+  await user.upload(form.getByLabelText('Logo'), drawing);
+  expect(form.getByRole('alert')).toHaveTextContent('Use uma imagem PNG ou JPEG');
+  await user.upload(
+    form.getByLabelText('Logo'),
+    new File(['x'], 'logo.png', { type: 'image/png' }),
+  );
+  await form.findByRole('img', { name: 'Logo' });
+  await user.type(form.getAllByLabelText('À direita')[1], 'Interno');
+  await user.click(form.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(saved().letterhead).toBe('l2'));
+  expect(sent).toEqual([
+    {
+      name: 'Vendas',
+      logo: 'data:image/png;base64,eA==',
+      header: null,
+      footer: { right: 'Interno' },
+    },
+  ]);
+
+  await user.click(await screen.findByRole('button', { name: 'Editar papel timbrado' }));
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir' }));
+  await waitFor(() => expect(saved().letterhead).toBeUndefined());
+});

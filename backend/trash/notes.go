@@ -82,6 +82,10 @@ func describe(ctx context.Context, name string, items []Item, back bool) (map[in
 		for _, id := range d.ids {
 			d.add(id, Note{Key: "channel.detached"})
 		}
+	case "letterhead":
+		for _, id := range d.ids {
+			d.add(id, Note{Key: "letterhead.reports"})
+		}
 	case "timeline":
 		d.count("timeline.events", db.Table("timeline_events as e").Join("timelines as t", "t.id", "=", "e.timeline_id").
 			WhereColumn("e.deleted_at", "=", "t.deleted_at").

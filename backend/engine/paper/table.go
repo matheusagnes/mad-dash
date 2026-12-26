@@ -37,6 +37,7 @@ type Look struct {
 	Size      int    // of the letters, in points; 0 for one that fits
 	Accent    string // as #1d4ed8, or nothing
 	Stripes   bool   // one row yes, one row no
+	Logo      []byte // a PNG or JPEG for the top of each page and of the cover
 	// Header and Footer are in place of the title and of the number of the page.
 	Header, Footer *Band
 	Cover          *Cover // the first page, which does not have them
@@ -113,6 +114,7 @@ type sheet struct {
 	Accent  string `json:"accent"`
 	Ink     string `json:"ink"` // that is read over the accent
 	Stripes bool   `json:"stripes"`
+	HasLogo bool   `json:"logo"`
 	Header  *Band  `json:"header"`
 	Footer  *Band  `json:"footer"`
 }
@@ -130,6 +132,9 @@ type mark struct {
 // parts are drawn and joined. No page shows where a part ends.
 func (p *Press) Table(ctx context.Context, table Table, lines iter.Seq2[Line, error], to io.Writer) (pages int, err error) {
 	err = p.at(ctx, func(ctx context.Context, d *desk) error {
+		if err := d.logo(table.Look.Logo); err != nil {
+			return err
+		}
 		parts, marks, total, err := d.measure(ctx, table, lines)
 		if err != nil {
 			return err
@@ -154,6 +159,9 @@ func (p *Press) First(ctx context.Context, table Table, lines []Line) (pages [][
 		for i := range lines {
 			lines[i] = short(lines[i], len(table.Columns))
 		}
+		if err := d.logo(table.Look.Logo); err != nil {
+			return err
+		}
 		one := shape(table, lines)
 		one.Rows = lines
 		if err := d.write("part.json", one); err != nil {
@@ -174,6 +182,17 @@ func (p *Press) First(ctx context.Context, table Table, lines []Line) (pages [][
 	})
 
 	return pages, err
+}
+
+func (d *desk) logo(picture []byte) error {
+	if len(picture) == 0 {
+		return nil
+	}
+	if err := os.WriteFile(d.file("logo"), picture, 0o600); err != nil {
+		return fmt.Errorf("paper: %w", err)
+	}
+
+	return nil
 }
 
 func (d *desk) measure(ctx context.Context, table Table, lines iter.Seq2[Line, error]) (parts int, marks []mark, pages int, err error) {
@@ -368,7 +387,7 @@ func shape(table Table, lines []Line) *part {
 	one := &part{
 		Title: written(table.Title, 200), Note: written(table.Note, 200), Lang: table.Lang, Page: table.Page,
 		Size: size, Landscape: count > 6, Columns: make([]column, count), Rows: []Line{},
-		Look: sheet{cmp.Or(look.Paper, "a4"), look.Accent, InkOver(look.Accent), look.Stripes, look.Header.written(), look.Footer.written()},
+		Look: sheet{cmp.Or(look.Paper, "a4"), look.Accent, InkOver(look.Accent), look.Stripes, len(look.Logo) > 0, look.Header.written(), look.Footer.written()},
 	}
 	if look.Landscape != nil {
 		one.Landscape = *look.Landscape

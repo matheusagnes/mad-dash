@@ -13,9 +13,12 @@ type Report struct {
 	Size      int           `json:"size,omitzero"`      // of the letters
 	Accent    string        `json:"accent,omitzero"`    // #rrggbb
 	Stripes   bool          `json:"stripes,omitzero"`
-	Header    *ReportBand   `json:"header,omitzero"`
-	Footer    *ReportBand   `json:"footer,omitzero"`
-	Cover     *ReportCover  `json:"cover,omitzero"`
+	// Letterhead is the ULID of one that the organization shares. What the report has of its own
+	// comes before it.
+	Letterhead string       `json:"letterhead,omitzero"`
+	Header     *ReportBand  `json:"header,omitzero"`
+	Footer     *ReportBand  `json:"footer,omitzero"`
+	Cover      *ReportCover `json:"cover,omitzero"`
 }
 
 // ReportGroup keeps together the rows with the same value of a column.
@@ -52,7 +55,10 @@ const (
 	maxBand      = 200
 )
 
-var hex = regexp.MustCompile(`\A#[0-9a-fA-F]{6}\z`)
+var (
+	hex  = regexp.MustCompile(`\A#[0-9a-fA-F]{6}\z`)
+	ulid = regexp.MustCompile(`\A[0-9A-Za-z]{26}\z`)
+)
 
 func (n node) report() *Report {
 	if !n.object("must be an object.") {
@@ -68,6 +74,11 @@ func (n node) report() *Report {
 	if accent := n.at("accent"); accent.given() {
 		if report.Accent = accent.text("must be a color, such as #1d4ed8."); report.Accent != "" && !hex.MatchString(report.Accent) {
 			accent.refuse("must be a color, such as #1d4ed8.")
+		}
+	}
+	if letterhead := n.at("letterhead"); letterhead.given() {
+		if report.Letterhead = letterhead.text("must be a letterhead."); report.Letterhead != "" && !ulid.MatchString(report.Letterhead) {
+			letterhead.refuse("must be a letterhead.")
 		}
 	}
 	if landscape := n.at("landscape"); landscape.given() {

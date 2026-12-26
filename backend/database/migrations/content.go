@@ -178,6 +178,22 @@ func contentTables(ctx context.Context) error {
 			table.Unique("organization_id", "name")
 			table.Index("organization_id", "deleted_at")
 		}},
+		table{"letterheads", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("name").Length(80)
+			table.JSON("header").Nullable()
+			table.JSON("footer").Nullable()
+			table.MediumText("logo").Nullable()
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+			table.SoftDeletes()
+			table.BigInteger("deleted_by").Nullable()
+
+			table.Unique("organization_id", "name")
+			table.Index("organization_id", "deleted_at")
+		}},
 		table{"reader_filters", func(table *schema.Blueprint) {
 			table.ID()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()

@@ -3796,7 +3796,24 @@
       "pagesHint": "Only the beginning of the report, with the data of now. The whole file is in “Export all rows…”.",
       "needsQuery": "Choose the fields of the analysis to see the pages.",
       "firstPage": "First page of the report",
-      "coverPage": "Cover of the report"
+      "coverPage": "Cover of the report",
+      "letterhead": "Letterhead",
+      "letterheadHint": "A logo, a header and a footer that several reports share. What this report has of its own, below, is used instead.",
+      "noLetterhead": "None",
+      "goneLetterhead": "It was deleted",
+      "newLetterhead": "New letterhead",
+      "editLetterhead": "Edit letterhead",
+      "letterheadShared": "What you change here changes in every report that uses this letterhead.",
+      "letterheadsFailed": "The letterheads could not be loaded.",
+      "letterheadName": "Name",
+      "letterheadTaken": "There is already a letterhead with this name.",
+      "letterheadDeleted": "“{{name}}” went to the trash.",
+      "logo": "Logo",
+      "noLogo": "Remove the logo",
+      "logoHint": "A PNG or JPEG image of up to 200 KB.",
+      "badLogo": "Use a PNG or JPEG image of up to 200 KB and 2,000 pixels on each side.",
+      "top": "At the top of each page",
+      "bottom": "At the bottom of each page"
     }
   },
   "dash": {
@@ -4842,7 +4859,8 @@
       "channel": "Notification channels",
       "timeline": "Timelines",
       "event": "Events",
-      "term": "Glossary"
+      "term": "Glossary",
+      "letterhead": "Letterheads"
     },
     "deletedBy": "Deleted by {{name}} · {{when}}",
     "deletedUnknown": "Deleted {{when}}",
@@ -4915,6 +4933,9 @@
       },
       "event": {
         "parentTrashed": "This event’s timeline is in the trash. Restore the timeline first."
+      },
+      "letterhead": {
+        "reports": "The reports that used it have the usual header and footer until it is back."
       }
     },
     "empty": {

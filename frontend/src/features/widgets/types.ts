@@ -298,6 +298,8 @@ export interface ReportSettings {
   /** #rrggbb: paper has no dark mode. */
   accent?: string;
   stripes?: boolean;
+  /** ULID of a header and footer that reports share. The ones below come before it. */
+  letterhead?: string;
   header?: ReportBand;
   footer?: ReportBand;
   cover?: { title?: string; subtitle?: string; text?: string };

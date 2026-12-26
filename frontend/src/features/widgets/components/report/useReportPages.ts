@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { widgetsApi } from '../../api';
 import { draftSpec, useBuilderStore } from '../../builder-store';
 import { stableStringify } from '../../lib/spec-hash';
-import { widgetKeys } from '../../queries';
+import { reportPageKeys } from '../../letterheads';
 
 /** The first page of the report in the editor, a moment after the last change. */
 export function useReportPages(enabled: boolean) {
@@ -29,7 +29,7 @@ export function useReportPages(enabled: boolean) {
     return () => clearTimeout(later);
   }, [input]);
   return useQuery({
-    queryKey: [...widgetKeys.all, 'report-pages', stableStringify(asked)],
+    queryKey: [...reportPageKeys, stableStringify(asked)],
     queryFn: async ({ signal }) => (await widgetsApi.previewReport(asked, signal)).data,
     enabled,
     placeholderData: keepPreviousData,

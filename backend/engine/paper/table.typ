@@ -8,6 +8,15 @@
 #let soft(share) = if accent == none { luma(100% - share * 0.4) } else { color.mix((accent, share), (white, 100% - share)) }
 
 #let numbered(words) = words.replace("{page}", str(part.offset + here().page())).replace("{pages}", if part.total > 0 { str(part.total) } else { "…" })
+// Its kind is in its first bytes.
+#let logo(size) = if look.logo {
+  let drawing = read("logo", encoding: none)
+  context {
+    let it = image(drawing, height: size)
+    if measure(it).width > size * 6 { image(drawing, width: size * 6) } else { it }
+  }
+}
+#let beside(it) = if look.logo { grid(columns: (auto, 1fr), column-gutter: 1em, align: horizon, logo(0.9cm), it) } else { it }
 // The three texts at the top, or at the bottom, of every page.
 #let band(texts) = context grid(
   columns: (1fr, auto, 1fr),
@@ -22,18 +31,19 @@
   paper: look.paper,
   flipped: part.landscape,
   margin: (x: 1.4cm, top: 1.9cm, bottom: 1.5cm),
-  header: if look.header != none { text(fill: luma(90), band(look.header)) } else {
+  header: beside(if look.header != none { text(fill: luma(90), band(look.header)) } else {
     grid(
       columns: (1fr, auto),
       column-gutter: 1em,
       text(1.25em, weight: "bold", part.title), align(right, text(fill: luma(110), part.note)),
     )
-  },
+  }),
   footer: text(fill: luma(110), if look.footer != none { band(look.footer) } else { context align(right, text(numbered(part.page))) }),
 )
 
 #if part.cover != none {
   page(header: none, footer: none, margin: 2.5cm, {
+    logo(1.8cm)
     v(1fr)
     if accent != none { rect(width: 3cm, height: 4pt, fill: accent) }
     text(28pt, weight: "bold", part.cover.title)

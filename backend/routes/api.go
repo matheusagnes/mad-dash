@@ -28,6 +28,7 @@ import (
 	"app/handlers/health"
 	"app/handlers/history"
 	"app/handlers/invitations"
+	"app/handlers/letterheads"
 	"app/handlers/lineage"
 	"app/handlers/members"
 	"app/handlers/metadata"
@@ -244,6 +245,13 @@ func connections(route *routing.Router) {
 		editor.Post("/", glossary.Store).Name("store")
 		editor.Patch("/{ulid}", glossary.Update).Name("update")
 		editor.Delete("/{ulid}", glossary.Destroy).Name("destroy")
+	})
+	route.Prefix("/letterheads").Name("letterheads.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		editor.Get("/", letterheads.Index).Name("index")
+		editor.Post("/", letterheads.Store).Name("store")
+		editor.Patch("/{ulid}", letterheads.Update).Name("update")
+		editor.Delete("/{ulid}", letterheads.Destroy).Name("destroy")
 	})
 	route.Prefix("/snippets").Name("snippets.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

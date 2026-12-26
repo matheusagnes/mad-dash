@@ -3,9 +3,12 @@ package exports
 import (
 	"cmp"
 	"context"
+	"encoding/base64"
 	"errors"
 	"io"
 	"strings"
+
+	"go.laravel.com/db"
 
 	"app/boards"
 	"app/engine/locale"
@@ -13,6 +16,7 @@ import (
 	"app/engine/paper"
 	"app/engine/sheet"
 	"app/engine/widget"
+	"app/models"
 	"app/services"
 	"app/tenant"
 )
@@ -25,19 +29,35 @@ type layout struct {
 	fill   *strings.Replacer
 	title  string
 	note   string
+	logo   string // as a data URI
 	lang   string
 	reader *locale.Locale
 }
 
-func layoutOf(ctx context.Context, card *boards.Card, title, language string) *layout {
+func layoutOf(ctx context.Context, card *boards.Card, title, language string) (*layout, error) {
 	l := &layout{words: said[language], lang: language[:2], title: title, reader: new(locale.Of(language))}
 	if report := card.Spec.Display.Report; report != nil {
 		l.report = *report
 	}
 	l.note = now(ctx, l.reader)
 	l.fill = strings.NewReplacer("{title}", l.title, "{date}", l.note, "{organization}", tenant.Organization(ctx).Name)
+	if l.report.Letterhead == "" {
+		return l, nil
+	}
+	shared, err := tenant.Query[models.Letterhead](ctx).WhereEq("ulid", l.report.Letterhead).First(ctx)
+	if db.IsNotFound(err) {
+		return l, nil // it was deleted, and the pages are as they were without one
+	}
+	if err != nil {
+		return nil, err
+	}
+	known := shared.Summary()
+	l.report.Header, l.report.Footer = cmp.Or(l.report.Header, known.Header), cmp.Or(l.report.Footer, known.Footer)
+	if known.Logo != nil {
+		l.logo = *known.Logo
+	}
 
-	return l
+	return l, nil
 }
 
 // name is what a line is called.
@@ -87,6 +107,9 @@ func (l *layout) paper() paper.Table {
 			Header: l.band(report.Header), Footer: l.band(report.Footer),
 		},
 	}
+	if _, written, has := strings.Cut(l.logo, ","); has {
+		table.Look.Logo, _ = base64.StdEncoding.DecodeString(written) // it was read when it was saved
+	}
 	for i, header := range l.Headers {
 		table.Columns[i].Title = header
 	}
@@ -106,7 +129,7 @@ var papers = map[widget.Paper]string{"letter": "us-letter", "legal": "us-legal",
 func (l *layout) html() outline.Look {
 	table := l.paper()
 	look := outline.Look{
-		Title: l.title, Note: l.note, Lang: l.lang, Accent: table.Look.Accent, Ink: paper.InkOver(table.Look.Accent), Stripes: table.Look.Stripes,
+		Title: l.title, Note: l.note, Lang: l.lang, Accent: table.Look.Accent, Ink: paper.InkOver(table.Look.Accent), Stripes: table.Look.Stripes, Logo: l.logo,
 	}
 	texts := func(band *paper.Band) []string {
 		if band == nil {
@@ -139,7 +162,10 @@ type bound interface {
 }
 
 func (m *making) report(ctx context.Context) (more bool, err error) {
-	layout := layoutOf(ctx, m.card, m.export.Title, language(m.export))
+	layout, err := layoutOf(ctx, m.card, m.export.Title, language(m.export))
+	if err != nil {
+		return false, err
+	}
 	var to bound
 	switch sheet.Format(m.export.Format) {
 	case sheet.PDF:
@@ -308,9 +334,12 @@ func FirstPage(ctx context.Context, card *boards.Card, request *boards.Request, 
 	if press == nil {
 		return nil, noPDF()
 	}
-	layout := layoutOf(ctx, card, title, language)
+	layout, err := layoutOf(ctx, card, title, language)
+	if err != nil {
+		return nil, err
+	}
 	var seen []line
-	_, err := card.Report(ctx, request, firstRows, layout.reader, func(paged boards.Paged) error {
+	_, err = card.Report(ctx, request, firstRows, layout.reader, func(paged boards.Paged) error {
 		layout.Paged = paged
 
 		return nil

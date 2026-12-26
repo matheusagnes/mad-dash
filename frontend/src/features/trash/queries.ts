@@ -20,6 +20,7 @@ import { glossaryKeys } from '@/features/glossary/api';
 import { channelKeys } from '@/features/notifications/queries';
 import { snippetKeys } from '@/features/snippets/queries';
 import { timelineKeys } from '@/features/timelines/queries';
+import { letterheadKeys } from '@/features/widgets/letterheads';
 import { widgetKeys } from '@/features/widgets/queries';
 import { trashApi } from './api';
 import type { TrashFilters, TrashType } from './types';
@@ -40,6 +41,7 @@ const DOMAIN_KEYS: Record<TrashType, () => readonly unknown[]> = {
   collection: () => collectionKeys.all,
   snippet: () => snippetKeys.all,
   term: () => glossaryKeys,
+  letterhead: () => letterheadKeys,
   // An alert and a subscription are edited inside their dashboard/widget, so
   // the screens that show them are refreshed through those domains.
   alert: () => widgetKeys.all,

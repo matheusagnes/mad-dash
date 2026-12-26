@@ -6,11 +6,12 @@ import { Button } from '@/shared/ui/button';
 import { Label } from '@/shared/ui/label';
 import { useBuilderStore } from '../../builder-store';
 import type { ReportBand, ReportGroup, ReportSettings, ResultColumn } from '../../types';
+import { BandTexts } from './BandTexts';
+import { LetterheadField } from './LetterheadField';
 import { ChoiceField, NumberField, Section, SwitchField, TextField } from '../prefs/fields';
 
 const MOST_LEVELS = 4;
 const PAPERS = ['a4', 'a3', 'letter', 'legal'] as const;
-const SIDES = ['left', 'center', 'right'] as const;
 
 export function ReportPanel({
   columns,
@@ -106,6 +107,10 @@ export function ReportPanel({
             label={t('report.stripes')}
             value={report.stripes ?? false}
             onChange={(on) => change({ stripes: on || undefined })}
+          />
+          <LetterheadField
+            value={report.letterhead}
+            onChange={(letterhead) => change({ letterhead })}
           />
           <Band
             name="header"
@@ -276,16 +281,7 @@ function Band({
       />
       {band !== undefined && (
         <div className="flex flex-col gap-2 rounded-md border border-border p-2">
-          {SIDES.map((side) => (
-            <TextField
-              key={side}
-              label={t(`report.sides.${side}`)}
-              maxLength={200}
-              value={band[side]}
-              onChange={(text) => onChange({ ...band, [side]: text }, side)}
-              onBlur={flush}
-            />
-          ))}
+          <BandTexts band={band} onChange={onChange} onBlur={flush} />
           <p className="text-xs text-muted-foreground">{t('report.words')}</p>
         </div>
       )}
