@@ -48,11 +48,32 @@ its group memberships and individual resource grants; SSO deactivation also remo
 them. Rejoining or SSO reactivation does not silently restore these permissions. Administrators must add
 the person to the intended groups again.
 
-Studio row-level policies and per-model grants remain separate workstreams.
+Which rows and columns somebody reads is another matter: see
+[data access rules](studio-row-security.md). There are no grants for a single model.
 Public links, queued deliveries and embed
 parameter policies retain their existing authorization contracts; editing group
 membership does not revoke already issued publication credentials. See
 [embedding](embedding.md) and [self-hosting](self-hosting.md).
+
+## Downloads
+
+A group may keep its people from taking results out in a file: turn off **May download results** in
+the group. One group that says no is enough, whatever the others say, and administrators and owners
+are above it. Deleting that group lifts it.
+
+Without it a person does not get, in the studio or in the API:
+
+- the file with every row of a table, also when it was asked for before, or is already made;
+- the CSV, the spreadsheet and the image that the browser makes of what is on the screen;
+- the files attached to a subscription of theirs, which then goes without them;
+- a public link or an embed token that lets visitors download.
+
+They still see the numbers on the screen, and could copy them from there. To keep somebody from a
+number, hide the column: see [data access rules](studio-row-security.md).
+
+For the files that the browser makes, the studio asks first: `POST /api/v1/downloads` with `format`
+(`csv`, `xlsx` or `png`) and the `widget`, the `dashboard` or both. The answer is `204`, and a
+line in the [audit trail](audit.md), or `403` with `download.forbidden`.
 
 ## API
 
@@ -65,7 +86,7 @@ All group endpoints require organization administrator or owner privileges:
 | PUT | `/api/v1/organizations/current/groups/{ulid}` | Replace its name, description and membership |
 | DELETE | `/api/v1/organizations/current/groups/{ulid}` | Delete the group and its grants |
 
-Create/update accepts `name` (unique within the organization, up to 160 characters),
+Create/update accepts `downloads` (true when left out of a new group), `name` (unique within the organization, up to 160 characters),
 optional nullable `description` (up to 1,000 characters), and `userIds` (an explicit
 array of active organization-member ULIDs, including an empty array). Responses
 include `ulid`, `name`, `description`, and `members: [{ulid, name, email}]`.

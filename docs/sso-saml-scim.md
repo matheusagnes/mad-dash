@@ -66,6 +66,29 @@ plain-http reply URL, and the "test connection" panel flags it.
 All three are editable in the panel, and the short form of a claim URI is
 accepted too (`emailaddress` matches the full URI and vice versa).
 
+### Attributes for the data access rules
+
+The [rules about rows](studio-row-security.md) can use what the directory knows about
+somebody, such as the code of a seller.
+
+- **SAML**: in **Attributes for the data access rules** of the panel, write the name here
+  (`seller_code`) and the name of the attribute in the assertion. They are read at each
+  sign-in.
+- **SCIM**: the ones of the Enterprise User extension are kept as they come, with these
+  names: `employeenumber`, `costcenter`, `organization`, `division`, `department`. Any other
+  goes in `urn:ietf:params:scim:schemas:extension:maddash:2.0:User`, by the name that the
+  rules use:
+
+  ```json
+  "urn:ietf:params:scim:schemas:extension:maddash:2.0:User": { "seller_code": ["17", "24"] }
+  ```
+
+  A `PUT` replaces the person, so an attribute that it does not have is forgotten. A `PATCH`
+  changes only what it names.
+
+When both have the same attribute, the one of SCIM is used. A value that an administrator
+wrote on the member comes before either.
+
 ---
 
 ## 2. Okta
@@ -306,7 +329,7 @@ would otherwise leave a workspace nobody can administer.
 | Complex filters (`and`, `or`, `not`, grouping, value paths in `filter`) | Answered with `400 invalidFilter`. A filter evaluated *wrongly* during a deprovisioning sync deactivates the wrong people; refusing is the safe failure. |
 | `changePassword` | mad-dash never holds a password for a federated identity. |
 | `/Me` | Not part of a provisioning flow. |
-| Enterprise User extension | mad-dash stores no manager, department or cost centre. Those attributes are accepted and ignored. |
+| The manager in the Enterprise User extension | Accepted and ignored: nothing here uses it. |
 | SCIM **import** (reading users out of mad-dash into the IdP) | The endpoints exist and work; Okta's "Import Users" flow additionally expects sorting and complex filters, so leave import off. |
 
 ### Documented deviation

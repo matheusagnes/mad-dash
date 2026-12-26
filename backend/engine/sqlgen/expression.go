@@ -52,6 +52,8 @@ func (w *writer) field(name string) (operand, error) {
 		table := field.Table
 		if table == "" {
 			table = baseAlias
+		} else if from := w.model.tables[table]; w.options.Rows.hidesOf(from.Schema, from.Name, field.Column) {
+			return operand{}, ErrHidden
 		}
 		out = operand{raw(w.quote(table, field.Column)), []string{table}}
 	} else {
@@ -77,6 +79,10 @@ func (w *writer) field(name string) (operand, error) {
 }
 
 func (w *writer) unknownField(message, name string, candidates []string) error {
+	if slices.Contains(w.model.veiled, name) {
+		return ErrHidden
+	}
+
 	return failure.New(failure.UnknownField, fmt.Sprintf(message, name),
 		failure.Details("field", name, "suggestion", model.Suggest(name, candidates)))
 }

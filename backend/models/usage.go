@@ -13,6 +13,13 @@ const (
 	StudioChannel Channel = "studio"
 	EmbedChannel  Channel = "embed"
 	PublicChannel Channel = "public"
+
+	// The next ones are only in the audit trail.
+	KeyChannel       Channel = "api"       // with a key of the API
+	AgentChannel     Channel = "mcp"       // a program, as the person who made its token
+	AssistantChannel Channel = "assistant" // the chat of the studio, as the person who asks
+	DirectoryChannel Channel = "scim"
+	ServerChannel    Channel = "server" // what nobody was waiting for, like a subscription
 )
 
 // UsageEvent is one time that somebody saw something. UserID is nil for who has no

@@ -61,7 +61,12 @@ it('creates a group with selections preserved while searching and clears the dia
   expect(within(dialog).getByText('Participantes selecionados: 2')).toBeInTheDocument();
   await user.click(within(dialog).getByRole('button', { name: 'Salvar grupo' }));
   await waitFor(() =>
-    expect(sent).toEqual({ name: 'Operações', description: null, userIds: ['ana', 'bruno'] }),
+    expect(sent).toEqual({
+      name: 'Operações',
+      description: null,
+      downloads: true,
+      userIds: ['ana', 'bruno'],
+    }),
   );
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });
@@ -82,9 +87,15 @@ it('preserves edits after a rejected save and supports removing all participants
   await user.click(await screen.findByRole('button', { name: 'Editar grupo Financeiro' }));
   const dialog = within(screen.getByRole('dialog'));
   await user.click(await dialog.findByRole('checkbox', { name: /Ana/ }));
+  await user.click(dialog.getByRole('switch', { name: 'Pode baixar resultados' }));
   await user.click(dialog.getByRole('button', { name: 'Salvar grupo' }));
   expect(await dialog.findByRole('alert')).toHaveTextContent('Confira se o nome é único');
-  expect(sent).toEqual({ name: 'Financeiro', description: null, userIds: [] });
+  expect(sent).toEqual({
+    name: 'Financeiro',
+    description: null,
+    downloads: false,
+    userIds: [],
+  });
   expect(dialog.getByLabelText('Nome do grupo')).toHaveValue('Financeiro');
   expect(dialog.getByRole('checkbox', { name: /Ana/ })).not.toBeChecked();
 });

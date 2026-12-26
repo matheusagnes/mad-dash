@@ -119,7 +119,7 @@ export class PublicApi {
    */
   async getDashboard(): Promise<PublicDashboard> {
     const { data, meta } = await this.get<PublicDashboard>('');
-    return { ...data, aiEnabled: meta?.ai === true };
+    return { ...data, aiEnabled: meta?.ai === true, downloads: meta?.downloads === true };
   }
 
   /**
@@ -146,6 +146,15 @@ export class PublicApi {
       block,
       meta: (meta ?? {}) as PublicRenderResult['meta'],
     };
+  }
+
+  /** Asks before the browser makes a file of what is on the screen. The server may refuse. */
+  async download(format: 'csv' | 'xlsx', widget?: string): Promise<void> {
+    await this.send('/downloads', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ format, widget }),
+    });
   }
 
   /** The options of a filter that are read from the data, for the values of the others. */

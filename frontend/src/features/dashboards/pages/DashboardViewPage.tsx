@@ -32,6 +32,7 @@ import { ShareModal } from '../components/ShareModal';
 import { FavoriteStar } from '@/features/governance/components/FavoriteStar';
 import { VerifiedBadge } from '@/features/governance/components/VerifiedBadge';
 import { DashboardTimelinesButton } from '@/features/timelines/components/DashboardTimelinesButton';
+import { download, useMayDownload } from '@/features/downloads/api';
 import { PresentingBar } from '../components/PresentingBar';
 import { ViewActions } from '../components/ViewActions';
 import { TabBar } from '../components/TabBar';
@@ -56,6 +57,7 @@ import type { LayoutItem, WidgetRenderResult } from '../types';
 
 export function DashboardViewPage() {
   const { role } = useCurrentRole();
+  const mayDownload = useMayDownload();
   const demo = useSessionStore((state) => state.user?.demo);
   const { ulid = '' } = useParams();
   const { t, i18n } = useTranslation('dash');
@@ -71,7 +73,11 @@ export function DashboardViewPage() {
 
   const query = useDashboard(ulid);
   const dashboard = query.data;
-  const canEdit = role !== null && role !== 'viewer' && dashboard?.permissions?.canEdit !== false;
+  const canEdit =
+    role !== null &&
+    role !== 'viewer' &&
+    !dashboard?.withheld &&
+    dashboard?.permissions?.canEdit !== false;
 
   // Either stored shape: the published snapshot of an older dashboard is
   // still a bare item list (never migrated).
@@ -217,7 +223,11 @@ export function DashboardViewPage() {
       toast.info(t('exportEmpty'));
       return;
     }
-    downloadXlsx(`${xlsxSheetName(dashboard.name)}.xlsx`, sheets);
+    await download(
+      { format: 'xlsx', dashboard: ulid },
+      () => downloadXlsx(`${xlsxSheetName(dashboard.name)}.xlsx`, sheets),
+      t('exportFailed'),
+    );
   };
 
   if (query.isPending) {
@@ -261,6 +271,11 @@ export function DashboardViewPage() {
         />
       )}
       <header className="mb-4 space-y-2" hidden={presenting}>
+        {dashboard.withheld && role !== 'viewer' && (
+          <p role="status" className="rounded-lg border p-3 text-sm">
+            {t('common:withheld')}
+          </p>
+        )}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 flex-1 items-start gap-2">
             <h1
@@ -287,6 +302,7 @@ export function DashboardViewPage() {
               published={published}
               canEdit={canEdit}
               canDistribute={!demo}
+              canDownload={mayDownload}
               onShare={() => setShareOpen(true)}
               onSubscribe={() => setSubscriptionsOpen(true)}
               onEmbed={() => setEmbedOpen(true)}

@@ -18,7 +18,7 @@
 import { AlertTriangle, Clock, Database, Loader2, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '@/lib/http';
+import { ApiError, errorKey } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
@@ -118,7 +118,7 @@ function MaterializationSettings({
       onSuccess: () => toast.success(t('materialization.saved')),
       onError: (failure: unknown) =>
         toast.error(
-          tErrors(failure instanceof ApiError ? failure.code : 'http.unexpected', {
+          tErrors(failure instanceof ApiError ? errorKey(failure) : 'http.unexpected', {
             defaultValue: tErrors('http.unexpected'),
           }),
         ),
@@ -130,7 +130,7 @@ function MaterializationSettings({
         toast.success(t('materialization.refreshed', { rows: next.lastRowCount ?? 0 })),
       onError: (failure: unknown) =>
         toast.error(
-          tErrors(failure instanceof ApiError ? failure.code : 'http.unexpected', {
+          tErrors(failure instanceof ApiError ? errorKey(failure) : 'http.unexpected', {
             defaultValue: tErrors('http.unexpected'),
           }),
         ),

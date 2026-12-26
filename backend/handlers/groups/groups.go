@@ -3,12 +3,14 @@ package groups
 
 import (
 	"context"
+	"net/http"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/input"
 	"app/models"
 	"app/permissions"
@@ -54,7 +56,28 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Delete(r, &g); err != nil {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := tenant.Lock(ctx); err != nil {
+			return err
+		}
+		// Without the group its people would see the columns that it keeps from them.
+		hides, err := tenant.Query[models.DataSourceHiddenColumn](ctx).WhereEq("everyone", false).
+			WhereIn("id", db.Table("data_source_hidden_column_groups").WhereEq("organization_id", g.OrganizationID).WhereEq("access_group_id", g.ID).Select("hidden_column_id")).Exists(ctx)
+		if err != nil {
+			return err
+		}
+		if hides {
+			return api.Fail(http.StatusConflict, api.ValidationFailed, "This group keeps columns from its people. Take it out of the data access rules first.",
+				map[string]string{"reason": "group_hides_columns"})
+		}
+
+		if err := model.Delete(ctx, &g); err != nil {
+			return err
+		}
+
+		return audit.Record(ctx, models.GroupDeleted, audit.OfGroup(&g), audit.Details{"downloads": !g.BlocksDownloads})
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 
@@ -78,24 +101,30 @@ func save(r *web.Request, g *models.AccessGroup) error {
 	data, err = data.Validate(r,
 		input.F("name", "required|string|max:160", tenant.Unique(r, "access_groups", "name", except)),
 		input.F("description", "nullable|string|max:1000"),
+		input.F("downloads", "sometimes|boolean"),
 		input.F("userIds", "present|array|max:1000"),
 		input.F("userIds.*", "required|string|size:26|distinct"),
 	)
 	if err != nil {
 		return err
 	}
-	name, description := data.String("name"), data.StringOrNil("description")
+	name, description, blocks := data.String("name"), data.StringOrNil("description"), g.BlocksDownloads
+	if data.Has("downloads") {
+		blocks = !data.Bool("downloads")
+	}
 
 	return db.Transaction(r, func(ctx context.Context) error {
 		members, err := permissions.Members(ctx, data.Strings("userIds"))
 		if err != nil {
 			return err
 		}
+		action := models.GroupChanged
 		if g.ID == 0 {
-			g.Name, g.Description = name, description
+			action = models.GroupCreated
+			g.Name, g.Description, g.BlocksDownloads = name, description, blocks
 			err = tenant.Create(ctx, g)
-		} else if g.Name != name || !same(g.Description, description) {
-			err = model.Update(ctx, g, db.Values{"name": name, "description": description})
+		} else if g.Name != name || !same(g.Description, description) || g.BlocksDownloads != blocks {
+			err = model.Update(ctx, g, db.Values{"name": name, "description": description, "blocks_downloads": blocks})
 		}
 		if err != nil {
 			return err
@@ -109,7 +138,11 @@ func save(r *web.Request, g *models.AccessGroup) error {
 			return err
 		}
 
-		return model.Load(ctx, g, "members")
+		if err := model.Load(ctx, g, "members"); err != nil {
+			return err
+		}
+
+		return audit.Record(ctx, action, audit.OfGroup(g), audit.Details{"members": len(members), "downloads": !blocks})
 	})
 }
 

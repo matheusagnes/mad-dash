@@ -15,6 +15,7 @@ import (
 
 	"app/aikeys"
 	"app/api"
+	"app/audit"
 	"app/engine/failure"
 	"app/engine/llm"
 	"app/input"
@@ -127,7 +128,10 @@ func UpdateKey(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := aikeys.SaveOrganization(r, provider.Name, change); err != nil {
+	err = audit.Change(r, models.KeyChanged, audit.Subject{Kind: audit.Key, Name: provider.Name}, audit.Details{"type": "ai"}, func(ctx context.Context) error {
+		return aikeys.SaveOrganization(ctx, provider.Name, change)
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 	all, err := aikeys.OrganizationSummaries(r)
@@ -141,7 +145,9 @@ func UpdateKey(r *web.Request) *web.Response {
 func DestroyKey(r *web.Request) *web.Response {
 	provider, err := aikeys.Provider(r, r.PathValue("provider"))
 	if err == nil {
-		err = aikeys.ForgetOrganization(r, provider.Name)
+		err = audit.Change(r, models.KeyRevoked, audit.Subject{Kind: audit.Key, Name: provider.Name}, audit.Details{"type": "ai"}, func(ctx context.Context) error {
+			return aikeys.ForgetOrganization(ctx, provider.Name)
+		})
 	}
 	if err != nil {
 		return web.Fail(err)

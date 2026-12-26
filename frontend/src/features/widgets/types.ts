@@ -468,6 +468,8 @@ export interface WidgetDatasetRef {
 export interface WidgetSummary {
   /** The widget, or its model, cannot be read. Only the lists show it. */
   unreadable?: boolean;
+  /** It asks for something hidden from this person, who gets no spec to edit. */
+  withheld?: boolean;
   permissions?: ResourcePermissions;
   /** Safe parameter metadata exposed to readers, without query definitions. */
   params?: Array<{

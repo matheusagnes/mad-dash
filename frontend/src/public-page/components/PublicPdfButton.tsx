@@ -10,6 +10,7 @@ import { usePublicStore } from '../store';
 import { PIcon } from './icons';
 
 const SAID: Record<string, string> = {
+  'download.forbidden': 'pdf.unavailable',
   'export.no_pdf': 'pdf.unavailable',
   'export.too_large': 'pdf.tooLarge',
   'export.too_many': 'pdf.busy',
@@ -19,6 +20,7 @@ const SAID: Record<string, string> = {
 export function PublicPdfButton() {
   const { t, i18n } = useTranslation('pub');
   const name = usePublicStore((s) => s.dashboard?.name);
+  const mayDownload = usePublicStore((s) => s.dashboard?.downloads !== false);
   const pdf = usePublicStore((s) => s.pdf);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -26,7 +28,7 @@ export function PublicPdfButton() {
 
   useEffect(() => () => waiting.current?.abort(), []);
 
-  if (name === undefined) return null;
+  if (name === undefined || !mayDownload) return null;
 
   const run = async () => {
     if (waiting.current) return;

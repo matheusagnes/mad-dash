@@ -29,6 +29,7 @@ import (
 	"app/models"
 	"app/permissions"
 	"app/prepared"
+	"app/rowaccess"
 	"app/semantic"
 	"app/services"
 	"app/sources"
@@ -82,11 +83,11 @@ func read(ctx context.Context, w *models.Widget) (*Card, error) {
 }
 
 // Try is a widget that nobody saved yet.
-func Try(kind string, written any, dataset *models.Dataset, source *models.DataSource) (*Card, error) {
+func Try(ctx context.Context, kind string, written any, dataset *models.Dataset, source *models.DataSource) (*Card, error) {
 	card := &Card{Widget: &models.Widget{}, Kind: widget.Kind(kind), Dataset: dataset, Source: source}
 	var err error
 	if dataset != nil {
-		if card.Model, err = semantic.Open(dataset); err != nil {
+		if card.Model, err = openFor(ctx, dataset, source); err != nil {
 			return nil, err
 		}
 	}
@@ -328,6 +329,9 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 	if c.Kind == widget.SQL {
 		return d, nil
 	}
+	if err = d.veil(ctx); err != nil {
+		return nil, err
+	}
 	if d.options.Params, err = sqlgen.ResolveParams(d.Model, d.applied.Params, d.today); err != nil {
 		return nil, err
 	}
@@ -335,6 +339,24 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 	maps.Copy(d.values, d.options.Params)
 
 	return d, d.regroup(ctx)
+}
+
+// veil leaves in the model of the card what the person may know of. Whoever is still writing
+// a card chooses its names, and hears of the others as if they did not exist.
+func (d *drawer) veil(ctx context.Context) error {
+	rows, err := rowaccess.Scope(ctx, d.Source)
+	if err != nil {
+		return err
+	}
+	card := *d.Card
+	if d.Widget.ID == 0 {
+		card.Model = d.Model.For(rows)
+	} else {
+		card.Model = d.Model.Under(rows)
+	}
+	d.Card = &card
+
+	return nil
 }
 
 // reach is what the filters of a dashboard can touch in the card.

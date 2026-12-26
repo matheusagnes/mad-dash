@@ -40,6 +40,7 @@ type Export struct {
 	Bytes          int64     `json:"-"`
 	Truncated      bool      `json:"-"`
 	Error          *string   `json:"-"` // a code
+	Scope          *string   `json:"-"` // what the person could read when it was made
 	ExpiresAt      time.Time `json:"-"`
 	CreatedAt      time.Time `json:"-"`
 	UpdatedAt      time.Time `json:"-"`

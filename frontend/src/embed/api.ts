@@ -48,20 +48,28 @@ export class EmbedApi {
     this.getToken = getToken;
   }
 
-  private async get<T>(path: string): Promise<Envelope<T>> {
+  private get<T>(path: string): Promise<Envelope<T>> {
+    return this.send<T>(path);
+  }
+
+  private async send<T>(path: string, body?: unknown): Promise<Envelope<T>> {
     const token = this.getToken();
     let response: Response;
     try {
       response = await fetch(`${this.apiBase}${path}`, {
-        method: 'GET',
+        method: body === undefined ? 'GET' : 'POST',
+        body: body === undefined ? undefined : JSON.stringify(body),
         headers: {
           Accept: 'application/json',
+          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
       });
     } catch {
       throw new EmbedApiError(0, 'http.network', 'Network request failed');
     }
+
+    if (response.status === 204) return { data: undefined as T };
 
     let json: unknown = null;
     try {
@@ -96,7 +104,7 @@ export class EmbedApi {
     const { data, meta } = await this.get<EmbedDashboard>(
       `/dashboards/${encodeURIComponent(ulid)}`,
     );
-    return { ...data, aiEnabled: meta?.ai === true };
+    return { ...data, aiEnabled: meta?.ai === true, downloads: meta?.downloads === true };
   }
 
   /**
@@ -123,6 +131,11 @@ export class EmbedApi {
       block,
       meta: (meta ?? {}) as EmbedRenderResult['meta'],
     };
+  }
+
+  /** Asks before the browser makes a file of what is on the screen. The server may refuse. */
+  async download(format: 'csv' | 'xlsx', widget?: string): Promise<void> {
+    await this.send(`/downloads`, { format, widget });
   }
 
   /** The options of a filter that are read from the data, for the values of the others. */

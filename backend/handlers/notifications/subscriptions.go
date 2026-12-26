@@ -240,6 +240,11 @@ func saveSubscription(r *web.Request, board *models.Dashboard, row *models.Dashb
 				chosen = append(chosen, string(format))
 			}
 		}
+		if len(chosen) > 0 {
+			if err := permissions.MustDownload(r); err != nil {
+				return web.Fail(err)
+			}
+		}
 		row.Attachments = &db.JSON[[]string]{V: chosen}
 		if slices.Contains(chosen, string(sheet.PDF)) && prints.Missing(r) {
 			return web.Fail(prints.NoPDF())

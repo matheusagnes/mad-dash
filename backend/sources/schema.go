@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/engine/sqlgen"
 	"app/engine/transport"
 	"app/models"
 	"app/rowaccess"
@@ -26,9 +28,9 @@ type Described struct {
 }
 
 // Schema remembers the tables of a source for a while. Refresh reads them again. Whoever
-// may only read some rows does not learn how many there are.
+// may only read some rows learns neither how many there are nor of what the rules hide.
 func (d *Databases) Schema(ctx context.Context, source *models.DataSource, refresh bool) (*Described, error) {
-	restricted, err := rowaccess.Restricted(ctx, source)
+	rows, err := rowaccess.Scope(ctx, source)
 	if err != nil {
 		return nil, err
 	}
@@ -38,17 +40,43 @@ func (d *Databases) Schema(ctx context.Context, source *models.DataSource, refre
 			return nil, err
 		}
 		if known != nil {
-			if restricted {
-				for i := range known.Tables {
-					known.Tables[i].RowCount = nil
-				}
-			}
+			known.Schema = shown(known.Schema, rows)
 
 			return known, nil
 		}
 	}
 
-	return d.describe(ctx, source, !restricted)
+	described, err := d.describe(ctx, source, rows == sqlgen.EveryRow)
+	if err == nil {
+		described.Schema = shown(described.Schema, rows)
+	}
+
+	return described, err
+}
+
+// shown leaves out the tables and the columns that the member may not know of.
+func shown(schema *transport.Schema, rows *sqlgen.RowScope) *transport.Schema {
+	if rows == sqlgen.EveryRow {
+		return schema
+	}
+	known := &transport.Schema{Engine: schema.Engine, Tables: []transport.Table{}}
+	for _, table := range schema.Tables {
+		if !rows.Shows(table.Name) {
+			continue
+		}
+		hidden := func(column string) bool { return !rows.ShowsColumn(table.Name, column) }
+		table.RowCount = nil
+		table.Columns = slices.DeleteFunc(slices.Clone(table.Columns), func(c transport.Field) bool { return hidden(c.Name) })
+		for i := range table.Columns {
+			if to := table.Columns[i].References; to != nil && !rows.ShowsColumn(to.Table, to.Column) {
+				table.Columns[i].References = nil
+			}
+		}
+		table.Indexes = slices.DeleteFunc(slices.Clone(table.Indexes), func(i transport.Index) bool { return slices.ContainsFunc(i.Columns, hidden) })
+		known.Tables = append(known.Tables, table)
+	}
+
+	return known
 }
 
 // Remember reads the tables of a source again, for whoever asks later. Nobody sees them

@@ -150,6 +150,38 @@ func TestTheOptionsOfAFilterAreOfTheRowsOfWhoAsks(t *testing.T) {
 	contains(t, c.client.WithToken(leo.Token).Get(c.of("city")).AssertOK().Body, `{"values":[]}`)
 }
 
+func TestAFilterSaysNothingOfAFieldThatIsHidden(t *testing.T) {
+	c := chain(t, func(s *models.DataSource) { s.RowSecurityEnabled = true })
+	eva := tests.Join(t, c.client, "eva@example.com", models.Viewer, &c.ana.Organization)
+	fingerprint, err := rowaccess.Fingerprint(&c.source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(c.client.Context(), &c.source, db.Values{"row_security_connection_hash": fingerprint}); err != nil {
+		t.Fatal(err)
+	}
+	policy{t, c.client.WithToken(c.ana.Token), "/api/v1/datasources/" + c.source.ULID + "/row-policy"}.save([]map[string]any{{
+		"name": "sold", "mode": "all", "hidden": []map[string]any{{"column": "state", "everyone": true, "groups": []string{}}},
+	}})
+	viewer := c.client.WithToken(eva.Token)
+
+	// The options of the hidden field are the ones of a filter that is not there.
+	missing, hidden := viewer.Get(c.of("other")), viewer.Get(c.of("uf"))
+	refused(t, hidden, http.StatusNotFound, "resource.not_found")
+	if missing.Body != hidden.Body {
+		t.Errorf("%s\nis not\n%s", hidden.Body, missing.Body)
+	}
+	// And choosing a state does not tell which cities are in it.
+	all := viewer.Get(c.of("city")).AssertOK().Body
+	contains(t, all, "Campinas")
+	if one := viewer.Get(c.of("city", "filters", `{"uf":"SP"}`)).AssertOK().Body; one != all {
+		t.Errorf("a hidden field leaves %s of %s", one, all)
+	}
+	if shown := viewer.Get(dashboards + "/" + c.board).AssertOK().Body; strings.Contains(shown, `"state"`) {
+		t.Errorf("the dashboard names the field: %s", shown)
+	}
+}
+
 func TestAVisitorSeesOnlyTheOptionsThatTheCredentialLeaves(t *testing.T) {
 	c := chain(t, nil)
 	owner := c.client.WithToken(c.ana.Token)

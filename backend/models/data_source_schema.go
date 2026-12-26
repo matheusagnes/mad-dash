@@ -3,6 +3,7 @@ package models
 import (
 	"encoding/json/v2"
 	"fmt"
+	"slices"
 	"time"
 
 	"go.laravel.com/model"
@@ -57,6 +58,19 @@ type TableColumn struct {
 
 func (c *TableColumn) Meaning() meaning.Column {
 	return meaning.Column{Name: c.Name, Native: c.Type, Key: c.IsPrimary || c.IsForeign}
+}
+
+// Keep leaves only some of the columns.
+func (b *BrowseTable) Keep(which func(column string) bool) error {
+	columns, err := b.Columns()
+	if err != nil {
+		return err
+	}
+	columns = slices.DeleteFunc(columns, func(c TableColumn) bool { return !which(c.Name) })
+	kept, err := json.Marshal(columns)
+	b.ColumnsJSON, b.ColumnsCount = string(kept), len(columns)
+
+	return err
 }
 
 func (b *BrowseTable) Columns() ([]TableColumn, error) {

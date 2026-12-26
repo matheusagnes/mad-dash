@@ -13,11 +13,13 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/queue"
 
+	"app/audit"
 	"app/boards"
 	"app/engine/dashboard"
 	"app/engine/insight"
 	"app/engine/schedule"
 	"app/engine/sheet"
+	"app/engine/sqlgen"
 	"app/models"
 	"app/notify"
 	"app/permissions"
@@ -198,9 +200,9 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 		switch {
 		case ctx.Err() != nil:
 			return nil, ctx.Err()
-		case isDenied(err):
+		case isDenied(err) && !errors.Is(err, sqlgen.ErrHidden):
 			return nil, err
-		case err != nil:
+		case err != nil: // a card with a hidden column is as empty as on the screen of its owner
 			contents.UnavailableWidgets++
 			slog.WarnContext(ctx, "a widget of a subscription was not drawn", "dashboard", allowed.board.Dashboard.ULID, "widget", card.ulid, "error", explain(err))
 		case drawing.Meta.RowCount == 0 && allowed.board.Layout.HidesEmpty(card.ulid):
@@ -242,7 +244,7 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 		}
 	}
 	formats := []sheet.Format{}
-	if s.Attachments != nil {
+	if s.Attachments != nil && allowed.downloads {
 		for _, format := range s.Attachments.V {
 			formats = append(formats, sheet.Format(format))
 		}
@@ -297,6 +299,10 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 		return nil, err
 	}
 	counts, stopped := deliver(ctx, message, s.Recipients.V, allowed.channels, still)
+	details := audit.Details{"recipients": len(s.Recipients.V), "channels": len(allowed.channels), "accepted": counts.Accepted, "formats": formats}
+	if err := audit.Record(allowed.as(ctx), models.SentAction, audit.OfDashboard(board), details); err != nil {
+		slog.ErrorContext(ctx, "A delivery is missing from the audit trail.", "error", err)
+	}
 	t.sent(counts, stopped, contents.PDFFailed || contents.UnavailableWidgets+contents.OmittedWidgets+contents.AttachmentWarnings > 0)
 	if counts.Accepted == 0 && counts.Failed > 0 {
 		if since, err := ScheduleOf(s).Last(now); err == nil && now.Sub(since) < patience(s.ScheduleKind) {
@@ -315,6 +321,8 @@ type allowance struct {
 	cards    []frozen
 	channels []models.NotificationChannel
 	filters  map[string]any // of the subscription
+	// downloads is false when the owner may not take results out in a file.
+	downloads bool
 }
 
 // frozen is a widget of the published version. With an err it cannot be drawn, and without
@@ -357,7 +365,10 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 			a.filters[key] = value
 		}
 	}
-	seen := []any{}
+	if a.downloads, err = permissions.MayDownload(owner.as(ctx)); err != nil {
+		return nil, err
+	}
+	seen := []any{a.downloads}
 	for _, ulid := range a.board.Layout.Widgets() {
 		if slices.ContainsFunc(a.cards, func(f frozen) bool { return f.ulid == ulid }) {
 			continue

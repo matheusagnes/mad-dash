@@ -715,7 +715,9 @@
       "noConnections": "Todavía no hay conexiones",
       "noConnectionsHint": "Conecta una base de datos en Conexiones para empezar a explorar.",
       "pickConnection": "Elige una conexión para ver sus tablas.",
-      "noTables": "No hay ninguna tabla explorable en esta conexión."
+      "noTables": "No hay ninguna tabla explorable en esta conexión.",
+      "readerSubtitle": "Elige un modelo y haz tu pregunta. No se guarda ni cambia nada para los demás.",
+      "readerNoModels": "Cuando el equipo cree un modelo y te dé acceso, aparecerá aquí."
     },
     "steps": {
       "addFilter": "Filtrar",
@@ -1448,7 +1450,8 @@
       "pdf": "PDF — el dashboard entero, como en la pantalla",
       "csv": "CSV — un archivo por widget",
       "xlsx": "XLSX — un libro con una hoja por widget",
-      "hint": "Se generan en el servidor y se adjuntan solo a los envíos por correo. Si superan el límite de tamaño, el correo llega con el enlace del dashboard en lugar del archivo."
+      "hint": "Se generan en el servidor y se adjuntan solo a los envíos por correo. Si superan el límite de tamaño, el correo llega con el enlace del dashboard en lugar del archivo.",
+      "denied": "No puedes descargar resultados, así que el mensaje va sin archivos."
     }
   },
   "common": {
@@ -1597,7 +1600,11 @@
         "saveFailed": "No se pudo guardar el cambio. Reintenta.",
         "validationFailed": "Comprueba que el nombre sea único y que todos los participantes sigan perteneciendo a la organización.",
         "manage": "Administrar grupos",
-        "resourceHint": "El acceso se aplica a las personas seleccionadas o a los miembros de los grupos seleccionados. El rol de cada persona sigue limitando lo que puede hacer."
+        "resourceHint": "El acceso se aplica a las personas seleccionadas o a los miembros de los grupos seleccionados. El rol de cada persona sigue limitando lo que puede hacer.",
+        "hidesColumns": "Este grupo oculta columnas a quien está en él. Cambia las reglas de acceso a los datos antes de eliminarlo.",
+        "downloads": "Puede descargar resultados",
+        "downloadsHint": "Si está desactivado, nadie de este grupo descarga hojas de cálculo, CSV, imágenes ni PDF, aunque otro grupo lo permita. Los números siguen en pantalla. No se aplica a los administradores.",
+        "noDownloads": "sin descargas"
       },
       "levels": {
         "view": "Visualizar",
@@ -1682,13 +1689,18 @@
       "kits": {
         "title": "Kits de negocio",
         "description": "Empieza con indicadores de ventas, cobros u operaciones."
+      },
+      "explore": {
+        "title": "Hacer una pregunta",
+        "description": "Haz una pregunta a los datos del equipo, sin SQL y sin cambiar nada."
       }
     },
     "readerEmpty": {
       "title": "No hay contenido disponible",
       "description": "Pide a un editor que cree o comparta un análisis con tu equipo."
     },
-    "skipToContent": "Saltar al contenido"
+    "skipToContent": "Saltar al contenido",
+    "withheld": "Las reglas de acceso a los datos te ocultan una parte de esto, por eso no puedes editarlo. Habla con quien administra la organización."
   },
   "auth": {
     "login": {
@@ -2148,7 +2160,15 @@
         "saving": "Guardando…",
         "saved": "Conexión guardada.",
         "trusted": "{{count}} certificado de confianza",
-        "trusted_other": "{{count}} certificados de confianza"
+        "trusted_other": "{{count}} certificados de confianza",
+        "others": {
+          "title": "Atributos para las reglas de acceso a los datos",
+          "hint": "Di qué atributos del proveedor pueden usar las reglas, y cómo se llama cada uno aquí. Llegan cuando la persona entra.",
+          "ours": "Nombre aquí",
+          "theirs": "Nombre en el proveedor",
+          "add": "Agregar atributo",
+          "remove": "Quitar {{name}}"
+        }
       },
       "test": {
         "open": "Probar conexión",
@@ -2361,17 +2381,15 @@
       "metadata": "Metadatos",
       "data-access": "Acceso a los datos",
       "account": "Mi cuenta",
-      "security": "Seguridad"
+      "security": "Seguridad",
+      "audit": "Auditoría"
     },
     "dataAccess": {
-      "description": "Revise qué modelos, análisis y publicaciones dependen de cada conexión antes de planificar restricciones por persona o grupo.",
-      "planning": "Inventario para planificación",
-      "planningHint": "Prepara reglas por persona o grupo y revisa el impacto en las dependencias. Guardar reglas no activa la protección por filas, cuya activación sigue en desarrollo. El acceso por recurso permanece disponible en la configuración de cada conexión.",
+      "description": "Decide qué filas y columnas ve cada persona, y revisa qué depende de cada conexión antes de cambiarla.",
       "search": "Buscar conexión, tabla, modelo o dashboard",
       "refresh": "Actualizar inventario",
       "error": "No se pudo actualizar el inventario. Inténtelo de nuevo.",
       "updated": "Conexiones: {{count}} · Actualizado el {{date}}",
-      "enforced": "Esta organización ya tiene restricciones internas. Las conexiones sin revisión válida pueden no estar disponibles para lectores y editores.",
       "issues": "Publicaciones que requieren atención",
       "issue": {
         "missing_publication": "Hay destinos activos, pero no hay contenido publicado.",
@@ -2385,12 +2403,12 @@
       "resourceRestricted": "Acceso por recurso restringido",
       "resourceOpen": "Acceso por recurso de la organización",
       "review": {
-        "unreviewed": "Reglas de fila: sin revisión",
-        "stale": "Reglas de fila: conexión modificada",
-        "restricted": "Reglas de fila: restringida",
-        "unrestricted": "Reglas de fila: acceso completo aprobado"
+        "unreviewed": "Sin decisión",
+        "stale": "La conexión cambió: confirma de nuevo",
+        "restricted": "Protegida por reglas",
+        "unrestricted": "Abierta por completo"
       },
-      "managed": "Almacenamiento de hojas: las futuras restricciones requieren un historial de importación válido. Las copias de aceleración no pueden aprobarse como tablas normales.",
+      "managed": "Guarda las hojas de cálculo enviadas. Solo se puede abrir con reglas, tabla por tabla.",
       "summary": "{{models}} modelos · {{analyses}} análisis actuales · {{publications}} versiones publicadas en uso",
       "dependencies": "Ver dependencias e impacto",
       "models": "Modelos y tablas",
@@ -2399,12 +2417,12 @@
       "none": "Ningún elemento.",
       "sqlBlocked": "SQL: no disponible para personas sujetas a restricciones de fila.",
       "noTables": "No se identificaron tablas en la definición.",
-      "publicationHint": "Los enlaces públicos e integraciones no heredan restricciones de fila. Las suscripciones usan el acceso de quien las guardó. Los mismos destinos aparecen en cada conexión utilizada por la publicación; no sume las cantidades entre conexiones.",
+      "publicationHint": "Los enlaces públicos y las incorporaciones no tienen una persona, por eso dejan de mostrar los datos de una conexión protegida por reglas. Las suscripciones usan el acceso de quien las guardó. El mismo destino aparece en cada conexión que usa la publicación: no sumes los conteos.",
       "version": "Versión {{version}}",
       "current": "Publicación actual",
       "pinned": "Versión fijada en una integración",
       "destinations": "{{links}} enlaces públicos · {{embeds}} integraciones · {{subscriptions}} suscripciones activas",
-      "publishedSql": "{{count}} análisis SQL de esta versión serán incompatibles con restricciones de fila.",
+      "publishedSql": "{{count}} análisis en SQL de esta versión dejan de abrirse para quien tiene reglas.",
       "tables": "Tablas de esta versión: {{tables}}"
     },
     "rowPolicy": {
@@ -2413,11 +2431,11 @@
       "loading": "Cargando tablas y reglas…",
       "loadError": "No se pudieron cargar las reglas.",
       "retry": "Intentar de nuevo",
-      "draft": "Reglas preparadas · protección desactivada",
-      "draftHint": "Guardar prepara las reglas. La activación de la protección aún no está disponible en esta versión.",
-      "live": "Protección por filas habilitada",
-      "liveHint": "Guardar sustituye las reglas actuales. Las próximas consultas usarán los nuevos permisos cuando la conexión esté aprobada.",
-      "adminHint": "Propietarios y administradores acceden a todas las filas. Los demás miembros siguen necesitando permisos sobre los recursos.",
+      "draft": "Reglas preparadas · todavía no valen",
+      "draftHint": "Guardar solo prepara las reglas. Para que empiecen a valer, usa Protección en la lista de conexiones.",
+      "live": "Reglas en uso",
+      "liveHint": "Guardar reemplaza las reglas actuales al instante, para todas las personas.",
+      "adminHint": "Quien es propietario o administra ve todas las filas y columnas. Las demás personas siguen necesitando acceso a la conexión y al contenido.",
       "offline": "No se pudo consultar la estructura de la conexión. Puedes eliminar todas las reglas, pero guardar una configuración con tablas requiere que la conexión esté disponible.",
       "invalidStored": "Hay reglas guardadas que este editor no puede representar. Para evitar pérdidas silenciosas, solo se permite eliminar todas las reglas.",
       "stale": "La conexión, las reglas o los participantes cambiaron desde la carga o revisión. Carga la versión actual antes de guardar.",
@@ -2427,8 +2445,8 @@
       "reviewTitle": "Revisa quién podrá acceder a los datos",
       "reviewHint": "La configuración siguiente sustituirá todas las reglas guardadas de esta conexión ({{count}} tablas). Revisa personas, grupos y valores antes de guardar.",
       "tables": "Tablas y permisos",
-      "denialHint": "Con la protección activa, se bloquean las tablas sin regla. El acceso de una persona combina sus valores directos y los de sus grupos. Los nombres con y sin esquema son reglas diferentes.",
-      "empty": "Sin reglas. Con la protección activa, los miembros comunes no podrán consultar tablas de esta conexión.",
+      "denialHint": "Una tabla sin regla queda cerrada con la protección activada. Cada persona ve la suma de lo que permiten ella, sus grupos y su atributo.",
+      "empty": "Ninguna regla. Con la protección activada, solo quien administra consulta esta conexión.",
       "removeTable": "Eliminar tabla",
       "schema": "Esquema de la tabla",
       "defaultSchema": "Sin esquema en el modelo",
@@ -2474,11 +2492,15 @@
         "row_policy_effective_values_exceeded": "La combinación de permisos directos y de grupos supera 1.000 valores para una persona en esta tabla. Reduce los valores.",
         "row_policy_column_type_unsupported": "El tipo de esta columna aún no admite reglas de acceso. Selecciona otra columna compatible.",
         "row_policy_value_type_mismatch": "Un valor no coincide con el tipo o límite de la columna. Revisa enteros, fechas AAAA-MM-DD y booleanos true/false; no uses separadores de miles.",
-        "row_policy_too_many_values": "La configuración supera 50.000 valores. Reduce los valores antes de revisar."
+        "row_policy_too_many_values": "La configuración supera 50.000 valores. Reduce los valores antes de revisar.",
+        "row_policy_every_has_values": "Quien ve todas las filas no puede tener una lista de valores.",
+        "row_policy_hidden_column_missing": "Elige una columna de la tabla para ocultar.",
+        "row_policy_hidden_column_twice": "La misma columna está oculta dos veces. Júntalas en una sola.",
+        "row_policy_hidden_from_nobody": "Elige al menos un grupo que no ve la columna."
       },
       "preview": {
-        "title": "Probar el acceso de una persona",
-        "hint": "Consulta hasta 20 filas con estas reglas propuestas y los grupos actuales. La prueba no guarda ni activa la protección y no simula permisos de modelos o dashboards.",
+        "title": "Ver como una persona",
+        "hint": "Revisa hasta 20 filas de lo que la persona vería con estas reglas, con sus grupos y atributos actuales. No se guarda nada, y no se miran los permisos de modelos y dashboards.",
         "person": "Persona a probar",
         "choosePerson": "Selecciona una persona",
         "table": "Tabla a probar",
@@ -2491,13 +2513,108 @@
         "truncated": "Hay más filas permitidas. Es solo una muestra, sin orden garantizado.",
         "truncatedCells": "Algunos valores largos fueron abreviados.",
         "modes": {
-          "filtered": "Se aplicaron los permisos directos y de los grupos de esta persona.",
-          "all": "La regla permite todas las filas de esta tabla.",
-          "administrator": "Esta persona es propietaria o administradora y accede a todas las filas.",
-          "no_assignment": "Esta persona no tiene valores permitidos en esta tabla.",
-          "no_resource_access": "Esta persona no tiene acceso a la conexión. Las reglas de filas no otorgan ese acceso."
+          "filtered": "Esta persona ve solo las filas permitidas a ella, a sus grupos y a su atributo.",
+          "all": "Esta persona ve todas las filas de esta tabla.",
+          "administrator": "Esta persona administra la organización y ve todas las filas y columnas.",
+          "no_assignment": "Esta persona no ve ninguna fila: no se le permitió nada, o no tiene el atributo de la regla.",
+          "no_resource_access": "Esta persona no tiene acceso a la conexión. Las reglas de filas no otorgan ese acceso.",
+          "no_column": "Todas las columnas de esta tabla están ocultas para esta persona."
         }
+      },
+      "attribute": "Atributo de la persona (opcional)",
+      "attributePlaceholder": "Ej.: seller_code",
+      "attributeHint": "Cada persona ve las filas en que la columna tiene el valor de su atributo. Quien no tiene el atributo no ve ninguna. Los atributos están en Equipo y acceso, junto a cada persona.",
+      "attributeSummary": "El valor del atributo {{name}} de cada persona. Quien no lo tiene no ve filas.",
+      "every": "Ve todas las filas",
+      "hidden": {
+        "title": "Columnas ocultas",
+        "hint": "Una columna oculta no aparece en las listas, las respuestas, los archivos ni el asistente. Lo que la usa, como una métrica, también desaparece.",
+        "column": "Columna que ocultar",
+        "from": "Ocultar a",
+        "everyone": "Todos, menos algunos grupos",
+        "groups": "Algunos grupos",
+        "whoStillReads": "Grupos que la siguen viendo",
+        "whoDoesNot": "Grupos que no la ven",
+        "noGroups": "Todavía no hay grupos. Créalos en Grupos.",
+        "add": "Ocultar una columna",
+        "remove": "Dejar de ocultar",
+        "fromEveryone": "Columna {{column}}: oculta para todos.",
+        "exceptGroups": "Columna {{column}}: oculta para todos, menos {{groups}}.",
+        "fromGroups": "Columna {{column}}: oculta para {{groups}}."
       }
+    },
+    "protection": {
+      "action": "Protección",
+      "title": "Protección de {{name}}",
+      "subtitle": "Vale para todos los miembros, menos quien administra la organización.",
+      "question": "¿Qué ven los miembros de esta conexión?",
+      "rules": {
+        "label": "Solo lo que permiten las reglas",
+        "hint": "Cada persona ve las filas y columnas de las reglas de esta conexión.",
+        "confirm": "Proteger con las reglas"
+      },
+      "open": {
+        "label": "Todo",
+        "hint": "Quien tiene acceso a la conexión ve todas las filas y columnas. Las reglas quedan guardadas, sin valer.",
+        "confirm": "Abrir por completo"
+      },
+      "uploads": "Esta conexión guarda las hojas de cálculo de todos, por eso solo se puede abrir con reglas.",
+      "tables": "Tablas con regla",
+      "noRules": "Ninguna tabla tiene regla. Si la proteges ahora, solo quien administra sigue viendo esta conexión.",
+      "effects": "Las demás tablas quedan cerradas. Los análisis en SQL dejan de abrirse para quien no administra, y los enlaces públicos y las incorporaciones dejan de mostrar estos datos.",
+      "others": "¿Y las otras conexiones?",
+      "othersHint": "Pueden tener los mismos datos. Con la protección activada, cada una queda cerrada hasta que decidas. Marca las que pueden quedar abiertas por completo.",
+      "openOther": "Abrir {{name}} por completo",
+      "saved": "Protección actualizada.",
+      "stale": "Las reglas, las personas o una conexión cambiaron mientras esta ventana estaba abierta. Actualiza y revisa de nuevo.",
+      "reload": "Actualizar",
+      "failed": "No se pudo cambiar la protección. Inténtalo de nuevo.",
+      "waiting": "Cerrada para los miembros hasta que decidas en Protección.",
+      "changed": "La conexión cambió después de la última decisión, por eso está cerrada para los miembros. Confírmala en Protección.",
+      "status": {
+        "off": "Protección desactivada",
+        "offHint": "Quien tiene acceso a una conexión ve todos sus datos. Prepara las reglas de una conexión, revisa qué vería cada persona y actívalas en Protección.",
+        "on": "Protección activada",
+        "onHint": "Cada conexión está protegida por reglas, abierta por completo o cerrada a la espera de tu decisión."
+      },
+      "off": {
+        "first": "Para desactivarla, primero abre por completo cada conexión protegida por reglas.",
+        "action": "Desactivar la protección",
+        "title": "¿Desactivar la protección?",
+        "hint": "Quien tiene acceso a una conexión vuelve a ver todos sus datos, incluso de las que ahora están cerradas.",
+        "done": "Protección desactivada.",
+        "blocked": "Todavía hay una conexión con reglas, quizá en la papelera. Ábrela por completo o bórrala del todo antes de desactivar."
+      }
+    },
+    "attributes": {
+      "action": "Atributos",
+      "title": "Atributos de {{name}}",
+      "hint": "Un atributo, como el código de vendedor, les dice a las reglas de acceso qué filas ve esta persona.",
+      "loadError": "No se pudieron cargar los atributos.",
+      "written": "Escritos aquí",
+      "none": "Ningún atributo escrito aquí.",
+      "name": "Nombre",
+      "values": "Valores, uno por línea",
+      "covers": "Este valor reemplaza el que vino de {{origin}}: {{values}}. Quítalo para volver a usar el de {{origin}}.",
+      "empty": "Sin valor, esta persona no ve ninguna fila en las reglas que usan este atributo.",
+      "remove": "Quitar atributo",
+      "add": "Agregar atributo",
+      "given": "Del directorio de la empresa",
+      "order": "Cuando el mismo atributo viene de más de un lugar, vale el primero de este orden: escrito aquí, SCIM, SAML, LDAP, OIDC.",
+      "used": "en uso",
+      "notUsed": "reemplazado por: {{origin}}",
+      "origin": {
+        "local": "escrito aquí",
+        "scim": "SCIM",
+        "saml": "SAML",
+        "ldap": "LDAP",
+        "oidc": "OIDC"
+      },
+      "nameHint": "El nombre empieza con una letra y solo tiene minúsculas sin acento, números y _.",
+      "twice": "El mismo atributo está escrito dos veces. Junta los valores en uno solo.",
+      "failed": "No se pudo guardar. Revisa los nombres y los valores.",
+      "save": "Guardar atributos",
+      "saved": "Atributos guardados."
     }
   },
   "models": {
@@ -3971,7 +4088,10 @@
         "title": "¿Revocar el enlace público?",
         "description": "La dirección actual deja de funcionar de inmediato. Crear un enlace nuevo después genera una dirección diferente."
       },
-      "error": "No se pudo actualizar el enlace público."
+      "error": "No se pudo actualizar el enlace público.",
+      "downloads": "Los visitantes pueden descargar",
+      "downloadsHint": "Muestra el botón de PDF en la página. Si está desactivado, la página es solo para ver.",
+      "downloadsDenied": "No puedes descargar resultados, así que tampoco puedes permitirlo a otros."
     },
     "embedModal": {
       "title": "Incrustar dashboard",
@@ -4007,7 +4127,10 @@
       "expires": "vence {{date}}",
       "revoke": "Revocar el token {{jti}}",
       "revoked": "Token revocado.",
-      "error": "No se pudo generar el token."
+      "error": "No se pudo generar el token.",
+      "downloads": "Quien lo ve puede descargar",
+      "downloadsHint": "Hoja de cálculo y CSV de lo que está en pantalla. Si está desactivado, los botones desaparecen y la API lo rechaza.",
+      "noDownloads": "sin descargas"
     },
     "drill": {
       "trail": "Ruta de drill-down",
@@ -4220,10 +4343,21 @@
     "export": {
       "too_many": "Ya tienes tres archivos en curso. Espera a que termine uno o cancela uno.",
       "too_large": "Es demasiado grande para un PDF. Use filtros, o exporte las tablas en Excel o CSV.",
-      "no_pdf": "Esta instalación no hace PDF: falta el programa Typst en el servidor. Elija otro formato, o pídaselo a quien administra la instalación."
+      "no_pdf": "Esta instalación no hace PDF: falta el programa Typst en el servidor. Elija otro formato, o pídaselo a quien administra la instalación.",
+      "outdated": "Lo que puedes ver cambió después de crear este archivo. Expórtalo de nuevo."
     },
     "version": {
       "breaks": "Algo usa lo que esta versión no tiene."
+    },
+    "refused": {
+      "permission": "Esto necesita un permiso que no tienes. Habla con quien administra la organización.",
+      "closed": "Estos datos todavía no están abiertos para ti. Habla con quien administra la organización.",
+      "sql": "Las consultas escritas en SQL no funcionan con las reglas de acceso a los datos. Usa un modelo o habla con quien administra.",
+      "hiddenParts": "Una parte de esto está oculta para ti. Solo quien lo ve todo puede guardar o exportar.",
+      "administrators": "Con las reglas de acceso activadas, solo quien administra la organización puede cambiar esto."
+    },
+    "download": {
+      "forbidden": "Descargar resultados está desactivado para ti. Habla con quien administra la organización."
     }
   },
   "assistant": {
@@ -5713,5 +5847,115 @@
     "edit": "Editar {{name}}",
     "remove": "Mover {{name}} a la papelera",
     "removed": "{{name}} está en la papelera."
+  },
+  "audit": {
+    "title": "Registro de auditoría",
+    "hint": "Quién entró, vio, descargó, publicó y cambió el acceso. Nadie edita ni borra una línea.",
+    "kept_one": "Las líneas se guardan {{count}} día.",
+    "kept_other": "Las líneas se guardan {{count}} días.",
+    "save": {
+      "csv": "Descargar CSV",
+      "json": "Descargar JSON"
+    },
+    "fileFailed": "No se pudo descargar el registro. Inténtalo de nuevo.",
+    "person": "Persona",
+    "anyone": "Cualquier persona",
+    "action": "Acción",
+    "anything": "Cualquier acción",
+    "from": "Desde",
+    "to": "Hasta",
+    "empty": "Aún no ha pasado nada.",
+    "nothingFound": "Nada con estos filtros.",
+    "clear": "Limpiar filtros",
+    "visitor": "Visitante",
+    "yes": "sí",
+    "no": "no",
+    "channels": {
+      "studio": "en el estudio",
+      "api": "con clave de API",
+      "mcp": "por un agente",
+      "assistant": "por el asistente",
+      "embed": "en otro sitio",
+      "public": "por el enlace público",
+      "scim": "por el directorio de la empresa",
+      "server": "en el servidor"
+    },
+    "actions": {
+      "signed_in": "Entró",
+      "viewed": "Vio",
+      "downloaded": "Descargó",
+      "sent": "Entrega enviada",
+      "published": "Publicó",
+      "link_opened": "Creó el enlace público",
+      "link_changed": "Cambió el enlace público",
+      "link_closed": "Revocó el enlace público",
+      "sharing_changed": "Cambió cómo se comparte",
+      "embed_token_issued": "Creó un token de embed",
+      "embed_token_revoked": "Revocó un token de embed",
+      "member_invited": "Invitó",
+      "invitation_cancelled": "Canceló la invitación",
+      "member_added": "Se unió a la organización",
+      "member_role_changed": "Cambió el rol",
+      "member_removed": "Quitó de la organización",
+      "member_attributes_changed": "Cambió los atributos",
+      "member_monitoring_changed": "Cambió el acceso al monitoreo",
+      "sessions_ended": "Cerró sesiones",
+      "second_factor_reset": "Restableció el segundo paso",
+      "group_created": "Creó el grupo",
+      "group_changed": "Cambió el grupo",
+      "group_deleted": "Eliminó el grupo",
+      "access_changed": "Cambió quién tiene acceso",
+      "data_rules_changed": "Cambió las reglas de datos",
+      "data_protection_changed": "Cambió la protección de datos",
+      "sign_in_rules_changed": "Cambió las reglas de entrada",
+      "sign_on_changed": "Cambió el SSO",
+      "key_created": "Creó una clave",
+      "key_changed": "Cambió una clave",
+      "key_revoked": "Revocó una clave"
+    },
+    "subjects": {
+      "dashboard": "dashboard",
+      "widget": "tarjeta",
+      "dataset": "modelo",
+      "data_source": "conexión",
+      "collection": "colección",
+      "audit": "registro de auditoría"
+    },
+    "details": {
+      "role": "rol",
+      "from": "antes",
+      "format": "formato",
+      "formats": "formatos",
+      "rows": "filas",
+      "members": "personas",
+      "downloads": "puede descargar",
+      "ai": "asistente",
+      "version": "versión",
+      "method": "cómo",
+      "type": "tipo",
+      "by": "origen",
+      "rules": "reglas",
+      "mode": "modo",
+      "enabled": "activado",
+      "restricted": "restringido",
+      "dashboard": "dashboard",
+      "attributes": "atributos",
+      "sessions": "sesiones",
+      "recipients": "destinatarios",
+      "accepted": "enviadas"
+    },
+    "values": {
+      "viewer": "lector",
+      "editor": "editor",
+      "admin": "administrador",
+      "owner": "propietario",
+      "password": "contraseña",
+      "passkey": "llave de acceso",
+      "invitation": "invitación",
+      "ai": "modelo de IA",
+      "api": "API",
+      "mcp": "agente",
+      "scim": "directorio de la empresa"
+    }
   }
 }

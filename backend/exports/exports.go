@@ -6,9 +6,9 @@ package exports
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json/v2"
 	"errors"
-	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -21,6 +21,7 @@ import (
 	"go.laravel.com/queue"
 
 	"app/api"
+	"app/audit"
 	"app/boards"
 	"app/engine/dashboard"
 	"app/engine/ordered"
@@ -30,6 +31,7 @@ import (
 	"app/outside"
 	"app/permissions"
 	"app/prints"
+	"app/rowaccess"
 	"app/services"
 	"app/tenant"
 )
@@ -80,26 +82,33 @@ func (o Owner) Find(ctx context.Context, ulid string) (*models.Export, error) {
 // written for a reader, and nil for numbers written for a machine. Asking again for one that
 // is not ready yet gives the same one.
 func Ask(ctx context.Context, may *permissions.Permissions, widget string, data input.Data, format string, locale *string) (*models.Export, error) {
-	if format == string(sheet.PDF) && services.From(ctx).Paper == nil {
-		return nil, noPDF()
-	}
 	card, _, err := find(ctx, may, widget, data)
 	if err != nil {
 		return nil, err
 	}
+	owner := Member(ctx)
+	if err := owner.mustDownload(ctx); err != nil {
+		return nil, err
+	}
+	if format == string(sheet.PDF) && services.From(ctx).Paper == nil {
+		return nil, noPDF()
+	}
 
-	return Member(ctx).keep(ctx, &models.Export{WidgetULID: &widget, Title: card.Name, Format: format, Locale: locale}, data)
+	return owner.keep(ctx, &models.Export{WidgetULID: &widget, Title: card.Name, Format: format, Locale: locale}, data)
 }
 
 // AskBoard leaves a dashboard in PDF for the queue, with the values that the reader gave to
 // its filters.
 func AskBoard(ctx context.Context, owner Owner, ulid string, data input.Data, locale string) (*models.Export, error) {
-	if prints.Missing(ctx) {
-		return nil, prints.NoPDF()
-	}
 	board, err := owner.open(ctx, ulid, data)
 	if err != nil {
 		return nil, err
+	}
+	if err := owner.mustDownload(ctx); err != nil {
+		return nil, err
+	}
+	if prints.Missing(ctx) {
+		return nil, prints.NoPDF()
 	}
 
 	return owner.keep(ctx, &models.Export{DashboardULID: &ulid, Title: board.Name, Format: string(sheet.PDF), Locale: &locale}, data)
@@ -126,7 +135,8 @@ func (o Owner) keep(ctx context.Context, export *models.Export, data input.Data)
 	}
 	name := []rune(export.Title)
 	export.UserID, export.PublicLinkID, export.Title = o.user, o.link, string(name[:min(len(name), 200)])
-	export.Asked, export.AskedHash = string(written), fmt.Sprintf("%x", sha256.Sum256(whole))
+	hash := sha256.Sum256(whole)
+	export.Asked, export.AskedHash = string(written), hex.EncodeToString(hash[:])
 	export.Status, export.ExpiresAt = models.ExportWaiting, date.Now(ctx).Add(age)
 
 	isNew := false
@@ -196,25 +206,89 @@ func (o Owner) File(ctx context.Context, ulid string) (path, name string, err er
 	if err != nil {
 		return "", "", err
 	}
-	if export.DashboardULID != nil {
-		_, err = o.open(ctx, *export.DashboardULID, data)
-	} else {
-		err = stillSees(ctx, *export.WidgetULID, data)
-	}
+	subject, cards, err := o.contents(ctx, export, data)
 	if err != nil {
+		return "", "", err
+	}
+	if err := o.mustDownload(ctx); err != nil {
+		return "", "", err
+	}
+	scope, err := scopeOf(ctx, cards)
+	if err != nil {
+		return "", "", err
+	}
+	if export.Scope == nil || *export.Scope != scope {
+		return "", "", api.Fail(http.StatusForbidden, api.ExportOutdated, "What you may read changed after the file was made. Export the table again.")
+	}
+
+	if err := audit.Record(ctx, models.DownloadedAction, subject, audit.Details{"format": export.Format, "rows": export.RowCount}); err != nil {
 		return "", "", err
 	}
 
 	return path, sheet.FileName(export.Title, sheet.Format(export.Format)), nil
 }
 
-func stillSees(ctx context.Context, widget string, data input.Data) error {
-	may, err := permissions.Of(ctx)
-	if err == nil {
-		_, _, err = find(ctx, may, widget, data)
+// mustDownload is about who takes the file: a member, by their groups, or a visitor, by what
+// the author of the link chose.
+func (o Owner) mustDownload(ctx context.Context) error {
+	if o.link == nil {
+		return permissions.MustDownload(ctx)
+	}
+	if !outside.Of(ctx).Downloads {
+		return permissions.NoDownloads()
 	}
 
-	return err
+	return nil
+}
+
+// contents are the cards that a file is of, when its owner still sees them.
+func (o Owner) contents(ctx context.Context, export *models.Export, data input.Data) (audit.Subject, []*boards.Card, error) {
+	if export.DashboardULID != nil {
+		board, err := o.open(ctx, *export.DashboardULID, data)
+		if err != nil {
+			return audit.Subject{}, nil, err
+		}
+		cards, err := board.cards(ctx)
+
+		return audit.OfDashboard(board.Document.Dashboard), cards, err
+	}
+	may, err := permissions.Of(ctx)
+	if err != nil {
+		return audit.Subject{}, nil, err
+	}
+	card, _, err := find(ctx, may, *export.WidgetULID, data)
+
+	return audit.Subject{Kind: audit.Widget, Ref: *export.WidgetULID, Name: export.Title}, []*boards.Card{card}, err
+}
+
+// scopeOf tells apart what a person may read of some cards at one time and at another.
+func scopeOf(ctx context.Context, cards []*boards.Card) (string, error) {
+	rows, keys := map[int64]string{}, map[string]string{}
+	for _, card := range cards {
+		if card.Source == nil {
+			continue
+		}
+		key, known := rows[card.Source.ID]
+		if !known {
+			scope, err := rowaccess.Scope(ctx, card.Source)
+			switch _, refused := errors.AsType[*api.Error](err); {
+			case refused:
+				key = "none"
+			case err != nil:
+				return "", err
+			default:
+				if key, err = scope.Key(); err != nil {
+					return "", err
+				}
+			}
+			rows[card.Source.ID] = key
+		}
+		keys[card.Widget.ULID] = key
+	}
+	written, err := json.Marshal(keys, json.Deterministic(true))
+	sum := sha256.Sum256(written)
+
+	return hex.EncodeToString(sum[:]), err
 }
 
 func asked(export *models.Export) (input.Data, error) {

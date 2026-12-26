@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/models"
 	"app/usage"
 )
@@ -117,7 +118,7 @@ func (t *Tool) Run(r *web.Request, arguments jsontext.Value) (result Result) {
 	if err != nil {
 		return Refuse(r, err)
 	}
-	answer, err := t.run(&call{r.WithContext(usage.WithoutViews(r.Context())), read})
+	answer, err := t.run(&call{r.WithContext(audit.ByAssistant(usage.WithoutViews(r.Context()))), read})
 	if err != nil {
 		if web.StatusOf(err) >= http.StatusInternalServerError {
 			slog.ErrorContext(r, "A tool failed.", "tool", t.Name, "error", err)

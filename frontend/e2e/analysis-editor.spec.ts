@@ -217,9 +217,16 @@ test('a viewer opens real saved results without authoring controls or an authori
       0,
     );
 
+    // A question of their own is only asked: there is nothing to save, no table and no SQL.
+    await page.goto('/explore?new=1');
+    await expect(page.getByText('Pick a model and ask your question.')).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Tables' })).toHaveCount(0);
+    await page.getByRole('button', { name: model.name }).first().click();
+    await expect(page).toHaveURL(/\/explore\?/);
+    await expect(page.getByRole('button', { name: 'Save analysis' })).toHaveCount(0);
+
     for (const path of [
       '/models/new?mode=sql',
-      '/explore?new=1',
       '/widgets/new?kind=sql',
       '/kits',
       '/primeiros-passos',

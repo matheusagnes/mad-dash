@@ -2,7 +2,6 @@ package feature_test
 
 import (
 	"encoding/json/v2"
-	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -22,7 +21,7 @@ import (
 // PDF does not have its texts as they are.
 func printer(t *testing.T) (settings map[string]string, seen func() string) {
 	t.Helper()
-	program := typst(t)
+	program, seen := watched(t)
 	charts, err := filepath.Abs("../../../frontend/dist/server/charts.js")
 	if err != nil {
 		t.Fatal(err)
@@ -33,21 +32,8 @@ func printer(t *testing.T) (settings map[string]string, seen func() string) {
 		}
 		t.Skip("run `npm run build:charts` in frontend first")
 	}
-	directory := t.TempDir()
-	kept, wrapped := filepath.Join(directory, "seen.json"), filepath.Join(directory, "typst")
-	if err := os.WriteFile(wrapped, fmt.Appendf(nil, "#!/bin/sh\n/bin/cp board.json '%s'\nexec '%s' \"$@\"\n", kept, program), 0o700); err != nil {
-		t.Fatal(err)
-	}
 
-	return map[string]string{"MD_TYPST_PATH": wrapped, "MD_CHARTS_PATH": charts}, func() string {
-		t.Helper()
-		text, err := os.ReadFile(kept)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		return string(text)
-	}
+	return map[string]string{"MD_TYPST_PATH": program, "MD_CHARTS_PATH": charts}, seen
 }
 
 // toPrint makes a dashboard with the revenue by region, a card that hides without rows
@@ -100,6 +86,9 @@ func TestADashboardInPages(t *testing.T) {
 	if pages, err := api.PageCount(t.Context(), strings.NewReader(file.Body), nil); err != nil || pages != 1 || file.Header.Get("Content-Type") != "application/pdf" {
 		t.Errorf("%d pages as %s: %v", pages, file.Header.Get("Content-Type"), err)
 	}
+	if got := lines(t, w.client, w.ana, "action=downloaded"); len(got) != 1 || got[0].Subject.Kind != "dashboard" || got[0].Details["format"] != "pdf" {
+		t.Errorf("the trail has %+v", got)
+	}
 	page := seen()
 	for _, want := range []string{`"title":"Sales"`, `"title":"Revenue"`, "Filtros: Place: north", "Dados de 13/01/2027", ">north<", "<img src=x onerror=alert(1)>"} {
 		contains(t, page, want)
@@ -133,6 +122,7 @@ func TestACardThatThePersonMayNotSee(t *testing.T) {
 	}
 
 	w.client.WithToken(w.ana.Token).PutJSON("/api/v1/datasources/"+w.source.ULID+"/access", map[string]any{"restricted": true}).AssertOK()
+	refused(t, leo.Get(files+"/"+made.ULID+"/file"), http.StatusForbidden, "export.outdated")
 	before := seen()
 	made = summaryOf(t, leo.PostJSON(w.board+"/exports", nil).AssertStatus(http.StatusAccepted).Body)
 	if made.Status != models.ExportFailed || made.Error == nil || *made.Error != "auth.forbidden" || seen() != before {

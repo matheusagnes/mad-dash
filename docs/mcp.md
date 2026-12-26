@@ -89,7 +89,7 @@ whose owner is an `editor` can build and publish.
 
 Three of these carry most of the weight:
 
-- **`preview_widget`** builds a spec **without saving it** and returns either the
+- **`preview_widget`** is also for a `viewer`, over a model and never in SQL. It builds a spec **without saving it** and returns either the
   rendered block or the exact validation error. It is how an agent converges on a
   correct spec instead of persisting a broken one.
 - **`render_widget`** takes a `reading` for a table, to sort it, filter it or turn its pages

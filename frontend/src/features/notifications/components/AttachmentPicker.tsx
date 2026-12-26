@@ -9,6 +9,7 @@
 // (Slack and webhooks get the numbers inline), and a file over the configured
 // size cap is dropped in favour of a link, with the email saying so.
 import { useTranslation } from 'react-i18next';
+import { useMayDownload } from '@/features/downloads/api';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { ATTACHMENT_FORMATS, type AttachmentFormat } from '../types';
 
@@ -20,6 +21,7 @@ interface Props {
 
 export function AttachmentPicker({ value, onChange, idPrefix }: Props) {
   const { t } = useTranslation('channels');
+  const mayDownload = useMayDownload();
 
   const toggle = (format: AttachmentFormat, checked: boolean) => {
     // Kept in the canonical order so the payload does not depend on click order.
@@ -43,6 +45,8 @@ export function AttachmentPicker({ value, onChange, idPrefix }: Props) {
               <Checkbox
                 id={id}
                 checked={value.includes(format)}
+                // One chosen before can still be taken out.
+                disabled={!mayDownload && !value.includes(format)}
                 onCheckedChange={(checked) => toggle(format, checked === true)}
               />
               <label htmlFor={id} className="text-xs">
@@ -53,7 +57,9 @@ export function AttachmentPicker({ value, onChange, idPrefix }: Props) {
         })}
       </ul>
 
-      <p className="text-[10px] text-muted-foreground">{t('attachments.hint')}</p>
+      <p className="text-[10px] text-muted-foreground">
+        {t(mayDownload ? 'attachments.hint' : 'attachments.denied')}
+      </p>
     </div>
   );
 }

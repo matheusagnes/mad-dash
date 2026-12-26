@@ -20,6 +20,7 @@ type EmbedToken struct {
 	Params             string     `json:"-" db:"params_json"`
 	Allow              string     `json:"-" db:"allow_json"`
 	AIEnabled          bool       `json:"-" db:"ai_enabled"`
+	DownloadsEnabled   bool       `json:"-"`
 	IssuedBy           *int64     `json:"-"`
 	ExpiresAt          time.Time  `json:"-"`
 	RevokedAt          *time.Time `json:"-"`
@@ -36,16 +37,18 @@ func (t *EmbedToken) SetOrganization(id int64) { t.OrganizationID = id }
 type PublicLink struct {
 	model.Model
 
-	ID             int64      `json:"-"`
-	OrganizationID int64      `json:"-"`
-	DashboardID    int64      `json:"-"`
-	Token          string     `json:"-"` // stored as it is, because the studio shows it again
-	Enabled        bool       `json:"-"`
-	AIEnabled      bool       `json:"-" db:"ai_enabled"`
-	CreatedBy      *int64     `json:"-"`
-	RevokedAt      *time.Time `json:"-"`
-	CreatedAt      time.Time  `json:"-"`
-	UpdatedAt      time.Time  `json:"-"`
+	ID             int64  `json:"-"`
+	OrganizationID int64  `json:"-"`
+	DashboardID    int64  `json:"-"`
+	Token          string `json:"-"` // stored as it is, because the studio shows it again
+	Enabled        bool   `json:"-"`
+	AIEnabled      bool   `json:"-" db:"ai_enabled"`
+	// DownloadsEnabled lets the page make files of what it shows.
+	DownloadsEnabled bool       `json:"-"`
+	CreatedBy        *int64     `json:"-"`
+	RevokedAt        *time.Time `json:"-"`
+	CreatedAt        time.Time  `json:"-"`
+	UpdatedAt        time.Time  `json:"-"`
 }
 
 func (l *PublicLink) SetOrganization(id int64) { l.OrganizationID = id }

@@ -1,0 +1,88 @@
+package models
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+)
+
+// AuditAction is what somebody did.
+type AuditAction string
+
+const (
+	SignedInAction   AuditAction = "signed_in"
+	ViewedAction     AuditAction = "viewed"
+	DownloadedAction AuditAction = "downloaded"
+	SentAction       AuditAction = "sent" // by a subscription or an alert
+	PublishedAction  AuditAction = "published"
+
+	LinkOpened   AuditAction = "link_opened"
+	LinkChanged  AuditAction = "link_changed"
+	LinkClosed   AuditAction = "link_closed"
+	ShareChanged AuditAction = "sharing_changed"
+	TokenIssued  AuditAction = "embed_token_issued"
+	TokenRevoked AuditAction = "embed_token_revoked"
+
+	MemberInvited    AuditAction = "member_invited"
+	InviteCancelled  AuditAction = "invitation_cancelled"
+	MemberAdded      AuditAction = "member_added"
+	MemberRole       AuditAction = "member_role_changed"
+	MemberRemoved    AuditAction = "member_removed"
+	MemberAttributed AuditAction = "member_attributes_changed"
+	MemberMonitoring AuditAction = "member_monitoring_changed"
+	SessionsEnded    AuditAction = "sessions_ended"
+	FactorWasReset   AuditAction = "second_factor_reset"
+
+	GroupCreated       AuditAction = "group_created"
+	GroupChanged       AuditAction = "group_changed"
+	GroupDeleted       AuditAction = "group_deleted"
+	AccessChanged      AuditAction = "access_changed"
+	DataRulesChanged   AuditAction = "data_rules_changed"
+	ProtectionChanged  AuditAction = "data_protection_changed"
+	SignInRulesChanged AuditAction = "sign_in_rules_changed"
+	SignOnChanged      AuditAction = "sign_on_changed"
+
+	KeyCreated AuditAction = "key_created"
+	KeyChanged AuditAction = "key_changed"
+	KeyRevoked AuditAction = "key_revoked"
+)
+
+// AuditActions are all of them, in the order that people read them.
+var AuditActions = []AuditAction{
+	SignedInAction, ViewedAction, DownloadedAction, SentAction, PublishedAction,
+	LinkOpened, LinkChanged, LinkClosed, ShareChanged, TokenIssued, TokenRevoked,
+	MemberInvited, InviteCancelled, MemberAdded, MemberRole, MemberRemoved, MemberAttributed, MemberMonitoring, SessionsEnded, FactorWasReset,
+	GroupCreated, GroupChanged, GroupDeleted, AccessChanged, DataRulesChanged, ProtectionChanged, SignInRulesChanged, SignOnChanged,
+	KeyCreated, KeyChanged, KeyRevoked,
+}
+
+// AuditEvent is one line of the trail. It is only ever added: package audit writes it, and
+// what is older than the installation keeps is forgotten.
+type AuditEvent struct {
+	model.Model
+
+	ID             int64       `json:"-"`
+	OrganizationID int64       `json:"-"`
+	UserID         *int64      `json:"-"` // nil for a visitor, a directory or the server
+	UserName       *string     `json:"-"` // as it was
+	Channel        Channel     `json:"-"`
+	Action         AuditAction `json:"-"`
+	SubjectKind    *string     `json:"-"`
+	SubjectRef     *string     `json:"-"` // its public id
+	SubjectName    *string     `json:"-"` // as it was
+	Details        *string     `json:"-"` // JSON
+	IPAddress      *string     `json:"-" db:"ip_address"`
+	CreatedAt      time.Time   `json:"-"`
+
+	User *User `json:"-" model:"belongs_to"`
+}
+
+func (e *AuditEvent) SetOrganization(id int64) { e.OrganizationID = id }
+
+var errKept = errors.New("models: a line of the audit trail does not change")
+
+func (*AuditEvent) Updating(context.Context, db.Values) error { return errKept }
+func (*AuditEvent) Deleting(context.Context) error            { return errKept }

@@ -63,6 +63,7 @@ curl -X POST https://your-mad-dash.example.com/api/v1/dashboards/01j8.../embed-t
 | `allow` | Param keys the embedded viewer *may* set at request time (e.g. an interactive date filter). Anything not listed is read-only in the interface and dropped from requests; locked `params` always win last |
 | `latest` | `false` (default): pin the token to the currently published version — publishing later does **not** move existing embeds. `true`: follow the published pointer. If a later version stops using one of the locked `params`, the token stops working instead of showing everything |
 | `ai` | `false` (default): the [embedded assistant](#the-embedded-assistant) is off for this token. `true`: this viewer may ask questions about the dashboard, within the same locked `params`. Costs your organization's LLM credits — see the cost section below |
+| `downloads` | `true` (default): the viewer may make a CSV or a spreadsheet of what they see. `false`: the page has no button for it, and the API refuses. When whoever asks for the token [may not download](access-groups.md#downloads), it is `false`, and asking for `true` is refused |
 
 Response (`201`):
 
@@ -413,14 +414,12 @@ does not grant access to a hidden source in its publication. Already-issued
 tokens retain their delegated scope until expiry or explicit revocation; changing
 a Studio access grant does not revoke them automatically.
 
-The internal [Studio row-security integration](studio-row-security.md) adds a
-separate source-policy check. In an enforced organization, protected, unreviewed
-and managed sources cannot be delegated through public links or embed tokens,
-including by administrators. The check also applies to existing credentials,
+The [data access rules](studio-row-security.md) of the studio are about its members. While
+they are on, protected, unreviewed and managed sources cannot be delegated through public
+links or embed tokens, not even by administrators. The check also applies to existing credentials,
 their actual pinned/latest publications, bootstrap documents, rendered results
-and assistant context. An explicitly reviewed unrestricted connection remains
-compatible with these channels. Studio row policies are not encoded into JWT
-parameters, and row security still has no supported activation UI or endpoint.
+and assistant context. A connection that an administrator opened whole
+remains compatible with these channels.
 
 
 ### Filter controls when a token changes

@@ -24,6 +24,7 @@ import (
 	"app/input"
 	"app/models"
 	"app/permissions"
+	"app/rowaccess"
 	"app/semantic"
 	"app/services"
 	"app/tenant"
@@ -181,7 +182,11 @@ func xrayOfModel(ctx context.Context, may *permissions.Permissions, ulid string)
 	if err != nil {
 		return nil, err
 	}
-	definition := m.Definition()
+	known, err := rowaccess.Known(ctx, source)
+	if err != nil {
+		return nil, err
+	}
+	definition, _ := semantic.Known(m, known[source.ID])
 
 	return &xray{source: &source, dataset: dataset, name: dataset.Name, subject: kit.Subject{Fields: definition.Fields, Metrics: definition.Metrics}}, nil
 }

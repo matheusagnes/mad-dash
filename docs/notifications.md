@@ -49,11 +49,9 @@ include widgets from tabbed layouts. Attachments reuse those rendered results;
 insight drill queries carry the same identity, with another access check before
 narration. Permission checks cannot recall a message already handed to a destination.
 
-In the internal row-security mode, alert readings and trigger timestamps are only
-returned to the bound person while their current execution scope still matches
-the stored reading. Another editor or a changed scope receives no historical value.
-See [Studio row security](studio-row-security.md) for the mode's remaining release
-requirements; this delivery integration does not enable it.
+While the [data access rules](studio-row-security.md) are on, the readings of an alert and
+when it fired are only shown to whoever it runs as, while what they may read is still what
+it was. Nobody else receives an old value.
 
 ---
 
@@ -729,12 +727,13 @@ the page tells how many cards are done and may stop it.
 
 The file has what its reader may see when it is made: a member their rows and cards, a visitor
 what the public link shows, with the locks of the author. It is only of who asked, or of who has
-the link, and it is not handed over any more after the access is lost or the link is turned off.
+the link, and it is not handed over any more after the access is lost, what the person may read changes,
+the link is turned off, or [downloads](access-groups.md#downloads) are.
 The one of a member stays for a day and is in the list of files; the one of a visitor for an
 hour. Visitors who ask for the same at the same time get the same file, and one link has at most
 three in the making.
 
-An embed has no PDF: its token only reads. The language is the one of the page, `pt-BR`, `en` or
+An embed has no PDF. The language is the one of the page, `pt-BR`, `en` or
 `es`.
 
 ```text

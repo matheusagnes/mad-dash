@@ -15,7 +15,7 @@ type Rows = NonNullable<ReturnType<typeof blockToRows>>;
 interface DownloadAction {
   label: string;
   icon: ReactNode;
-  run: (data: Rows, title: string) => void;
+  run: (data: Rows, title: string) => void | Promise<void>;
 }
 interface Props {
   namespace: 'embed' | 'pub';
@@ -66,7 +66,7 @@ export function ResultFullscreen({
     try {
       const all = isPart(result?.meta?.table) ? await whole?.() : block;
       const rows = all && blockToRows(all);
-      if (rows) action.run(rows, title);
+      if (rows) await action.run(rows, title);
     } catch {
       setUndone(true);
     }

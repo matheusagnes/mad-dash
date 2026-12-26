@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/db"
 
 	"app/api"
+	"app/audit"
 	"app/boards"
 	"app/engine/ordered"
 	"app/models"
@@ -45,6 +46,7 @@ type claims struct {
 	Params       jsontext.Value `json:"params"`
 	Allow        []string       `json:"allow"`
 	AI           bool           `json:"ai"`
+	Downloads    bool           `json:"dl"`
 	EndUser      *string        `json:"eu"`
 	IssuedAt     int64          `json:"iat"`
 	Expires      int64          `json:"exp"`
@@ -58,6 +60,8 @@ type Terms struct {
 	Allow   []string       // filters and parameters that they can
 	Latest  bool           // follow what is published, instead of what is now
 	AI      bool
+	// Downloads lets the visitor make files of what they see.
+	Downloads bool
 }
 
 type Token struct {
@@ -92,7 +96,7 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 	allow := append([]string{}, terms.Allow...)
 	row := &models.EmbedToken{
 		JTI: models.NewULID(ctx), DashboardID: board.ID, Subject: terms.Subject, Params: string(params),
-		AIEnabled: terms.AI, IssuedBy: tenant.Author(ctx), ExpiresAt: now.Add(ttl),
+		AIEnabled: terms.AI, DownloadsEnabled: terms.Downloads, IssuedBy: tenant.Author(ctx), ExpiresAt: now.Add(ttl),
 	}
 	if !terms.Latest {
 		row.DashboardVersionID = board.PublishedVersionID
@@ -106,7 +110,7 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 	payload, err := json.Marshal(claims{
 		Issuer: issuer, Audience: audience, Subject: subject + board.ULID, ID: row.JTI,
 		Organization: tenant.Organization(ctx).ULID, Dashboard: board.ULID, Version: row.DashboardVersionID,
-		Params: params, Allow: allow, AI: terms.AI, EndUser: terms.Subject,
+		Params: params, Allow: allow, AI: terms.AI, Downloads: terms.Downloads, EndUser: terms.Subject,
 		IssuedAt: now.Unix(), Expires: row.ExpiresAt.Unix(),
 	})
 	if err != nil {
@@ -127,7 +131,13 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 		return nil, err
 	}
 
-	return &Token{token, row.JTI, int(ttl.Seconds()), *api.Time(&row.ExpiresAt)}, tenant.Create(ctx, row)
+	// Who it is for and what it locks are of the customer who asks, and stay out of the trail.
+	details := audit.Details{"token": row.JTI, "ai": terms.AI, "downloads": terms.Downloads}
+	err = audit.Change(ctx, models.TokenIssued, audit.OfDashboard(board), details, func(ctx context.Context) error {
+		return tenant.Create(ctx, row)
+	})
+
+	return &Token{token, row.JTI, int(ttl.Seconds()), *api.Time(&row.ExpiresAt)}, err
 }
 
 // secrets are the ones that a token may be signed with, the one in use first. Without one
@@ -179,7 +189,7 @@ func EnterWithToken(ctx context.Context, token string) (context.Context, error) 
 		return nil, InvalidToken()
 	}
 	visit := &Visit{
-		Reader: usage.Reader{Channel: models.EmbedChannel, EmbedJTI: c.ID}, Dashboard: board, AI: c.AI,
+		Reader: usage.Reader{Channel: models.EmbedChannel, EmbedJTI: c.ID}, Dashboard: board, AI: c.AI, Downloads: c.Downloads,
 		versionID: c.Version, allowed: c.Allow, locked: map[string]any{},
 	}
 	for name, value := range ordered.Entries(params) {

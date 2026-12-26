@@ -69,6 +69,8 @@ interface PublicState {
     onProgress: (file: FileInTheMaking) => void,
     signal: AbortSignal,
   ): Promise<Blob>;
+  /** Rejects when the server does not let a file be made. */
+  askDownload(format: 'csv' | 'xlsx', widgetUlid?: string): Promise<void>;
   /** Changes some filters together, so each card is asked for once. */
   applyFilters(changes: FilterValues): void;
   choices(key: string, asked: Asked): Promise<Choices>;
@@ -240,6 +242,10 @@ export const usePublicStore = create<PublicState>((set, get) => {
       const asked = await from.askPdf(get().filterValues, locale);
       const { ulid } = await followFile(asked, (one) => from.findPdf(one), onProgress, signal);
       return from.pdf(ulid);
+    },
+
+    async askDownload(format, widgetUlid) {
+      await api?.download(format, widgetUlid);
     },
 
     applyFilters(changes) {

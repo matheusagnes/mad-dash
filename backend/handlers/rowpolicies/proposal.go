@@ -13,8 +13,10 @@ import (
 	"go.laravel.com/db"
 
 	"app/api"
-	"app/engine/ordered"
+	"app/attributes"
+	semantic "app/engine/model"
 	"app/engine/transport"
+	"app/input"
 	"app/models"
 	"app/rowaccess"
 	"app/services"
@@ -39,8 +41,9 @@ type state struct {
 	Review       *string
 	Members      []member // the active ones
 	Groups       []people
-	Rules        []stored
-	Grants       []given
+	Rules        []rowaccess.Rule
+	// Attributes of the members, when a rule reads them.
+	Attributes map[int64]attributes.Values
 }
 
 type member struct {
@@ -53,18 +56,6 @@ type people struct {
 	ID      int64
 	ULID    string
 	Members []int64
-}
-
-type stored struct {
-	ID                  int64
-	Schema, Table, Mode string
-	Column              *string
-}
-
-type given struct {
-	ID, Rule    int64
-	User, Group *int64
-	Values      string // a list in JSON
 }
 
 func current(ctx context.Context, source *models.DataSource) (*state, error) {
@@ -111,51 +102,55 @@ func current(ctx context.Context, source *models.DataSource) (*state, error) {
 		}
 	}
 
-	rules, err := tenant.Query[models.DataSourceRowRule](ctx).WhereEq("data_source_id", source.ID).OrderBy("id").Get(ctx)
-	if err != nil {
+	if now.Rules, err = rowaccess.Rules(ctx, source, nil); err != nil {
 		return nil, err
 	}
-	ids := make([]int64, len(rules))
-	for i, r := range rules {
-		ids[i] = r.ID
-		now.Rules = append(now.Rules, stored{r.ID, r.SchemaName, r.Table, r.Mode, r.ColumnName})
-	}
-	if len(ids) == 0 {
-		return now, nil
-	}
-	grants, err := tenant.Query[models.DataSourceRowGrant](ctx).WhereIn("row_rule_id", ids).OrderBy("id").Get(ctx)
-	for _, g := range grants {
-		now.Grants = append(now.Grants, given{g.ID, g.RowRuleID, g.UserID, g.AccessGroupID, g.AllowedValues})
-	}
+	now.Attributes, err = known(ctx)
 
 	return now, err
 }
 
-func (s *state) inGroup(group, user int64) bool {
-	return slices.ContainsFunc(s.Groups, func(g people) bool { return g.ID == group && slices.Contains(g.Members, user) })
+// known has what the rules could read about each member.
+func known(ctx context.Context) (map[int64]attributes.Values, error) {
+	given, err := attributes.Given(ctx)
+	winning := map[int64]attributes.Values{}
+	for user, origins := range given {
+		winning[user] = attributes.Winning(origins)
+	}
+
+	return winning, err
+}
+
+// reader is a member as the rules see them.
+func (s *state) reader(user int64) *rowaccess.Reader {
+	who := &rowaccess.Reader{User: user, Attributes: s.Attributes[user]}
+	for _, group := range s.Groups {
+		if slices.Contains(group.Members, user) {
+			who.Groups = append(who.Groups, group.ID)
+		}
+	}
+
+	return who
 }
 
 // saved writes the stored rules as a client sends them.
-func (s *state) saved(users, groups map[int64]string) ([]savedRule, error) {
+func (s *state) saved(users, groups map[int64]string) []savedRule {
 	rules := make([]savedRule, len(s.Rules))
 	for i, rule := range s.Rules {
-		rules[i] = savedRule{Name: rule.Table, Mode: rule.Mode}
-		if rule.Schema != "" {
-			rules[i].Schema = &rule.Schema
+		rules[i] = savedRule{Name: rule.Name, Schema: rule.Schema, Mode: rule.Mode}
+		for _, hidden := range rule.Hidden {
+			written := savedColumn{Column: hidden.Column, Everyone: hidden.Everyone, Groups: []string{}}
+			for _, group := range hidden.Groups {
+				written.Groups = append(written.Groups, groups[group])
+			}
+			rules[i].Hidden = append(rules[i].Hidden, written)
 		}
 		if rule.Mode == "all" {
 			continue
 		}
-		rules[i].Column, rules[i].Grants = rule.Column, []savedGrant{}
-		for _, grant := range s.Grants {
-			if grant.Rule != rule.ID {
-				continue
-			}
-			decoded, err := ordered.Decode([]byte(grant.Values))
-			if err != nil {
-				return nil, err
-			}
-			written := savedGrant{Values: list(decoded)}
+		rules[i].Column, rules[i].Attribute, rules[i].Grants = rule.Column, rule.Attribute, []savedGrant{}
+		for _, grant := range rule.Grants {
+			written := savedGrant{Every: grant.Every, Values: slices.Clone(grant.Values)}
 			for j, value := range written.Values {
 				if n, ok := value.(int64); ok && (n > mostExact || n < -mostExact) {
 					written.Values[j] = strconv.FormatInt(n, 10)
@@ -170,7 +165,7 @@ func (s *state) saved(users, groups map[int64]string) ([]savedRule, error) {
 		}
 	}
 
-	return rules, nil
+	return rules
 }
 
 // baseline names the state for one administrator. A client sends it back with a proposal,
@@ -191,25 +186,12 @@ func sign(ctx context.Context, values ...any) (string, error) {
 	return hex.EncodeToString(signature.Sum(nil)), nil
 }
 
-type proposedRule struct {
-	Name   string
-	Schema *string
-	Mode   string
-	Column *string
-	Grants []proposedGrant
-}
-
-type proposedGrant struct {
-	User, Group *int64
-	Values      []any
-}
-
 // proposal is a policy that can be saved.
 type proposal struct {
 	source *models.DataSource
 	state  *state
 	sent   []any
-	rules  []proposedRule
+	rules  []rowaccess.Rule
 	schema *string
 	token  string
 }
@@ -226,7 +208,7 @@ func newProposal(ctx context.Context, source *models.DataSource, baseline string
 	if !hmac.Equal([]byte(expected), []byte(baseline)) {
 		return nil, stale("baseline_stale")
 	}
-	p := &proposal{source: source, state: now, sent: sent, rules: []proposedRule{}}
+	p := &proposal{source: source, state: now, sent: sent, rules: []rowaccess.Rule{}}
 
 	// Taking every access away has to work when the database does not answer.
 	var tables []transport.Table
@@ -264,10 +246,10 @@ func newProposal(ctx context.Context, source *models.DataSource, baseline string
 }
 
 // check reads one rule, and counts its values.
-func (p *proposal) check(entry any, field string, tables []transport.Table, imported map[string]int64) (proposedRule, int, error) {
+func (p *proposal) check(entry any, field string, tables []transport.Table, imported map[string]int64) (rowaccess.Rule, int, error) {
 	data := raw(entry)
-	rule := proposedRule{Name: data.String("name"), Schema: data.StringOrNil("schema"), Mode: data.String("mode")}
-	refuse := func(at, reason string) (proposedRule, int, error) { return rule, 0, invalid(field+at, reason) }
+	rule := rowaccess.Rule{Name: data.String("name"), Schema: data.StringOrNil("schema"), Mode: data.String("mode")}
+	refuse := func(at, reason string) (rowaccess.Rule, int, error) { return rule, 0, invalid(field+at, reason) }
 
 	at := slices.IndexFunc(tables, func(t transport.Table) bool { return t.Name == rule.Name })
 	if at < 0 || rule.Schema != nil && (p.schema == nil || *rule.Schema != *p.schema) {
@@ -278,11 +260,14 @@ func (p *proposal) check(entry any, field string, tables []transport.Table, impo
 	}
 	// One rule for the table with its schema and another without it would be two answers
 	// about the same rows.
-	if slices.ContainsFunc(p.rules, func(other proposedRule) bool { return other.Name == rule.Name }) {
+	if slices.ContainsFunc(p.rules, func(other rowaccess.Rule) bool { return other.Name == rule.Name }) {
 		return refuse(".name", "duplicate_table")
 	}
+	if reason := p.hide(&rule, data, tables[at]); reason != "" {
+		return refuse(".hidden", reason)
+	}
 	if rule.Mode == "all" {
-		if data.Has("column") || data.Has("grants") {
+		if data.Has("column") || data.Has("grants") || data.Has("attribute") {
 			return refuse("", "all_has_assignments")
 		}
 
@@ -302,9 +287,16 @@ func (p *proposal) check(entry any, field string, tables []transport.Table, impo
 		return rule, 0, err
 	}
 
-	rule.Grants = []proposedGrant{}
+	rule.Type, rule.Attribute = native, data.StringOrNil("attribute")
+
+	rule.Grants = []rowaccess.Grant{}
 	total := 0
 	effective := map[int64][]any{}
+	if rule.Attribute != nil {
+		for user, has := range p.state.Attributes {
+			effective[user] = rowaccess.Typed(has[*rule.Attribute], native, p.source.Engine)
+		}
+	}
 	granted, _ := data.Get("grants")
 	for i, entry := range list(granted) {
 		at := ".grants." + strconv.Itoa(i)
@@ -312,12 +304,16 @@ func (p *proposal) check(entry any, field string, tables []transport.Table, impo
 		if reason != "" {
 			return refuse(at, reason)
 		}
-		if slices.ContainsFunc(rule.Grants, func(g proposedGrant) bool { return same(g.User, grant.User) && same(g.Group, grant.Group) }) {
+		if slices.ContainsFunc(rule.Grants, func(g rowaccess.Grant) bool { return same(g.User, grant.User) && same(g.Group, grant.Group) }) {
 			return refuse(at, "duplicate_assignment")
 		}
 		var err error
 		if grant.Values, err = rowaccess.Values(values(raw(entry)), native, p.source.Engine, field+at+".values"); err != nil {
 			return rule, 0, err
+		}
+		grant.Every = raw(entry).Bool("every")
+		if grant.Every && len(grant.Values) > 0 {
+			return refuse(at, "every_has_values")
 		}
 		total += len(grant.Values)
 		rule.Grants = append(rule.Grants, grant)
@@ -332,26 +328,64 @@ func (p *proposal) check(entry any, field string, tables []transport.Table, impo
 	return rule, total, nil
 }
 
+// hide reads the columns that a rule hides. It returns why they cannot be.
+func (p *proposal) hide(rule *rowaccess.Rule, data input.Data, table transport.Table) string {
+	sent, _ := data.Get("hidden")
+	for _, entry := range list(sent) {
+		column := raw(entry)
+		hidden := rowaccess.Hidden{Column: column.String("column"), Everyone: column.Bool("everyone"), Groups: []int64{}}
+		if !slices.ContainsFunc(table.Columns, func(c transport.Field) bool { return c.Name == hidden.Column }) {
+			return "hidden_column_missing"
+		}
+		if slices.ContainsFunc(rule.Hidden, func(other rowaccess.Hidden) bool { return other.Column == hidden.Column }) {
+			return "hidden_column_twice"
+		}
+		for _, ulid := range column.Strings("groups") {
+			at := slices.IndexFunc(p.state.Groups, func(g people) bool { return g.ULID == ulid })
+			if at < 0 {
+				return "subject_not_active"
+			}
+			if !slices.Contains(hidden.Groups, p.state.Groups[at].ID) {
+				hidden.Groups = append(hidden.Groups, p.state.Groups[at].ID)
+			}
+		}
+		if !hidden.Everyone && len(hidden.Groups) == 0 {
+			return "hidden_from_nobody"
+		}
+		slices.Sort(hidden.Groups)
+		rule.Hidden = append(rule.Hidden, hidden)
+	}
+	if len(rule.Hidden) > 0 {
+		for _, column := range table.Columns {
+			if semantic.IsIdentifier(column.Name) {
+				rule.Known = append(rule.Known, column.Name)
+			}
+		}
+	}
+
+	return ""
+}
+
 // reader finds who a grant is for, and the members it reaches.
-func (p *proposal) reader(user, group *string) (proposedGrant, []int64, string) {
+func (p *proposal) reader(user, group *string) (rowaccess.Grant, []int64, string) {
 	if (user == nil) == (group == nil) {
-		return proposedGrant{}, nil, "assignment_subject_required"
+		return rowaccess.Grant{}, nil, "assignment_subject_required"
 	}
 	if user != nil {
 		for _, m := range p.state.Members {
 			if m.ULID == *user {
-				return proposedGrant{User: &m.ID}, []int64{m.ID}, ""
+				return rowaccess.Grant{User: &m.ID}, []int64{m.ID}, ""
 			}
 		}
 	} else {
 		for _, g := range p.state.Groups {
 			if g.ULID == *group {
-				return proposedGrant{Group: &g.ID}, g.Members, ""
+				return rowaccess.Grant{Group: &g.ID}, g.Members, ""
 			}
 		}
 	}
 
-	return proposedGrant{}, nil, "subject_not_active"
+	return rowaccess.Grant{}, nil, "subject_not_active"
 }
 
 func same(a, b *int64) bool { return a == b || a != nil && b != nil && *a == *b }
