@@ -4,10 +4,11 @@
 // Below, the active token list with one-click revoke (DELETE
 // /embed-tokens/{jti}). The user's session PAT NEVER appears in the snippet —
 // hosts must mint tokens server-side. Mount only while open.
-import { Copy, Loader2, Plus, ShieldOff, Sparkles, X } from 'lucide-react';
+import { Copy, Download, Loader2, Plus, ShieldOff, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HelpHint } from '@/features/help/components/HelpHint';
+import { useMayDownload } from '@/features/downloads/api';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -50,6 +51,9 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
   // Off by default on purpose: the embedded assistant answers on the
   // ORGANIZATION's AI key, so turning it on is a spend decision.
   const [ai, setAi] = useState(false);
+  const mayDownload = useMayDownload();
+  const [wantsDownloads, setDownloads] = useState(true);
+  const downloads = wantsDownloads && mayDownload;
   const [snippet, setSnippet] = useState<string | null>(null);
 
   const tokensQuery = useEmbedTokens(dashboard.ulid, open);
@@ -78,6 +82,7 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
       ...(allowed.size > 0 ? { allow: [...allowed] } : {}),
       ...(latest ? { latest: true } : {}),
       ...(ai ? { ai: true } : {}),
+      downloads,
     };
     createMutation.mutate(payload, {
       onSuccess: ({ token, expiresIn }) => {
@@ -231,6 +236,22 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
             {t('embedModal.latest')}
           </label>
 
+          <div className="space-y-1.5 rounded-md border p-2.5">
+            <div className="flex items-center gap-2">
+              <Download aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <p className="flex-1 text-xs font-medium">{t('embedModal.downloads')}</p>
+              <Switch
+                aria-label={t('embedModal.downloads')}
+                checked={downloads}
+                disabled={!mayDownload}
+                onCheckedChange={setDownloads}
+              />
+            </div>
+            <p className="text-[10px] text-muted-foreground">
+              {t(mayDownload ? 'embedModal.downloadsHint' : 'publicLink.downloadsDenied')}
+            </p>
+          </div>
+
           {/* Embedded assistant — a SPEND decision, hence off by default and
               stated in full: read-only, locked to this token's filters, paid
               for with the organization's AI key rather than the viewer's. */}
@@ -238,11 +259,7 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
             <div className="flex items-center gap-2">
               <Sparkles aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               <p className="flex-1 text-xs font-medium">{tAi('embedToken.toggle')}</p>
-              <Switch
-                aria-label={tAi('embedToken.toggle')}
-                checked={ai}
-                onCheckedChange={setAi}
-              />
+              <Switch aria-label={tAi('embedToken.toggle')} checked={ai} onCheckedChange={setAi} />
             </div>
             <p className="text-[10px] text-muted-foreground">{tAi('embedToken.hint')}</p>
             {ai && (
@@ -301,6 +318,11 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
                     {token.ai === true && (
                       <span className="shrink-0 rounded border px-1 text-[10px] text-muted-foreground">
                         {tAi('embedToken.badge')}
+                      </span>
+                    )}
+                    {token.downloads === false && (
+                      <span className="shrink-0 rounded border px-1 text-[10px] text-muted-foreground">
+                        {t('embedModal.noDownloads')}
                       </span>
                     )}
                     <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">

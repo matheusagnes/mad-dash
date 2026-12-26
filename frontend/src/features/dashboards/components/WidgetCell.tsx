@@ -26,8 +26,9 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { useUiStore } from '@/app/ui-store';
 import { useChatStore } from '@/features/assistant/chat-store';
+import { download, useMayDownload } from '@/features/downloads/api';
 import { cn } from '@/lib/cn';
-import { ApiError } from '@/lib/http';
+import { ApiError, errorKey } from '@/lib/http';
 import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
 import { applyCardStyle } from '@/shared/blocks/card-style';
 import { isEChartable } from '@/shared/blocks/echarts/options';
@@ -191,7 +192,10 @@ function isThrottled(error: unknown): boolean {
 }
 
 function cellErrorMessage(error: unknown, t: (key: string) => string): string {
-  if (isForbidden(error)) return t('widget.forbidden');
+  if (error instanceof ApiError && isForbidden(error)) {
+    const key = errorKey(error);
+    return key === error.code ? t('widget.forbidden') : t(`errors:${key}`);
+  }
   if (isThrottled(error)) return t('widget.throttled');
 
   return error instanceof Error ? error.message : t('widget.error');
@@ -329,14 +333,24 @@ export function WidgetCell({
   // "Exportar PNG": only for ECharts-drawn blocks (table/pivot/kpi/trend have
   // nothing to rasterize). The snapshot is read off the rendered chart node.
   const bodyRef = useRef<HTMLDivElement | null>(null);
-  const canExportPng = block !== undefined && isEChartable(block);
+  const canExportPng = useMayDownload() && block !== undefined && isEChartable(block);
   const exportPng = () => {
     const name = query.data?.widget?.name ?? item.widget;
-    void downloadChartPng(bodyRef.current, `${exportFileName(name)}.png`, {
-      backgroundColor:
-        getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() ||
-        '#ffffff',
-    });
+    void download(
+      {
+        format: 'png',
+        widget: item.widget,
+        dashboard: dashUlid,
+        ...(editMode ? { mode: 'draft' as const } : {}),
+      },
+      () =>
+        downloadChartPng(bodyRef.current, `${exportFileName(name)}.png`, {
+          backgroundColor:
+            getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() ||
+            '#ffffff',
+        }),
+      t('exportFailed'),
+    );
   };
 
   // Every toolbar entry, in one list: `CellActions` renders it as icon
@@ -592,7 +606,9 @@ export function WidgetCell({
               </DialogDescription>
             </DialogHeader>
             <ResultFreshness meta={query.data?.meta} />
-            {query.data && !query.isError && <ReaderInfo block={query.data.block} notes={query.data.meta.readerNotes} expanded />}
+            {query.data && !query.isError && (
+              <ReaderInfo block={query.data.block} notes={query.data.meta.readerNotes} expanded />
+            )}
             {!query.data?.meta.generatedAt && !query.data?.meta.materializedAt && (
               <p className="text-sm">{t('widget.unknownTime')}</p>
             )}

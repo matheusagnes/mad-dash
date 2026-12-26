@@ -3,7 +3,7 @@
 // A public link is the surface a dashboard travels on — into a chat, into an
 // e-mail thread, into a meeting — so the one thing its viewer cannot do today
 // is take it away with them. This button does that, entirely client-side:
-// nothing is sent anywhere, the file is assembled from the blocks the page has
+// the server is only asked whether it may, and the file is assembled from the blocks the page has
 // already rendered.
 //
 // The writer is loaded on demand (`await import('@/pdf/export')`). That is not
@@ -29,11 +29,13 @@ export function PublicPdfButton() {
 
   const wholeBlock = usePublicStore((s) => s.wholeBlock);
 
+  const askDownload = usePublicStore((s) => s.askDownload);
+
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
 
-  if (!dashboard) return null;
+  if (!dashboard || dashboard.downloads === false) return null;
 
   /**
    * One section per tab; every cell that HAS a rendered block contributes its
@@ -88,6 +90,7 @@ export function PublicPdfButton() {
     setProgress({ done: 0, total });
 
     try {
+      await askDownload('pdf');
       const sections = await collect();
       const pdf = await import('@/pdf/export');
       const locale = formattingLocale(window.location.search, navigator.language ?? '');

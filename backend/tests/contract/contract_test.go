@@ -81,6 +81,30 @@ var variables = map[string]string{
 
 // better lists the cases where Go does not repeat PHP on purpose, and why.
 var better = map[string]string{
+	"Feature/RouteAuthenticationTest/test-every-role-restricted-route-rejects-a-viewer-de29c0-34":                                           "whoever only reads asks a model too",
+	"Feature/RouteAuthenticationTest/test-every-role-restricted-route-rejects-a-viewer-de29c0-43":                                           "whoever only reads asks a model too",
+	"Feature/RowConnectionPolicyTest/test-existing-alias-caches-queries-and-browse-estimates-require-review-c19038-05":                      "the member learns nothing of the tables that no rule opens to them",
+	"Feature/ScopedBrowseTest/test-cold-or-refreshed-schema-reads-no-counts-and-populates-the-complete-shared-structure-550f85-01":          "the member learns nothing of the tables that no rule opens to them",
+	"Feature/ScopedBrowseTest/test-cold-or-refreshed-schema-reads-no-counts-and-populates-the-complete-shared-structure-550f85-02":          "the member learns nothing of the tables that no rule opens to them",
+	"Feature/ScopedBrowseTest/test-cold-or-refreshed-schema-reads-no-counts-and-populates-the-complete-shared-structure-550f85-03":          "the member learns nothing of the tables that no rule opens to them",
+	"Feature/ScopedBrowseTest/test-fk-labels-use-their-own-table-scope-and-keep-raw-ids-when-a-label-is-not-allowed-bc4943-04":              "the member learns nothing of the tables that no rule opens to them",
+	"Feature/ScopedBrowseTest/test-missing-table-rules-refuse-warm-profiles-and-previews-cc8437-02":                                         "a table that no rule opens does not exist for the member",
+	"Feature/ScopedBrowseTest/test-missing-table-rules-refuse-warm-profiles-and-previews-cc8437-03":                                         "a table that no rule opens does not exist for the member",
+	"Feature/ScopedBrowseTest/test-warm-schema-uses-metadata-allowlists-without-mutating-the-global-cached-snapshot-f56b2e-01":              "the member learns nothing of the tables that no rule opens to them",
+	"Feature/ScopedUploadsTest/test-admin-can-reimport-an-unregistered-legacy-table-without-changing-its-name-891c8e-02":                    "a table that no rule opens does not exist for the member",
+	"Feature/ScopedUploadsTest/test-an-import-in-a-new-root-does-not-authorize-a-same-named-table-in-an-old-file-1cb0bb-04":                 "a table that no rule opens does not exist for the member",
+	"Feature/ScopedUploadsTest/test-an-import-in-a-new-root-does-not-authorize-a-same-named-table-in-an-old-file-1cb0bb-05":                 "a table that no rule opens does not exist for the member",
+	"Feature/ScopedUploadsTest/test-imported-rows-and-profiles-are-scoped-and-provenance-revocation-invalidates-warm-reads-3150f3-10":       "a table that no rule opens does not exist for the member",
+	"Feature/ScopedUploadsTest/test-imported-rows-and-profiles-are-scoped-and-provenance-revocation-invalidates-warm-reads-3150f3-11":       "a table that no rule opens does not exist for the member",
+	"Feature/ScopedUploadsTest/test-orphaned-and-reserved-copies-are-refused-even-with-explicit-all-rules-and-old-import-records-357484-03": "a table that no rule opens does not exist for the member",
+	"Feature/ScopedUploadsTest/test-orphaned-and-reserved-copies-are-refused-even-with-explicit-all-rules-and-old-import-records-357484-04": "a table that no rule opens does not exist for the member",
+	"Feature/ScopedUploadsTest/test-orphaned-and-reserved-copies-are-refused-even-with-explicit-all-rules-and-old-import-records-357484-05": "a table that no rule opens does not exist for the member",
+	"Feature/ScopedUploadsTest/test-orphaned-and-reserved-copies-are-refused-even-with-explicit-all-rules-and-old-import-records-357484-06": "a table that no rule opens does not exist for the member",
+	"Feature/ScopedUploadsTest/test-orphaned-and-reserved-copies-are-refused-even-with-explicit-all-rules-and-old-import-records-357484-07": "a table that no rule opens does not exist for the member",
+	"Feature/ScopedUploadsTest/test-orphaned-and-reserved-copies-are-refused-even-with-explicit-all-rules-and-old-import-records-357484-08": "a table that no rule opens does not exist for the member",
+	"Feature/StudioRowAccessTest/test-warm-schema-profiles-and-browse-estimates-do-not-leak-global-counts-68d071-04":                        "the member learns nothing of the tables that no rule opens to them",
+	"Feature/StudioRowAccessTest/test-warm-schema-profiles-and-browse-estimates-do-not-leak-global-counts-68d071-05":                        "the member learns nothing of the tables that no rule opens to them",
+
 	"Feature/WidgetTest/test-unknown-display-type-is-rejected-d2bc39-01":                                                                 "there is a type more, the histogram",
 	"Feature/TimelineTest/test-creating-an-all-day-event-anchors-it-in-the-organization-timezone-b7547d-01":                              "a whole day is a date, and PHP moved it to another one when the time zone changed",
 	"Feature/TimelineTest/test-an-event-can-be-moved-with-a-full-iso-instant-3d5ea5-01":                                                  "a whole day is a date, and PHP moved it to another one when the time zone changed",
@@ -252,6 +276,12 @@ const since = "PHP did not have it"
 
 // unrecorded routes answer what no recording can repeat. Their tests are in tests/feature.
 var unrecorded = map[string]string{
+	"GET /api/v1/organizations/members/{}/attributes":   since,
+	"PUT /api/v1/organizations/members/{}/attributes":   since,
+	"GET /api/v1/organizations/current/attributes":      since,
+	"DELETE /api/v1/organizations/current/row-security": since,
+	"PUT /api/v1/datasources/{}/row-policy/protection":  since,
+
 	"OPTIONS /api/embed/v1/{}":       "no test of PHP asks what a browser asks first",
 	"GET /api/v1/auth/oidc/redirect": "the state and the nonce are other ones each time",
 	"GET /api/v1/auth/saml/{}/login": "the request is another one each time",
@@ -305,6 +335,11 @@ var unrecorded = map[string]string{
 	"GET /api/v1/exports/{}/file":                         since,
 	"DELETE /api/v1/exports/{}":                           since,
 
+	"POST /api/v1/downloads":                       since,
+	"POST /api/embed/v1/downloads":                 since,
+	"POST /api/public/v1/dashboards/{}/downloads":  since,
+	"GET /api/v1/organizations/current/audit":      since,
+	"GET /api/v1/organizations/current/audit/file": since,
 	"GET /api/v1/datasets/{}/versions":             since,
 	"GET /api/v1/datasets/{}/versions/{}":          since,
 	"POST /api/v1/datasets/{}/versions/{}/restore": since,
@@ -445,6 +480,11 @@ func (c *recorded) compareHeaders(t *testing.T, got http.Header) {
 		if name == "Content-Type" {
 			want, got = strings.ToLower(want), strings.TrimSuffix(strings.ToLower(got), "; charset=utf-8")
 			want = strings.TrimSuffix(want, "; charset=utf-8")
+		}
+		if name == "X-Ratelimit-Limit" && want != "" && strings.Contains(c.Route, "/row-policy") {
+			// It shared the ten of the screen of connections, and an administrator who tries the
+			// rules as one person after another ran out of them.
+			want = "60"
 		}
 		if want = c.comparable(want); want != c.comparable(got) {
 			t.Errorf("PHP answered %s: %q, Go %q", name, want, got)

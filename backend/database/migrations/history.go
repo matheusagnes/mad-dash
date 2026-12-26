@@ -48,12 +48,14 @@ func historyTables(ctx context.Context) error {
 			table.String("format").Length(8)
 			table.String("locale").Length(8).Nullable() // the numbers are written for a reader
 			table.JSON("asked")
+			table.String("asked_hash").Length(64) // of all of it: asking twice for a file gives one
 			table.String("status").Length(12)
 			table.Integer("row_count").Default(0)
 			table.Integer("total").Nullable()
 			table.BigInteger("bytes").Default(0)
 			table.Boolean("truncated").Default(false)
 			table.String("error").Length(60).Nullable()
+			table.Char("scope").Length(64).Nullable()
 			table.Timestamp("expires_at").Index()
 			table.Timestamps()
 
@@ -72,6 +74,25 @@ func historyTables(ctx context.Context) error {
 
 			table.Index("organization_id", "occurred_at")
 			table.Index("organization_id", "kind", "subject_type", "subject_id")
+		}},
+		table{"audit_events", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("user_id").Nullable().Constrained().NullOnDelete()
+			table.String("user_name").Nullable()
+			table.String("channel").Length(16)
+			table.String("action").Length(40)
+			table.String("subject_kind").Length(24).Nullable()
+			table.String("subject_ref").Length(64).Nullable()
+			table.String("subject_name").Nullable()
+			table.JSON("details").Nullable()
+			table.String("ip_address").Length(45).Nullable()
+			table.Timestamp("created_at").Index()
+
+			table.Index("organization_id", "created_at")
+			table.Index("organization_id", "user_id", "created_at")
+			table.Index("organization_id", "action", "created_at")
+			table.Index("organization_id", "subject_ref", "created_at")
 		}},
 		table{"dashboard_cache_stats", func(table *schema.Blueprint) {
 			table.ID()

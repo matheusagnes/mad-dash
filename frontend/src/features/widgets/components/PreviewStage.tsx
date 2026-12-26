@@ -20,7 +20,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { TableProperties } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { debounce } from '@/lib/debounce';
-import { ApiError } from '@/lib/http';
+import { ApiError, errorKey } from '@/lib/http';
 import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
 import { blockToRows } from '@/shared/blocks/blockToRows';
 import type { Block } from '@/shared/blocks/types';
@@ -151,7 +151,7 @@ export function PreviewStage({
         >
           <p className="font-medium text-destructive">
             {error !== null
-              ? tErrors(error.code, { defaultValue: error.message })
+              ? tErrors(errorKey(error), { defaultValue: error.message })
               : tErrors('http.unexpected')}
           </p>
           {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}

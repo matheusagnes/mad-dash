@@ -28,8 +28,9 @@ import {
 } from '@/shared/ui/select';
 import { toast } from '@/shared/ui/sonner';
 import { Switch } from '@/shared/ui/switch';
+import { OtherAttributes } from './OtherAttributes';
 import { useParseIdpMetadata, useSaveSsoConnection } from '../../sso/queries';
-import type { RequestBinding, SamlConnection, SsoRole } from '../../sso/types';
+import type { AttributeMap, RequestBinding, SamlConnection, SsoRole } from '../../sso/types';
 
 const ROLES: SsoRole[] = ['admin', 'editor', 'viewer'];
 
@@ -52,7 +53,7 @@ interface FormState {
   allowIdpInitiated: boolean;
   jitProvisioning: boolean;
   clockSkewS: number;
-  attributeMap: { email: string; name: string; groups: string };
+  attributeMap: AttributeMap;
   groupRoleMap: Record<string, SsoRole>;
   defaultRole: SsoRole;
 }
@@ -279,6 +280,10 @@ export function SamlConnectionForm({ connection }: { connection: SamlConnection 
             </div>
           ))}
         </div>
+        <OtherAttributes
+          value={form.attributeMap.others ?? {}}
+          onChange={(others) => patch({ attributeMap: { ...form.attributeMap, others } })}
+        />
       </fieldset>
 
       {/* ---- role mapping ---- */}

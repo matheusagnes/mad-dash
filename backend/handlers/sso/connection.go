@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,6 +18,8 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/attributes"
+	"app/audit"
 	"app/directory"
 	"app/engine/ordered"
 	"app/input"
@@ -80,6 +83,8 @@ func UpdateConnection(r *web.Request) *web.Response {
 		input.F("attributeMap.email", "sometimes|nullable|string|max:255"),
 		input.F("attributeMap.name", "sometimes|nullable|string|max:255"),
 		input.F("attributeMap.groups", "sometimes|nullable|string|max:255"),
+		input.F("attributeMap.others", "sometimes|nullable|array|max:"+strconv.Itoa(attributes.Most)),
+		input.F("attributeMap.others.*", "required|string|max:255"),
 		input.F("groupRoleMap", "sometimes|array|max:100"),
 		input.F("defaultRole", "sometimes", input.In(roles...)),
 	)
@@ -95,6 +100,14 @@ func UpdateConnection(r *web.Request) *web.Response {
 			return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The request payload is invalid.",
 				map[string][]string{"groupRoleMap." + group: {"in:" + strings.Join(roles, ",")}}))
 		}
+	}
+	others := map[string]string{}
+	for name, theirs := range data.Map("attributeMap.others") {
+		if !attributes.IsName(name) {
+			return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The request payload is invalid.",
+				map[string][]string{"attributeMap.others": {"regex"}}))
+		}
+		others[name] = input.Text(theirs)
 	}
 	var certificates []string
 	for _, text := range data.Strings("certificates") {
@@ -137,9 +150,14 @@ func UpdateConnection(r *web.Request) *web.Response {
 			c.IDPCertificates = &db.JSON[[]string]{V: certificates}
 		}
 		if data.Has("attributeMap") {
-			c.AttributeMap = &db.JSON[models.AttributeMap]{V: models.AttributeMap{
+			names := models.AttributeMap{
 				Email: data.String("attributeMap.email"), Name: data.String("attributeMap.name"), Groups: data.String("attributeMap.groups"),
-			}}
+				Others: c.Attributes().Others,
+			}
+			if data.Has("attributeMap.others") {
+				names.Others = others
+			}
+			c.AttributeMap = &db.JSON[models.AttributeMap]{V: names}
 		}
 		if data.Has("groupRoleMap") {
 			c.GroupRoleMap = &db.JSON[map[string]models.Role]{V: given}
@@ -173,6 +191,9 @@ func change(r *web.Request, edit func(ctx context.Context, c *models.SsoConnecti
 			return connection, err
 		}
 		if err := directory.ApplyMap(ctx); err != nil {
+			return connection, err
+		}
+		if err := audit.Record(ctx, models.SignOnChanged, audit.OfOrganization(ctx), audit.Details{"enabled": connection.Enabled}); err != nil {
 			return connection, err
 		}
 

@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
+	"app/attributes"
 	"app/directory"
 	"app/models"
 	"app/scim"
@@ -100,6 +101,9 @@ func StoreUser(r *web.Request) *web.Response {
 		if err := directory.ApplyRoles(ctx, []int64{member.UserID}); err != nil {
 			return nil, err
 		}
+		if err := attributes.Set(ctx, member.UserID, models.SCIM, wanted.Attributes); err != nil {
+			return nil, err
+		}
 		if !wanted.Active {
 			if err := directory.Deactivate(ctx, member); err != nil {
 				return nil, err
@@ -133,7 +137,11 @@ func changeUser(r *web.Request, change func(*scim.User, scim.Object) error) *web
 		if err := scim.CheckVersion(r, resource); err != nil {
 			return nil, err
 		}
-		wanted := described(member)
+		given, err := attributes.Given(ctx, member.UserID)
+		if err != nil {
+			return nil, err
+		}
+		wanted := described(member, given)
 		if err := change(&wanted, body); err != nil {
 			return nil, err
 		}
@@ -144,6 +152,9 @@ func changeUser(r *web.Request, change func(*scim.User, scim.Object) error) *web
 			err = nil
 		}
 		if err != nil {
+			return nil, err
+		}
+		if err := attributes.Set(ctx, member.UserID, models.SCIM, wanted.Attributes); err != nil {
 			return nil, err
 		}
 		set := directory.Deactivate
@@ -212,6 +223,10 @@ func users(ctx context.Context, base scim.Base, members []models.Membership) ([]
 	if err != nil {
 		return nil, err
 	}
+	given, err := attributes.Given(ctx, ids...)
+	if err != nil {
+		return nil, err
+	}
 	shown := make([]*scim.UserResource, len(members))
 	for i := range members {
 		m := &members[i]
@@ -223,14 +238,17 @@ func users(ctx context.Context, base scim.Base, members []models.Membership) ([]
 		if m.User.UpdatedAt.After(modified) {
 			modified = m.User.UpdatedAt
 		}
-		shown[i] = base.User(m.User.ULID, described(m), string(m.Role), in, m.CreatedAt, modified)
+		shown[i] = base.User(m.User.ULID, described(m, given), string(m.Role), in, m.CreatedAt, modified)
 	}
 
 	return shown, nil
 }
 
-func described(m *models.Membership) scim.User {
-	return scim.User{Email: m.User.Email, Name: m.User.Name, ExternalID: m.ExternalID, Active: m.DeactivatedAt == nil}
+func described(m *models.Membership, given map[int64]map[models.Source]attributes.Values) scim.User {
+	return scim.User{
+		Attributes: given[m.UserID][models.SCIM],
+		Email:      m.User.Email, Name: m.User.Name, ExternalID: m.ExternalID, Active: m.DeactivatedAt == nil,
+	}
 }
 
 func person(u scim.User) directory.Person {

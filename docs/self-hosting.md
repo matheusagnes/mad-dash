@@ -1,6 +1,6 @@
 # Self-hosting
 
-mad-dash is **one container image of 67 MB**: a program that serves the studio, the API, the
+mad-dash is **one container image of 57 MB**: a program that serves the studio, the API, the
 embedded dashboards and the public links, works on the queue, and runs the schedule. It
 needs a directory to keep its files. PostgreSQL and Redis are options.
 
@@ -98,8 +98,8 @@ helm install mad-dash deploy/helm/mad-dash \
 
 ## The image
 
-`docker build -t mad-dash .` makes it. It has one program and the files of the studio: no
-shell, no package manager. It runs as the user 10001, listens on the port 8080, and writes
+`docker build -t mad-dash .` makes it. It has one program, the files of the studio, and
+[Typst](https://github.com/typst/typst) for the PDF files: no shell, no package manager. It runs as the user 10001, listens on the port 8080, and writes
 only in `/data` and `/tmp`, so the rest may be read-only. A read-only container needs a
 `tmpfs` at `/tmp`, or it does not start.
 
@@ -151,7 +151,7 @@ for the server ([results](verification/backend-go-2026-12-25.json)):
 
 | | |
 |---|---|
-| Image | 67 MB |
+| Image | 57 MB |
 | From the start of the container to the first answer | 0.2 s |
 | Memory at rest | 11 MB for each role; about 18 MB with all of them in one container |
 | 20 people opening dashboards of 12 widgets at the same time, without cache | 70 to 82 dashboards a second, half of them in under 0.28 s |
@@ -302,11 +302,12 @@ the customers only put jobs in the queue, for the workers.
 | `mad-dash:prune-usage` | daily | deletes `usage_events` and `dashboard_cache_stats` older than `MD_USAGE_RETENTION_DAYS` |
 | `mad-dash:prune-query-runs` | daily | deletes `query_runs` older than `MD_QUERY_RUN_RETENTION_DAYS` |
 | `mad-dash:prune-agent-calls` | daily, 03:00 | deletes what each agent token called (`mcp_access_logs`) longer ago than `MD_MCP_LOG_RETENTION_DAYS` |
+| `mad-dash:prune-audit` | daily, 03:30 | deletes lines of the [audit trail](audit.md) older than `MD_AUDIT_RETENTION_DAYS` |
 | `mad-dash:prune-sign-ins` | daily, 03:10 | deletes sign-ins older than `MD_SIGN_IN_RETENTION_DAYS`, and the sessions and password links that ended |
 | `mad-dash:prune-demos` | every 5 min | erases the visitors of a [public demonstration](public-demo.md) whose time ended |
 | `mad-dash:prune-trash` | daily, 03:20 | permanently deletes objects trashed longer ago than `MD_TRASH_RETENTION_DAYS` |
 
-`prune-usage`, `prune-query-runs`, `prune-agent-calls`, `prune-sign-ins` and `prune-trash` take `--days=N`, for
+`prune-usage`, `prune-query-runs`, `prune-agent-calls`, `prune-audit`, `prune-sign-ins` and `prune-trash` take `--days=N`, for
 another age, and `--dry-run`, to only count. Any of them can be run by hand: `docker compose … exec app mad-dash mad-dash:check-alerts --dry-run`.
 `mad-dash schedule:list` says when each one runs next.
 

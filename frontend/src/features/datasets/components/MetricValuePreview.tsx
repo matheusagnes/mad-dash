@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '@/lib/http';
+import { ApiError, errorKey } from '@/lib/http';
 import { formatNumber } from '@/shared/blocks/format';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { datasetsApi } from '../api';
@@ -94,7 +94,7 @@ export function MetricValuePreview({
     if (typeof col === 'number') {
       return t('metricsTab.expressionWrong', { line, col, message: error.message });
     }
-    return tErrors(error.code, { defaultValue: error.message });
+    return tErrors(errorKey(error), { defaultValue: error.message });
   }
 
   return (

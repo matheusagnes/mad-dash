@@ -1,15 +1,19 @@
 package feature_test
 
 import (
+	"cmp"
 	"encoding/json/v2"
+	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/queuetest"
@@ -209,9 +213,13 @@ func TestAFileThatWaits(t *testing.T) {
 		t.Errorf("got %+v", first)
 	}
 	owner.Get(files + "/" + first.ULID + "/file").AssertStatus(http.StatusNotFound)
-	c.ask(c.ana, map[string]any{"format": "csv"})
-	c.ask(c.ana, map[string]any{"format": "csv"})
-	refused(t, owner.PostJSON(widgets+"/"+c.card+"/exports", map[string]any{"format": "csv"}), http.StatusTooManyRequests, "export.too_many")
+	// The same one again is the one that waits, and not one more.
+	if again := c.ask(c.ana, map[string]any{"format": "csv"}); again.ULID != first.ULID {
+		t.Errorf("it is another one: %+v", again)
+	}
+	c.ask(c.ana, map[string]any{"format": "csv", "raw": true})
+	c.ask(c.ana, map[string]any{"format": "csv", "reading": map[string]any{"sort": map[string]any{"column": "revenue", "dir": "desc"}}})
+	refused(t, owner.PostJSON(widgets+"/"+c.card+"/exports", map[string]any{"format": "json"}), http.StatusTooManyRequests, "export.too_many")
 	c.ask(c.eva, map[string]any{"format": "csv"})
 
 	// Nobody wants the first one any more, the database fails for the second, and Ana left
@@ -229,6 +237,96 @@ func TestAFileThatWaits(t *testing.T) {
 	c.client.Attempt(jobs[2].Job).AssertSucceeded()
 	if left := c.left(); len(left) != 0 {
 		t.Errorf("there are files: %v", left)
+	}
+}
+
+// typst is where the program is, for the settings.
+func typst(t *testing.T) string {
+	t.Helper()
+	path, err := exec.LookPath(cmp.Or(os.Getenv("MD_TEST_TYPST"), "typst"))
+	if err != nil {
+		if os.Getenv("MD_TEST_TYPST") != "" {
+			t.Fatal(err)
+		}
+		t.Skip("Typst is not installed: tell where it is in MD_TEST_TYPST")
+	}
+
+	return path
+}
+
+// watched is Typst, and what it was given to draw the last time.
+func watched(t *testing.T) (program string, seen func() string) {
+	t.Helper()
+	directory := t.TempDir()
+	program, kept := filepath.Join(directory, "typst"), filepath.Join(directory, "seen.json")
+	if err := os.WriteFile(program, fmt.Appendf(nil, "#!/bin/sh\n/bin/cat ./*.json > '%s'\nexec '%s' \"$@\"\n", kept, typst(t)), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	return program, func() string {
+		t.Helper()
+		text, err := os.ReadFile(kept)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return string(text)
+	}
+}
+
+func TestATableInPages(t *testing.T) {
+	for name, c := range map[string]struct {
+		variables map[string]string
+		rows      int
+		cut       bool
+		failed    string
+	}{
+		"everything":     {rows: 2500},
+		"the first ones": {variables: map[string]string{"MD_PDF_MAX_ROWS": "1001"}, rows: 1000, cut: true},
+		"only a few":     {variables: map[string]string{"MD_PDF_MAX_ROWS": "11"}, rows: 10, cut: true},
+		"too many pages": {variables: map[string]string{"MD_PDF_MAX_PAGES": "2"}, failed: "export.too_large"},
+		"too many bytes": {variables: map[string]string{"MD_PDF_MAX_MB": "0"}, failed: "export.too_large"},
+		"too much time":  {variables: map[string]string{"MD_PDF_TIMEOUT_S": "0"}, failed: "export.too_large"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			variables := map[string]string{"MD_TYPST_PATH": typst(t)}
+			for name, value := range c.variables {
+				variables[name] = value
+			}
+			clerk := clerkWith(t, "model", variables)
+			// A PDF is always for a reader.
+			made := clerk.ask(clerk.ana, map[string]any{"format": "pdf", "raw": true, "locale": "pt-BR"})
+			if c.failed != "" {
+				if made.Status != models.ExportFailed || made.Error == nil || *made.Error != c.failed || len(clerk.left()) > 0 {
+					t.Errorf("got %+v, and the files %v", made, clerk.left())
+				}
+
+				return
+			}
+			if made.Status != models.ExportReady || made.Rows != c.rows || made.Truncated != c.cut || made.Raw {
+				t.Fatalf("got %+v", made)
+			}
+			file := clerk.client.WithToken(clerk.ana.Token).Get(files + "/" + made.ULID + "/file").AssertOK()
+			if got := file.Header.Get("Content-Type"); got != "application/pdf" {
+				t.Errorf("it is sent as %q", got)
+			}
+			pages, err := api.PageCount(t.Context(), strings.NewReader(file.Body), nil)
+			if err != nil || pages < c.rows/70 || pages > c.rows/40+1 {
+				t.Errorf("%d pages: %v", pages, err)
+			}
+			if got := lines(t, clerk.client, clerk.ana, "action=downloaded"); len(got) != 1 || got[0].Details["format"] != "pdf" {
+				t.Errorf("the trail has %+v", got)
+			}
+			bia := tests.Join(t, clerk.client, "bia@example.com", models.Owner, nil)
+			clerk.client.WithToken(bia.Token).Get(files + "/" + made.ULID + "/file").AssertStatus(http.StatusNotFound)
+		})
+	}
+
+	without := clerkWith(t, "model", map[string]string{"MD_TYPST_PATH": "no-such-program"})
+	owner := without.client.WithToken(without.ana.Token)
+	refused(t, owner.PostJSON(widgets+"/"+without.card+"/exports", map[string]any{"format": "pdf"}), http.StatusUnprocessableEntity, "export.no_pdf")
+	if made := without.ask(without.ana, map[string]any{"format": "csv"}); made.Status != models.ExportReady {
+		t.Errorf("the others do not need it, and got %+v", made)
 	}
 }
 

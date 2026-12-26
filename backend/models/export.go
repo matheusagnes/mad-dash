@@ -31,12 +31,14 @@ type Export struct {
 	Format         string    `json:"-"`
 	Locale         *string   `json:"-"` // nil when the numbers are for a machine
 	Asked          string    `json:"-"` // JSON
+	AskedHash      string    `json:"-"`
 	Status         string    `json:"-"`
 	RowCount       int       `json:"-"`
 	Total          *int      `json:"-"` // of the table, when it is known
 	Bytes          int64     `json:"-"`
 	Truncated      bool      `json:"-"`
 	Error          *string   `json:"-"` // a code
+	Scope          *string   `json:"-"` // what the person could read when it was made
 	ExpiresAt      time.Time `json:"-"`
 	CreatedAt      time.Time `json:"-"`
 	UpdatedAt      time.Time `json:"-"`

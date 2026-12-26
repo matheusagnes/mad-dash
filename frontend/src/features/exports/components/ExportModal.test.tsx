@@ -109,3 +109,23 @@ it('says why a file was not made, and lets one go', async () => {
   await user.click(screen.getByRole('button', { name: 'Excluir Vendas (CSV)' }));
   await waitFor(() => expect(within(list).queryByText(/Vendas/)).not.toBeInTheDocument());
 });
+
+it('asks for a PDF without asking how the numbers are, and says when the server cannot make one', async () => {
+  let sent: { format?: string; raw?: boolean } = {};
+  server.use(
+    http.get('*/api/v1/exports', () => HttpResponse.json({ data: [] })),
+    http.post('*/api/v1/widgets/w1/exports', async ({ request }) => {
+      sent = (await request.json()) as typeof sent;
+      return HttpResponse.json({ error: { code: 'export.no_pdf', message: '' } }, { status: 422 });
+    }),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<ExportModal asked={asked} onClose={() => {}} />);
+
+  await user.click(screen.getByRole('radio', { name: /Sem formato/ }));
+  await user.click(screen.getByRole('radio', { name: 'PDF' }));
+  expect(screen.queryByRole('group', { name: 'Números' })).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Criar arquivo' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('falta o programa Typst');
+  expect(sent).toMatchObject({ format: 'pdf', raw: false });
+});

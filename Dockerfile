@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 #
-# mad-dash in one image: a static Go binary and the compiled frontend beside it. There is no
-# shell and no other program inside.
+# mad-dash in one image: a static Go binary, the compiled frontend beside it, and Typst, which
+# makes the PDF files. There is no shell and no other program inside.
 #
 #   docker build -t mad-dash:latest --build-arg VERSION=1.2.3 .
 #
@@ -44,12 +44,21 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     go build -trimpath -tags timetzdata -ldflags "-s -w -X app/release.version=$VERSION" -o /out/app/mad-dash . \
  && mkdir -p /out/writable/data/sqlite /out/writable/tmp && chmod 1777 /out/writable/tmp
 
+# ------------------------------------------------------------------- typst
+FROM --platform=$BUILDPLATFORM alpine:3.22 AS typst
+
+ARG TARGETARCH
+COPY backend/typst.sh /
+RUN /typst.sh /out/typst "$TARGETARCH"
+
 # ------------------------------------------------------------------- image
 FROM scratch
 
 COPY --from=server /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=server /out/app/ /app/
 COPY --from=frontend /build/frontend/dist/ /app/frontend/
+COPY --from=typst /out/typst/ /app/typst/
+COPY backend/engine/font/Inter-LICENSE.txt /app/
 # Nothing is written outside of these two, /data and /tmp, so the root may be read-only.
 COPY --from=server --chown=10001:10001 /out/writable/ /
 
@@ -63,7 +72,8 @@ ENV PATH=/app \
     DATABASE_URL=sqlite:/data/mad-dash.sqlite \
     CACHE_STORE=database \
     QUEUE_CONNECTION=database \
-    MD_SQLITE_ROOT=/data/sqlite
+    MD_SQLITE_ROOT=/data/sqlite \
+    MD_TYPST_PATH=/app/typst/typst
 
 WORKDIR /app
 USER 10001:10001

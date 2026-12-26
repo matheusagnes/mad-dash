@@ -40,6 +40,7 @@ func TestEveryDialect(t *testing.T) {
 
 		var got []string
 		for _, engine := range Engines() {
+			options.Rows = EveryRow
 			w := &writer{options: options, dialect: dialects[engine], model: m, resolved: map[string]operand{}}
 			out, _, err := w.dimension(dimension)
 			if isFilter {

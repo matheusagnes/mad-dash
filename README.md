@@ -330,7 +330,7 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   queries, failure rate over time and per-connection averages. The executed statement is
   served by one endpoint only, to the person who ran it and to org admins — the render,
   embed and public channels stay SQL-free.
-- **Runs in production, not just on a laptop** — one image of 67 MB with one program in it
+- **Runs in production, not just on a laptop** — one image of 57 MB with one program in it
   (no shell, no root, a read-only filesystem) serves the studio **and** the API, works on the
   queue and runs the schedule. It answers 0.2 s after it starts and rests in under 20 MB.
   Ship it three ways: `docker compose` (one container with SQLite, or one for each role with
@@ -358,6 +358,9 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   and collections to those groups. Membership changes apply downstream; leaving the
   organization or SSO deactivation removes its grants. View, Edit and Manage access
   levels control resource actions, with organization roles as the ceiling. [Reference →](docs/access-groups.md)
+- **Downloads and audit** — a group, an embed token or a public link may keep results from leaving
+  in a file, and administrators read who signed in, saw, downloaded, published and changed access.
+  [Reference →](docs/audit.md)
 - **Connection browsing by role** — readers inspect tables and dependencies; editors
   configure and test connections; administrators can delete them. Collapsed navigation
   keeps every grouped destination available through keyboard-accessible menus.
@@ -490,12 +493,9 @@ Honest gaps, not a wish list.
   seat or resource quotas, no payment integration. Paid hosted plans will fund the
   project — none of the machinery is written yet.
 - **Finer-grained permissions.** Restricted connections and restricted collections with
-  per-user and group View/Edit/Manage access levels exist. Per-model grants and a
-  separate curation role are not implemented. Row-level security for signed-in users is
-  missing too — RLS exists only as the embed token's locked parameters. The
-  [Studio row-security integration](docs/studio-row-security.md) now includes an
-  administrator editor for preparing and reviewing rules. Activation, effective-user
-  previews and the complete enforcement audit are still pending. Also, the
+  per-user and group View/Edit/Manage access levels exist, and so do
+  [rules for the rows and columns](docs/studio-row-security.md) that each member reads.
+  Per-model grants and a separate curation role are not implemented. The
   `hidden` flag in table metadata is presentation, never a query-time control.
 - **More warehouses.** Redshift, Databricks, Trino/Presto, Athena, Oracle and MongoDB
   are not started.

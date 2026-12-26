@@ -14,6 +14,7 @@ import (
 	"app/engine/modelcode"
 	"app/input"
 	"app/permissions"
+	"app/rowaccess"
 	"app/semantic"
 	"app/services"
 	"app/tenant"
@@ -21,6 +22,9 @@ import (
 
 // Archive has the same bytes for the same models.
 func Archive(r *web.Request) *web.Response {
+	if err := rowaccess.MustNotBeLimited(r); err != nil {
+		return web.Fail(err)
+	}
 	code, err := read(r)
 	if err != nil {
 		return web.Fail(err)
@@ -44,6 +48,9 @@ func Archive(r *web.Request) *web.Response {
 
 // Plan writes nothing, not even the file: it is sent again to be applied.
 func Plan(r *web.Request) *web.Response {
+	if err := rowaccess.MustNotBeLimited(r); err != nil {
+		return web.Fail(err)
+	}
 	_, plan, err := planOf(r)
 	if err != nil {
 		return web.Fail(err)

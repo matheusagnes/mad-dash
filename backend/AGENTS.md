@@ -55,6 +55,10 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `usage/`: counts what people look at.
 - `logs/`: hides secrets and addresses in every line of the log.
 - `timelines/`: the events that explain a chart, and who may see them.
+- `attributes/`: what the organization knows about each member for the rules about rows, and
+  which origin wins.
+- `audit/`: the trail of who did what, which is only added to. What changes who may do
+  something calls `audit.Change`, and `tests/feature` fails on a route that is in no list.
 - `signins/`: who signed in and who tried, and how many wrong passwords are too many.
 - `factors/`: the second step of signing in: codes of an app and recovery codes.
 - `passkeys/`: keys that a device of the person keeps, in place of the password.
@@ -83,6 +87,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
     for each source, shared by every request.
   - `llm/`: talks to language models. Its errors have its own words, because a provider may
     repeat the key.
+  - `chart/`: the charts of the studio as SVG, from the code of the frontend itself
+    (`frontend/src/server`). `paper/`: PDF files, with Typst. `font/`: the letters of both.
   - `dbtest/`: the real databases of the tests that compare answers.
 - `tests/contract/`: the cases recorded from PHP. `tests/feature/`: tests through HTTP.
   `tests/docs/`: what the documents promise. `tests/browser/`: does what the browser
@@ -100,6 +106,9 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   `go test ./engine/transport ./engine/sqltext ./engine/sqlgen` try those databases too.
   SQLite needs none. CI has all but the last. BigQuery and Snowflake are servers inside the
   test.
+- `./typst.sh DIRECTORY` brings Typst, and `npm run build:charts` in `../frontend` the code of
+  the charts. Without them their tests are skipped. `MD_TEST_TYPST=DIRECTORY/typst` and
+  `MD_TEST_CHARTS=1` make them fail instead, as in CI.
 - `../dev.sh`: the whole product, from the source.
 - `./app.sh <command>`: a command of the application, with the settings of `.env`, which it
   makes from `.env.example` the first time.

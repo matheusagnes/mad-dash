@@ -18,6 +18,14 @@ export type SsoRole = 'admin' | 'editor' | 'viewer';
 
 export type RequestBinding = 'redirect' | 'post';
 
+export interface AttributeMap {
+  email: string;
+  name: string;
+  groups: string;
+  /** Attributes of the person that the rules may use: the name here, and the provider's. */
+  others?: Record<string, string>;
+}
+
 export interface SamlConnection {
   ulid: string;
   enabled: boolean;
@@ -41,7 +49,7 @@ export interface SamlConnection {
   allowIdpInitiated: boolean;
   clockSkewS: number;
   jitProvisioning: boolean;
-  attributeMap: { email: string; name: string; groups: string };
+  attributeMap: AttributeMap;
   groupRoleMap: Record<string, SsoRole>;
   defaultRole: SsoRole;
   lastLoginAt: string | null;
@@ -77,7 +85,7 @@ export interface SamlConnectionPayload {
   allowIdpInitiated?: boolean;
   clockSkewS?: number;
   jitProvisioning?: boolean;
-  attributeMap?: { email?: string; name?: string; groups?: string };
+  attributeMap?: Partial<AttributeMap>;
   groupRoleMap?: Record<string, SsoRole>;
   defaultRole?: SsoRole;
 }

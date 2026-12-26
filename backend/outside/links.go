@@ -12,8 +12,10 @@ import (
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/audit"
 	"app/boards"
 	"app/models"
+	"app/permissions"
 	"app/tenant"
 	"app/usage"
 )
@@ -35,40 +37,75 @@ func working(links *model.Builder[models.PublicLink]) *model.Builder[models.Publ
 }
 
 // Publicize returns the link of a dashboard that was already offered, and whether it is
-// new. There is only one: another address would break the copies that people have. AI is
-// nil to leave the assistant as it is.
-func Publicize(ctx context.Context, board *models.Dashboard, ai *bool) (link *models.PublicLink, created bool, err error) {
+// new. There is only one: another address would break the copies that people have. AI and
+// downloads are nil to leave them as they are. A new one is without AI, and lets others
+// download when who makes it may.
+func Publicize(ctx context.Context, board *models.Dashboard, ai, downloads *bool) (link *models.PublicLink, created bool, err error) {
 	err = boards.Alone(ctx, board, func(ctx context.Context) error {
 		if link, err = Link(ctx, board); err != nil {
 			return err
 		}
 		if link != nil {
-			if ai == nil {
+			changes := db.Values{}
+			if ai != nil && *ai != link.AIEnabled {
+				changes["ai_enabled"] = *ai
+			}
+			if downloads != nil && *downloads != link.DownloadsEnabled {
+				changes["downloads_enabled"] = *downloads
+			}
+			if len(changes) == 0 {
 				return nil
 			}
+			if err := model.Update(ctx, link, changes); err != nil {
+				return err
+			}
 
-			return model.Update(ctx, link, db.Values{"ai_enabled": *ai})
+			return audit.Record(ctx, models.LinkChanged, audit.OfDashboard(board), choices(link))
+		}
+		if downloads == nil {
+			may, err := permissions.MayDownload(ctx)
+			if err != nil {
+				return err
+			}
+			downloads = &may
 		}
 		secret := make([]byte, 32)
 		_, _ = rand.Read(secret) // never fails
 		link = &models.PublicLink{
 			DashboardID: board.ID, Token: hex.EncodeToString(secret), Enabled: true,
-			AIEnabled: ai != nil && *ai, CreatedBy: tenant.Author(ctx),
+			AIEnabled: ai != nil && *ai, DownloadsEnabled: *downloads, CreatedBy: tenant.Author(ctx),
 		}
 		created = true
 
-		return tenant.Create(ctx, link)
+		if err := tenant.Create(ctx, link); err != nil {
+			return err
+		}
+
+		return audit.Record(ctx, models.LinkOpened, audit.OfDashboard(board), choices(link))
 	})
 
 	return link, created, err
 }
 
+func choices(link *models.PublicLink) audit.Details {
+	return audit.Details{"ai": link.AIEnabled, "downloads": link.DownloadsEnabled}
+}
+
 // Withdraw makes every link of a dashboard stop working, for good.
 func Withdraw(ctx context.Context, board *models.Dashboard) error {
-	_, err := tenant.Query[models.PublicLink](ctx).WhereEq("dashboard_id", board.ID).WhereNull("revoked_at").
-		Update(ctx, db.Values{"enabled": false, "revoked_at": date.Now(ctx)})
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		closed, err := withdraw(ctx, board)
+		if err != nil || closed == 0 {
+			return err
+		}
 
-	return err
+		return audit.Record(ctx, models.LinkClosed, audit.OfDashboard(board), nil)
+	})
+}
+
+func withdraw(ctx context.Context, board *models.Dashboard) (int64, error) {
+	return tenant.Query[models.PublicLink](ctx).WhereEq("dashboard_id", board.ID).WhereNull("revoked_at").
+		Update(ctx, db.Values{"enabled": false, "revoked_at": date.Now(ctx)})
 }
 
 // EnterWithLink returns the context of the visit that a link allows. Whatever is wrong with
@@ -88,6 +125,6 @@ func EnterWithLink(ctx context.Context, token string) (context.Context, error) {
 	}
 
 	return Enter(ctx, organization, &Visit{
-		Reader: usage.Reader{Channel: models.PublicChannel, LinkID: link.ID}, Dashboard: board, AI: link.AIEnabled,
+		Reader: usage.Reader{Channel: models.PublicChannel, LinkID: link.ID}, Dashboard: board, AI: link.AIEnabled, Downloads: link.DownloadsEnabled,
 	}), nil
 }

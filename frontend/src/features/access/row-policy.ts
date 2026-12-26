@@ -5,14 +5,25 @@ export type RowValue = string | number | boolean;
 export interface RowGrant {
   user?: string;
   group?: string;
+  /** Every row, whatever its value. */
+  every?: boolean;
   values: RowValue[];
+}
+/** A column hidden from some groups, or from everybody but them. */
+export interface HiddenColumn {
+  column: string;
+  everyone: boolean;
+  groups: string[];
 }
 export interface RowRule {
   name: string;
   schema?: string | null;
   mode: 'all' | 'filter';
   column?: string;
+  /** Each person reads the rows that have the value of this attribute of theirs. */
+  attribute?: string;
   grants?: RowGrant[];
+  hidden?: HiddenColumn[];
 }
 export interface RowPolicyDocument {
   source: { ulid: string; name: string };
@@ -42,10 +53,10 @@ export interface RowPolicyReview {
 export interface RowPolicyPreview {
   person: string;
   tableIndex: number;
-  mode: 'filtered' | 'all' | 'administrator' | 'no_assignment' | 'no_resource_access';
+  mode: 'filtered' | 'all' | 'administrator' | 'no_assignment' | 'no_column' | 'no_resource_access';
   columns: { name: string; type: string }[];
   rows: unknown[][];
-  meta: { limit: number; rowCount: number; truncated: boolean; truncatedCells: number };
+  meta: { limit: number; rowCount: number; truncated: boolean; truncatedCells: boolean };
 }
 export const rowPolicyPath = (source: string) => `/api/v1/datasources/${source}/row-policy`;
 export function useRowPolicy(source: string) {
@@ -63,9 +74,10 @@ export interface DraftGrant extends RowGrant {
   text: string;
   originalText: string;
 }
-export interface DraftRule extends Omit<RowRule, 'grants'> {
+export interface DraftRule extends Omit<RowRule, 'grants' | 'hidden'> {
   key: string;
   grants: DraftGrant[];
+  hidden: (HiddenColumn & { key: string })[];
 }
 export function draftGrant(grant: RowGrant): DraftGrant {
   const text = grant.values.map(String).join('\n');
@@ -76,11 +88,25 @@ export function draftRules(rules: RowRule[]): DraftRule[] {
     ...rule,
     key: crypto.randomUUID(),
     grants: (rule.grants ?? []).map(draftGrant),
+    hidden: (rule.hidden ?? []).map((column) => ({ ...column, key: crypto.randomUUID() })),
   }));
 }
 export function serializeRules(rules: DraftRule[], tables: RowPolicyDocument['tables']): RowRule[] {
   return rules.map((rule) => {
-    const base = { name: rule.name, schema: rule.schema ?? null, mode: rule.mode };
+    const base = {
+      name: rule.name,
+      schema: rule.schema ?? null,
+      mode: rule.mode,
+      ...(rule.hidden.length
+        ? {
+            hidden: rule.hidden.map(({ column, everyone, groups }) => ({
+              column,
+              everyone,
+              groups,
+            })),
+          }
+        : {}),
+    };
     if (rule.mode === 'all') return base;
     const boolean =
       tables
@@ -89,11 +115,14 @@ export function serializeRules(rules: DraftRule[], tables: RowPolicyDocument['ta
     return {
       ...base,
       column: rule.column ?? '',
+      ...(rule.attribute?.trim() ? { attribute: rule.attribute.trim() } : {}),
       grants: rule.grants.map((grant) => ({
         ...(grant.user ? { user: grant.user } : grant.group ? { group: grant.group } : {}),
+        ...(grant.every ? { every: true } : {}),
         // Preserve existing scalar types and multiline/empty strings until edited.
-        values:
-          grant.text === grant.originalText
+        values: grant.every
+          ? []
+          : grant.text === grant.originalText
             ? grant.values
             : grant.text
                 .split(/\r?\n/)

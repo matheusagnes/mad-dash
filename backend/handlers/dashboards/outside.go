@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/boards"
 	"app/content"
 	"app/input"
@@ -29,6 +30,7 @@ type publicLink struct {
 	URL       string  `json:"url"`
 	Enabled   bool    `json:"enabled"`
 	AI        bool    `json:"ai"`
+	Downloads bool    `json:"downloads"`
 	CreatedAt *string `json:"createdAt"`
 	RevokedAt *string `json:"revokedAt"`
 }
@@ -36,7 +38,7 @@ type publicLink struct {
 func shownLink(ctx context.Context, link *models.PublicLink) publicLink {
 	return publicLink{
 		Token: link.Token, URL: services.From(ctx).Settings.StudioURL + "/p/" + link.Token,
-		Enabled: link.Enabled, AI: link.AIEnabled, CreatedAt: api.Time(&link.CreatedAt), RevokedAt: api.Time(link.RevokedAt),
+		Enabled: link.Enabled, AI: link.AIEnabled, Downloads: link.DownloadsEnabled, CreatedAt: api.Time(&link.CreatedAt), RevokedAt: api.Time(link.RevokedAt),
 	}
 }
 
@@ -66,7 +68,7 @@ func StoreLink(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	data, _, err := read(r, input.F("ai", "sometimes|boolean"))
+	data, _, err := read(r, input.F("ai", "sometimes|boolean"), input.F("downloads", "sometimes|boolean"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -74,7 +76,11 @@ func StoreLink(r *web.Request) *web.Response {
 	if data.Has("ai") {
 		ai = new(data.Bool("ai"))
 	}
-	link, created, err := outside.Publicize(r, document.Dashboard, ai)
+	downloads, err := downloadable(r, data)
+	if err != nil {
+		return web.Fail(err)
+	}
+	link, created, err := outside.Publicize(r, document.Dashboard, ai, downloads)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -107,6 +113,25 @@ func offered(r *web.Request) (*boards.Document, error) {
 	return outside.Offer(r, may, board)
 }
 
+// downloadable is what was asked about downloads, or nil. Whoever may not download does not
+// open it to others either, and a new way in that they make is born without it.
+func downloadable(r *web.Request, data input.Data) (*bool, error) {
+	if data.Has("downloads") && !data.Bool("downloads") {
+		return new(false), nil
+	}
+	may, err := permissions.MayDownload(r)
+	switch {
+	case err != nil:
+		return nil, err
+	case data.Has("downloads") && !may:
+		return nil, permissions.NoDownloads()
+	case data.Has("downloads"):
+		return new(true), nil
+	}
+
+	return nil, nil
+}
+
 var parameter = regexp.MustCompile(`\A[A-Za-z_][A-Za-z0-9_]*\z`)
 
 // StoreToken is what the server of a customer calls before it shows a dashboard to
@@ -124,6 +149,7 @@ func StoreToken(r *web.Request) *web.Response {
 		input.F("allow.*", "string|max:64", input.Matching(parameter.MatchString)),
 		input.F("latest", "sometimes|boolean"),
 		input.F("ai", "sometimes|boolean"),
+		input.F("downloads", "sometimes|boolean"),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -132,6 +158,18 @@ func StoreToken(r *web.Request) *web.Response {
 		Subject: data.StringOrNil("subject"), Params: data.Map("params"), Allow: distinct(data.Strings("allow")),
 		Latest: data.Bool("latest"), AI: data.Bool("ai"),
 	}
+	downloads, err := downloadable(r, data)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if downloads == nil {
+		may, err := permissions.MayDownload(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		downloads = &may
+	}
+	terms.Downloads = *downloads
 	if ttl := data.IntOrNil("ttl"); ttl != nil {
 		terms.TTL = time.Duration(min(*ttl, int64(services.From(r).Settings.Embed.MaxTTL/time.Second))) * time.Second
 	}
@@ -180,6 +218,7 @@ func IndexTokens(r *web.Request) *web.Response {
 		Params     jsontext.Value `json:"params"`
 		Allow      jsontext.Value `json:"allow"`
 		AI         bool           `json:"ai"`
+		Downloads  bool           `json:"downloads"`
 		ExpiresAt  *string        `json:"expiresAt"`
 		LastUsedAt *string        `json:"lastUsedAt"`
 		CreatedAt  *string        `json:"createdAt"`
@@ -188,7 +227,7 @@ func IndexTokens(r *web.Request) *web.Response {
 	for _, row := range page.Items() {
 		one := token{
 			JTI: row.JTI, Dashboard: named{row.Dashboard.ULID, row.Dashboard.Name}, Subject: row.Subject,
-			Params: jsontext.Value(row.Params), Allow: jsontext.Value(row.Allow), AI: row.AIEnabled,
+			Params: jsontext.Value(row.Params), Allow: jsontext.Value(row.Allow), AI: row.AIEnabled, Downloads: row.DownloadsEnabled,
 			ExpiresAt: api.Time(&row.ExpiresAt), LastUsedAt: api.Time(row.LastUsedAt), CreatedAt: api.Time(&row.CreatedAt),
 		}
 		if row.Version != nil {
@@ -222,8 +261,13 @@ func DestroyToken(r *web.Request) *web.Response {
 	if err := may.MustEditContent(place); err != nil {
 		return web.Fail(err)
 	}
-	if _, err := tenant.Query[models.EmbedToken](r).WhereEq("id", token.ID).WhereNull("revoked_at").
-		Update(r, db.Values{"revoked_at": date.Now(r)}); err != nil {
+	err = audit.Change(r, models.TokenRevoked, audit.OfDashboard(&board), audit.Details{"token": token.JTI}, func(ctx context.Context) error {
+		_, err := tenant.Query[models.EmbedToken](ctx).WhereEq("id", token.ID).WhereNull("revoked_at").
+			Update(ctx, db.Values{"revoked_at": date.Now(ctx)})
+
+		return err
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 

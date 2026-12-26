@@ -16,7 +16,10 @@ import (
 	"app/engine/result"
 )
 
-const JSON Format = "json" // a list with an object for each row
+const (
+	JSON Format = "json" // a list with an object for each row
+	PDF  Format = "pdf"  // package exports writes it, with a program
+)
 
 // Writer writes a table row by row, and keeps none.
 type Writer interface {
@@ -40,6 +43,13 @@ func NewWriter(to io.Writer, format Format, name string, reader *locale.Locale) 
 	}
 
 	return newText(to, reader)
+}
+
+// Said is the cell as the reader sees it on the screen, and empty when there is nothing.
+func (c Cell) Said(reader *locale.Locale) string {
+	text, _ := said(c, reader)
+
+	return text
 }
 
 // said is the text of a cell for a reader, or nil for one that is a number or nothing.

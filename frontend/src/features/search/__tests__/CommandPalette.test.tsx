@@ -79,7 +79,7 @@ describe('CommandPalette', () => {
     expect(screen.getByTestId('path')).not.toHaveTextContent('/edit');
   });
 
-  it('keeps data browsing while hiding query creation for readers', async () => {
+  it('offers readers to browse the data and to explore it', async () => {
     server.use(
       http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: membership('viewer') })),
     );
@@ -87,7 +87,7 @@ describe('CommandPalette', () => {
     const user = userEvent.setup();
     await user.type(screen.getByPlaceholderText(/Buscar dashboards/), 'explorar');
     await screen.findByText('Explorar dados');
-    expect(screen.queryByText('Explorar', { exact: true })).not.toBeInTheDocument();
+    expect(screen.getByText('Explorar', { exact: true })).toBeInTheDocument();
   });
   it('asks for at least two characters before querying', async () => {
     const user = userEvent.setup();

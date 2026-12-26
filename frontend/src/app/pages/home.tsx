@@ -19,7 +19,7 @@ export function HomePage() {
           { href: '/primeiros-passos', key: 'data', icon: Database },
           { href: '/kits', key: 'kits', icon: PackageOpen },
         ]
-      : []),
+      : [{ href: '/explore?new=1', key: 'explore', icon: Compass }]),
   ];
 
   return (

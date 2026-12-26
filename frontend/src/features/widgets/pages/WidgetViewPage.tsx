@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FileSpreadsheet, RefreshCw } from 'lucide-react';
 import { useSessionStore } from '@/features/auth/session-store';
+import { useMayDownload } from '@/features/downloads/api';
 import { ExportModal } from '@/features/exports/components/ExportModal';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { useReadableWidget } from '@/features/dashboards/lib/reader';
@@ -14,7 +15,7 @@ import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Skeleton } from '@/shared/ui/skeleton';
-import { ApiError } from '@/lib/http';
+import { ApiError, errorKey } from '@/lib/http';
 import { useWidget } from '../queries';
 import type { Widget } from '../types';
 import { ResultFreshness } from '../components/ResultFreshness';
@@ -44,6 +45,7 @@ function AnalysisReader({ widget }: { widget: Widget }) {
   const [params, setParams] = useState<Record<string, string>>({});
   const [isExporting, setExporting] = useState(false);
   const demo = useSessionStore((s) => s.user?.demo);
+  const mayDownload = useMayDownload();
   const { query, table, retry } = useReadableWidget({
     widget: widget.ulid,
     params,
@@ -69,19 +71,27 @@ function AnalysisReader({ widget }: { widget: Widget }) {
             <RefreshCw aria-hidden className="h-4 w-4" />
             {t('reader.refresh')}
           </Button>
-          {query.data?.meta.table && !demo && (
+          {query.data?.meta.table && !demo && mayDownload && (
             <Button variant="outline" onClick={() => setExporting(true)}>
               <FileSpreadsheet aria-hidden className="h-4 w-4" />
               {t('exports:open')}
             </Button>
           )}
-          {role !== null && role !== 'viewer' && widget.permissions?.canEdit !== false && (
-            <Button asChild>
-              <Link to={`/widgets/${widget.ulid}/edit`}>{t('reader.edit')}</Link>
-            </Button>
-          )}
+          {role !== null &&
+            role !== 'viewer' &&
+            !widget.withheld &&
+            widget.permissions?.canEdit !== false && (
+              <Button asChild>
+                <Link to={`/widgets/${widget.ulid}/edit`}>{t('reader.edit')}</Link>
+              </Button>
+            )}
         </div>
       </header>
+      {widget.withheld && (
+        <p role="status" className="rounded-lg border p-3 text-sm">
+          {t('common:withheld')}
+        </p>
+      )}
       {isExporting && (
         <ExportModal
           asked={{ widget: widget.ulid, params, reading: table.reading }}
@@ -114,7 +124,7 @@ function AnalysisReader({ widget }: { widget: Widget }) {
       {query.isError && (
         <div role="alert" className="rounded-lg border border-destructive/30 p-4 text-sm">
           {query.error instanceof ApiError
-            ? t(`errors:${query.error.code}`, { defaultValue: t('reader.failed') })
+            ? t(`errors:${errorKey(query.error)}`, { defaultValue: t('reader.failed') })
             : t('reader.failed')}
         </div>
       )}

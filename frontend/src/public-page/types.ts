@@ -136,6 +136,8 @@ export interface PublicDashboard {
    * even fetched (PublicApp lazy-imports it behind this flag).
    */
   aiEnabled?: boolean;
+  /** Whether this link lets results leave in a file (`meta.downloads`). */
+  downloads?: boolean;
 }
 
 export interface PublicRenderMeta {

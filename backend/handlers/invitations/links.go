@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/input"
 	"app/models"
 	"app/passwords"
@@ -151,10 +152,14 @@ func Join(ctx context.Context, found *models.OrganizationInvitation, user *model
 			return err
 		}
 		if !member {
-			err := model.Create(ctx, &models.Membership{
+			membership := &models.Membership{
 				OrganizationID: found.OrganizationID, UserID: user.ID, Role: found.Role,
-				InvitedAt: &found.CreatedAt, JoinedAt: &now,
-			})
+				InvitedAt: &found.CreatedAt, JoinedAt: &now, Organization: found.Organization,
+			}
+			if err := model.Create(ctx, membership); err != nil {
+				return err
+			}
+			err := audit.Record(tenant.WithMembership(ctx, membership), models.MemberAdded, audit.OfUser(user), audit.Details{"role": found.Role, "by": "invitation"})
 			if err != nil {
 				return err
 			}

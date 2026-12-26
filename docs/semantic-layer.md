@@ -793,7 +793,8 @@ Editors and administrators use the same model URL to open the existing builder.
 Only administrators and owners can delete models. Creation bookmarks redirect
 viewers to the library before the builder mounts. This is UI guidance based on
 the existing roles; the API's organization and resource scopes enforce access.
-The reading page does not establish a new data-redaction or row-security boundary.
+The page has only the parts that the [data access rules](studio-row-security.md) let the
+person read, and **Explore this model** asks it a question without saving anything.
 
 The named-metric editor uses the wire operators of filters, including `=`,
 `in`, `not_in`, `between`, `is_null`, `contains`, `starts_with` and `ends_with`.

@@ -27,7 +27,7 @@ import { Download, FileArchive, Loader2, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCurrentRole } from '@/features/organizations/queries';
-import { ApiError } from '@/lib/http';
+import { ApiError, errorKey } from '@/lib/http';
 import { cn } from '@/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { toast } from '@/shared/ui/sonner';
@@ -84,7 +84,9 @@ export function ModelsAsCodePanel() {
   if (role === 'viewer') return null;
 
   const message = (error: unknown, fallback: string) =>
-    error instanceof ApiError ? tErrors(error.code, { defaultValue: error.message }) : fallback;
+    error instanceof ApiError
+      ? tErrors(errorKey(error), { defaultValue: error.message })
+      : fallback;
 
   const reset = () => {
     setFile(null);

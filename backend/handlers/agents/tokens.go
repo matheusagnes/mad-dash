@@ -3,6 +3,7 @@
 package agents
 
 import (
+	"context"
 	"slices"
 
 	"go.laravel.com/date"
@@ -11,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/input"
 	"app/models"
 	"app/services"
@@ -69,6 +71,8 @@ func IndexTokens(r *web.Request) *web.Response {
 	return api.OK(shown)
 }
 
+func named(token string) audit.Subject { return audit.Subject{Kind: audit.Key, Name: token} }
+
 func names() input.Rule {
 	all := make([]string, len(tools.All))
 	for i, tool := range tools.All {
@@ -108,7 +112,13 @@ func StoreToken(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	token, secret, err := tokens.IssueAgent(r, data.String("name"), allowed(data), data.IntOrNil("ttlDays"))
+	var token *models.AgentToken
+	var secret string
+	err = audit.Change(r, models.KeyCreated, named(data.String("name")), audit.Details{"type": "mcp"}, func(ctx context.Context) error {
+		token, secret, err = tokens.IssueAgent(ctx, data.String("name"), allowed(data), data.IntOrNil("ttlDays"))
+
+		return err
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -145,7 +155,10 @@ func UpdateToken(r *web.Request) *web.Response {
 		changes["allowed_tools"] = allowed(data)
 	}
 	if len(changes) > 0 {
-		if err := model.Update(r, token, changes); err != nil {
+		err := audit.Change(r, models.KeyChanged, named(token.Name), audit.Details{"type": "mcp"}, func(ctx context.Context) error {
+			return model.Update(ctx, token, changes)
+		})
+		if err != nil {
 			return web.Fail(err)
 		}
 	}
@@ -158,7 +171,10 @@ func DestroyToken(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Update(r, token, db.Values{"revoked_at": date.Now(r)}); err != nil {
+	err = audit.Change(r, models.KeyRevoked, named(token.Name), audit.Details{"type": "mcp"}, func(ctx context.Context) error {
+		return model.Update(ctx, token, db.Values{"revoked_at": date.Now(ctx)})
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 
