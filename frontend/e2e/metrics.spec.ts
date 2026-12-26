@@ -38,7 +38,7 @@ test('a metric has a page, a place in the library, and its table is explained', 
           fields: [
             field('seller', 'string', 'Vendedor'),
             field('total', 'number', 'Total'),
-            field('ordered_at', 'date', 'Data do pedido'),
+            field('order_date', 'date', 'Data do pedido'),
           ],
           metrics,
         },
