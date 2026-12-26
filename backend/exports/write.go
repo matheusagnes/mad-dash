@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	"go.laravel.com/date"
@@ -18,6 +19,7 @@ import (
 	"app/engine/block"
 	"app/engine/failure"
 	"app/engine/locale"
+	"app/engine/paper"
 	"app/engine/sheet"
 	"app/models"
 	"app/permissions"
@@ -167,11 +169,30 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 	if export.Locale != nil {
 		reader = new(locale.Of(*export.Locale))
 	}
-	to := sheet.NewWriter(size, sheet.Format(export.Format), export.Title, reader)
-
 	rows, told := 0, time.Now()
+	// tellRows says how far it is, now and then. It fails when nobody wants the file any more.
+	tellRows := func() error {
+		if time.Since(told) < time.Second {
+			return nil
+		}
+		told = time.Now()
+
+		return tell(ctx, export, db.Values{"row_count": rows, "bytes": size.bytes.Load()})
+	}
+	most := settings.Rows
+	var to sheet.Writer
+	if export.Format == string(sheet.PDF) {
+		page, err := newPages(ctx, size, export, reader, tellRows)
+		if err != nil {
+			return nil, err
+		}
+		defer page.stop()
+		to, most = page, min(most, services.From(ctx).Settings.Paper.Limits.Lines-1) // and the total
+	} else {
+		to = sheet.NewWriter(size, sheet.Format(export.Format), export.Title, reader)
+	}
 	hasHeader, sums := false, &total{}
-	more, err := card.Every(ctx, request, settings.Rows, func(some *block.Table) error {
+	more, err := card.Every(ctx, request, most, func(some *block.Table) error {
 		table, _ := sheet.Tabulate(some, reader)
 		if !hasHeader {
 			hasHeader = true
@@ -186,15 +207,11 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 		}
 		sums.add(some, table.Rows)
 		rows += len(table.Rows)
-		if size.bytes > settings.Bytes {
+		if size.bytes.Load() > settings.Bytes {
 			return errFull
 		}
-		if time.Since(told) < time.Second {
-			return nil
-		}
-		told = time.Now()
 
-		return tell(ctx, export, db.Values{"row_count": rows, "bytes": size.bytes})
+		return tellRows()
 	})
 	if errors.Is(err, errFull) {
 		more, err = true, nil
@@ -202,25 +219,35 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 	// Whoever reads the file sees what the screen shows. A machine wants only rows, and the
 	// total of a file without all of them would not be the one of the table.
 	if err == nil && reader != nil && !more && rows > 1 && export.Format != string(sheet.JSON) {
-		err = sums.write(to, func() (block.Keys, error) { return card.TotalRow(ctx, request) })
+		end := to
+		if page, ok := to.(*pages); ok {
+			end = totals{page}
+		}
+		err = sums.write(end, func() (block.Keys, error) { return card.TotalRow(ctx, request) })
+	}
+	if page, ok := to.(*pages); ok && err != nil {
+		page.stop()
+	} else if ok && more {
+		err = page.last(paper.Note, []sheet.Cell{{Value: page.words.cut}})
 	}
 	if err := errors.Join(err, to.Close(), file.Close()); err != nil {
 		return nil, err
 	}
 
 	return db.Values{
-		"status": models.ExportReady, "row_count": rows, "bytes": size.bytes, "truncated": more, "expires_at": date.Now(ctx).Add(settings.Age),
+		"status": models.ExportReady, "row_count": rows, "bytes": size.bytes.Load(), "truncated": more, "expires_at": date.Now(ctx).Add(settings.Age),
 	}, nil
 }
 
+// counted may be read while a PDF is being written.
 type counted struct {
 	to    io.Writer
-	bytes int64
+	bytes atomic.Int64
 }
 
 func (c *counted) Write(some []byte) (int, error) {
 	n, err := c.to.Write(some)
-	c.bytes += int64(n)
+	c.bytes.Add(int64(n))
 
 	return n, err
 }

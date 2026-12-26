@@ -211,7 +211,7 @@ function duration(value: number, f: BlockFormat): string {
     : `${sign}${whole(seconds, 1)} s`;
 }
 
-const DATE_OPTIONS: Record<Exclude<DateStyle, 'quarter'>, Intl.DateTimeFormatOptions> = {
+export const DATE_OPTIONS: Record<Exclude<DateStyle, 'quarter'>, Intl.DateTimeFormatOptions> = {
   short: { day: '2-digit', month: '2-digit', year: 'numeric' },
   medium: { day: 'numeric', month: 'short', year: 'numeric' },
   long: { day: 'numeric', month: 'long', year: 'numeric' },

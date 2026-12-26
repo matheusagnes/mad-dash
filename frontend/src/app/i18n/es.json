@@ -4359,7 +4359,12 @@
     },
     "export": {
       "too_many": "Ya tienes tres archivos en curso. Espera a que termine uno o cancela uno.",
+      "too_large": "La tabla es demasiado grande para un PDF. Filtre las filas, o exporte a Excel o CSV.",
+      "no_pdf": "Esta instalación no hace PDF: falta el programa Typst en el servidor. Elija otro formato, o pídaselo a quien administra la instalación.",
       "outdated": "Lo que puedes ver cambió después de crear este archivo. Expórtalo de nuevo."
+    },
+    "version": {
+      "breaks": "Algo usa lo que esta versión no tiene."
     },
     "refused": {
       "permission": "Esto necesita un permiso que no tienes. Habla con quien administra la organización.",
@@ -4367,9 +4372,6 @@
       "sql": "Las consultas escritas en SQL no funcionan con las reglas de acceso a los datos. Usa un modelo o habla con quien administra.",
       "hiddenParts": "Una parte de esto está oculta para ti. Solo quien lo ve todo puede guardar o exportar.",
       "administrators": "Con las reglas de acceso activadas, solo quien administra la organización puede cambiar esto."
-    },
-    "version": {
-      "breaks": "Algo usa lo que esta versión no tiene."
     },
     "download": {
       "forbidden": "Descargar resultados está desactivado para ti. Habla con quien administra la organización."
@@ -5772,7 +5774,8 @@
     "formats": {
       "xlsx": "Excel",
       "csv": "CSV",
-      "json": "JSON"
+      "json": "JSON",
+      "pdf": "PDF"
     },
     "numbers": "Números",
     "shown": "Como en la pantalla",

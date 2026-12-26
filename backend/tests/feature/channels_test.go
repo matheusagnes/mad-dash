@@ -88,7 +88,7 @@ type market struct {
 }
 
 func TestNoChannelGivesWhatARuleHides(t *testing.T) {
-	m := openMarket(t)
+	m := openMarket(t, nil)
 
 	t.Run("reads", m.reads)
 	t.Run("questions", m.questions)
@@ -100,10 +100,12 @@ func TestNoChannelGivesWhatARuleHides(t *testing.T) {
 	t.Run("outside", m.outside)
 }
 
-func openMarket(t *testing.T) *market {
+func openMarket(t *testing.T, more map[string]string) *market {
 	t.Helper()
 	m := &market{t: t, model: speaks(t), hook: receive(t), cards: map[string]string{}}
-	m.client = assisted(t, m.model, map[string]string{"MD_NOTIFY_BACKOFF_MS": "1", "MD_NOTIFY_ATTEMPTS": "1", "MD_SQLITE_ROOT": filepath.Dir(t.TempDir())})
+	settings := map[string]string{"MD_NOTIFY_BACKOFF_MS": "1", "MD_NOTIFY_ATTEMPTS": "1", "MD_SQLITE_ROOT": filepath.Dir(t.TempDir())}
+	stdmaps.Copy(settings, more)
+	m.client = assisted(t, m.model, settings)
 	m.ana = tests.Join(t, m.client, "ana@example.com", models.Owner, nil)
 	m.eva = tests.Join(t, m.client, "eva@example.com", models.Editor, &m.ana.Organization)
 	m.leo = tests.Join(t, m.client, "leo@example.com", models.Viewer, &m.ana.Organization)
@@ -330,7 +332,7 @@ func (m *market) queries() map[string][]string {
 // TestNobodyBringsBackWhatIsHiddenFromThem is about a model and a card that have nothing hidden
 // now, and had.
 func TestNobodyBringsBackWhatIsHiddenFromThem(t *testing.T) {
-	m := openMarket(t)
+	m := openMarket(t, nil)
 	owner, eva := m.client.WithToken(m.ana.Token), m.client.WithToken(m.eva.Token)
 	was, is := customerModel(), customerModel()
 	was["fields"], was["metrics"], was["segments"] = was["fields"].([]any)[:5], []any{
@@ -910,6 +912,9 @@ func (m *market) files(t *testing.T) {
 	for _, person := range m.people() {
 		for _, name := range slices.Sorted(stdmaps.Keys(m.cards)) {
 			for _, format := range exports.Formats {
+				if format == "pdf" {
+					continue // its text is only in what draws it: TestNoPDFGivesWhatARuleHides
+				}
 				answer := m.send(person, http.MethodPost, "/api/v1/widgets/"+m.cards[name]+"/exports", map[string]any{"format": format, "raw": true})
 				m.check(t, "asking for a file", person, answer.Body)
 				if answer.Status != http.StatusAccepted {
@@ -939,6 +944,41 @@ func (m *market) files(t *testing.T) {
 		t.Fatal(err)
 	}
 	refused(t, m.send(&m.eva, http.MethodGet, "/api/v1/exports/"+made+"/file", nil), http.StatusForbidden, "export.outdated")
+}
+
+// TestNoPDFGivesWhatARuleHides reads what the program that draws the pages was given.
+func TestNoPDFGivesWhatARuleHides(t *testing.T) {
+	program, seen := watched(t)
+	m := openMarket(t, map[string]string{"MD_TYPST_PATH": program})
+	pages := func(person *tests.Person, name string) (file string, tells bool) {
+		t.Helper()
+		answer := m.send(person, http.MethodPost, "/api/v1/widgets/"+m.cards[name]+"/exports", map[string]any{"format": "pdf"})
+		m.check(t, "asking for a PDF of "+name, person, answer.Body)
+		if answer.Status != http.StatusAccepted {
+			return "", false
+		}
+		file = "/api/v1/exports/" + ulidOf(t, answer.Body) + "/file"
+		if m.send(person, http.MethodGet, file, nil).Status != http.StatusOK {
+			return "", false
+		}
+
+		return file, m.check(t, "the PDF of "+name, person, seen())
+	}
+	for _, person := range m.people() {
+		for name := range m.cards {
+			file, tells := pages(person, name)
+			if person == &m.ana && !strings.HasPrefix(name, "split") && !tells || name == "open" && file == "" {
+				t.Errorf("the PDF of %s says nothing to %s", name, person.User.Name)
+			}
+		}
+	}
+
+	// A file is of what its owner could read when it was made.
+	file, _ := pages(&m.eva, "open")
+	if _, err := db.Table("data_source_row_grants").WhereEq("user_id", m.eva.User.ID).Delete(m.client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	refused(t, m.send(&m.eva, http.MethodGet, file, nil), http.StatusForbidden, "export.outdated")
 }
 
 // outside is for visitors, who are nobody that a rule could be about.

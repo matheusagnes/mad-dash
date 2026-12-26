@@ -335,7 +335,7 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   queries, failure rate over time and per-connection averages. The executed statement is
   served by one endpoint only, to the person who ran it and to org admins — the render,
   embed and public channels stay SQL-free.
-- **Runs in production, not just on a laptop** — one image of 67 MB with one program in it
+- **Runs in production, not just on a laptop** — one image of 57 MB with one program in it
   (no shell, no root, a read-only filesystem) serves the studio **and** the API, works on the
   queue and runs the schedule. It answers 0.2 s after it starts and rests in under 20 MB.
   Ship it three ways: `docker compose` (one container with SQLite, or one for each role with
