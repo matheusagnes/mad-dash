@@ -5,7 +5,8 @@ import (
 	"app/boards"
 	"app/deliveries"
 	"app/metrics"
+	"app/passwords"
 	"app/schemas"
 )
 
-var All = []any{deliveries.CheckAlert{}, deliveries.SendSubscription{}, boards.WarmDashboard{}, schemas.Sync{}, metrics.Beat{}}
+var All = []any{deliveries.CheckAlert{}, deliveries.SendSubscription{}, boards.WarmDashboard{}, schemas.Sync{}, metrics.Beat{}, passwords.SendLink{}}

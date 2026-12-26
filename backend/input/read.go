@@ -92,7 +92,7 @@ func clean(path string, value any) any {
 	switch value := value.(type) {
 	case string:
 		switch path {
-		case "current_password", "password", "password_confirmation", "sshPassword":
+		case "current_password", "currentPassword", "password", "password_confirmation", "sshPassword":
 		default:
 			value = strings.TrimFunc(value, blank)
 		}

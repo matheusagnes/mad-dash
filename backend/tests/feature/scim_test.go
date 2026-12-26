@@ -176,7 +176,7 @@ func TestADirectoryCannotTakeAnAccountOfSomebodyElse(t *testing.T) {
 	// Leaving one organization does not sign anybody out of the other.
 	acme.send("DELETE", "/Users/"+bia.User.ULID, "").AssertStatus(http.StatusNoContent)
 	client.WithToken(bia.Token).WithHeader("X-Organization", bia.Organization.ULID).Get("/api/v1/organizations/current").AssertOK()
-	refused(t, client.WithToken(bia.Token).WithHeader("X-Organization", ana.Organization.ULID).Get("/api/v1/organizations/current"), http.StatusNotFound, "resource.not_found")
+	refused(t, client.WithToken(bia.Token).WithHeader("X-Organization", ana.Organization.ULID).Get("/api/v1/organizations/current"), http.StatusUnauthorized, "auth.unauthenticated")
 }
 
 func ctxID(t testing.TB, client *laraveltest.Client, ulid string) int64 {

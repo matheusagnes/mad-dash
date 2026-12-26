@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/db"
 
 	"app/engine/ordered"
+	"app/models"
 	"app/tests"
 )
 
@@ -74,6 +75,9 @@ func (c *recorded) fill(t *testing.T, ctx context.Context) error {
 				continue
 			}
 			modern(t, table, row, plain)
+			if table == "personal_access_tokens" {
+				row.(*ordered.Map).Set("method", string(models.ByPassword))
+			}
 			var names, marks []string
 			var values []any
 			for name, value := range ordered.Entries(row) {
@@ -163,6 +167,9 @@ func rows(t *testing.T, ctx context.Context) map[string][]string {
 	}
 	selected := map[string][]string{}
 	for _, c := range all {
+		if isNew(c) {
+			continue
+		}
 		value := `"` + c.Name + `"`
 		if tests.Server() == "" {
 			selected[c.Table] = append(selected[c.Table], "'"+c.Name+"', "+value)

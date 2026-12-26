@@ -15,7 +15,9 @@ import (
 	"app/api"
 	"app/input"
 	"app/models"
+	"app/passwords"
 	"app/services"
+	"app/signins"
 	"app/tokens"
 )
 
@@ -37,7 +39,7 @@ func Register(r *web.Request) *web.Response {
 	data, err = data.Validate(r,
 		input.F("name", "required|string|max:255"),
 		input.F("email", "required|email|max:255", input.Unique("users", "email", nil, nil)),
-		input.F("password", "required|string|min:8"),
+		input.F("password", passwords.Rules(r)...),
 		input.F("organizationName", "required|string|max:255"),
 		input.F("locale", "sometimes|string|max:8"),
 	)
@@ -58,7 +60,7 @@ func Register(r *web.Request) *web.Response {
 			return session{}, err
 		}
 
-		return start(ctx, &user)
+		return start(r.WithContext(ctx), &user)
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -96,20 +98,62 @@ func Login(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	guard := signins.NewGuard(r, data.String("email"))
+	blocked := guard.Attempt()
 	user, err := model.Query[models.User]().WhereEq("email", data.String("email")).First(r)
 	if err != nil && !db.IsNotFound(err) {
 		return web.Fail(err)
 	}
+	var known *int64
+	if user.ID != 0 {
+		known = &user.ID
+	}
+	if blocked != nil {
+		if err := signins.Record(r, known, models.ByPassword, models.TooMany, nil); err != nil {
+			return web.Fail(err)
+		}
+
+		return web.Fail(blocked)
+	}
 	// Takes the same time with and without an account, and answers the same.
 	if !hash.From(r).CheckLogin(data.String("password"), user.Password) || user.DeactivatedAt != nil {
+		if err := signins.Record(r, known, models.ByPassword, models.WrongPassword, nil); err != nil {
+			return web.Fail(err)
+		}
+
 		return web.Fail(api.Fail(http.StatusUnauthorized, api.AuthUnauthenticated, "Invalid credentials."))
 	}
-	started, err := start(r, &user)
+
+	return enter(r, guard, &user)
+}
+
+func enter(r *web.Request, guard signins.Guard, user *models.User) *web.Response {
+	if err := guard.Forget(); err != nil {
+		return web.Fail(err)
+	}
+	unusual, err := signins.Unusual(r, guard, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	started, err := start(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if unusual {
+		if err := signins.Tell(r, user); err != nil {
+			return web.Fail(err)
+		}
+	}
+	response := api.OK(started)
+	if guard.Known {
+		return response
+	}
+	remembered, err := guard.Remember()
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return api.OK(started)
+	return response.WithCookie(remembered)
 }
 
 func Logout(r *web.Request) *web.Response {
@@ -157,8 +201,8 @@ func Me(r *web.Request) *web.Response {
 	}{me, organizations})
 }
 
-func start(ctx context.Context, user *models.User) (session, error) {
-	token, err := tokens.Issue(ctx, user, "studio")
+func start(r *web.Request, user *models.User) (session, error) {
+	token, err := signins.Start(r, user, models.ByPassword, nil)
 
 	return session{token, "Bearer", user}, err
 }

@@ -46,7 +46,7 @@ func Join(t testing.TB, client *laraveltest.Client, email string, role models.Ro
 	must(model.Create(ctx, &person.User))
 	person.Membership = models.Membership{OrganizationID: organization.ID, UserID: person.User.ID, Role: role}
 	must(model.Create(ctx, &person.Membership))
-	person.Token, err = tokens.Issue(ctx, &person.User, "studio")
+	person.Token, err = tokens.Issue(ctx, &person.User, tokens.Session{Method: models.ByPassword})
 	must(err)
 
 	return person

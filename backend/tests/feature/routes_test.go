@@ -15,6 +15,7 @@ import (
 var open = []string{
 	// Whoever watches the installation. The metrics have a token or a network of their own.
 	"GET /api/v1/health", "GET /api/v1/ready", "GET /api/v1/metrics", "GET /api/v1/metrics/processes",
+	"POST /api/v1/auth/password/forgot", "POST /api/v1/auth/password/reset",
 	"POST /api/v1/auth/login", "POST /api/v1/auth/register", "GET /api/v1/auth/sso-config",
 	"GET /api/v1/auth/oidc/redirect", "GET /api/v1/auth/oidc/callback",
 	"GET /api/v1/auth/saml/{connection}/login", "GET /api/v1/auth/saml/{connection}/metadata", "POST /api/v1/auth/saml/{connection}/acs",
@@ -112,6 +113,7 @@ func TestTheRoutesOfTheDemonstration(t *testing.T) {
 // may call too. What each one does is about that person, or refused after looking at it.
 var theirs = []string{
 	"POST /api/v1/auth/logout", "POST /api/v1/organizations/switch", "POST /api/v1/demo/reset",
+	"PUT /api/v1/me/password", "DELETE /api/v1/me/sessions", "DELETE /api/v1/me/sessions/{id}",
 	"PUT /api/v1/me/llm-keys/{provider}", "DELETE /api/v1/me/llm-keys/{provider}",
 	"POST /api/v1/onboarding/start", "POST /api/v1/onboarding/intent", "POST /api/v1/onboarding/steps/{step}",
 	"POST /api/v1/onboarding/skip", "POST /api/v1/onboarding/reset",

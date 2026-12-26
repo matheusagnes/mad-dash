@@ -24,11 +24,25 @@ func tablesOf(all []column) tables {
 var gone = map[string][]string{
 	"cache": nil, "cache_locks": nil, "jobs": nil, "failed_jobs": nil, "job_batches": nil, "sessions": nil, "password_reset_tokens": nil,
 
-	"users":                       {"remember_token"},
-	"organizations":               {"trial_ends_at"},
-	"personal_access_tokens":      {"tokenable_type"}, // it was always a person
+	"users":         {"remember_token"},
+	"organizations": {"trial_ends_at"},
+	// It was always a person, and what a session may do is one column that says where.
+	"personal_access_tokens":      {"tokenable_type", "name", "abilities"},
 	"agent_conversations":         {"participant_type"},
 	"agent_conversation_messages": {"participant_type", "participant_id", "agent"}, // the conversation knows
+}
+
+// news is what PHP did not have. Its tests are in tests/feature.
+var news = map[string][]string{
+	"sign_ins": nil, "password_links": nil,
+
+	"personal_access_tokens": {"method", "only_in", "ended_in", "ip_address", "device"},
+}
+
+func isNew(c column) bool {
+	columns, listed := news[c.Table]
+
+	return listed && (columns == nil || slices.Contains(columns, c.Name))
 }
 
 var renamed = map[string]map[string]string{

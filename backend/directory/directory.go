@@ -92,9 +92,6 @@ func adopt(ctx context.Context, person Person) (*models.User, error) {
 
 	organization := tenant.Organization(ctx).ID
 	user := models.User{Name: person.Name, Email: person.Email, Locale: "en", CurrentOrganizationID: &organization}
-	if err := user.SetNoPassword(ctx); err != nil {
-		return nil, err
-	}
 	if len(existing) == 0 {
 		err := model.Create(ctx, &user)
 		if db.IsUniqueViolation(err) {
@@ -196,7 +193,11 @@ func Deactivate(ctx context.Context, m *models.Membership) error {
 
 	// Their sessions stop working in this organization on the next request. The ones they
 	// have in other organizations are not for this directory to end.
-	if err := tokens.RevokeIn(ctx, m.UserID, m.OrganizationID); err != nil {
+	sessions, err := tokens.In(ctx, m.UserID)
+	if err != nil {
+		return err
+	}
+	if err := tokens.EndIn(ctx, m.UserID, sessions); err != nil {
 		return err
 	}
 	elsewhere, err := tenant.Unscoped[models.Membership]("only tells whether the person still works somewhere").

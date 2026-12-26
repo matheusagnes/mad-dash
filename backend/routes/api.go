@@ -68,6 +68,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		signedIn.Middleware(access.Active{}).Get("/operations/organizations", monitoring.Index).Name("operations.organizations")
 		member := signedIn.Middleware(access.Organization{})
 		inside(member)
+		own(signedIn.Middleware(access.Active{}).Prefix("/me").Name("me."))
 		connections(member)
 		boards(member)
 		notices(member)
@@ -396,8 +397,20 @@ func signOn(route *routing.Router) {
 func public(route *routing.Router) {
 	route.Post("/auth/register", accounts.Register).Name("auth.register")
 	route.Post("/auth/login", accounts.Login).Name("auth.login")
+	route.Post("/auth/password/forgot", accounts.ForgotPassword).Name("auth.password.forgot")
+	route.Post("/auth/password/reset", accounts.ResetPassword).Name("auth.password.reset")
 	route.Get("/invitations/{token}", invitations.Show).Name("invitations.show")
 	route.Post("/invitations/{token}/accept", invitations.Accept).Name("invitations.accept")
+}
+
+// own holds what a person decides about their account, whatever the organization.
+func own(route *routing.Router) {
+	route.Get("/account", accounts.ShowAccount).Name("account")
+	route.Put("/password", accounts.UpdatePassword).Name("password")
+	route.Get("/sessions", accounts.IndexSessions).Name("sessions.index")
+	route.Delete("/sessions", accounts.DestroyOtherSessions).Name("sessions.others")
+	route.Delete("/sessions/{id}", accounts.DestroySession).Name("sessions.destroy")
+	route.Get("/sign-ins", accounts.IndexSignIns).Name("sign-ins")
 }
 
 // inside holds the routes that work in one organization.
@@ -413,6 +426,10 @@ func inside(route *routing.Router) {
 		admin.Post("/members", members.Store).Name("members.store")
 		admin.Patch("/members/{userUlid}", members.Update).Name("members.update")
 		admin.Delete("/members/{userUlid}", members.Destroy).Name("members.destroy")
+		admin.Get("/members/{userUlid}/sessions", members.IndexSessions).Name("members.sessions.index")
+		admin.Delete("/members/{userUlid}/sessions", members.DestroySessions).Name("members.sessions.all")
+		admin.Delete("/members/{userUlid}/sessions/{id}", members.DestroySession).Name("members.sessions.destroy")
+		admin.Get("/current/sign-ins", members.IndexSignIns).Name("sign-ins")
 		admin.Put("/members/{userUlid}/operational-monitoring", monitoring.Allow).Name("members.operational-monitoring")
 		route.Get("/current/operational-diagnostics", monitoring.Show).Name("operational-diagnostics")
 

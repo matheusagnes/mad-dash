@@ -21,64 +21,73 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/services"
 )
 
-// User returns who sent the request, or nil for a token that does not exist, expired
+// touchEvery is how often the last use of a session is written down.
+const touchEvery = time.Minute
+
+// User returns who sent the request, or nil for a session that does not exist, is over
 // or belongs to someone who is gone.
 func User(r *web.Request) (*models.User, error) {
 	token, err := find(r)
 	if token == nil || err != nil {
 		return nil, err
 	}
-	if token.ExpiresAt != nil && !token.ExpiresAt.After(date.Now(r)) {
+	now := date.Now(r)
+	if over(r, token, now) {
 		return nil, nil
 	}
 	user, err := model.Find[models.User](r, token.UserID)
 	if err != nil {
 		return auth.Found(&user, err)
 	}
-
-	if token.Abilities != everything {
-		if _, err := fmt.Sscanf(token.Abilities, onlyIn, &user.OnlyIn); err != nil || user.OnlyIn == 0 {
-			return nil, nil
-		}
+	user.SessionID = token.ID
+	if token.OnlyIn != nil {
+		user.OnlyIn = *token.OnlyIn
+	}
+	if token.EndedIn != nil {
+		user.EndedIn = token.EndedIn.V
+	}
+	if token.LastUsedAt != nil && now.Sub(*token.LastUsedAt) < touchEvery {
+		return &user, nil
 	}
 
-	return &user, model.Update(r, token, db.Values{"last_used_at": date.Now(r)})
+	return &user, model.Update(r, token, db.Values{"last_used_at": now, "ip_address": r.IP(), "device": Device(r)})
 }
 
-// What a session may do, as it is stored.
-const (
-	everything = `["*"]`
-	onlyIn     = `["organization:%d"]`
-)
+// over tells whether a session ended by itself: at its hour, after too long without a
+// request, or for being too old.
+func over(ctx context.Context, token *models.AccessToken, now time.Time) bool {
+	lasts := services.From(ctx).Settings.Sessions
+
+	return token.ExpiresAt != nil && !token.ExpiresAt.After(now) ||
+		!token.Used().Add(lasts.Idle).After(now) ||
+		!token.CreatedAt.Add(lasts.Age).After(now)
+}
+
+// Session is what is known of one when it begins.
+type Session struct {
+	Method     models.Method
+	IP, Device string
+	OnlyIn     *int64     // the one organization it works in, or nil for all
+	Until      *time.Time // when it ends by itself, if before the others do
+}
 
 // Issue returns the token to hand over. It cannot be read again later.
-func Issue(ctx context.Context, user *models.User, name string) (string, error) {
-	return issue(ctx, user, name, everything, nil)
-}
-
-// IssueUntil is Issue for a session that ends by itself.
-func IssueUntil(ctx context.Context, user *models.User, name string, end time.Time) (string, error) {
-	return issue(ctx, user, name, everything, &end)
-}
-
-// IssueIn is Issue for a session that only works in one organization.
-func IssueIn(ctx context.Context, user *models.User, name string, organization int64) (string, error) {
-	return issue(ctx, user, name, fmt.Sprintf(onlyIn, organization), nil)
-}
-
-func issue(ctx context.Context, user *models.User, name, abilities string, end *time.Time) (string, error) {
+func Issue(ctx context.Context, user *models.User, session Session) (string, error) {
 	secret := rand.Text() + rand.Text()
 	secret = secret[:40]
 	secret += fmt.Sprintf("%08x", crc32.ChecksumIEEE([]byte(secret)))
 
 	token := models.AccessToken{
-		UserID:    user.ID,
-		Name:      name,
-		Token:     digest(secret),
-		Abilities: abilities,
-		ExpiresAt: end,
+		UserID: user.ID, Method: session.Method, Token: digest(secret), OnlyIn: session.OnlyIn, ExpiresAt: session.Until,
+	}
+	if session.IP != "" {
+		token.IPAddress = &session.IP
+	}
+	if session.Device != "" {
+		token.Device = &session.Device
 	}
 	if err := model.Create(ctx, &token); err != nil {
 		return "", err
@@ -98,15 +107,11 @@ func Revoke(r *web.Request) error {
 }
 
 // RevokeAll ends every session of a person.
-func RevokeAll(ctx context.Context, user int64) error {
-	_, err := model.Query[models.AccessToken]().WhereEq("user_id", user).Delete(ctx)
+func RevokeAll(ctx context.Context, user int64) error { return RevokeOthers(ctx, user, 0) }
 
-	return err
-}
-
-// RevokeIn ends the sessions of a person that only work in one organization.
-func RevokeIn(ctx context.Context, user, organization int64) error {
-	_, err := model.Query[models.AccessToken]().WhereEq("user_id", user).WhereEq("abilities", fmt.Sprintf(onlyIn, organization)).Delete(ctx)
+// RevokeOthers ends every session of a person but one.
+func RevokeOthers(ctx context.Context, user, keep int64) error {
+	_, err := model.Query[models.AccessToken]().WhereEq("user_id", user).WhereNe("id", keep).Delete(ctx)
 
 	return err
 }

@@ -2,7 +2,6 @@ package models
 
 import (
 	"context"
-	"crypto/rand"
 	"strconv"
 	"time"
 
@@ -27,9 +26,11 @@ type User struct {
 	CreatedAt             time.Time  `json:"-"`
 	UpdatedAt             time.Time  `json:"-"`
 
-	// OnlyIn is the one organization the session of the request works in, or zero for all
-	// the ones of the person.
-	OnlyIn int64 `json:"-" db:"-"`
+	// The next ones are about the session of the request. OnlyIn is the one organization it
+	// works in, or zero for all the ones of the person but EndedIn.
+	SessionID int64   `json:"-" db:"-"`
+	OnlyIn    int64   `json:"-" db:"-"`
+	EndedIn   []int64 `json:"-" db:"-"`
 }
 
 var _ auth.Authenticatable = User{}
@@ -46,10 +47,9 @@ func (u *User) SetPassword(ctx context.Context, password string) (err error) {
 	return err
 }
 
-// SetNoPassword leaves one that nobody knows, for whoever signs in some other way.
-func (u *User) SetNoPassword(ctx context.Context) error {
-	return u.SetPassword(ctx, rand.Text()+rand.Text())
-}
+// HasPassword is false for whoever only signs in at a provider. No password is the same as
+// an empty hash.
+func (u *User) HasPassword() bool { return u.Password != "" }
 
 func (u *User) Creating(ctx context.Context) error {
 	u.ULID = newULID(ctx)

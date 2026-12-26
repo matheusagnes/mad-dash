@@ -116,8 +116,11 @@ func TestATimelineWaitsForItsDashboard(t *testing.T) {
 	refused(t, owner.Post(binned("timeline", timeline)+"/restore", nil), http.StatusNotFound, "resource.not_found")
 }
 
+// months keeps the sessions of a test that goes far.
+var months = map[string]string{"MD_SESSION_IDLE_MINUTES": "100000", "MD_SESSION_MAX_HOURS": "2000"}
+
 func TestAWidgetIsNotErasedWhileAPublishedDashboardShowsIt(t *testing.T) {
-	client := tests.New(t, nil)
+	client := tests.New(t, months)
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
 	_, dataset := modeled(t, client, ana, connect(t, client, ana, nil), sales())
 	widget := drawn(t, client, ana, dataset)
@@ -141,7 +144,7 @@ func TestAWidgetIsNotErasedWhileAPublishedDashboardShowsIt(t *testing.T) {
 }
 
 func TestARestrictedCollectionIsNotErasedWithContentInside(t *testing.T) {
-	client := tests.New(t, nil)
+	client := tests.New(t, months)
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
 	leo := tests.Join(t, client, "leo@example.com", models.Viewer, &ana.Organization)
 	owner := client.WithToken(ana.Token)

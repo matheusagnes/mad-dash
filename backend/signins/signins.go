@@ -1,0 +1,59 @@
+// Package signins starts sessions, remembers who tried to, and slows down whoever guesses
+// a password.
+package signins
+
+import (
+	"context"
+
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"app/models"
+	"app/tenant"
+	"app/tokens"
+)
+
+// Start opens a session for a person, and returns its token. OnlyIn is the one
+// organization that whoever vouched for them answers for, or nil.
+func Start(r *web.Request, user *models.User, method models.Method, onlyIn *int64) (string, error) {
+	if err := Record(r, &user.ID, method, models.SignedIn, onlyIn); err != nil {
+		return "", err
+	}
+
+	return tokens.Issue(r, user, tokens.Session{Method: method, IP: r.IP(), Device: tokens.Device(r), OnlyIn: onlyIn})
+}
+
+// Record writes down an attempt. One at an address that nobody has is written too, without
+// a user: otherwise the time of the answer would tell which addresses have an account.
+func Record(r *web.Request, user *int64, method models.Method, outcome models.Outcome, onlyIn *int64) error {
+	attempt := models.SignIn{UserID: user, OnlyIn: onlyIn, Method: method, Outcome: outcome}
+	if ip := r.IP(); ip != "" {
+		attempt.IPAddress = &ip
+	}
+	if device := tokens.Device(r); device != "" {
+		attempt.Device = &device
+	}
+
+	return model.Create(r, &attempt)
+}
+
+// Mine are the attempts that a person may see from the session they are in.
+func Mine(user *models.User) *model.Builder[models.SignIn] {
+	query := model.Query[models.SignIn]().WhereEq("user_id", user.ID).OrderByDesc("id")
+	if user.OnlyIn != 0 {
+		query = query.WhereEq("only_in", user.OnlyIn)
+	}
+
+	return query
+}
+
+// Here are the attempts of the members of the current organization, since each one is in
+// it. What a provider of another organization vouched for is not told.
+func Here(ctx context.Context) *model.Builder[models.SignIn] {
+	here := tenant.Organization(ctx).ID
+
+	return model.Query[models.SignIn]().
+		WhereRaw(`EXISTS (SELECT 1 FROM organization_user m WHERE m.organization_id = ? AND m.user_id = sign_ins.user_id AND m.created_at <= sign_ins.created_at)`, here).
+		WhereRaw("(only_in IS NULL OR only_in = ?)", here).
+		OrderByDesc("id")
+}
