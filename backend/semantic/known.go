@@ -60,16 +60,26 @@ func MustKnowAll(ctx context.Context, source *models.DataSource, datasets ...*mo
 		return err
 	}
 	for _, dataset := range datasets {
-		m, err := Open(dataset)
+		closed, err := conceals(rows, dataset)
 		if err != nil {
 			return err
 		}
-		if definition := m.Definition(); definition.IsSQL() || m.Conceals(rows) {
+		if closed {
 			return rowaccess.Refused("row_scope_hidden_parts")
 		}
 	}
 
 	return nil
+}
+
+func conceals(rows *sqlgen.RowScope, dataset *models.Dataset) (bool, error) {
+	m, err := Open(dataset)
+	if err != nil {
+		return true, err
+	}
+	definition := m.Definition()
+
+	return definition.IsSQL() || m.Conceals(rows), nil
 }
 
 // Scopes is what the member may know of the data source of each model, by its id.

@@ -35,12 +35,13 @@ func Enforced(ctx context.Context) (bool, error) {
 // Restricted tells whether the member may only read a source through its rules, and fails
 // when they may not read it at all.
 func Restricted(ctx context.Context, source *models.DataSource) (bool, error) {
-	if tenant.Role(ctx).Includes(models.Admin) {
-		return false, nil
-	}
-	enforced, err := Enforced(ctx)
-	if err != nil {
-		return false, err
+	all := tenant.Role(ctx).Includes(models.Admin)
+	enforced := false
+	if !all {
+		var err error
+		if enforced, err = Enforced(ctx); err != nil {
+			return false, err
+		}
 	}
 	if enforced {
 		reviewed, err := Reviewed(source)
@@ -112,10 +113,13 @@ func Ruled(ctx context.Context) (bool, error) {
 }
 
 // Limited tells whether something may be hidden from the member: they are somebody that rules
-// could be about, in an organization that has them, or the lake has tables for others.
+// could be about, in an organization that has them, or the lake has tables for others. It is where
+// to begin, and never a reason to close what does not read them.
 func Limited(ctx context.Context) (bool, error) {
 	if tenant.Role(ctx).Includes(models.Admin) {
-		return false, nil
+		hidden, err := others(ctx)
+
+		return len(hidden) > 0, err
 	}
 
 	return Guarded(ctx)
@@ -133,10 +137,10 @@ func Guarded(ctx context.Context) (bool, error) {
 	return len(hidden) > 0, err
 }
 
-// MustNotBeLimited refuses to whoever is, for what shows the models as they are written.
-func MustNotBeLimited(ctx context.Context) error {
-	limited, err := Limited(ctx)
-	if err == nil && limited {
+// MustNotBeRuled refuses to whoever is, for what shows the models as they are written.
+func MustNotBeRuled(ctx context.Context) error {
+	ruled, err := Ruled(ctx)
+	if err == nil && ruled {
 		err = Refused("row_scope_hidden_parts")
 	}
 
