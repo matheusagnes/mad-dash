@@ -65,6 +65,14 @@ describe('TabBar — editor', () => {
       />,
     );
 
+  it('is no list of tabs, which may hold nothing but tabs', () => {
+    editable('t1');
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    const [first, second] = tabs.map((tab) => screen.getByRole('button', { name: tab.title }));
+    expect(first).toHaveAttribute('aria-pressed', 'true');
+    expect(second).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('shows controls only for the ACTIVE tab', () => {
     editable('t1');
     // One pencil / ✕ pair, not one per tab.
@@ -164,7 +172,7 @@ describe('TabBar — icons and the active pill', () => {
   });
 
   it('keeps the edit controls OUTSIDE the active pill (they are unreadable inside it)', () => {
-    const { container } = renderWithProviders(
+    renderWithProviders(
       <TabBar
         tabs={[{ id: 't1', title: 'Vendas' }]}
         activeTabId="t1"
@@ -176,7 +184,7 @@ describe('TabBar — icons and the active pill', () => {
       />,
     );
 
-    const pill = container.querySelector('[role="tab"]') as HTMLElement;
+    const pill = screen.getByRole('button', { name: 'Vendas' });
     expect(pill.className).toContain('bg-foreground');
     expect(pill.querySelector('button')).toBeNull();
     expect(screen.getByLabelText('Renomear aba')).toBeInTheDocument();

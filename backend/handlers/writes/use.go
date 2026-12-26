@@ -7,11 +7,12 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/content"
 	"app/customers"
 	"app/engine/writing"
 	"app/input"
 	"app/models"
-	"app/tenant"
+	"app/permissions"
 	"app/writes"
 )
 
@@ -166,7 +167,12 @@ func find(r *web.Request) (*writes.Access, *web.Request, error) {
 	if board == "" || !access.Source.PerCustomer {
 		return access, r, nil
 	}
-	in, err := tenant.Query[models.Dashboard](r).WhereEq("ulid", board).First(r)
+	may, err := permissions.Of(r)
+	if err != nil {
+		return nil, r, err
+	}
+	// It chooses the database, so it has to be one that they see.
+	in, err := content.Find[models.Dashboard](r, may, board)
 	if err != nil {
 		return nil, r, err
 	}
