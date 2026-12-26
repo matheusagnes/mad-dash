@@ -256,7 +256,7 @@ func (c *verticaConnection) send(all ...message) error {
 	}
 	_, err := c.network.Write(out)
 
-	return err
+	return unfinished(err) // a tunnel that fell says it here too
 }
 
 var errVertica = errors.New("the server does not talk as Vertica does")
