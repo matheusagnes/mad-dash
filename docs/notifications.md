@@ -11,6 +11,7 @@ message is delivered to; the last two are for who is looking at the dashboard.
 | Subscriptions | a dashboard → **Assinaturas** | the published dashboard, on a schedule |
 | Alerts | a widget → **Alertas** | a message when one number crosses a threshold |
 | PDF export | a dashboard → **Exportar PDF** | the whole dashboard on pages, made by the server |
+| Excel export | a dashboard → **Exportar Excel** | the whole dashboard in one workbook, made by the server: the filters in the first sheet, and one sheet for each card. Each table is in the order that the person gave to it on the screen |
 | CSV / XLSX | a widget → fullscreen → **Exportar** | that widget's table, right now, in your browser |
 | Every row of a table | a widget → fullscreen → **Exportar todas as linhas** | a file that the queue makes, see [reading a table](analysis-editor.md#all-the-rows-in-a-file) |
 
@@ -935,6 +936,8 @@ the page tells how many cards are done and may stop it.
 - The cards keep their places and say what the screen says: the same charts, colors, goals,
   marks, totals and notices, because the same code draws them (`frontend/src/server`). Texts,
   headings and callouts are there too. A card that hides without rows is hidden here.
+- A table is in the order that its reader gave to it on the screen. The conditions of its header stay
+  out: exporting the table has them.
 - The text can be searched and copied. A table goes on over the next pages with its header, up
   to 250 rows and 30 columns; what stays out is written under it, and
   [exporting the table](analysis-editor.md#all-the-rows-in-a-file) gives everything.
@@ -958,16 +961,20 @@ one before them that says the filters in effect. It has the rows that the cards 
 `MD_RENDER_ROWS`, and `truncated` tells when a card has more. It needs neither Typst nor the compiled frontend.
 Visitors only have the PDF.
 
+`sorts` is the order of some of the tables, by the ULIDs of their widgets, over all of their rows. A
+column that the card does not show leaves the card with a warning, as any other failure.
+
 ```text
-POST /api/v1/dashboards/{dashboard}/exports        {"format":"pdf","locale":"pt-BR","filters":{"country":"BR"}}
+POST /api/v1/dashboards/{dashboard}/exports        {"format":"pdf","locale":"pt-BR","filters":{"country":"BR"},
+                                                    "sorts":{"01K…":{"column":"total","dir":"desc"}}}
 GET  /api/v1/exports/{export}                      {"status":"running","rows":4,"total":9,…}
 GET  /api/v1/exports/{export}/file
 
-POST /api/public/v1/dashboards/{token}/exports     {"locale":"pt-BR","filters":{…}}
+POST /api/public/v1/dashboards/{token}/exports     {"locale":"pt-BR","filters":{…},"sorts":{…}}
 GET  /api/public/v1/dashboards/{token}/exports/{export}
 GET  /api/public/v1/dashboards/{token}/exports/{export}/file
 
-POST /api/embed/v1/exports                         {"locale":"pt-BR","filters":{…}}
+POST /api/embed/v1/exports                         {"locale":"pt-BR","filters":{…},"sorts":{…}}
 GET  /api/embed/v1/exports/{export}
 GET  /api/embed/v1/exports/{export}/file
 ```

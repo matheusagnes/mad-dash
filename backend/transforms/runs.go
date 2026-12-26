@@ -482,14 +482,24 @@ func (j *job) origins(sql string, found *models.TransformFound) (tables, keys []
 	found.Origins, found.Reads = []int64{}, transform.Reads(sql, j.source.Engine, names)
 	for _, name := range tables {
 		found.Origins = append(found.Origins, from[name]...)
-		if key := all[slices.Index(names, name)].CodedWith; key != nil {
-			keys = append(keys, *key)
-		}
 	}
 	slices.Sort(found.Origins)
 	found.Origins = slices.Compact(found.Origins)
 
-	return tables, keys, nil
+	return tables, codesOf(all, tables), nil
+}
+
+// codesOf are the keys that made the codes in some of the tables.
+func codesOf(all []models.LakeTable, tables []string) []string {
+	var keys []string
+	for _, name := range tables {
+		at := slices.IndexFunc(all, func(table models.LakeTable) bool { return table.Name == name })
+		if key := all[at].CodedWith; key != nil {
+			keys = append(keys, *key)
+		}
+	}
+
+	return keys
 }
 
 // personal tells what the tables say about people. A query that does not work without those columns

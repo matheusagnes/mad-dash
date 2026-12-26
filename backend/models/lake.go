@@ -33,6 +33,8 @@ const (
 	LakeWhole   = "whole"   // all of it each time
 	LakeChanged = "changed" // only the rows that are newer than the last ones
 	LakeKeys    = "keys"    // only of a run: the keys, to find out what was deleted
+	LakeAccount = "account" // only of a run: the rows of a connected account
+	LakeLeft    = "left"    // only of a run: what must not be in the lake any more, nor in its past
 )
 
 // LakeTable is a table of a customer that is copied to the lake.
@@ -149,6 +151,8 @@ type LakeRun struct {
 	Receipt        *db.JSON[lake.Receipt] `json:"-"`
 	Error          *string                `json:"-"`
 	Anyway         bool                   `json:"-"` // somebody saw what the checks found
+	Account        *string                `json:"-"` // whose rows these are, or nil for all of them
+	ArrivalID      *int64                 `json:"-"` // that it was asked for by
 	ReadyAt        time.Time              `json:"-"` // when it may begin
 	StartedAt      *time.Time             `json:"-"`
 	FinishedAt     *time.Time             `json:"-"`
@@ -169,6 +173,23 @@ func (r *LakeRun) Creating(ctx context.Context) error {
 
 	return nil
 }
+
+// LakeArrival is an account whose rows have to come to a table, or to leave it. Each one waits for its
+// turn, because a table has one run at a time.
+type LakeArrival struct {
+	model.Model
+
+	ID             int64     `json:"-"`
+	OrganizationID int64     `json:"-"`
+	LakeTableID    int64     `json:"-"`
+	Account        string    `json:"-"` // or empty for the whole table
+	Gone           bool      `json:"-"` // it stays here until the rows are out
+	ReadyAt        time.Time `json:"-"`
+	CreatedAt      time.Time `json:"-"`
+	UpdatedAt      time.Time `json:"-"`
+}
+
+func (a *LakeArrival) SetOrganization(id int64) { a.OrganizationID = id }
 
 // The states of a LakePlan. LakePlanExpired is never stored.
 const (
@@ -284,9 +305,9 @@ func (p *LakePlan) Summary(source *DataSource, table, proposed, decided *string,
 
 // The states of a LakeErasure.
 const (
-	LakeErasing = "erasing"
-	LakeErased  = "done"
-	LakeLeft    = "failed"
+	LakeErasing   = "erasing"
+	LakeErased    = "done"
+	LakeNotErased = "failed"
 )
 
 // LakeSign is a column that says who a person is. The person is only there as codes, which cannot

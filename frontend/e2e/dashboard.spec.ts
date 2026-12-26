@@ -36,9 +36,6 @@ test('open Sales Demo, filter by country, export XLSX', async ({ page }) => {
   await page.getByLabel('Country', { exact: true }).selectOption('BR');
   await filteredRender;
 
-  // Export reads the query CACHE (no extra requests), so every filtered
-  // refetch must have settled first or there is nothing to export yet.
-  await page.waitForLoadState('networkidle');
   await expect(page.getByText('Revenue by month')).toBeVisible();
   const download = page.waitForEvent('download');
   // exact: the per-cell "Export PNG" buttons would otherwise match too.

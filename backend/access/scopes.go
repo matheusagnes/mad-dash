@@ -45,6 +45,8 @@ var resources = map[string]string{
 	"dashboards.share":                      models.SharingResource,
 	"dashboards.public-link":                models.SharingResource,
 	"timelines.public-link":                 models.SharingResource,
+	"timelines.embed-sites":                 models.SharingResource,
+	"timelines.embed-token":                 models.SharingResource,
 	"dashboards.integration":                models.SharingResource,
 	"dashboards.integration-preview":        models.SharingResource,
 	"dashboards.embed-token":                models.SharingResource,

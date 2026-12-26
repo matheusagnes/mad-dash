@@ -95,6 +95,13 @@ type Range struct {
 	// the whole table.
 	Since *Mark `json:"since"`
 	Until *Mark `json:"until"`
+	// Only is for the rows of one owner, in a table that has the ones of others too.
+	Only *Owner `json:"only,omitzero"`
+}
+
+type Owner struct {
+	Column string `json:"column"`
+	Value  string `json:"value"`
 }
 
 // order is how the rows come. No row has the same values as another one there.
@@ -130,6 +137,10 @@ func (t *Table) Page(r Range, after []Mark, limit int) (query string, args []any
 	}
 	for _, column := range t.Copied(r) {
 		columns = append(columns, read(t.Engine, column))
+	}
+	if r.Only != nil {
+		where = append(where, quoted(t.Engine, r.Only.Column)+" = "+t.param(r.Only.Column))
+		args = append(args, r.Only.Value)
 	}
 	if r.Since != nil {
 		changed := quoted(t.Engine, t.Changed)

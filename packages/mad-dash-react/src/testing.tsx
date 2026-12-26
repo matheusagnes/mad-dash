@@ -8,14 +8,15 @@
  *   act(() => madDash.embed('01J…').click({ label: 'SP', values: ['SP'] }));
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { MadDashDashboardProps } from './MadDashDashboard';
+import type { EmbeddedProps } from './Embedded';
+import { askToken } from './host';
 import type { MadDashClick, MadDashFilters } from './protocol';
 import { standIn } from './stand-in';
 
-/** One `<MadDashDashboard>` that is on the page. */
+/** One `<MadDashDashboard>` or `<MadDashTimeline>` that is on the page. */
 export interface MockEmbed {
   /** What the page gives it now. */
-  readonly props: MadDashDashboardProps;
+  readonly props: EmbeddedProps;
   /** The token that the page gave, or that its provider answered. */
   readonly token: string | null;
   click: (point: Partial<MadDashClick>) => void;
@@ -29,16 +30,16 @@ export interface MockEmbed {
 }
 
 export interface MadDashMock {
-  /** The one of a dashboard. It throws when the page does not show it. */
-  embed: (dashboard: string) => MockEmbed;
+  /** The one of a dashboard or a timeline. It throws when the page does not show it. */
+  embed: (ulid: string) => MockEmbed;
   /** All of them, in the order that they came. */
   embeds: () => MockEmbed[];
-  /** Waits until the page has given a token to the one of a dashboard. */
-  loaded: (dashboard: string) => Promise<MockEmbed>;
+  /** Waits until the page has given a token to the one of a dashboard or a timeline. */
+  loaded: (ulid: string) => Promise<MockEmbed>;
 }
 
 interface Shown extends MockEmbed {
-  props: MadDashDashboardProps;
+  props: EmbeddedProps;
   token: string | null;
 }
 
@@ -47,33 +48,35 @@ interface Mock extends MadDashMock {
   told: (embed: Shown) => void;
 }
 
+const shownBy = ({ dashboard, timeline }: EmbeddedProps): string => timeline ?? dashboard;
+
 export function mockMadDash(): MadDashMock {
   const shown = new Set<Shown>();
   const waiting = new Set<{
-    dashboard: string;
+    ulid: string;
     found: (embed: MockEmbed) => void;
   }>();
-  const find = (dashboard: string) => [...shown].find(({ props }) => props.dashboard === dashboard);
+  const find = (ulid: string) => [...shown].find(({ props }) => shownBy(props) === ulid);
   const mock: Mock = {
     shown,
     told: (embed) => {
       for (const one of waiting) {
-        if (one.dashboard !== embed.props.dashboard) continue;
+        if (one.ulid !== shownBy(embed.props)) continue;
         waiting.delete(one);
         one.found(embed);
       }
     },
-    embed: (dashboard) => {
-      const embed = find(dashboard);
+    embed: (ulid) => {
+      const embed = find(ulid);
       if (embed) return embed;
-      const others = [...shown].map(({ props }) => props.dashboard).join(', ') || 'none';
-      throw new Error(`The page does not show the dashboard ${dashboard}. It shows: ${others}.`);
+      const others = [...shown].map(({ props }) => shownBy(props)).join(', ') || 'none';
+      throw new Error(`The page does not show ${ulid}. It shows: ${others}.`);
     },
     embeds: () => [...shown],
-    loaded: (dashboard) => {
-      const embed = find(dashboard);
+    loaded: (ulid) => {
+      const embed = find(ulid);
       if (embed?.token) return Promise.resolve(embed);
-      return new Promise((found) => waiting.add({ dashboard, found }));
+      return new Promise((found) => waiting.add({ ulid, found }));
     },
   };
   return mock;
@@ -88,13 +91,13 @@ export function MadDashTestProvider({
 }) {
   const Context = standIn();
   // The same component in every render, or React would take the element out and put it back.
-  const [Embed] = useState(() => (props: MadDashDashboardProps) => (
+  const [Embed] = useState(() => (props: EmbeddedProps) => (
     <Placeholder mock={mock as Mock} props={props} />
   ));
   return <Context.Provider value={Embed}>{children}</Context.Provider>;
 }
 
-function Placeholder({ mock, props }: { mock: Mock; props: MadDashDashboardProps }) {
+function Placeholder({ mock, props }: { mock: Mock; props: EmbeddedProps }) {
   const latest = useRef(props);
   latest.current = props;
   const [embed] = useState<Shown>(() => ({
@@ -120,21 +123,19 @@ function Placeholder({ mock, props }: { mock: Mock; props: MadDashDashboardProps
   }, [mock, embed]);
 
   // The page is asked for a token as the real one asks: at first, and for another dashboard.
-  const { dashboard } = props;
+  const ulid = shownBy(props);
   const params = JSON.stringify(props.params ?? {});
   useEffect(() => {
     let isGone = false;
     const ask = async () => {
-      const { token, params: given } = latest.current;
       try {
-        const made =
-          typeof token === 'function' ? await token({ dashboard, params: given }) : token;
+        const made = await askToken(latest.current);
         const text = typeof made === 'string' ? made : made?.token;
         if (isGone) return;
         if (!text) throw new Error('Token provider returned no token');
         embed.token = text;
         latest.current.onReady?.();
-        latest.current.onLoad?.({ name: dashboard });
+        latest.current.onLoad?.({ name: ulid });
         mock.told(embed);
       } catch (error) {
         if (!isGone) embed.fail('sdk.token_failed', error instanceof Error ? error.message : '');
@@ -145,14 +146,14 @@ function Placeholder({ mock, props }: { mock: Mock; props: MadDashDashboardProps
     return () => {
       isGone = true;
     };
-  }, [mock, embed, dashboard, params]);
+  }, [mock, embed, ulid, params]);
 
   return (
     <div
       role="document"
       aria-label={props.iframeTitle ?? 'mad-dash dashboard'}
       className={props.className}
-      data-mad-dash={dashboard}
+      data-mad-dash={ulid}
     />
   );
 }

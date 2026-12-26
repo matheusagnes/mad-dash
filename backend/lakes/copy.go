@@ -197,11 +197,16 @@ func (j *job) read() (next, error) {
 	if progress.Ready {
 		return publish, nil // a person let it through
 	}
-	if j.source == nil {
-		return nothing, problem(api.LakeNoSource)
-	}
 	if j.engine == nil {
 		return nothing, problem(api.LakeEngineOff)
+	}
+	if empty, err := j.emptied(); err != nil {
+		return nothing, err
+	} else if empty {
+		return j.publishEmpty()
+	}
+	if j.source == nil {
+		return nothing, problem(api.LakeNoSource)
 	}
 	if !progress.Planned {
 		if err := j.plan(progress); err != nil {
@@ -266,7 +271,7 @@ func (j *job) plan(progress *models.LakeProgress) error {
 	if err != nil {
 		return err
 	}
-	if used >= services.From(j.ctx).Settings.Lake.Space {
+	if used >= services.From(j.ctx).Settings.Lake.Space && j.run.Kind != models.LakeLeft {
 		return problem(api.LakeNoSpace)
 	}
 	now, err := j.described()
@@ -284,6 +289,11 @@ func (j *job) plan(progress *models.LakeProgress) error {
 	}
 	if j.run.Kind == models.LakeKeys {
 		progress.Range.KeysOnly = true
+
+		return nil
+	}
+	if j.run.Account != nil {
+		progress.Range.Only = &lake.Owner{Column: AccountColumn, Value: *j.run.Account}
 
 		return nil
 	}
@@ -469,7 +479,7 @@ func (j *job) part(progress *models.LakeProgress) (next, error) {
 	}
 	if used, err := j.engine.Size(home); err != nil {
 		return nothing, err
-	} else if used > limits.Space {
+	} else if used > limits.Space && j.run.Kind != models.LakeLeft {
 		return nothing, problem(api.LakeNoSpace)
 	}
 	progress.Ready = done
@@ -633,9 +643,9 @@ func (j *job) publish() (next, error) {
 		return readMore, j.fetch(receipt.Missing)
 	}
 
-	now := date.Now(j.ctx)
+	now, isPart := date.Now(j.ctx), j.run.Account != nil
 	values := db.Values{"rows": receipt.Rows, "bytes": receipt.Bytes, "published_at": now}
-	if j.run.Kind == models.LakeWhole {
+	if delivery.Mode == lake.ModeReplace && !isPart {
 		values["coded_with"] = nil
 		if hasCodes(j.table) {
 			values["coded_with"] = progress.Print
@@ -643,15 +653,17 @@ func (j *job) publish() (next, error) {
 	}
 	if j.run.Kind != models.LakeKeys {
 		values["fields"] = db.NewJSON(j.fields(delivery))
+	}
+	if j.run.Kind != models.LakeKeys && !isPart {
 		values["mark"] = nil
 		if progress.Until != nil {
 			values["mark"] = db.NewJSON(*progress.Until)
 		}
 	}
-	if j.run.Kind != models.LakeChanged {
+	if j.run.Kind != models.LakeChanged && !isPart {
 		values["keys_checked_at"] = now
 	}
-	if j.table.ForgetPast {
+	if j.table.ForgetPast || j.run.Kind == models.LakeLeft {
 		made, err := retire(j.ctx, j.engine, []int64{j.table.DataSourceID}, nil)
 		if err != nil {
 			return nothing, err
@@ -662,7 +674,8 @@ func (j *job) publish() (next, error) {
 		if err := remake(j.ctx, made); err != nil {
 			return nothing, err
 		}
-		values["forget_past"] = false
+		// The other accounts may still have what the table must forget.
+		values["forget_past"] = j.table.ForgetPast && isPart
 	}
 	if err := model.Update(j.ctx, j.table, values); err != nil {
 		return nothing, err
@@ -687,7 +700,7 @@ func (j *job) publish() (next, error) {
 
 // fields are the columns of the table after a delivery. Only a whole one takes any away.
 func (j *job) fields(delivery *lake.Delivery) []lake.Field {
-	if delivery.Mode == lake.ModeReplace || j.table.Fields == nil {
+	if delivery.Mode == lake.ModeReplace && len(delivery.Of) == 0 || j.table.Fields == nil {
 		return delivery.Columns
 	}
 	fields := slices.Clone(j.table.Fields.V)
@@ -745,6 +758,11 @@ func (j *job) delivery(progress *models.LakeProgress) *lake.Delivery {
 			delivery.Mode, delivery.Missing = lake.ModeUpdate, ""
 		}
 	}
+	if j.run.Account != nil {
+		delivery.Of = map[string]string{AccountColumn: *j.run.Account}
+	}
+	// Nobody would want to keep them because there are many.
+	delivery.Anyway = delivery.Anyway || j.run.Kind == models.LakeLeft
 	if j.table.ChangedColumn != nil && delivery.Mode != lake.ModeKeep {
 		delivery.Newest = *j.table.ChangedColumn
 	}

@@ -31,7 +31,7 @@ import (
 const (
 	issuer   = "mad-dash"
 	audience = "embed"
-	subject  = "embed:" // and the dashboard
+	subject  = "embed:" // and the dashboard, or the timeline
 )
 
 // claims are what a token says. The server signs it, so it is true.
@@ -41,7 +41,8 @@ type claims struct {
 	Subject      string         `json:"sub"`
 	ID           string         `json:"jti"`
 	Organization string         `json:"org"`
-	Dashboard    string         `json:"dash"`
+	Dashboard    string         `json:"dash,omitzero"`
+	Timeline     string         `json:"tl,omitzero"`   // what it opens when it is not a dashboard
 	Card         string         `json:"card,omitzero"` // the only widget that it opens
 	Version      *int64         `json:"ver"`
 	Params       jsontext.Value `json:"params"`
@@ -49,6 +50,7 @@ type claims struct {
 	AI           bool           `json:"ai"`
 	Downloads    bool           `json:"dl"`
 	Goals        bool           `json:"goals,omitzero"`
+	Numbers      bool           `json:"numbers,omitzero"`
 	Writes       []string       `json:"writes,omitzero"`
 	Can          []string       `json:"can,omitzero"`
 	EndUser      *string        `json:"eu"`
@@ -128,9 +130,6 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 		return nil, err
 	}
 	board := document.Dashboard
-	settings := services.From(ctx).Settings.Embed
-	ttl := min(cmp.Or(terms.TTL, settings.TTL), settings.MaxTTL)
-	now := date.Now(ctx).UTC().Truncate(time.Second)
 	if terms.Params == nil {
 		terms.Params = map[string]any{}
 	}
@@ -139,32 +138,45 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 		return nil, err
 	}
 	allow := append([]string{}, terms.Allow...)
+	allowed, err := json.Marshal(allow)
+	if err != nil {
+		return nil, err
+	}
 	row := &models.EmbedToken{
-		JTI: models.NewULID(ctx), DashboardID: board.ID, Subject: terms.Subject, Params: string(params),
-		AIEnabled: terms.AI, DownloadsEnabled: terms.Downloads, GoalsShown: terms.Goals, WidgetULID: optional(document.Single()), ThemeID: terms.ThemeID, IssuedBy: tenant.Author(ctx), ExpiresAt: now.Add(ttl),
+		DashboardID: &board.ID, Subject: terms.Subject, Params: string(params), Allow: string(allowed),
+		AIEnabled: terms.AI, DownloadsEnabled: terms.Downloads, GoalsShown: terms.Goals, WidgetULID: optional(document.Single()), ThemeID: terms.ThemeID,
 		Customers: db.JSON[[]int64]{V: theirs}, Writes: db.JSON[[]string]{V: append([]string{}, terms.Writes...)},
 	}
 	if len(terms.Can) > 0 {
 		row.Can = &db.JSON[[]string]{V: terms.Can}
 	}
-	if terms.Customer != nil {
-		row.CustomerID = &terms.Customer.ID
-	}
 	if !terms.Latest {
 		row.DashboardVersionID = board.PublishedVersionID
 	}
-	allowed, err := json.Marshal(allow)
-	if err != nil {
-		return nil, err
+	details := audit.Details{"ai": terms.AI, "downloads": terms.Downloads, "goals": terms.Goals, "writes": len(terms.Writes)}
+	if len(terms.Can) > 0 {
+		details["can"] = terms.Can
 	}
-	row.Allow = string(allowed)
 
-	payload, err := json.Marshal(claims{
-		Issuer: issuer, Audience: audience, Subject: subject + board.ULID, ID: row.JTI,
-		Organization: tenant.Organization(ctx).ULID, Dashboard: board.ULID, Card: document.Single(), Version: row.DashboardVersionID,
-		Params: params, Allow: allow, AI: terms.AI, Downloads: terms.Downloads, Goals: terms.Goals, Writes: terms.Writes, Can: terms.Can, EndUser: terms.Subject,
-		IssuedAt: now.Unix(), Expires: row.ExpiresAt.Unix(),
-	})
+	return issue(ctx, row, claims{
+		Subject: subject + board.ULID, Dashboard: board.ULID, Card: document.Single(), Version: row.DashboardVersionID,
+		Params: params, Allow: allow, AI: terms.AI, Downloads: terms.Downloads, Goals: terms.Goals, Writes: terms.Writes, Can: terms.Can,
+	}, terms.TTL, terms.Customer, audit.OfDashboard(board), details)
+}
+
+// issue signs a token that says what c does, and keeps its row.
+func issue(ctx context.Context, row *models.EmbedToken, c claims, ttl time.Duration, customer *models.Customer, of audit.Subject, details audit.Details) (*Token, error) {
+	settings := services.From(ctx).Settings.Embed
+	ttl = min(cmp.Or(ttl, settings.TTL), settings.MaxTTL)
+	now := date.Now(ctx).UTC().Truncate(time.Second)
+	row.JTI, row.IssuedBy, row.ExpiresAt = models.NewULID(ctx), tenant.Author(ctx), now.Add(ttl)
+	if customer != nil {
+		row.CustomerID = &customer.ID
+	}
+	c.Issuer, c.Audience, c.ID, c.Organization = issuer, audience, row.JTI, tenant.Organization(ctx).ULID
+	c.EndUser, c.IssuedAt, c.Expires = row.Subject, now.Unix(), row.ExpiresAt.Unix()
+
+	payload, err := json.Marshal(c)
 	if err != nil {
 		return nil, err
 	}
@@ -184,14 +196,11 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 	}
 
 	// Who it is for and what it locks are of the customer who asks, and stay out of the trail.
-	details := audit.Details{"token": row.JTI, "ai": terms.AI, "downloads": terms.Downloads, "goals": terms.Goals, "writes": len(terms.Writes)}
-	if len(terms.Can) > 0 {
-		details["can"] = terms.Can
+	details["token"] = row.JTI
+	if customer != nil {
+		details["customer"] = customer.Name
 	}
-	if terms.Customer != nil {
-		details["customer"] = terms.Customer.Name
-	}
-	err = audit.Change(ctx, models.TokenIssued, audit.OfDashboard(board), details, func(ctx context.Context) error {
+	err = audit.Change(ctx, models.TokenIssued, of, details, func(ctx context.Context) error {
 		return tenant.Create(ctx, row)
 	})
 
@@ -229,32 +238,26 @@ func InvalidToken() error {
 
 var errInvalid = errors.New("the token was not made here, or is over")
 
-// EnterWithToken returns the context of the visit that a token allows.
+// EnterWithToken returns the context of the visit that a token allows, to a dashboard or to a
+// timeline.
 func EnterWithToken(ctx context.Context, token string) (context.Context, error) {
 	c, err := read(ctx, token)
 	if err != nil {
 		return nil, InvalidToken()
 	}
-	organization, board, err := find(ctx, c.Organization, "ulid", c.Dashboard, "ulid")
-	if db.IsNotFound(err) {
-		return nil, InvalidToken()
-	}
+	organization, err := home(ctx, "ulid", c.Organization)
 	if err != nil {
-		return nil, err
-	}
-	visit, err := c.visit(board)
-	if err != nil {
-		return nil, InvalidToken()
+		return nil, unknown(err)
 	}
 	now, inside := date.Now(ctx), tenant.WithOrganization(ctx, organization)
 	row, err := tenant.Query[models.EmbedToken](inside).WhereEq("jti", c.ID).WhereNull("revoked_at").Where("expires_at", ">", now).First(ctx)
-	if db.IsNotFound(err) || err == nil && row.DashboardID != board.ID {
-		return nil, InvalidToken()
-	}
 	if err != nil {
-		return nil, err
+		return nil, unknown(err)
 	}
-	visit.TokenID, visit.ThemeID, visit.CustomerID, visit.agreed = row.ID, row.ThemeID, row.CustomerID, row.Customers.V
+	visit, err := c.visit(inside, &row)
+	if err != nil {
+		return nil, unknown(err)
+	}
 	if ctx, err = Enter(ctx, organization, visit); err != nil {
 		return nil, err
 	}
@@ -267,14 +270,23 @@ func EnterWithToken(ctx context.Context, token string) (context.Context, error) 
 	return ctx, nil
 }
 
-// AgainWithToken enters with a token that somebody used before, if it still works.
+// unknown says nothing of what a token names and is not there.
+func unknown(err error) error {
+	if db.IsNotFound(err) || refused(err) || errors.Is(err, errInvalid) {
+		return InvalidToken()
+	}
+
+	return err
+}
+
+// AgainWithToken enters with a token of a dashboard that somebody used before, if it still works.
 func AgainWithToken(ctx context.Context, id int64) (context.Context, error) {
 	row, err := tenant.Unscoped[models.EmbedToken]("the token says which organization it is of").
-		WhereEq("id", id).WhereNull("revoked_at").Where("expires_at", ">", date.Now(ctx)).First(ctx)
+		WhereEq("id", id).WhereNotNull("dashboard_id").WhereNull("revoked_at").Where("expires_at", ">", date.Now(ctx)).First(ctx)
 	if err != nil {
 		return nil, err
 	}
-	organization, board, err := find(ctx, row.OrganizationID, "id", row.DashboardID, "id")
+	organization, err := home(ctx, "id", row.OrganizationID)
 	if err != nil {
 		return nil, err
 	}
@@ -285,29 +297,49 @@ func AgainWithToken(ctx context.Context, id int64) (context.Context, error) {
 	if err := json.Unmarshal([]byte(row.Allow), &c.Allow); err != nil {
 		return nil, err
 	}
-	visit, err := c.visit(board)
+	inside := tenant.WithOrganization(ctx, organization)
+	board, err := boardOf(inside, "id", *row.DashboardID)
 	if err != nil {
 		return nil, err
 	}
-	visit.TokenID, visit.ThemeID, visit.CustomerID, visit.agreed = row.ID, row.ThemeID, row.CustomerID, row.Customers.V
+	c.Dashboard = board.ULID
+	visit, err := c.visit(inside, &row)
+	if err != nil {
+		return nil, err
+	}
 
 	return Enter(ctx, organization, visit)
 }
 
-func (c *claims) visit(board *models.Dashboard) (*Visit, error) {
+// visit is what the token opens, when its row is about the same.
+func (c *claims) visit(ctx context.Context, row *models.EmbedToken) (*Visit, error) {
 	params, err := ordered.Decode(c.Params)
 	if err != nil {
-		return nil, err
+		return nil, errInvalid
 	}
 	visit := &Visit{
-		Reader: usage.Reader{Channel: models.EmbedChannel, EmbedJTI: c.ID}, Dashboard: board, AI: c.AI, Downloads: c.Downloads, Goals: c.Goals,
+		Reader: usage.Reader{Channel: models.EmbedChannel, EmbedJTI: c.ID}, AI: c.AI, Downloads: c.Downloads, Goals: c.Goals, Numbers: c.Numbers,
 		Can: c.Can, versionID: c.Version, card: c.Card, allowed: c.Allow, writes: c.Writes, locked: map[string]any{},
+		TokenID: row.ID, ThemeID: row.ThemeID, CustomerID: row.CustomerID, agreed: row.Customers.V,
 	}
 	for name, value := range ordered.Entries(params) {
 		visit.locked[name] = value
 	}
+	if c.Timeline != "" {
+		if row.TimelineID == nil {
+			return nil, errInvalid
+		}
+		if visit.Timeline, err = timelineOf(ctx, *row.TimelineID); err == nil && visit.Timeline.ULID != c.Timeline {
+			err = errInvalid
+		}
 
-	return visit, nil
+		return visit, err
+	}
+	if visit.Dashboard, err = boardOf(ctx, "ulid", c.Dashboard); err == nil && (row.DashboardID == nil || *row.DashboardID != visit.Dashboard.ID) {
+		err = errInvalid
+	}
+
+	return visit, err
 }
 
 func read(ctx context.Context, token string) (*claims, error) {
@@ -324,11 +356,11 @@ func read(ctx context.Context, token string) (*claims, error) {
 		if err := json.Unmarshal(payload, &c); err != nil {
 			return nil, err
 		}
-		if c.Issuer != issuer || c.Audience != audience || c.Subject != subject+c.Dashboard ||
+		if c.Issuer != issuer || c.Audience != audience || c.Subject != subject+cmp.Or(c.Timeline, c.Dashboard) ||
 			!time.Unix(c.Expires, 0).After(date.Now(ctx)) {
 			return nil, errInvalid
 		}
-		c.Dashboard = strings.ToLower(c.Dashboard)
+		c.Dashboard, c.Timeline = strings.ToLower(c.Dashboard), strings.ToLower(c.Timeline)
 
 		return &c, nil
 	}

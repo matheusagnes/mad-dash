@@ -58,7 +58,7 @@ const (
 )
 
 // fields say what is in the file. They are the ones of the request that draws it.
-var fields = []string{"dash", "mode", "params", "filters", "reading", "document"}
+var fields = []string{"dash", "mode", "params", "filters", "reading", "sorts", "document"}
 
 // Owner is who asked for a file and may see it: a member, or everybody who has a public link
 // or the token of an embed.

@@ -51,7 +51,7 @@ var elsewhere = append([]models.AuditAction{
 	models.WritingChanged, models.WriteTargetChanged, models.RowsWritten, models.ProcedureCalled, models.WritingUndone, models.OwnCodeChanged, models.CodeAllowed,
 	models.OutletCreated, models.OutletChanged, models.OutletDeleted,
 	models.LakeAdded, models.LakeEdited, models.LakeRemoved, models.LakeLetIn, models.LakeTurnedAway, models.LakePersonGone,
-	models.LakePlanned, models.LakePlanLetIn, models.LakePlanDropped,
+	models.LakePlanned, models.LakePlanLetIn, models.LakePlanDropped, models.UploadDeleted,
 	models.TransformAdded, models.TransformEdited, models.TransformRemoved,
 	models.PostConfirmed, models.PostCancelled, models.PostWentOut, models.PostDidNot, models.PostInDoubt, models.PostResolved, models.PostReviewed,
 	models.PostLoginChanged, models.PostProfileChange, models.PostLinkOpened, models.PostLinkChanged, models.PostLinkClosed,
@@ -558,6 +558,7 @@ var (
 	POST /api/v1/dashboards/{ulid}/publish POST /api/v1/dashboards/{ulid}/versions/{version}/rollback PUT /api/v1/dashboards/{ulid}/share
 	POST /api/v1/dashboards/{ulid}/public-link DELETE /api/v1/dashboards/{ulid}/public-link
 	POST /api/v1/timelines/{ulid}/links/public DELETE /api/v1/timelines/{ulid}/links/public
+	PUT /api/v1/timelines/{ulid}/embed/sites POST /api/v1/timelines/{ulid}/embed/token
 	POST /api/v1/posts/logins/finish DELETE /api/v1/posts/logins/{login} PUT /api/v1/posts/apps/{app} DELETE /api/v1/posts/apps/{app}
 	POST /api/v1/posts/profiles PATCH /api/v1/posts/profiles/{profile} DELETE /api/v1/posts/profiles/{profile}
 	POST /api/v1/posts/links PATCH /api/v1/posts/links/{link} DELETE /api/v1/posts/links/{link}

@@ -114,55 +114,6 @@
   max-width: 760px;
   margin-inline: auto;
 }
-.pub-events {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.pub-event {
-  position: relative;
-  padding: 0 0 22px 24px;
-  overflow-wrap: anywhere;
-}
-/* The line that goes from each event to the next one. */
-.pub-event:not(:last-child)::before {
-  position: absolute;
-  top: 12px;
-  bottom: -4px;
-  left: 5px;
-  width: 1px;
-  background: var(--line);
-  content: '';
-}
-.pub-event-dot {
-  position: absolute;
-  top: 4px;
-  left: 0;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: var(--c-1);
-}
-.pub-event-at {
-  color: var(--muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.pub-event-title {
-  margin: 1px 0 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-.pub-event-number,
-.pub-event-text {
-  margin: 3px 0 0;
-  color: var(--ink-2);
-  font-size: 13px;
-}
-.pub-event-text {
-  white-space: pre-line;
-}
-
 .pub-foot {
   display: flex;
   align-items: center;

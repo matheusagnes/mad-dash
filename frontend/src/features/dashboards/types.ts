@@ -421,6 +421,8 @@ export interface EmbedTokenSummary {
   downloads?: boolean;
   /** What else it was given. */
   can?: EmbedAbility[];
+  /** Of a timeline: whether the events show their numbers. */
+  numbers?: boolean;
 }
 
 /** POST /dashboards/{ulid}/embed-token body. */

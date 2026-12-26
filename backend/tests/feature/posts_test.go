@@ -886,7 +886,7 @@ func TestTheFilesOfThePosts(t *testing.T) {
 	}
 	refused(t, send(n.leo, "cake.png", picture(t, 10)), http.StatusForbidden, "auth.forbidden")
 	n.as(n.eva).Get(posts + "/files/" + ulid + "/content").AssertOK()
-	refused(t, n.as(n.bia).Get(posts+"/files/"+ulid+"/content"), http.StatusNotFound, "not_found")
+	refused(t, n.as(n.bia).Get(posts+"/files/"+ulid+"/content"), http.StatusNotFound, "resource.not_found")
 
 	// The network brings it with an address that is only for this file, and that ends.
 	ctx := n.client.Context()

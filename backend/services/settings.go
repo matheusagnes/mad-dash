@@ -119,6 +119,7 @@ type Settings struct {
 	Connectors      ConnectorSettings
 	Posts           PostSettings
 	Lake            LakeSettings
+	Inspect         InspectSettings
 
 	// For how long an answer is given again when nobody chose, at most, and when there is
 	// a schedule to ask again.
@@ -251,6 +252,14 @@ type LakeSettings struct {
 	Time            time.Duration // MD_LAKE_MAX_MINUTES, reading them
 	Space           int64         // MD_LAKE_MAX_GB, of an organization
 	Past            time.Duration // MD_LAKE_VERSIONS_DAYS, until the files of an old version are deleted
+}
+
+// InspectSettings are how much looking at whether a generated table came out right may cost.
+type InspectSettings struct {
+	Rows    int64         // MD_INSPECT_ROWS, that the numbers of a larger table are made of
+	Columns int           // MD_INSPECT_COLUMNS, of a table
+	Time    time.Duration // MD_INSPECT_SECONDS, for all of its queries
+	Age     time.Duration // MD_INSPECT_TTL, for as long as no table is published
 }
 
 // WarmSettings are about asking for the numbers of a dashboard before people come.
@@ -418,6 +427,12 @@ func settings(env *config.Env) Settings {
 			FileBytes: int64(max(1, env.Int("MD_POST_FILE_MAX_MB", 300))) << 20,
 			Space:     int64(max(1, env.Int("MD_POSTS_MAX_MB", 5120))) << 20,
 			Late:      time.Duration(max(1, env.Int("MD_POSTS_LATE_MINUTES", 15))) * time.Minute,
+		},
+		Inspect: InspectSettings{
+			Rows:    int64(max(1, env.Int("MD_INSPECT_ROWS", 200_000))),
+			Columns: max(1, env.Int("MD_INSPECT_COLUMNS", 40)),
+			Time:    time.Duration(max(1, env.Int("MD_INSPECT_SECONDS", 30))) * time.Second,
+			Age:     time.Duration(max(0, env.Int("MD_INSPECT_TTL", 86400))) * time.Second,
 		},
 		Lake: LakeSettings{
 			Socket:   env.String("MD_LAKE_SOCKET"),

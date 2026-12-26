@@ -1,5 +1,5 @@
 /** /transforms/:ulid: a generated table, what it is made of and every time that it was made. */
-import { ArrowLeft, Pencil, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowLeft, Pencil, ScanSearch, RefreshCw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -142,7 +142,13 @@ function Generated({ made }: { made: Transform }) {
 
       {made.publishedAt && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-4 text-sm">
-          <p className="min-w-0 flex-1">{t('ready')}</p>
+          <p className="min-w-0 flex-1 basis-52">{t('ready')}</p>
+          <Button asChild variant="outline" size="sm">
+            <Link to={`/transforms/${made.ulid}/inspect`}>
+              <ScanSearch aria-hidden className="h-4 w-4" />
+              {t('inspect.open')}
+            </Link>
+          </Button>
           <Button asChild size="sm">
             <Link
               to={`/browse?datasource=${made.dataSourceUlid}&table=${encodeURIComponent(made.name)}`}

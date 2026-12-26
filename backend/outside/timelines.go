@@ -2,12 +2,15 @@ package outside
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"net/http"
+	"time"
 
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
 
 	"app/api"
+	"app/audit"
 	"app/boards"
 	"app/customers"
 	"app/models"
@@ -61,24 +64,9 @@ func PublicizeTimeline(ctx context.Context, may *permissions.Permissions, t *mod
 			numbers = now.NumbersShown
 		}
 	}
-	events, err := eventsFor(ctx, t, customer, visitor(customer, numbers))
+	parts, err := offerTimeline(ctx, may, t, customer, numbers)
 	if err != nil {
 		return nil, false, err
-	}
-	parts, err := timelines.Parts(ctx, t, events...)
-	if err != nil {
-		return nil, false, err
-	}
-	if closed, err := customers.Closed(ctx, timelines.Place(t), parts); err != nil {
-		return nil, false, err
-	} else if closed {
-		return nil, false, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed,
-			"The timeline is of an archived customer, or has something of another one.", map[string]string{"reason": "customer"})
-	}
-	if numbers {
-		if err := mustKnow(ctx, may, events); err != nil {
-			return nil, false, err
-		}
 	}
 	theirs, err := customers.Whose(ctx, timelines.Place(t), parts)
 	if err != nil {
@@ -86,6 +74,69 @@ func PublicizeTimeline(ctx context.Context, may *permissions.Permissions, t *mod
 	}
 
 	return what.publicize(ctx, theirs, terms)
+}
+
+// offerTimeline checks that the member may show a timeline outside, to a customer or to anybody, and
+// returns what is in it.
+func offerTimeline(ctx context.Context, may *permissions.Permissions, t *models.Timeline, customer *models.Customer, numbers bool) (customers.Parts, error) {
+	events, err := eventsFor(ctx, t, customer, visitor(customer, numbers))
+	if err != nil {
+		return customers.Parts{}, err
+	}
+	parts, err := timelines.Parts(ctx, t, events...)
+	if err != nil {
+		return parts, err
+	}
+	if closed, err := customers.Closed(ctx, timelines.Place(t), parts); err != nil {
+		return parts, err
+	} else if closed {
+		return parts, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed,
+			"The timeline is of an archived customer, or has something of another one.", map[string]string{"reason": "customer"})
+	}
+	if !numbers {
+		return parts, nil
+	}
+
+	return parts, mustKnow(ctx, may, events)
+}
+
+// TimelineTerms are what somebody asks a token of a timeline to allow.
+type TimelineTerms struct {
+	TTL      time.Duration    // none is the usual one
+	Subject  *string          // who it is for, in the words of the site that embeds
+	Numbers  bool             // whether the events show theirs
+	ThemeID  *int64           // before the one of the organization
+	Customer *models.Customer // who it is for
+}
+
+// IssueTimeline is Issue for a timeline.
+func IssueTimeline(ctx context.Context, may *permissions.Permissions, t *models.Timeline, terms TimelineTerms) (*Token, error) {
+	if t.Archived {
+		return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "An archived timeline opens nothing.", map[string]string{"reason": "archived"})
+	}
+	parts, err := offerTimeline(ctx, may, t, terms.Customer, terms.Numbers)
+	if err != nil {
+		return nil, err
+	}
+	place := timelines.Place(t)
+	row := &models.EmbedToken{TimelineID: &t.ID, Subject: terms.Subject, Params: "{}", Allow: "[]", NumbersShown: terms.Numbers, ThemeID: terms.ThemeID}
+	// Each customer has its own events, so the last token to compare with is of the same one.
+	before := tenant.Query[models.EmbedToken](ctx).WhereEq("timeline_id", t.ID)
+	if terms.Customer == nil {
+		before = before.WhereNull("customer_id")
+	} else {
+		before = before.WhereEq("customer_id", terms.Customer.ID)
+	}
+	if err := agreed(waitsSince(ctx, before, func(agreed []int64) (bool, error) { return customers.Joined(ctx, place, parts, agreed) })); err != nil {
+		return nil, err
+	}
+	if row.Customers.V, err = customers.Whose(ctx, place, parts); err != nil {
+		return nil, err
+	}
+	row.Writes.V = []string{}
+
+	return issue(ctx, row, claims{Subject: subject + t.ULID, Timeline: t.ULID, Params: jsontext.Value("{}"), Allow: []string{}, Numbers: terms.Numbers},
+		terms.TTL, terms.Customer, audit.OfTimeline(t), audit.Details{"numbers": terms.Numbers})
 }
 
 // mustKnow refuses who does not see a number of the events, or how one of the goals ended.
@@ -212,6 +263,9 @@ func (v *Visit) Events(ctx context.Context) ([]models.TimelineEvent, error) {
 	events, standing, err := opened(ctx, v.Timeline, v.CustomerID, v.agreed, v.Numbers)
 	if err != nil {
 		return nil, err
+	}
+	if standing.Closed && v.Channel == models.EmbedChannel {
+		return nil, InvalidToken()
 	}
 	if standing.Closed {
 		if standing.Waits && !v.told {

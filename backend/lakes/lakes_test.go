@@ -54,6 +54,9 @@ type engine struct {
 	refuse []lake.Failure
 	// during is what happens while the next delivery is on its way.
 	during func()
+
+	questions int
+	broken    string // what a question that fails has in its text
 }
 
 func start(t *testing.T) (*engine, map[string]string) {
@@ -188,6 +191,17 @@ func (e *engine) deliver(home string, d *lake.Delivery) *lake.Receipt {
 	}
 	at := home + "/" + d.Table
 	had, now := e.tables[at], arrived
+	if d.Mode == lake.ModeReplace && len(d.Of) > 0 {
+		now = append(slices.DeleteFunc(slices.Clone(had), func(row map[string]any) bool {
+			for name, value := range d.Of {
+				if row[name] != value {
+					return false
+				}
+			}
+
+			return true
+		}), arrived...)
+	}
 	if d.Mode == lake.ModeUpdate || d.Mode == lake.ModeKeep {
 		come := map[string]map[string]any{}
 		for _, row := range arrived {

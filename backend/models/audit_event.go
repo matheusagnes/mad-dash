@@ -106,6 +106,8 @@ const (
 	LakeTurnedAway AuditAction = "lake_copy_discarded"
 	LakePersonGone AuditAction = "lake_person_erased"
 
+	UploadDeleted AuditAction = "uploaded_table_deleted"
+
 	LakePlanned     AuditAction = "lake_plan_proposed"
 	LakePlanLetIn   AuditAction = "lake_plan_approved"
 	LakePlanDropped AuditAction = "lake_plan_refused"
@@ -162,7 +164,7 @@ var AuditActions = []AuditAction{
 	AssistantChanged, ConversationRead,
 	OutletCreated, OutletChanged, OutletDeleted,
 	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway, LakePersonGone,
-	LakePlanned, LakePlanLetIn, LakePlanDropped,
+	LakePlanned, LakePlanLetIn, LakePlanDropped, UploadDeleted,
 	TransformAdded, TransformEdited, TransformRemoved,
 	PostConfirmed, PostCancelled, PostWentOut, PostDidNot, PostInDoubt, PostResolved, PostReviewed, PostLoginChanged, PostProfileChange, PostLinkOpened, PostLinkChanged, PostLinkClosed,
 	TransformOpened, TransformClosed, TimesChanged,
