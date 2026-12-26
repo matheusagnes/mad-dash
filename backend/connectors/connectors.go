@@ -71,13 +71,16 @@ func Of(name string) (connector.Connector, error) {
 }
 
 // session is a way into a service with what somebody typed.
-func session(ctx context.Context, fields map[string]string) *connector.Session {
+func session(ctx context.Context, spec *connector.Spec, fields map[string]string) *connector.Session {
 	in := services.From(ctx)
 
-	return &connector.Session{
-		HTTP: in.Accounts.HTTP, Plain: in.Accounts.Plain, Fields: fields, Bases: in.Accounts.Bases, Sleep: in.Accounts.Sleep,
+	s := &connector.Session{
+		HTTP: in.Accounts.HTTP, Secrets: in.Accounts.Secrets, Fields: fields, Bases: in.Accounts.Bases, Sleep: in.Accounts.Sleep,
 		FileBytes: int64(in.Settings.UploadKB) << 10, Limits: in.Settings.Upload,
 	}
+	s.Lock(spec)
+
+	return s
 }
 
 // open gives the way into the service of a connection. The account is who the limits of the
@@ -98,14 +101,15 @@ func open(ctx context.Context, connection *models.ConnectorConnection, account s
 	for name, value := range kept.Fields {
 		fields[name] = value
 	}
-	s, spec := session(ctx, fields), service.Spec()
+	spec := service.Spec()
+	s := session(ctx, spec, fields)
 	who := connection.ULID
 	if login := spec.Auth.OAuth; login != nil {
 		app, _, err := AppOf(ctx, login.App)
 		if err != nil {
 			return nil, nil, err
 		}
-		s.Token, s.App, who = kept.Access, app.Fields, app.ClientID
+		s.Token, s.App, s.Prove, who = kept.Access, app.Fields, app.Prove, app.ClientID
 		s.Renew = func(ctx context.Context) (string, error) { return renew(ctx, connection, s.Token) }
 		if connection.AccessUntil != nil && connection.AccessUntil.Before(date.Now(ctx).Add(2*time.Minute)) {
 			if s.Token, err = renew(ctx, connection, s.Token); err != nil {
@@ -216,7 +220,7 @@ func renewNow(ctx context.Context, connection *models.ConnectorConnection, kept 
 	if connection.RenewUntil != nil {
 		had.RefreshUntil = *connection.RenewUntil
 	}
-	tokens, err := login.Renew(ctx, session(ctx, fields), app, had, date.Now(ctx))
+	tokens, err := login.Renew(ctx, session(ctx, service.Spec(), fields), app, had, date.Now(ctx))
 	if err != nil {
 		return err
 	}

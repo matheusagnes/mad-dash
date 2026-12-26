@@ -147,6 +147,8 @@ export interface GoalLine {
   col?: string;
   /** A goal of the organization, with the value of each period. */
   set?: string;
+  /** Another widget, whose number is the goal. */
+  card?: string;
   label?: string;
   of?: string;
 }
@@ -184,6 +186,8 @@ export interface DisplayStyle {
   order?: string[];
   /** waterfall: the name of the last bar. */
   totalLabel?: string;
+  /** map_br: the UF, for its municipalities in place of the states. */
+  region?: string;
   /** heatmap/calendar/map_br: what the colors say. */
   scale?: ScaleKind;
   middle?: number;
@@ -424,7 +428,41 @@ export interface ModelOrderBy {
 }
 
 /** The compiled-query request the semantic layer resolves by ref lookup. */
+/** What a question reads besides a model: only one of them. */
+export interface QuestionSource {
+  model?: string;
+  /** A saved question. */
+  widget?: string;
+  /** Of the same connection. */
+  table?: string;
+}
+
+export const JOIN_TYPES = ['left', 'inner', 'right', 'full'] as const;
+export type JoinType = (typeof JOIN_TYPES)[number];
+
+export const MATCH_OPS = ['=', '!=', '<', '<=', '>', '>='] as const;
+export type MatchOp = (typeof MATCH_OPS)[number];
+
+/** Each side is an expression: over the fields of the question, and over the ones of the source. */
+export interface JoinMatch {
+  left: string;
+  op: MatchOp;
+  right: string;
+}
+
+/** Its fields are in the question as `<name>__<field>`. */
+export interface QuestionJoin {
+  name: string;
+  label?: string;
+  type: JoinType;
+  source: QuestionSource;
+  on: JoinMatch[];
+}
+
 export interface ModelQuery {
+  /** The saved question that it is about, in place of a model. */
+  source?: QuestionSource;
+  joins?: QuestionJoin[];
   dimensions: ModelDimensionSpec[];
   /** Named-metric names from the dataset, or numeric field refs (default agg). */
   metrics: string[];
@@ -439,7 +477,7 @@ export interface ModelQuery {
   steps?: ModelStep[];
 }
 
-export type ModelStep = Partial<Omit<ModelQuery, 'steps'>>;
+export type ModelStep = Partial<Omit<ModelQuery, 'steps' | 'source'>>;
 
 export interface FixedGoal {
   field: string;
@@ -508,6 +546,8 @@ export interface PivotQuery {
   calculations?: Calculation[];
   /** The question whose answer the table is made from. Absent: the rows of the model. */
   from?: Partial<ModelQuery>;
+  source?: QuestionSource;
+  joins?: QuestionJoin[];
   columns?: CalculatedField[];
   measures?: NamedMetric[];
 }
@@ -564,11 +604,15 @@ export interface WidgetSummary {
   name: string;
   description: string | null;
   kind: WidgetKind;
+  /** What it is drawn as, or 'pivot'. Absent when it cannot be read. */
+  chart?: string;
   dataSource: WidgetDataSourceRef | null;
   /** Present for kind=model (the dataset the query compiles against). */
   dataset?: WidgetDatasetRef | null;
   /** The folder this widget is filed under (null/absent = uncollected). */
   collection?: CollectionRef | null;
+  /** The only dashboard that it is for. Null: it is in the library. */
+  dashboard?: { ulid: string; name: string } | null;
   specHash: string | null;
   createdAt: string | null;
   updatedAt: string | null;
@@ -594,6 +638,8 @@ export interface WidgetPayload {
   spec: WidgetSpec;
   /** `null` is nobody. */
   ownerUlid?: string | null;
+  /** Only for this dashboard, and `null` puts it in the library. */
+  dashboardUlid?: string | null;
 }
 
 export interface PageMeta {
@@ -628,6 +674,8 @@ export type ColumnType = (typeof COLUMN_TYPES)[number];
 export interface ResultColumn {
   name: string;
   type: ColumnType;
+  /** Model kind: d0, m0… */
+  key?: string;
   /** Model kind: the dataset ref behind the d0/m0 column key. */
   ref?: string;
   /** Model kind: the display label the server resolved for the column. */
@@ -661,6 +709,10 @@ export interface PreviewMeta {
   dataSource?: string;
   rollup?: { ulid: string; name: string };
   materializedAt?: string;
+  /** False when a join can have made a number count the same row twice. */
+  fanoutSafe?: boolean;
+  /** Tables whose rows a join repeated, and that were counted once all the same. */
+  dedupedAliases?: string[];
 }
 
 export interface PreviewResult {

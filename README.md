@@ -93,6 +93,9 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   workspace. Review the diff before applying; repeat imports update the installation
   without duplicating content, and local edits produce conflicts. Imports use ordinary
   writers and leave dashboards as drafts. [Reference →](docs/solution-packages.md)
+- **Customers** — keep each client, branch or project apart: its connections and dashboards,
+  the team that works for it, its own people, its logo and color. Whoever is of one never
+  hears of another. [Reference →](docs/customers.md)
 - **Customer portal integration** — inspect published parameter coverage, compare
   two real customer sessions, adjust appearance and download a complete Node + React
   starter with the SDK. [Reference →](docs/integration-center.md)
@@ -207,6 +210,8 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   the published snapshot and nothing else, with a password and a last day if you want, and a
   count of visits. Revocable in one click; re-enabling mints a different token.
   [Reference →](docs/public-links.md)
+- **Customers** — clients, branches or projects, each with its own connections, dashboards, team,
+  people and logo. Nobody of one sees that another exists. [Reference →](docs/customers.md)
 - **Your brand** — name, logo, icon, color and font in the page to sign in, the studio, emails,
   public links and embeds, and saved themes that a dashboard or an embed names. Colors that
   nobody could read are refused. [Reference →](docs/brand-and-themes.md)
@@ -284,7 +289,7 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   what is upstream and what is downstream; a **quem usa isto** badge sits on the cards;
   and every delete confirmation states the damage first ("3 widgets em 2 dashboards, 1
   assinatura semanal, 1 link público") with links. The model editor stops a rename or a
-  removal that would break a saved widget and names the widgets. `/linhagem` draws the
+  removal that would break a saved widget and names the widgets. `/lineage` draws the
   whole workspace as a searchable, collapsible map. The graph is **derived** from the
   stored definitions — no second source of truth to drift — and table-level edges read out
   of raw SQL are labelled *inferred*, never presented as fact.
@@ -296,15 +301,15 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   connection, a dashboard or a single widget and resolve most-specific-first, with the
   inherited level always shown on screen. Scheduled policies are refreshed by a warm-up
   sweep (plus an **Aquecer agora** button), so no human ever waits for a cold query. Hit
-  rate and average render time per dashboard land in Settings › Uso.
+  rate and average render time per dashboard land in Settings › Usage.
 - **Dataset materialization** — run a model's query once on a schedule into a managed
   table and route every query there while it is fresh, with the freshness stated out loud
   ("Dados de 08:00") on the model and on every widget built from it, and an automatic
   fallback to the source when a refresh fails or the copy ages out.
   [Reference →](docs/caching.md)
-- **The lake** (being built, only through the API) — copies of whole tables in your own server,
-  all of them or only what changed, read in small parts so that the database does not notice, with
-  personal data left out by default. Nothing is written to your database.
+- **The lake** — copies of whole tables in your own server, chosen in five questions, all of them
+  or only what changed, read in small parts so that the database does not notice, with personal
+  data left out by default. Nothing is written to your database.
   [Reference →](docs/lake.md)
 - **Pre-aggregations (aggregate-aware routing)** — a model can store one *aggregate* of
   itself ("receita e pedidos, por país e por mês") and the router answers a chart from
@@ -475,7 +480,10 @@ mad-dash/
 | [sign-in providers](docs/sign-in-providers.md) | Google, Microsoft, GitHub and LDAP |
 | [operational-monitoring](docs/operational-monitoring.md) | explicitly authorized partner portfolio, recorded health signals and customer switching per tab |
 | [api-keys](docs/api-keys.md) | keys for the servers of a customer: roles, expiry, what a key may not do |
+| [api](docs/api.md) | the public API: its OpenAPI description, clients, a report ready to send |
+| [webhooks](docs/webhooks.md) | tells other systems what happens: events, signature, attempts |
 | [public links](docs/public-links.md) | dashboards and cards for anyone with the address: password, last day, visits |
+| [customers](docs/customers.md) | clients, branches or projects with their own connections, dashboards, people and logo |
 | [brand and themes](docs/brand-and-themes.md) | name, logo, icon, color, font, saved themes and pictures in dashboards |
 | [embedding](docs/embedding.md) | iframe embeds, scoped JWTs, locked params, the embedded assistant |
 | [assistant](docs/assistant.md) | the Studio assistant: BYOK keys, its tools, its limits |
@@ -528,7 +536,7 @@ Honest gaps, not a wish list.
 - **Saved questions are not objects.** An `/explore` question lives in its URL and the
   only way to keep it is to turn it into a widget. A versionable, alertable "answer" you
   can point another question at is open, as is a multi-step SQL notebook.
-- **Usage analytics is one fixed page.** Settings › Uso answers a single summary
+- **Usage analytics is one fixed page.** Settings › Usage answers a single summary
   endpoint; there is no way to model, dashboard, alert on or export the usage and audit
   event stream.
 

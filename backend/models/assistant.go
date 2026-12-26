@@ -19,6 +19,9 @@ type Assistant struct {
 	VisitorInstructions string `json:"visitorInstructions,omitzero"`
 	// SharesKey lets who has no key work in the studio with the one of the organization.
 	SharesKey bool `json:"sharesKey,omitzero"`
+	// OnlyVerified keeps the assistant away from the numbers of models that no administrator
+	// verified.
+	OnlyVerified bool `json:"onlyVerified,omitzero"`
 	// ReadableSince is when administrators began to be able to read the conversations, of which
 	// people are told, or nil while they cannot.
 	ReadableSince *time.Time      `json:"readableSince,omitzero"`

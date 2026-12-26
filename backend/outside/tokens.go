@@ -86,6 +86,16 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 			"No card of the published dashboard uses these parameters, so locking them would protect nothing.",
 			map[string][]string{"params": loose})
 	}
+	open, err := document.Unmatched(terms.Params)
+	if err != nil {
+		return nil, err
+	}
+	if len(open) > 0 {
+		return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed,
+			"These cards join another source and keep the rows of it that match nothing, which the locked values would not choose. "+
+				"Connect every locked filter to a field of the card, or keep only the rows of the question in the join.",
+			map[string][]string{"cards": open})
+	}
 	board := document.Dashboard
 	settings := services.From(ctx).Settings.Embed
 	ttl := min(cmp.Or(terms.TTL, settings.TTL), settings.MaxTTL)
@@ -192,7 +202,9 @@ func EnterWithToken(ctx context.Context, token string) (context.Context, error) 
 	if err != nil {
 		return nil, InvalidToken()
 	}
-	ctx = Enter(ctx, organization, visit)
+	if ctx, err = Enter(ctx, organization, visit); err != nil {
+		return nil, err
+	}
 
 	now := date.Now(ctx)
 	row, err := tenant.Query[models.EmbedToken](ctx).WhereEq("jti", c.ID).WhereNull("revoked_at").Where("expires_at", ">", now).First(ctx)
@@ -233,7 +245,7 @@ func AgainWithToken(ctx context.Context, id int64) (context.Context, error) {
 	}
 	visit.TokenID, visit.ThemeID = row.ID, row.ThemeID
 
-	return Enter(ctx, organization, visit), nil
+	return Enter(ctx, organization, visit)
 }
 
 func (c *claims) visit(board *models.Dashboard) (*Visit, error) {

@@ -2,10 +2,11 @@
  * The calculation of a metric made of others. Whoever does not write formulas picks the
  * metrics and the operations from buttons, which go where the cursor is.
  */
-import { useLayoutEffect, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FormulaEditor, type FormulaWriter } from '@/features/formulas/FormulaEditor';
+import type { CheckedFormula } from '@/features/formulas/api';
 import { Button } from '@/shared/ui/button';
-import { Label } from '@/shared/ui/label';
 import type { NamedMetric } from '../types';
 
 const OPERATIONS = [
@@ -22,35 +23,25 @@ export function MetricExpressionEditor({
   onChange,
   metrics,
   error,
+  onChecked,
 }: {
   value: string;
   onChange: (value: string) => void;
   metrics: NamedMetric[];
   error?: string;
+  onChecked?: (checked: CheckedFormula | null) => void;
 }) {
   const { t } = useTranslation('models');
-  const input = useRef<HTMLTextAreaElement>(null);
-  const cursor = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    if (cursor.current === null) return;
-    input.current?.focus();
-    input.current?.setSelectionRange(cursor.current, cursor.current);
-    cursor.current = null;
-  }, [value]);
-
-  const replace = (before: string, after = '') => {
-    const { selectionStart: from, selectionEnd: to } = input.current ?? {
-      selectionStart: value.length,
-      selectionEnd: value.length,
-    };
-    const inside = after === '' ? '' : value.slice(from, to);
-    onChange(value.slice(0, from) + before + inside + after + value.slice(to));
-    cursor.current = from + before.length + inside.length;
-  };
+  const editor = useRef<FormulaWriter>(null);
+  const replace = (before: string, after?: string) => editor.current?.insert(before, after);
+  const names = useMemo(
+    () =>
+      metrics.map(({ name, label }) => ({ name, label, type: 'number' as const, metric: true })),
+    [metrics],
+  );
 
   return (
     <div className="flex flex-col gap-2">
-      <Label htmlFor="metric-expression">{t('metricsTab.expression')}</Label>
       <p className="text-xs text-muted-foreground">{t('metricsTab.expressionHelp')}</p>
       {metrics.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('metricsTab.expressionEmpty')}</p>
@@ -99,23 +90,17 @@ export function MetricExpressionEditor({
           {t('metricsTab.operation.total')}
         </Button>
       </div>
-      <textarea
-        id="metric-expression"
-        ref={input}
-        rows={3}
+      <FormulaEditor
+        ref={editor}
+        label={t('metricsTab.expression')}
+        kind="metric"
+        names={names}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={onChange}
+        onChecked={onChecked}
         placeholder={t('metricsTab.expressionPlaceholder')}
-        spellCheck={false}
-        aria-invalid={error !== undefined}
-        aria-describedby={error ? 'metric-expression-error' : undefined}
-        className="flex w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        error={error}
       />
-      {error && (
-        <p id="metric-expression-error" role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      )}
     </div>
   );
 }

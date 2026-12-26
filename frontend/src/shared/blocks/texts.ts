@@ -28,6 +28,11 @@ const pt = {
   trendOf: (name: string) => `Tendência de ${name}`,
   total: 'Total',
   noData: 'Sem dados',
+  mapLoading: 'Carregando o mapa…',
+  mapFailed: 'Não foi possível carregar o mapa.',
+  retry: 'Tentar novamente',
+  offMap: 'Ainda sem lugar no desenho:',
+  largest: 'Maiores:',
   moreRows: (n: number | null) =>
     n === null
       ? 'Há mais linhas, que não couberam aqui'
@@ -57,6 +62,14 @@ const pt = {
       n === 1
         ? '1 linha repete um estado e ficou fora'
         : `${n} linhas repetem um estado e ficaram fora`,
+    unknown_city: (n: number) =>
+      n === 1
+        ? '1 linha não é um município deste estado e ficou fora'
+        : `${n} linhas não são municípios deste estado e ficaram fora`,
+    repeated_city: (n: number) =>
+      n === 1
+        ? '1 linha repete um município e ficou fora'
+        : `${n} linhas repetem um município e ficaram fora`,
     no_number: (n: number) =>
       n === 1
         ? '1 linha está sem número e ficou fora'
@@ -114,6 +127,11 @@ const en: Texts = {
   trendOf: (name) => `Trend of ${name}`,
   total: 'Total',
   noData: 'No data',
+  mapLoading: 'Loading the map…',
+  mapFailed: 'The map could not be loaded.',
+  retry: 'Try again',
+  offMap: 'Not in the drawing yet:',
+  largest: 'Largest:',
   moreRows: (n) =>
     n === null
       ? 'There are more rows, which did not fit here'
@@ -143,6 +161,14 @@ const en: Texts = {
       n === 1
         ? '1 row repeats a state and was left out'
         : `${n} rows repeat a state and were left out`,
+    unknown_city: (n) =>
+      n === 1
+        ? '1 row is not a municipality of this state and was left out'
+        : `${n} rows are not municipalities of this state and were left out`,
+    repeated_city: (n) =>
+      n === 1
+        ? '1 row repeats a municipality and was left out'
+        : `${n} rows repeat a municipality and were left out`,
     no_number: (n) =>
       n === 1
         ? '1 row has no number and was left out'
@@ -198,6 +224,11 @@ const es: Texts = {
   trendOf: (name) => `Tendencia de ${name}`,
   total: 'Total',
   noData: 'Sin datos',
+  mapLoading: 'Cargando el mapa…',
+  mapFailed: 'No se pudo cargar el mapa.',
+  retry: 'Reintentar',
+  offMap: 'Aún sin lugar en el dibujo:',
+  largest: 'Mayores:',
   moreRows: (n) =>
     n === null
       ? 'Hay más filas, que no cupieron aquí'
@@ -227,6 +258,14 @@ const es: Texts = {
       n === 1
         ? '1 fila repite un estado y quedó fuera'
         : `${n} filas repiten un estado y quedaron fuera`,
+    unknown_city: (n) =>
+      n === 1
+        ? '1 fila no es un municipio de este estado y quedó fuera'
+        : `${n} filas no son municipios de este estado y quedaron fuera`,
+    repeated_city: (n) =>
+      n === 1
+        ? '1 fila repite un municipio y quedó fuera'
+        : `${n} filas repiten un municipio y quedaron fuera`,
     no_number: (n) =>
       n === 1
         ? '1 fila no tiene número y quedó fuera'

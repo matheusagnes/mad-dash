@@ -5,6 +5,7 @@
 // in-memory token (and retries after 'expired'). embed:resize is emitted by
 // the hook (rAF-coalesced ResizeObserver); embed:error/embed:filter are
 // emitted by the store through bindBridge.
+import { PAGE_WIDTH } from '@/shared/layout/responsive';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { setEventMarkerStrings } from '@/shared/blocks/annotations';
@@ -151,7 +152,7 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
     return (
       <div className="embed-state" role="alert">
         <h2 className="embed-state__title">{t('error')}</h2>
-        {error && <p className="embed-state__desc">{error.message}</p>}
+        <p className="embed-state__desc">{t('filters:boardFailed')}</p>
         <button
           type="button"
           className="embed-btn"
@@ -164,7 +165,11 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
   }
 
   return (
-    <div className="embed-app" tabIndex={-1}>
+    <div
+      className="embed-app"
+      tabIndex={-1}
+      style={doc.width === 'fixed' ? { maxWidth: PAGE_WIDTH, marginInline: 'auto' } : undefined}
+    >
       {dev && <div className="embed-dev">{t('dev.banner')}</div>}
       <EmbedFilterBar
         defs={dashboard.filters}

@@ -1,11 +1,14 @@
 import { Network, Search, TriangleAlert } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
+import { cn } from '@/lib/cn';
+import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Input } from '@/shared/ui/input';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { LineagePanel } from '../components/LineagePanel';
+import { typeLabelKey } from '../lib/visuals';
 import { useLineageOverview } from '../queries';
 
 /**
@@ -18,13 +21,23 @@ const LineageGraphView = lazy(() =>
   import('../components/LineageGraphView').then((module) => ({ default: module.LineageGraphView })),
 );
 
-/** `/linhagem` — the workspace map, plus one object's panel when focused. */
+/** `/lineage` — the workspace map, plus one object's panel when focused. */
 export function LineagePage() {
   const { t } = useTranslation('lineage');
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const focus = searchParams.get('node');
   const [term, setTerm] = useState('');
   const query = useLineageOverview();
+  const chosen = query.data?.nodes.find((node) => node.id === focus);
+  const choose = (id: string | null) =>
+    setSearchParams(
+      (params) => {
+        if (id === null) params.delete('node');
+        else params.set('node', id);
+        return params;
+      },
+      { preventScrollReset: true },
+    );
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
@@ -48,7 +61,7 @@ export function LineagePage() {
         </label>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className={cn('grid gap-6', focus && 'lg:grid-cols-[minmax(0,1fr)_300px]')}>
         <div className="min-w-0">
           {query.isPending && <Skeleton className="h-96" aria-hidden />}
 
@@ -79,14 +92,32 @@ export function LineagePage() {
                   nodes={query.data.nodes}
                   edges={query.data.edges}
                   term={term}
-                  focus={focus}
+                  chosen={focus}
+                  onChoose={choose}
                 />
               </Suspense>
             </div>
           )}
         </div>
 
-        {focus && <LineagePanel node={focus} className="h-fit" />}
+        {focus && (
+          <div className="flex h-fit flex-col gap-3 lg:sticky lg:top-4">
+            {chosen && (
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="break-words font-semibold">{chosen.name}</h2>
+                  <p className="text-xs text-muted-foreground">{t(typeLabelKey(chosen.type))}</p>
+                </div>
+                {chosen.href && (
+                  <Button variant="outline" size="sm" asChild>
+                    <Link to={chosen.href}>{t('graph.openObject')}</Link>
+                  </Button>
+                )}
+              </div>
+            )}
+            <LineagePanel node={focus} isOnMap />
+          </div>
+        )}
       </div>
     </div>
   );

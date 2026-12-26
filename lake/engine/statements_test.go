@@ -8,6 +8,7 @@ var honest = []string{
 	"SELECT count(*), COUNT(1), Sum(total), \"max\"(id) FROM Orders",
 	"SELECT o.id, c.name FROM orders o JOIN customers c ON c.id = o.customer LEFT JOIN customers d ON d.id = c.id WHERE o.total > 10",
 	"SELECT state, date_trunc('month', sold_at) AS month, sum(total) FROM orders GROUP BY ALL ORDER BY ALL LIMIT 5 OFFSET 2",
+	"SELECT id, state FROM orders ORDER BY state ASC NULLS FIRST, id DESC NULLS LAST",
 	"SELECT state, sum(total) FILTER (WHERE id % 2 = 0) FROM orders GROUP BY ROLLUP (state) HAVING count(*) > 1",
 	"SELECT state, customer, count(DISTINCT id) FROM orders GROUP BY GROUPING SETS ((state), (customer), ())",
 	"WITH a AS (SELECT * FROM orders), b AS (SELECT state, sum(total) AS t FROM a GROUP BY 1) SELECT * FROM b JOIN a USING (state) LIMIT 3",

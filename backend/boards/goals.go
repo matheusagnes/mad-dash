@@ -2,21 +2,28 @@ package boards
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strconv"
 	"time"
 
+	"go.laravel.com/db"
+
 	"app/api"
+	"app/customers"
 	"app/engine/block"
 	"app/engine/calculation"
 	"app/engine/dashboard"
+	"app/engine/failure"
 	"app/engine/model"
 	"app/engine/result"
 	"app/engine/sqlgen"
 	"app/engine/target"
 	"app/engine/widget"
 	"app/models"
+	"app/permissions"
 	"app/tenant"
 )
 
@@ -98,6 +105,171 @@ func (d *drawer) period(ctx context.Context) error {
 	same.Spec.Query, same.Spec.Goal, same.Spec.Map, same.Spec.Display.Type = &asks, nil, nil, widget.KPIs
 
 	return nil
+}
+
+// fromZero gives zero to the sum of a period that has no rows yet. A database answers the same,
+// nothing, when the rows are there without their numbers, and then nobody knows the sum.
+func (d *drawer) fromZero(ctx context.Context, question sqlgen.Question, data *block.Data) error {
+	if d.Spec.Goal == nil || len(data.Rows) != 1 || data.Rows[0][0] != nil {
+		return nil
+	}
+	metric := d.Model.Metric(question.Metrics[0])
+	if metric == nil || metric.Agg != model.Sum {
+		return nil
+	}
+	rows := model.Metric{Name: "md_rows", Label: "rows", Agg: model.Count, Field: model.AllRows, Filter: metric.Filter}
+	reads, err := d.Model.With(rows)
+	if err != nil {
+		return err
+	}
+	counted := sqlgen.Question{Metrics: []string{rows.Name}, Filters: question.Filters}
+	answer, err := d.read(ctx, 1, nil, func(options sqlgen.Options) (*asked, error) {
+		query, err := sqlgen.Build(reads, counted, d.Source.Engine, options)
+
+		return &asked{query, counted, []model.Metric{rows}}, err
+	})
+	if err != nil || len(answer.Rows) == 0 {
+		return err
+	}
+	if count, ok := block.Number(answer.Rows[0][0]); ok && count == 0 {
+		first := slices.Clone(data.Rows[0])
+		first[0] = 0.0
+		data.Rows = [][]any{first}
+	}
+
+	return nil
+}
+
+// borrow puts the number of another card in the place of its name. It is the number that this
+// reader sees there, so a card that they do not see gives none.
+func (d *drawer) borrow(ctx context.Context) error {
+	style := d.Spec.Display.Style
+	if !slices.ContainsFunc(style.Goals, func(line widget.GoalLine) bool { return line.Card != "" }) {
+		return nil
+	}
+	kept, left := []widget.GoalLine{}, 0
+	for _, line := range style.Goals {
+		if line.Card != "" {
+			number, isThere, err := d.numberOf(ctx, line.Card)
+			if err != nil {
+				return err
+			}
+			if !isThere {
+				left++
+				continue
+			}
+			line.Card, line.Value = "", &number
+		}
+		kept = append(kept, line)
+	}
+	same := *d.Card
+	same.Spec = new(*d.Spec)
+	same.Spec.Display.Style.Goals = kept
+	d.Card = &same
+	d.withoutGoal(left)
+
+	return nil
+}
+
+func (d *drawer) numberOf(ctx context.Context, ulid string) (number float64, isThere bool, err error) {
+	// Two cards may name each other, and a click left only the rows of one point.
+	if d.request.borrowed || len(d.pinned) > 0 {
+		return 0, false, nil
+	}
+	other, request, err := d.beside(ctx, d.request, ulid)
+	if err == nil && other != nil {
+		request.borrowed = true
+		var drawing *Drawing
+		if drawing, err = other.Draw(ctx, request); err == nil {
+			switch b := drawing.Block.(type) {
+			case *block.Gauge:
+				return b.Value, true, nil
+			case *block.KPIs:
+				if len(b.Items) > 0 {
+					number, isThere = block.Number(b.Items[0].Value)
+				}
+			}
+		}
+	}
+	if ctx.Err() != nil {
+		return 0, false, ctx.Err()
+	}
+	if err != nil {
+		slog.InfoContext(ctx, "a goal was left out, because the card it comes from was not drawn", "widget", ulid, "error", err)
+	}
+
+	return number, isThere, nil
+}
+
+// beside finds another card as the reader sees it: on the same dashboard, with its filters, or by
+// itself, for a member. Visitors have only what was published.
+func (c *Card) beside(ctx context.Context, asked *Request, ulid string) (*Card, *Request, error) {
+	isStudio := asked.Access.Studio
+	if c.document != nil && c.document.Has(ulid) {
+		request := *asked
+		request.Table = nil
+		card, err := c.document.Card(ctx, ulid)
+		// What a visitor may open was decided for the whole dashboard. A member may not see all of
+		// it, and the people of a customer are members.
+		if err != nil || !isStudio && !tenant.External(ctx) {
+			return card, &request, err
+		}
+		may, err := permissions.Of(ctx)
+		if err != nil || !card.Seen(may) {
+			return nil, nil, err
+		}
+
+		return card, &request, nil
+	}
+	if !isStudio {
+		return nil, nil, nil
+	}
+	may, err := permissions.Of(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	request := &Request{Access: asked.Access, Origin: asked.Origin, Fresh: asked.Fresh, Live: asked.Live}
+	card, err := Find(ctx, may, request, ulid, "", false)
+	if err != nil || card.Widget.DashboardID != nil { // it needs the filters of a dashboard that is not this one
+		return nil, nil, err
+	}
+	// What is of a customer may be sent to them, and has only what is of them.
+	place := c.Widget.CollectionID
+	if asked.Dashboard != nil {
+		place = asked.Dashboard.CollectionID
+	}
+	customer, err := customers.Of(ctx, place)
+	if err != nil || customer == nil {
+		return card, request, err
+	}
+	other, err := customers.Of(ctx, card.Widget.CollectionID)
+	if err != nil || other == nil || other.ID != customer.ID {
+		return nil, nil, err
+	}
+
+	return card, request, nil
+}
+
+// Lenders are the other cards that the reader sees a number of here, as a goal.
+func (c *Card) Lenders(ctx context.Context, request *Request) ([]*Card, error) {
+	var lenders []*Card
+	for _, line := range c.Spec.Display.Style.Goals {
+		if line.Card == "" {
+			continue
+		}
+		other, _, err := c.beside(ctx, request, line.Card)
+		_, refused := errors.AsType[*api.Error](err)
+		_, broken := errors.AsType[*failure.Error](err)
+		switch {
+		case refused, broken, db.IsNotFound(err):
+		case err != nil:
+			return nil, err
+		case other != nil:
+			lenders = append(lenders, other)
+		}
+	}
+
+	return lenders, nil
 }
 
 // GoalNow is how a goal is doing in the period that today is in.

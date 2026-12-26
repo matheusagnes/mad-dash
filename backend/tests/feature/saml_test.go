@@ -33,7 +33,12 @@ type federation struct {
 
 func federate(t testing.TB, client *laraveltest.Client, name string, settings map[string]any) federation {
 	t.Helper()
-	admin := tests.Join(t, client, "admin@"+name+".test", models.Admin, nil)
+
+	return federated(t, client, tests.Join(t, client, "admin@"+name+".test", models.Admin, nil), name, settings)
+}
+
+func federated(t testing.TB, client *laraveltest.Client, admin tests.Person, name string, settings map[string]any) federation {
+	t.Helper()
 	provider := idp.New(t, "https://idp."+name+".test", client.Now())
 	body := map[string]any{
 		"enabled": true, "idpEntityId": provider.EntityID, "idpSsoUrl": "https://idp." + name + ".test/sso",

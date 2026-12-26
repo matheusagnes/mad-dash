@@ -26,9 +26,12 @@ export type ToolResource = 'datasource' | 'dataset' | 'widget' | 'dashboard' | '
 export type ToolLabelStatus = 'running' | 'done' | 'error' | 'denied';
 
 const VERB_PREFIXES: [ToolVerb, string[]][] = [
-  ['create', ['create', 'add', 'new', 'attach']],
+  ['create', ['create', 'add', 'new', 'attach', 'duplicate']],
   ['delete', ['delete', 'remove', 'destroy', 'detach']],
-  ['update', ['update', 'set', 'rename', 'move', 'publish', 'rollback', 'save', 'edit', 'share', 'revoke']],
+  [
+    'update',
+    ['update', 'set', 'rename', 'move', 'publish', 'rollback', 'save', 'edit', 'share', 'revoke'],
+  ],
   ['read', ['list', 'get', 'preview', 'probe', 'test', 'search', 'describe', 'inspect']],
 ];
 
@@ -67,9 +70,11 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'render_widget',
   'delete_widget',
   // Dashboards
+  'list_customers',
   'list_dashboards',
   'get_dashboard',
   'create_dashboard',
+  'duplicate_dashboard',
   'update_dashboard',
   'delete_dashboard',
   'publish_dashboard',

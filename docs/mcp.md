@@ -16,8 +16,8 @@ same permissions.
 
 ## 1. Connect a program
 
-Give the program one address, the one that Settings › Integrations › **MCP** and
-Settings › **My account** show:
+Give the program one address, the one that Settings › **AI agents (MCP)** and
+Settings › **Account and sign-in** show:
 
 ```bash
 claude mcp add --transport http mad-dash https://your-host/mcp/v1
@@ -40,7 +40,7 @@ none of them gives more than their role does. When a program calls a tool that w
 hears `insufficient_scope` and may ask the person again.
 
 **Who may connect one**: administrators, until one of them turns on *Everybody may connect
-programs* in Settings › Integrations › MCP. When it is turned off again, the programs of the
+programs* in Settings › AI agents (MCP). When it is turned off again, the programs of the
 others stop with it. The public demonstration connects none.
 
 A connection works as the person, in one organization, and stops when they leave it, when their
@@ -56,7 +56,7 @@ It is OAuth 2.1 as MCP asks for it, for programs that cannot keep a secret:
 | `GET /.well-known/oauth-protected-resource` | Who gives the tokens. The `401` of `/mcp/v1` points to it |
 | `GET /.well-known/oauth-authorization-server` | The addresses below |
 | `POST /oauth/register` | Registers a program ([RFC 7591](https://www.rfc-editor.org/rfc/rfc7591)). Only public ones, with addresses to return to in `https`, in the computer of the person, or with the scheme of a known editor |
-| `/conectar`, in the studio | Where the person agrees |
+| `/connect`, in the studio | Where the person agrees |
 | `POST /oauth/token` | `authorization_code`, with PKCE (`S256`), and `refresh_token` |
 | `POST /oauth/revoke` | Ends the connection |
 
@@ -80,7 +80,7 @@ each change.
 ## 2. A token, for scripts
 
 A program that has no browser takes a token that an administrator creates in Settings ›
-Integrations › **MCP**, with the list of tools it may call.
+**AI agents (MCP)**, with the list of tools it may call.
 
 ```json
 {
@@ -110,17 +110,17 @@ person can bring it back.
 
 ## 3. What the agent can do
 
-61 tools. Each one asks for a role too: a `viewer` reads, and an `editor` builds and publishes.
+62 tools. Each one asks for a role too: a `viewer` reads, and an `editor` builds and publishes.
 
 | Group | Tools |
 |---|---|
-| Orientation | `whoami`, `search`, `get_glossary`, `list_goals`, `get_goal_progress` |
+| Orientation | `whoami`, `search`, `list_customers`, `get_glossary`, `list_goals`, `get_goal_progress` |
 | Connections | `list_data_sources`, `get_data_source_schema`, `run_sql`, `test_data_source`, `list_connected_accounts`, `sync_connected_account` |
 | Semantic models | `list_datasets`, `get_dataset`, `create_dataset`, `update_dataset`, `delete_dataset`, `get_dataset_usage`. The segments of a model are in its definition |
 | Glossary | `create_term`, `update_term`, `delete_term` |
 | Widgets | `list_widgets`, `get_widget`, `preview_widget`, `create_widget`, `update_widget`, `render_widget`, `delete_widget` |
 | History | `list_versions`, `restore_version` |
-| Dashboards | `list_dashboards`, `get_dashboard`, `create_dashboard`, `update_dashboard`, `publish_dashboard`, `list_dashboard_versions`, `rollback_dashboard`, `delete_dashboard` |
+| Dashboards | `list_dashboards`, `get_dashboard`, `create_dashboard`, `duplicate_dashboard`, `update_dashboard`, `publish_dashboard`, `list_dashboard_versions`, `rollback_dashboard`, `delete_dashboard` |
 | Collections | `list_collections`, `create_collection`, `update_collection`, `move_to_collection`, `delete_collection` |
 | Timelines | `list_timelines`, `list_events`, `create_timeline`, `create_event`, `update_event`, `delete_event` |
 | Sharing | `share_dashboard`, `revoke_public_link`, `create_embed_token` |

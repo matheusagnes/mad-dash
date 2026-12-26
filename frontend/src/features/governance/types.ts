@@ -58,6 +58,8 @@ export interface GovernanceHome {
   pinned: GovernanceCard[];
   favorites: GovernanceCard[];
   recents: GovernanceCard[];
+  /** Where the organization begins, for who may open it. */
+  dashboard?: string;
 }
 
 export type VerificationAction = 'verified' | 'unverified' | 'expired';
@@ -85,7 +87,7 @@ export function hrefForSubject(type: GovernanceSubject, ulid: string): string {
     case 'dataset':
       return `/models/${ulid}`;
     case 'collection':
-      return `/dashboards?collection=${ulid}`;
+      return `/collections/${ulid}`;
   }
 }
 

@@ -34,6 +34,9 @@ type Question struct {
 	// the ones of the model. Measures are metrics of the same kind.
 	Columns  []model.Field  `json:"columns,omitzero"`
 	Measures []model.Metric `json:"measures,omitzero"`
+	// Source is what it reads in place of the model. Only the first question has one.
+	Source *Source `json:"source,omitzero"`
+	Joins  []Join  `json:"joins,omitzero"`
 	// Steps are more questions, each about the answer to the one before it. Last goes through
 	// them: Build refuses a question that has some, or columns or measures of its own.
 	Steps []Question `json:"steps,omitzero"`
@@ -85,7 +88,7 @@ func (o Order) MarshalJSONTo(encoder *jsontext.Encoder) error {
 }
 
 // ParseQuestion reads the decoded JSON of a request:
-// {dimensions?, metrics?, filters?, orderBy?, limit?, calculations?, columns?, measures?, steps?}.
+// {dimensions?, metrics?, filters?, orderBy?, limit?, calculations?, source?, joins?, columns?, measures?, steps?}.
 func ParseQuestion(value any) (Question, error) {
 	q, err := parseStep(value)
 	if err != nil {
@@ -94,6 +97,9 @@ func ParseQuestion(value any) (Question, error) {
 	object, _ := value.(*ordered.Map)
 	if object == nil {
 		return q, nil
+	}
+	if q.Source, err = ParseSourceOf(object); err != nil {
+		return Question{}, err
 	}
 	steps, err := list(object, "steps", maxSteps)
 	if err != nil {
@@ -107,8 +113,10 @@ func ParseQuestion(value any) (Question, error) {
 		if written == nil {
 			return Question{}, failure.New(failure.Invalid, fmt.Sprintf("steps[%d] must be an object.", i), nil)
 		}
-		if inner, _ := written.Get("steps"); inner != nil {
-			return Question{}, failure.New(failure.Invalid, fmt.Sprintf("steps[%d] cannot have steps.", i), nil)
+		for _, key := range []string{"steps", "source"} {
+			if inner, _ := written.Get(key); inner != nil {
+				return Question{}, failure.New(failure.Invalid, fmt.Sprintf("steps[%d] cannot have %q.", i, key), nil)
+			}
 		}
 		step, err := parseStep(written)
 		if err != nil {
@@ -183,36 +191,54 @@ func parseStep(value any) (Question, error) {
 	if q.Calculations, err = ParseCalculations(calculations); err != nil {
 		return Question{}, err
 	}
-	q.Columns, q.Measures, err = ParseWritten(object)
+	written, err := ParseWritten(object)
+	q.Joins, q.Columns, q.Measures = written.Joins, written.Columns, written.Measures
 
 	return q, err
 }
 
-// ParseWritten reads the columns and the measures that somebody wrote for one question.
-func ParseWritten(object *ordered.Map) (columns []model.Field, measures []model.Metric, err error) {
-	written, err := list(object, "columns", maxWritten)
-	if err != nil {
-		return nil, nil, err
+// ParseWritten reads what somebody wrote for one question: its joins, columns and measures.
+func ParseWritten(object *ordered.Map) (written Question, err error) {
+	if written.Joins, err = parseJoins(object); err != nil {
+		return Question{}, err
 	}
-	for i, item := range written {
+	items, err := list(object, "columns", maxWritten)
+	if err != nil {
+		return Question{}, err
+	}
+	for i, item := range items {
 		column, err := model.ParseColumn(item, fmt.Sprintf("columns[%d]", i))
 		if err != nil {
-			return nil, nil, err
+			return Question{}, err
 		}
-		columns = append(columns, column)
+		written.Columns = append(written.Columns, column)
 	}
-	if written, err = list(object, "measures", maxWritten); err != nil {
-		return nil, nil, err
+	if items, err = list(object, "measures", maxWritten); err != nil {
+		return Question{}, err
 	}
-	for i, item := range written {
+	for i, item := range items {
 		measure, err := model.ParseMeasure(item, fmt.Sprintf("measures[%d]", i))
 		if err != nil {
-			return nil, nil, err
+			return Question{}, err
 		}
-		measures = append(measures, measure)
+		written.Measures = append(written.Measures, measure)
 	}
 
-	return columns, measures, nil
+	return written, nil
+}
+
+// ParseSourceOf reads the saved question that a question asks in place of the model, if any.
+func ParseSourceOf(object *ordered.Map) (*Source, error) {
+	written, _ := object.Get("source")
+	if written == nil {
+		return nil, nil
+	}
+	source, ok := ParseSource(written)
+	if !ok || source.Widget == "" {
+		return nil, failure.New(failure.Invalid, `"source" must be {widget}, a saved question.`, nil)
+	}
+
+	return &source, nil
 }
 
 // ParseDimension reads a field name or {field, bucket?, step?, label?}.

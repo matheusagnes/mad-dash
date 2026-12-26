@@ -7,6 +7,7 @@
 // and a footer stating the published version and the read-only nature of the
 // view, because unlike an iframe nothing around this content explains what it
 // is.
+import { PAGE_WIDTH } from '@/shared/layout/responsive';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PdfButton } from '@/shared/export/PdfButton';
@@ -44,7 +45,6 @@ export function PublicApp() {
   const status = usePublicStore((s) => s.status);
   const dashboard = usePublicStore((s) => s.dashboard);
   const fullscreenId = usePublicStore((s) => s.fullscreenId);
-  const error = usePublicStore((s) => s.error);
   const pdf = usePublicStore((s) => s.pdf);
 
   /** Read-only tab selection (null = the document's first/implicit tab). */
@@ -132,7 +132,7 @@ export function PublicApp() {
     return (
       <div className="embed-state" role="alert">
         <h2 className="embed-state__title">{t('error')}</h2>
-        {error && <p className="embed-state__desc">{error.message}</p>}
+        <p className="embed-state__desc">{t('filters:boardFailed')}</p>
         <button
           type="button"
           className="embed-btn"
@@ -145,7 +145,11 @@ export function PublicApp() {
   }
 
   return (
-    <div className="embed-app pub-app" tabIndex={-1}>
+    <div
+      className="embed-app pub-app"
+      tabIndex={-1}
+      style={doc.width === 'fixed' ? { maxWidth: PAGE_WIDTH, marginInline: 'auto' } : undefined}
+    >
       <header className="pub-head">
         <div className="pub-head-text">
           {dashboard.brand && (

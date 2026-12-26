@@ -99,7 +99,7 @@ func (t *Turn) Go(r *web.Request) error {
 	}
 	question := t.Chosen.Question()
 	of := tenant.Organization(r).Assistant()
-	question.Instructions, question.Messages, question.MaxTokens = of.Guide(Instructions(), of.Instructions), messages, settings.Answer
+	question.Instructions, question.Messages, question.MaxTokens = of.Guide(Instructions()+about(t.Conversation.Channel), of.Instructions), messages, settings.Answer
 	for _, tool := range tools.Chat(tenant.Role(r)) {
 		t.usable[tool.Name] = tool
 		question.Tools = append(question.Tools, llm.Function{Name: tool.Name, Description: tool.Description, Schema: tool.ChatSchema()})

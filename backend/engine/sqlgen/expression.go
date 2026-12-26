@@ -1,11 +1,13 @@
 package sqlgen
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"app/engine/expr"
 	"app/engine/failure"
@@ -22,6 +24,10 @@ type writer struct {
 	mark string
 	// all is where the metrics inside a total(...) are put together.
 	all *level
+	// numbers are the tables whose rows have to be numbered, and used the columns that the query
+	// reads of each join.
+	numbers map[string]bool
+	used    map[string]map[string]bool
 	// outer are the tables that leave no row out, whatever the model says.
 	outer []string
 }
@@ -56,18 +62,18 @@ func (w *writer) field(name string) (operand, error) {
 		table := field.Table
 		if table == "" {
 			table = baseAlias
+		} else if w.model.isAnswer(table) {
+			if w.used[table] == nil {
+				w.used[table] = map[string]bool{}
+			}
+			w.used[table][field.Column] = true
 		} else if from := w.model.tables[table]; w.options.Rows.hidesOf(from.Schema, from.Name, field.Column) {
 			return operand{}, ErrHidden
 		}
 		out = operand{raw(w.quote(table, field.Column)), []string{table}}
 	} else {
 		var err error
-		out.fragment, err = w.expression(node, names{w.divide, w.casts["number"], func(reference string) (fragment, error) {
-			inner, err := w.field(reference)
-			out.reads(inner.tables...)
-
-			return inner.fragment, err
-		}})
+		out, err = w.over(node)
 		if errors.Is(err, errTooLarge) {
 			err = failure.New(failure.InvalidExpression,
 				fmt.Sprintf("Field '%s' is too large once the fields it refers to are written out.", name),
@@ -80,6 +86,20 @@ func (w *writer) field(name string) (operand, error) {
 	w.resolved[name] = out
 
 	return out, nil
+}
+
+// over writes an expression over fields.
+func (w *writer) over(node expr.Node) (operand, error) {
+	var out operand
+	var err error
+	out.fragment, err = w.expression(node, names{w.divide, w.casts["number"], func(reference string) (fragment, error) {
+		inner, err := w.field(reference)
+		out.reads(inner.tables...)
+
+		return inner.fragment, err
+	}})
+
+	return out, err
 }
 
 func (w *writer) unknownField(message, name string, candidates []string) error {
@@ -216,7 +236,7 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 			out = w.call(node.Name, args)
 		case node.Name == "round" && len(args) == 2:
 			// PostgreSQL only rounds a numeric to a number of decimals.
-			out = format("round({0}, {1})", format(w.casts["number"], args[0]), args[1])
+			out = format(cmp.Or(w.functions["round2"], "round({0}, {1})"), format(w.casts["number"], args[0]), args[1])
 		case node.Name == "greatest" || node.Name == "least":
 			out = write(farthest(node))
 		case node.Name == "contains" || node.Name == "starts_with":
@@ -228,6 +248,8 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 		case node.Name == "ends_with":
 			end := w.call("right", []fragment{args[0], w.call("length", args[1:])})
 			out = format("({0} = {1})", w.call("lower", []fragment{end}), w.call("lower", args[1:]))
+		case node.Name == "text_before" || node.Name == "text_after":
+			out = w.cut(node, args)
 		case node.Name == "today":
 			var today time.Time
 			today, failed = w.options.Today()
@@ -248,6 +270,24 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 	}
 
 	return out, nil
+}
+
+// cut is the text before the first place where another is, or after it. Without that place all
+// of it comes before, and nothing after.
+func (w *writer) cut(call *expr.Call, args []fragment) fragment {
+	size := w.call("length", args[1:])
+	if part, ok := call.Args[1].(*expr.Text); ok {
+		// SQL Server does not count the spaces at the end.
+		size = w.literal(int64(utf8.RuneCountInString(part.Value)))
+	}
+	at := format(w.position, args...)
+	if call.Name == "text_before" {
+		return format("case when {0} > 0 and {1} > 0 then {2} else {3} end", size, at,
+			w.call("left", []fragment{args[0], format("({0} - 1)", at)}), args[0])
+	}
+
+	return format("case when {0} > 0 and {1} > 0 then {2} end", size, at,
+		w.call("substr", []fragment{args[0], format("({0} + {1})", at, size)}))
 }
 
 // isNumber tells whether an expression gives a number, as far as its text says.

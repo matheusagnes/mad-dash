@@ -2,12 +2,14 @@
 
 A key lets a server use the API of mad-dash, such as the backend of a portal that shows
 dashboards to its customers. Administrators create and revoke them in **Settings ›
-Integrations › API keys**.
+API keys**.
 
 ```bash
 curl https://your-mad-dash.example.com/api/v1/dashboards \
   -H "Authorization: Bearer $MAD_DASH_API_KEY"
 ```
+
+[The public API](api.md) describes every route that a key may call.
 
 A key works in one organization, so no other header is needed. It is shown once, when it is
 created. The server keeps its hash, and the list shows its first characters, who created it
@@ -17,13 +19,48 @@ and when it was last used (written at most once a minute).
 
 | Role | What it is for |
 |---|---|
-| Read only | reading what is there. Every request that changes something gets `403`, also the ones that a person with this role may make for themselves, such as a star |
+| Read only | reading what is there. Every request that changes something gets `403`, also the ones that a person with this role may make for themselves, such as a star. It may ask for [files](api.md#a-report-ready-to-send) |
 | Editor | creating and editing content, and issuing [embed tokens](embedding.md). A customer portal needs this one |
 | Administrator | also the settings of the organization, and deleting content |
 
 Give the smallest one that works, and an expiry. An expired or revoked key answers `401`.
 To change a key without stopping what uses it, create another one, put it in the server and
 then revoke the first.
+
+## Limits of a key
+
+A key may also be limited to some parts of the API, each one to read or to read and change:
+
+| Part | What it has |
+|---|---|
+| `dashboards` | dashboards and timelines |
+| `widgets` | cards |
+| `models` | models, metrics, glossary, snippets and lineage |
+| `sources` | connections, spreadsheets and the data browser. **Reading includes asking a connection with SQL**, when the role is editor |
+| `content` | collections, search, stars, the trash and solution packages |
+| `sharing` | public links, embed tokens and who a dashboard is shared with |
+| `files` | exports, reports, letterheads and downloads |
+| `deliveries` | channels, alerts and subscriptions |
+| `webhooks` | [webhooks](webhooks.md), only of events that the key could read by itself |
+| `organization` | settings, members (to read), first steps |
+| `assistant` | the chat |
+| `operation` | cache, query history, usage and the audit trail |
+
+Over the API they are `scopes`, such as `["sharing:write", "files:read"]`; `write` includes
+`read`. A request outside of them answers `403 auth.forbidden` with `details.reason` `scope` and
+the one that is missing. The role is still the most that a key may do: `dashboards:write` with the
+role of editor does not delete a dashboard, which takes an administrator. A portal that only shows
+dashboards needs the role of editor and `sharing:write`.
+
+## What each key asks for
+
+**Usage** has the requests of the last 30 days, by day and by part of the API: how many there
+were, how many were refused and how many failed. A key that nobody uses is one to revoke, and
+many refused requests are a server that needs something it was not given.
+
+Servers count in memory and write every 5 seconds and when they stop. One that dies takes those
+seconds with it: these numbers are to look at, and not to charge for. They follow
+`MD_USAGE_ENABLED` and `MD_USAGE_RETENTION_DAYS`.
 
 ## Whose access it has
 
@@ -59,6 +96,7 @@ The key stops at once, but not what it opened to people outside while it worked:
 
 - a **public link** that it created stays on the air until somebody ends it;
 - an **embed token** that it issued works until it expires;
+- its **webhooks** are the exception: they end with it;
 - the content and the settings that it changed stay as it left them.
 
 The confirmation to revoke lists the public links that the key created and counts its embed

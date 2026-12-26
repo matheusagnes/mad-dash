@@ -7,14 +7,16 @@ import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { useApiKeys, type ApiKey } from './api';
 import { CreateKeyDialog } from './CreateKeyDialog';
+import { KeyUsageDialog } from './KeyUsageDialog';
 import { RevokeKeyDialog } from './RevokeKeyDialog';
 
-/** Settings › Integrations, for administrators: the keys of the servers of the customer. */
+/** Settings › API keys, for administrators: the keys of the servers of the customer. */
 export function ApiKeysPanel() {
   const { t, i18n } = useTranslation('apiKeys');
   const keys = useApiKeys();
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<ApiKey | null>(null);
+  const [reading, setReading] = useState<ApiKey | null>(null);
   const [opened] = useState(() => Date.now());
 
   return (
@@ -61,6 +63,11 @@ export function ApiKeysPanel() {
                   <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                     <span className="min-w-0 truncate">{key.name}</span>
                     <Badge variant="secondary">{t(`roles.${key.role}`)}</Badge>
+                    {key.scopes !== null && (
+                      <Badge variant="outline">
+                        {t('scopeCount', { count: key.scopes.length })}
+                      </Badge>
+                    )}
                     {expired && <Badge variant="destructive">{t('expired')}</Badge>}
                   </p>
                   <p className="text-xs text-muted-foreground">
@@ -69,6 +76,7 @@ export function ApiKeysPanel() {
                       key.lastUsedAt === null
                         ? t('unused')
                         : t('used', { at: when(key.lastUsedAt, i18n.language) }),
+                      key.requests > 0 && t('requests', { count: key.requests }),
                       key.expiresAt !== null &&
                         !expired &&
                         t('expires', { at: when(key.expiresAt, i18n.language) }),
@@ -79,14 +87,24 @@ export function ApiKeysPanel() {
                       .join('')}
                   </p>
                 </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  aria-label={t('revokeNamed', { name: key.name })}
-                  onClick={() => setRevoking(key)}
-                >
-                  {t('revoke')}
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-label={t('usageNamed', { name: key.name })}
+                    onClick={() => setReading(key)}
+                  >
+                    {t('usage')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-label={t('revokeNamed', { name: key.name })}
+                    onClick={() => setRevoking(key)}
+                  >
+                    {t('revoke')}
+                  </Button>
+                </div>
               </li>
             );
           })}
@@ -94,6 +112,7 @@ export function ApiKeysPanel() {
       )}
 
       {creating && <CreateKeyDialog onClose={() => setCreating(false)} />}
+      {reading !== null && <KeyUsageDialog apiKey={reading} onClose={() => setReading(null)} />}
       {revoking !== null && <RevokeKeyDialog apiKey={revoking} onClose={() => setRevoking(null)} />}
     </section>
   );

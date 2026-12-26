@@ -22,9 +22,9 @@ import (
 	"app/engine/sheet"
 	"app/input"
 	"app/models"
+	"app/outside"
 	"app/permissions"
 	"app/prints"
-	"app/rowaccess"
 	"app/tenant"
 )
 
@@ -54,7 +54,7 @@ type subscription struct {
 	UpdatedAt         *string                 `json:"updatedAt"`
 }
 
-func presentSubscriptions(ctx context.Context, rows ...models.DashboardSubscription) ([]subscription, error) {
+func presentSubscriptions(ctx context.Context, board *models.Dashboard, rows ...models.DashboardSubscription) ([]subscription, error) {
 	var ids, people []int64
 	for i := range rows {
 		ids = append(ids, rows[i].ID)
@@ -70,7 +70,11 @@ func presentSubscriptions(ctx context.Context, rows ...models.DashboardSubscript
 	if err != nil {
 		return nil, err
 	}
-	enforced, err := rowaccess.Enforced(ctx)
+	guard, err := deliveries.GuardOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	closed, err := guard.Subscription(ctx, board)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +92,7 @@ func presentSubscriptions(ctx context.Context, rows ...models.DashboardSubscript
 			Filters: filtersOf(row), Charts: row.Charts, OnlyWithRows: row.OnlyWithRows, Subject: row.Subject, ReplyTo: row.ReplyTo,
 			ScheduleKind: row.ScheduleKind, Hour: row.Hour, Weekday: row.Weekday, Monthday: row.Monthday, Timezone: row.Timezone,
 			Enabled: row.Enabled, NeedsAccessReview: orphan(owners, row.RunAsUserID, row.ExecutionBound),
-			LastSentAt: api.Time(row.LastSentAt), Delivery: deliveries.ShowSubscription(ctx, enforced, row), NextRunAt: api.Time(&next),
+			LastSentAt: api.Time(row.LastSentAt), Delivery: deliveries.ShowSubscription(ctx, closed, row), NextRunAt: api.Time(&next),
 			CreatedAt: api.Time(&row.CreatedAt), UpdatedAt: api.Time(&row.UpdatedAt),
 		}
 	}
@@ -129,7 +133,7 @@ func IndexSubscriptions(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	shown, err := presentSubscriptions(r, rows...)
+	shown, err := presentSubscriptions(r, board, rows...)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -165,7 +169,7 @@ func UpdateSubscription(r *web.Request) *web.Response {
 
 // SendSubscription sends it now, with everything as the schedule would.
 func SendSubscription(r *web.Request) *web.Response {
-	_, row, err := findSubscription(r)
+	board, row, err := findSubscription(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -176,7 +180,7 @@ func SendSubscription(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	shown, err := presentSubscriptions(r, again)
+	shown, err := presentSubscriptions(r, board, again)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -279,7 +283,19 @@ func saveSubscription(r *web.Request, board *models.Dashboard, row *models.Dashb
 	if err := follow(data, row); err != nil {
 		return web.Fail(err)
 	}
+	if board.PublishedVersionID != nil {
+		document, err := outside.Published(r, board)
+		if err == nil {
+			err = document.MayGoOut(r)
+		}
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
 	row.RunAsUserID, row.ExecutionBound, row.LastDelivery = tenant.Author(r), true, nil
+	if row.Customers.V, err = deliveries.SubscriptionIsOf(r, board); err != nil {
+		return web.Fail(err)
+	}
 	err = db.Transaction(r, func(ctx context.Context) error {
 		if err := saveRow(ctx, row, row.ID); err != nil {
 			return err
@@ -290,7 +306,7 @@ func saveSubscription(r *web.Request, board *models.Dashboard, row *models.Dashb
 	if err != nil {
 		return web.Fail(err)
 	}
-	shown, err := presentSubscriptions(r, *row)
+	shown, err := presentSubscriptions(r, board, *row)
 	if err != nil {
 		return web.Fail(err)
 	}

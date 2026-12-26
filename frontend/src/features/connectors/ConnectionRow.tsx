@@ -100,16 +100,19 @@ export function ConnectionRow({
   const check = useCheckConnection();
   const login = useStartLogin();
   const disconnect = useDisconnect();
-  const [open, setOpen] = useState<'key' | 'remove' | null>(null);
+  const [open, setOpen] = useState<'key' | 'login' | 'remove' | null>(null);
   const byPage = service?.app != null;
   const failed = { onError: (error: Error) => void toast.error(problem(error, t)) };
 
-  const change = () => {
-    if (!byPage) return setOpen('key');
+  const signIn = () =>
     login.mutate(
       { connector: connection.connector, connection: connection.ulid, fields: {} },
       { ...failed, onSuccess: ({ url }) => window.location.assign(url) },
     );
+  const change = () => {
+    if (!byPage) setOpen('key');
+    else if (service.writesToo) setOpen('login');
+    else signIn();
   };
 
   return (
@@ -178,6 +181,18 @@ export function ConnectionRow({
       </div>
       {open === 'key' && service !== undefined && (
         <KeyDialog connection={connection} service={service} onClose={() => setOpen(null)} />
+      )}
+      {open === 'login' && service !== undefined && (
+        <ConfirmDialog
+          title={t('reconnectNamed', { name: connection.name })}
+          hint={t(`writesToo.${service.category === 'ads' ? 'ads' : 'other'}`)}
+          action={t('login', { service: service.title })}
+          destructive={false}
+          busy={login.isPending || login.isSuccess}
+          error={login.error}
+          onClose={() => setOpen(null)}
+          onConfirm={signIn}
+        />
       )}
       {open === 'remove' && (
         <ConfirmDialog

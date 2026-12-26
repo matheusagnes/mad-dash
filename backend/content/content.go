@@ -19,21 +19,39 @@ import (
 	"app/tenant"
 )
 
-// Query reads the content that the member may know of.
+// Query reads the content that the member may know of. For the people of a customer that is what
+// was published to them, and not what it is made of.
 func Query[M any](ctx context.Context, may *permissions.Permissions) *model.Builder[M] {
 	query := tenant.Query[M](ctx)
 	var row M
 	switch any(row).(type) {
 	case models.Collection:
 		return permissions.Except(query, may, models.CollectionSubject, "id")
-	case models.DataSource:
-		return permissions.Except(query, may, models.DataSourceSubject, "id")
 	case models.Dashboard: // each of its widgets has a data source, checked when it is read
+		if may.External() {
+			query = query.WhereNotNull("published_version_id")
+		}
 	default:
+		if may.External() {
+			return query.WhereIn("id", []int64{})
+		}
+		if _, isSource := any(row).(models.DataSource); isSource {
+			return permissions.Except(query, may, models.DataSourceSubject, "id")
+		}
 		query = permissions.Except(query, may, models.DataSourceSubject, "data_source_id")
 	}
 
 	return permissions.Except(query, may, models.CollectionSubject, "collection_id")
+}
+
+// Library leaves out the widgets that are only for one dashboard.
+func Library[M any](query *model.Builder[M]) *model.Builder[M] {
+	var row M
+	if _, ok := any(row).(models.Widget); ok {
+		return query.WhereNull("dashboard_id")
+	}
+
+	return query
 }
 
 // Find reads one by its ULID, of the ones the member may know of.
@@ -84,7 +102,10 @@ func List[M any](r *web.Request, may *permissions.Permissions, kind models.Kind,
 		query = query.WhereIn("id", starred(r, kind).Select("subject_id"))
 	}
 	if kind.Verifiable() && data.Bool("verified") {
-		query = query.WhereNotNull("verified_at").WhereNull("verification_revoked_at")
+		query = Verified(query)
+	}
+	if kind == models.WidgetKind && data.Bool("verified") { // it has the badge of its model
+		query = OfVerified(r, query)
 	}
 	size := 25
 	if n := data.IntOrNil("perPage"); n != nil {
@@ -92,6 +113,16 @@ func List[M any](r *web.Request, may *permissions.Permissions, kind models.Kind,
 	}
 
 	return arrange(data, query).Paginate(r, r.Page(size))
+}
+
+// Verified are the ones that an administrator answers for.
+func Verified[M any](query *model.Builder[M]) *model.Builder[M] {
+	return query.WhereNotNull("verified_at").WhereNull("verification_revoked_at")
+}
+
+// OfVerified are the widgets of a model that is verified.
+func OfVerified[M any](ctx context.Context, query *model.Builder[M]) *model.Builder[M] {
+	return query.WhereIn("dataset_id", Verified(tenant.Query[models.Dataset](ctx)).Select("id"))
 }
 
 func starred(ctx context.Context, kind models.Kind) *db.Query {
@@ -140,6 +171,7 @@ type Collection struct {
 	Permissions models.Abilities `json:"permissions"`
 	Name        string           `json:"name"`
 	Color       *string          `json:"color"`
+	Official    bool             `json:"official,omitzero"`
 }
 
 type Badge struct {
@@ -205,10 +237,20 @@ func Describe(ctx context.Context, may *permissions.Permissions, kind models.Kin
 		if collection := find(collections, item.Collection); collection != nil {
 			described[i].Collection = &Collection{
 				collection.ULID, may.Abilities(models.CollectionSubject, collection.ID), collection.Name, collection.Color,
+				collection.Official,
 			}
 		}
 		if owner := find(owners, item.Owner); owner != nil {
 			described[i].Owner = &Person{owner.User.ULID, owner.User.Name}
+		}
+		if may.External() {
+			// Who works for the organization, and the names it gives to its databases, are its own.
+			described[i].DataSource, described[i].Owner = nil, nil
+			if item.VerifiedAt != nil && item.Stands() {
+				described[i].Verification = &Badge{State: "verified", VerifiedAt: api.Time(item.VerifiedAt)}
+			}
+
+			continue
 		}
 		if item.VerifiedAt == nil {
 			continue
@@ -290,24 +332,6 @@ func Revoke(ctx context.Context, kind models.Kind, id int64, badge models.Verifi
 	return db.Values{"verification_revoked_at": now, "verification_revoked_reason": reason}, err
 }
 
-// Moved is the collection to file something in: the one sent, or none for null, or the one
-// it is in when nothing was sent.
-func Moved(ctx context.Context, may *permissions.Permissions, data input.Data, from *int64) (*int64, error) {
-	if !data.Has("collectionUlid") {
-		return from, nil
-	}
-	ulid := data.String("collectionUlid")
-	if ulid == "" {
-		return nil, nil
-	}
-	collection, err := may.Collection(ctx, ulid)
-	if err != nil {
-		return nil, err
-	}
-
-	return &collection.ID, nil
-}
-
 // Owned is who answers for something: the member who was sent, or nobody for null, or the one
 // of before when nothing was sent.
 func Owned(ctx context.Context, data input.Data, from *int64) (*int64, error) {
@@ -318,7 +342,7 @@ func Owned(ctx context.Context, data input.Data, from *int64) (*int64, error) {
 	if ulid == "" {
 		return nil, nil
 	}
-	member, err := tenant.People(ctx).WhereNull("deactivated_at").
+	member, err := tenant.People(ctx).WhereNull("deactivated_at").WhereEq("external", false).
 		WhereIn("user_id", db.Table("users").WhereEq("ulid", ulid).Select("id")).First(ctx)
 	if db.IsNotFound(err) {
 		return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The owner has to be a member of the organization.",

@@ -12,6 +12,7 @@ import (
 	"app/appearance"
 	"app/audit"
 	"app/boards"
+	"app/customers"
 	"app/engine/dashboard"
 	"app/engine/look"
 	pictures "app/handlers/appearance"
@@ -78,10 +79,14 @@ func Dashboard(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	answer.Layout.Items = slices.DeleteFunc(answer.Layout.Items, func(item dashboard.Item) bool { return item.Note != nil && item.Closed })
-	if answer.Look, err = appearance.Look(r, visit.ThemeID, visit.Dashboard.ThemeID); err != nil {
+	customer, err := customers.Of(r, visit.Dashboard.CollectionID)
+	if err != nil {
 		return web.Fail(err)
 	}
-	brand := tenant.Organization(r).Brand()
+	if answer.Look, err = appearance.Look(r, customer, visit.ThemeID, visit.Dashboard.ThemeID); err != nil {
+		return web.Fail(err)
+	}
+	brand := appearance.Brand(r, customer)
 	if visit.Channel == models.EmbedChannel {
 		// Inside of the page of somebody else, only the font matters.
 		brand = models.Brand{Font: brand.Font}

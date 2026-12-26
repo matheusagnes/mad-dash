@@ -338,7 +338,7 @@ func TestAVisitorOpensOnlyWhatTheAuthorLeft(t *testing.T) {
 			if got := readOpened(t, ask(few, going(map[string]any{"at": sp, "by": "product"}))).Data.Block.Data; len(got) != 2 {
 				t.Errorf("the first one by product is %v", got)
 			}
-			if body := ask(hidden, `{}`).AssertOK().Body; strings.Contains(body, "secret") || strings.Contains(body, "a1") || strings.Contains(body, "pieces") {
+			if body := ask(hidden, `{}`).AssertOK().Body; strings.Contains(body, "secret") || strings.Contains(body, `"a1"`) || strings.Contains(body, "pieces") {
 				t.Errorf("the visitor is told of what the table does not show: %s", body)
 			}
 
@@ -500,7 +500,7 @@ func TestAClickDoesNotOpenWhatARuleHides(t *testing.T) {
 	lacks(t, page, "secret")
 	records := into(viewer, card, going(map[string]any{"at": january, "records": "revenue"})).AssertOK().Body
 	contains(t, records, "SP")
-	for _, hidden := range []string{"secret", "a1", "b2"} {
+	for _, hidden := range []string{"secret", `"a1"`, `"b2"`} { // an ULID may have the letters
 		lacks(t, records, hidden)
 	}
 	if got := readOpened(t, into(viewer, card, going(map[string]any{"at": february, "records": "revenue"}))).Data.Block.Rows; len(got) != 0 {

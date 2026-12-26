@@ -4,8 +4,40 @@ A lake keeps copies of tables of your databases, for dashboards that would be sl
 database itself. The copies are files in your own server. **Nothing is ever written to your
 database**, and an installation without a lake has everything else.
 
-It is being built. For now the tables are copied and kept, through the API under
-`/api/v1/lake`. The studio does not show them yet.
+## From a database to a dashboard
+
+**Data › Lake** in the studio, for editors and administrators. It asks five short questions, each one
+with an answer already chosen:
+
+1. **Where the data comes from.** The connection is tried before going on.
+2. **Which tables.** The ones that look like the business come first. When you select one, a few of
+   its rows are read to find [personal data](#personal-data), which stays out until you decide.
+3. **How often**, whether to copy only what changed, and how much to ask of your database.
+4. **What to check** before anybody sees the data.
+5. A summary: how many tables, about how much space, and what happens to personal data.
+
+Nothing is copied before the last button. Then the tables are one more data source, called **Lake**,
+and everything that works with a database works with it: exploring, models, dashboards, embeds,
+public links, subscriptions, the assistant and agents through MCP. It appears with the first
+table, and has no address or password. A card made from it leads to the table that the copy came
+from, in [Lineage](lineage.md).
+
+A model of the lake is already fast, so it has no copies or rollups of its own.
+
+The page of each table has every copy that was made, what happened to the ones that failed, and what
+to do. Dashboards always have the last one that was published.
+
+## Turning it on
+
+The lake is a second program in the same server, [`mad-lake`](../lake/README.md), that shares a folder with
+mad-dash. Start both as the same user (`10001` in the images), and fill in `MD_LAKE_SOCKET`. Until it works,
+**Data › Lake** says to an administrator which of these is missing:
+
+1. mad-dash knows where the lake is (`MD_LAKE_SOCKET`).
+2. The program answers.
+3. Both can write in the same folder (`MD_LAKE_ROOT`).
+4. There is room for the questions that do not fit in memory. Without it the lake works, and a large
+   question may fail: give the program a temporary folder on a disk.
 
 ## What is copied, and how
 
@@ -70,8 +102,29 @@ Those columns are marked before you choose.
 ## Who may do what
 
 Editors copy the tables of the data sources that they may edit, and only administrators take a copy
-away. Whoever does not see a data source does not see its copies. A data source with
-[rules for its rows](studio-row-security.md) cannot be copied, and people whose rows are restricted do not
-know of any copy: a copy has every row.
+away. Whoever does not see a data source does not see its copies, neither in **Data › Lake** nor when
+they ask the data source of the lake: for them the table does not exist. A data source with
+[rules for its rows](studio-row-security.md) cannot be copied, because a copy has every row, and the
+copies from before it had them are only for administrators.
+
+Nothing else closes for them. The models as files, a solution package, the versions of a dashboard and how
+a delivery went leave out, or refuse, only what reads the tables of others.
+
+### Customers
+
+What was copied from a connection of a [customer](customers.md) stays with that customer, although the lake is one
+data source for the whole organization:
+
+- whoever does not see the connection does not see the table, as always: that is the team of another
+  customer, and its people;
+- in a public link, an embed, a subscription or an alert, it only goes out in a dashboard of that
+  customer. Anywhere else the link or the delivery is refused with `lake.other_customer`, even when an
+  administrator asks, and a link that was there before shows the card as refused.
+
+The people of a customer do not see the lake. To show them a card made from it, give their
+group the data source of the lake and the connection that the table came from.
+
+Who chose a table, how many of its columns are personal and go as they are, and who published a copy that
+did not pass its checks is in the [audit trail](audit.md).
 
 The limits are in [Configuration](configuration.md#copies-of-whole-tables).

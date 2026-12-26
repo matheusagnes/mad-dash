@@ -25,6 +25,8 @@ export interface Service {
   options: Field[];
   /** The person says what its tables are. */
   explores: boolean;
+  /** Its only permission also lets somebody change things there. */
+  writesToo: boolean;
   rhythms: number[];
 }
 
@@ -68,6 +70,8 @@ export interface Run {
   readyAt: string;
   startedAt: string | null;
   finishedAt: string | null;
+  /** Why the rows may not add up to what the service shows. */
+  notes: ('grouped' | 'hidden' | 'sampled')[];
 }
 
 export interface AccountTable {
@@ -100,12 +104,19 @@ export interface Account {
   reference: string;
   currency: string | null;
   timezone: string | null;
-  options: TableOptions | null;
+  options: Partial<TableOptions> | null;
   everyHours: number;
   enabled: boolean;
   nextAt: string | null;
   dataSource: { ulid: string; name: string };
+  /** Whose the data source is. */
+  customer: { ulid: string; name: string } | null;
+  /** Whether there is a dashboard to make for the service, and the one that was made. */
+  ready: boolean;
+  dashboard: { ulid: string; name: string } | null;
   connection: { ulid: string | null; name: string; status: ConnectionStatus };
+  /** The names of its tables and columns, by the ones that they are stored with. */
+  titles: Record<string, string>;
   tables: AccountTable[];
   canEdit: boolean;
   /** Whether the person may choose what is read, which needs the connection too. */
@@ -261,11 +272,17 @@ export const useExplore = () =>
     }) => api.post<Preview>(`${base}/connections/${connection}/explore`, { options }),
   });
 
+export const useMakeDashboard = () =>
+  useChange((account: string) =>
+    api.post<{ ulid: string; name: string }>(`${base}/accounts/${account}/dashboard`),
+  );
+
 export interface Adding {
   connection: string;
   dataSourceUlid?: string;
   dataSourceName?: string;
   restricted?: boolean;
+  customerUlid?: string;
   hours: number;
   accounts: { reference?: string; name?: string; options?: Record<string, unknown> }[];
 }
@@ -277,7 +294,7 @@ export interface AccountChange {
   name?: string;
   hours?: number;
   enabled?: boolean;
-  options?: TableOptions;
+  options?: Record<string, unknown>;
   tables?: Record<string, boolean>;
   personal?: Record<string, string[]>;
 }
@@ -307,6 +324,7 @@ const REASONS: Record<string, string> = {
   private: 'connector.private',
   connection: 'connector.not_yours',
   page: 'connector.page',
+  scope: 'connector.scope',
 };
 
 export function explain(code: string, reason: unknown, t: TFunction): string {

@@ -2,6 +2,7 @@
 // use one keyboard-accessible menu at every viewport width.
 import {
   Code2,
+  Copy,
   Download,
   FileText,
   History,
@@ -10,12 +11,14 @@ import {
   Maximize2,
   MoreHorizontal,
   Pencil,
+  Presentation,
   RefreshCw,
   Share2,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { PdfProgress } from '@/features/exports/useDashboardPdf';
+import { PHONE, useMediaQuery } from '@/lib/use-media-query';
 import { Button } from '@/shared/ui/button';
 import {
   DropdownMenu,
@@ -32,12 +35,16 @@ interface Props {
   canEdit: boolean;
   canDistribute?: boolean;
   canDownload?: boolean;
+  hasVersions?: boolean;
   onShare: () => void;
   onSubscribe: () => void;
   onEmbed: () => void;
   onExportXlsx: () => void;
   onExportPdf: () => void;
   onPresent: () => void;
+  /** Asks the assistant for a presentation. Absent where there is no assistant. */
+  onTell?: () => void;
+  onDuplicate?: () => void;
   onRefresh: () => void;
   refreshing: boolean;
   pdfProgress: PdfProgress | null;
@@ -50,18 +57,27 @@ export function ViewActions({
   canEdit,
   canDistribute = true,
   canDownload = true,
+  hasVersions = true,
   onShare,
   onSubscribe,
   onEmbed,
   onExportXlsx,
   onExportPdf,
   onPresent,
+  onTell,
+  onDuplicate,
   onRefresh,
   refreshing,
   pdfProgress,
   onCancelPdf,
 }: Props) {
   const { t } = useTranslation('dash');
+  const isPhone = useMediaQuery(PHONE);
+  const hasMenu =
+    (canEdit && (isPhone || canDistribute)) ||
+    canDownload ||
+    hasVersions ||
+    Boolean(onTell ?? onDuplicate);
   return (
     <>
       <Button
@@ -90,11 +106,27 @@ export function ViewActions({
       )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="icon" aria-label={t('view.moreActions')}>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={t('view.moreActions')}
+            className={hasMenu ? undefined : 'hidden'}
+          >
             <MoreHorizontal className="h-4 w-4" aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {canEdit && isPhone && (
+            <>
+              <DropdownMenuItem asChild>
+                <Link to={`/dashboards/${dashboardUlid}/edit`}>
+                  <Pencil className="h-4 w-4" />
+                  {t('edit')}
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
           {canEdit && canDistribute && (
             <>
               <DropdownMenuLabel>{t('view.distribution')}</DropdownMenuLabel>
@@ -122,18 +154,32 @@ export function ViewActions({
                 <FileText className="h-4 w-4" />
                 {t('pdf.button')}
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
+              {hasVersions && <DropdownMenuSeparator />}
             </>
           )}
-          <DropdownMenuItem asChild>
-            <Link to={`/dashboards/${dashboardUlid}/versions`}>
-              <History className="h-4 w-4" />
-              {t('versions')}
-            </Link>
-          </DropdownMenuItem>
+          {onTell && (
+            <DropdownMenuItem onSelect={onTell}>
+              <Presentation className="h-4 w-4" />
+              {t('studies:presenting.button')}
+            </DropdownMenuItem>
+          )}
+          {onDuplicate && (
+            <DropdownMenuItem onSelect={onDuplicate}>
+              <Copy className="h-4 w-4" />
+              {t('duplicate.action')}
+            </DropdownMenuItem>
+          )}
+          {hasVersions && (
+            <DropdownMenuItem asChild>
+              <Link to={`/dashboards/${dashboardUlid}/versions`}>
+                <History className="h-4 w-4" />
+                {t('versions')}
+              </Link>
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
-      {canEdit && (
+      {canEdit && !isPhone && (
         <Button asChild variant="ghost">
           <Link to={`/dashboards/${dashboardUlid}/edit`}>
             <Pencil className="h-4 w-4" aria-hidden />

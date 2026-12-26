@@ -31,6 +31,10 @@ among compatible choices without changing their reading order.
 
 On narrow screens the result and inspector stack.
 
+When a parameter is required and has no default value, the result asks for one to see the
+analysis with (**Value of account for the preview**). It stays on the screen, and is not saved
+with the analysis: on a dashboard, the value comes from a filter.
+
 What each chart needs, colors by rule, goals, trend lines, axes and formats are in
 [charts](charts.md).
 
@@ -157,6 +161,10 @@ timestamps from render metadata:
 | Cached result | The response reused a cached result; calculation time remains the original timestamp |
 | Changes saved | The analysis configuration has no unsaved changes |
 
+A card tells only how old a copy is (**Data from 08:50**, or the day when it is not from today),
+after its title, and leaves that out when there is no room for both. That a pre-aggregation
+answered, and which one, is in **Data information**.
+
 Timestamps use the interface locale and browser timezone. Missing or invalid
 timestamps are omitted. A recent calculation can still read an older materialized
 copy. Neither timestamp asserts that the source system has received all of its
@@ -167,7 +175,7 @@ meaning: which saved layout and filters readers see.
 
 The reading header prioritizes refreshing results and sharing. Delivery settings,
 embedding, Excel/PDF exports and version history use the same keyboard-accessible
-menu on desktop and mobile. Editors retain an edit link; viewers retain refresh,
+menu on desktop and mobile. Editors retain an edit link, which goes to that menu on a phone; viewers retain refresh,
 exports and history without write controls. Titles allow two lines, with favorite
 and verification controls beside them; publication metadata occupies a separate
 line. **Layout published on** identifies the saved layout date, not data age.
@@ -179,6 +187,9 @@ dashboard. It follows existing server cache/materialization rules, so it is not 
 promise to bypass cache or reload the source database. Existing automatic refresh
 uses the same scope. The refresh button reports activity and prevents repeated
 clicks while results are loading.
+
+On a phone the cards come one after the other. Numbers and texts are as tall as what they say,
+and the others keep the height of the layout. Public links and embeds do the same.
 
 **Full screen** leaves only the dashboard, without menus or filters, for a wall or a
 meeting. There the person chooses how often it refreshes, and whether its tabs change by
@@ -224,6 +235,21 @@ Phone/tablet layouts continue to reflow for reading. The form edits the original
 layout even on a phone; the explanatory text and miniature show that layout, while
 the page remains adapted to its current width. Derived responsive positions never
 replace the saved original coordinates.
+
+### Ready sections, tabs and width
+
+**Text → Ready section** adds a group of places that already fit together: main numbers, a
+summary with a chart, a chart with details, two side by side, or a grid. Choose the card of
+each place, and a title if you want one. The section goes at the end of the tab, and then its
+cards are like any others.
+
+A tab can be [duplicated](governance.md#copies-of-dashboards-and-tabs), and the position dialog
+of a card takes it to another tab with its filters.
+
+**Full width** makes the dashboard as wide as the screen. Without it, the dashboard is never
+wider than a page (1152 pixels) and stays in the middle. It is part of the layout
+(`"width": "fixed"` when it is off), so it is published with a version and is the same in the
+studio, on a public link and in an embed.
 
 ## Saving a dashboard draft
 

@@ -67,7 +67,7 @@ func (Agent) Handle(r *web.Request, next web.Next) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if token.Scopes != nil && !membership.ConnectsPrograms() {
+	if membership.External || token.Scopes != nil && !membership.ConnectsPrograms() {
 		return unknown
 	}
 	if err := enters(r, token.Creator, &membership); err != nil {

@@ -14,7 +14,7 @@
  */
 import { ArrowLeft, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { AccessSection } from '@/features/access/components/AccessSection';
 import { DataSourceCacheSection } from '@/features/settings/components/DataSourceCacheSection';
@@ -65,6 +65,7 @@ function DatasourceDetail({
   const { t: tCommon } = useTranslation('common');
   const { t: tErrors } = useTranslation('errors');
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const detail = useDatasource(isEdit ? ulid : undefined);
   const canEdit = canAuthor && detail.data?.permissions?.canEdit !== false;
@@ -130,7 +131,10 @@ function DatasourceDetail({
       </header>
 
       {canEdit && !isEdit && (
-        <ConnectionForm onSaved={(saved) => void navigate(`/connections/${saved.ulid}`)} />
+        <ConnectionForm
+          customer={searchParams.get('customer') ?? ''}
+          onSaved={(saved) => void navigate(`/connections/${saved.ulid}`)}
+        />
       )}
 
       {isEdit && detail.isPending && (
@@ -176,7 +180,16 @@ function DatasourceDetail({
             <TabsTrigger value="schema">{t('tabs.schema')}</TabsTrigger>
           </TabsList>
           <TabsContent value="connection" className="mt-4 flex flex-col gap-6">
-            <ConnectionForm key={detail.data.ulid} dataSource={detail.data} />
+            {detail.data.engine === 'lake' ? (
+              <div className="flex flex-col items-start gap-3 rounded-lg border border-border p-4 text-sm">
+                <p>{t('lake.description')}</p>
+                <Button asChild variant="outline" size="sm">
+                  <Link to="/lake">{t('lake.open')}</Link>
+                </Button>
+              </div>
+            ) : (
+              <ConnectionForm key={detail.data.ulid} dataSource={detail.data} />
+            )}
             <TestConnectionPanel ulid={detail.data.ulid} />
             {/* Caching is a property of the CONNECTION, not of the credentials:
                 one slow warehouse behind twenty dashboards is set once here. */}

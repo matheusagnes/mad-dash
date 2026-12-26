@@ -5,14 +5,21 @@ import (
 	"cmp"
 	"context"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"fmt"
+	"maps"
 	"net/http"
+	"slices"
+	"strings"
 
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/boards"
 	"app/content"
+	"app/engine/dashboard"
 	"app/engine/ordered"
 	"app/engine/widget"
 	"app/input"
@@ -28,14 +35,17 @@ type summary struct {
 	Name        string              `json:"name"`
 	Description *string             `json:"description"`
 	Kind        string              `json:"kind"`
+	Chart       string              `json:"chart,omitzero"` // what it is drawn as
 	DataSource  *content.Source     `json:"dataSource"`
 	Dataset     *dataset            `json:"dataset"`
 	Collection  *content.Collection `json:"collection"`
-	Owner       *content.Person     `json:"owner"`
-	SpecHash    string              `json:"specHash"`
-	Params      []boards.Param      `json:"params"`
-	CreatedAt   *string             `json:"createdAt"`
-	UpdatedAt   *string             `json:"updatedAt"`
+	// Dashboard is the only one that it is for, null in the library.
+	Dashboard *home           `json:"dashboard"`
+	Owner     *content.Person `json:"owner"`
+	SpecHash  string          `json:"specHash"`
+	Params    []boards.Param  `json:"params"`
+	CreatedAt *string         `json:"createdAt"`
+	UpdatedAt *string         `json:"updatedAt"`
 	content.Marks
 	// Unreadable is for a widget that cannot be read, or whose model cannot.
 	Unreadable bool `json:"unreadable,omitzero"`
@@ -43,6 +53,11 @@ type summary struct {
 	Spec jsontext.Value `json:"spec,omitzero"`
 	// Withheld is for a spec that asks for something hidden from this editor.
 	Withheld bool `json:"withheld,omitzero"`
+}
+
+type home struct {
+	ULID string `json:"ulid"`
+	Name string `json:"name"`
 }
 
 type dataset struct {
@@ -57,14 +72,29 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	var home *models.Dashboard
+	if ulid := r.URL.Query().Get("dashboard"); ulid != "" {
+		if home, err = content.Find[models.Dashboard](r, may, ulid); err != nil {
+			return web.Fail(err)
+		}
+	}
 	page, err := content.List(r, may, models.WidgetKind,
 		func(data input.Data, query *model.Builder[models.Widget]) *model.Builder[models.Widget] {
+			ulids := data.String("ulids")
+			switch {
+			case home != nil:
+				query = query.WhereEq("dashboard_id", home.ID)
+			case ulids != "": // whoever knows them wants their names, wherever they are
+				query = query.WhereIn("ulid", strings.Split(ulids, ","))
+			default:
+				query = content.Library(query)
+			}
 			if kind := data.String("kind"); kind != "" {
 				query = query.WhereEq("kind", kind)
 			}
 
 			return content.LastChanged(data, query)
-		}, input.F("kind", "sometimes|string", kinds))
+		}, input.F("kind", "sometimes|string", kinds), input.F("ulids", "sometimes|nullable|string|max:2700"), input.F("dashboard", "sometimes|string|max:26"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -94,15 +124,27 @@ func Store(r *web.Request) *web.Response {
 		input.F("kind", "required|string", kinds),
 		input.F("spec", "required|array"),
 		input.F("collectionUlid", "sometimes|nullable|string|max:26"),
+		input.F("dashboardUlid", "sometimes|nullable|string|max:26"),
 	)
 	if err != nil {
 		return web.Fail(err)
 	}
-	w := models.Widget{Name: data.String("name"), Description: data.StringOrNil("description")}
-	if w.CollectionID, err = content.Moved(r, may, data, nil); err != nil {
+	folder, err := content.Placed(r, may, data)
+	if err != nil {
 		return web.Fail(err)
 	}
-	dataset, source, err := reads(r, may, data)
+	w := models.Widget{Name: data.String("name"), Description: data.StringOrNil("description"), CollectionID: folder}
+	if ulid := data.String("dashboardUlid"); ulid != "" {
+		board, err := content.Find[models.Dashboard](r, may, ulid)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if err := may.MustEditContent(permissions.Place{Collection: board.CollectionID}); err != nil {
+			return web.Fail(err)
+		}
+		w.DashboardID, w.CollectionID = &board.ID, board.CollectionID
+	}
+	dataset, source, err := readBy(r, may, data)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -125,16 +167,16 @@ func Update(r *web.Request) *web.Response {
 	if err := may.MustEditContent(place(w)); err != nil {
 		return web.Fail(err)
 	}
-	data, _, err := read(r,
+	data, _, err := read(r, append(content.MoveFields,
 		input.F("name", "sometimes|string|max:255"),
 		input.F("description", "sometimes|nullable|string|max:2000"),
 		input.F("dataSourceUlid", "sometimes|string|max:26"),
 		input.F("datasetUlid", "sometimes|nullable|string|max:26"),
 		input.F("kind", "sometimes|string", kinds),
 		input.F("spec", "sometimes|array"),
-		input.F("collectionUlid", "sometimes|nullable|string|max:26"),
 		input.F("ownerUlid", "sometimes|nullable|string|max:26"),
-	)
+		input.F("dashboardUlid", "sometimes|nullable|string|max:0"), // only out of it, to the library
+	)...)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -146,9 +188,17 @@ func Update(r *web.Request) *web.Response {
 	if data.Has("description") {
 		edited.Description = data.StringOrNil("description")
 	}
-	if edited.CollectionID, err = content.Moved(r, may, data, w.CollectionID); err != nil {
+	if data.Has("dashboardUlid") {
+		edited.DashboardID = nil
+	}
+	if edited.DashboardID != nil && data.Has("collectionUlid") {
+		return web.Fail(boards.OnlyThere())
+	}
+	move, err := content.Moved(r, may, data, models.WidgetKind, w.ID, w.CollectionID)
+	if err != nil {
 		return web.Fail(err)
 	}
+	edited.CollectionID = move.To
 	if edited.OwnerID, err = content.Owned(r, data, w.OwnerID); err != nil {
 		return web.Fail(err)
 	}
@@ -160,11 +210,38 @@ func Update(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	if err := boards.SaveWidget(r, w, &edited); err != nil {
+	err = move.Write(r, audit.OfWidget(w), func(ctx context.Context) error { return boards.SaveWidget(ctx, w, &edited) })
+	if err != nil {
 		return web.Fail(err)
 	}
 
 	return show(r, may, w, api.OK)
+}
+
+// Duplicate makes new cards like several, to put them in another tab of a dashboard that shows
+// them already. It gives the new ones by the old.
+func Duplicate(r *web.Request) *web.Response {
+	data, may, err := read(r, append(content.MoveFields,
+		input.F("widgets", fmt.Sprintf("required|list|min:1|max:%d", dashboard.MaxItems)),
+		input.F("widgets.*", "required|string|max:26"),
+	)...)
+	if err != nil {
+		return web.Fail(err)
+	}
+	how := boards.Copying{Confirmed: data.Bool("confirmAccess")}
+	if ulid := data.String("collectionUlid"); ulid != "" {
+		folder, err := may.Collection(r, ulid)
+		if err != nil {
+			return web.Fail(err)
+		}
+		how.Folder = &folder.ID
+	}
+	made, err := boards.CopyWidgets(r, may, data.Strings("widgets"), how)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.Created(map[string]any{"copies": made})
 }
 
 func Destroy(r *web.Request) *web.Response {
@@ -182,9 +259,9 @@ func Destroy(r *web.Request) *web.Response {
 	return web.NoContent()
 }
 
-// reads finds the model and the data source that were sent. The source of a model is the
+// readBy finds the model and the data source that were sent. The source of a model is the
 // one it was made for.
-func reads(ctx context.Context, may *permissions.Permissions, data input.Data) (dataset *models.Dataset, source *models.DataSource, err error) {
+func readBy(ctx context.Context, may *permissions.Permissions, data input.Data) (dataset *models.Dataset, source *models.DataSource, err error) {
 	if ulid := data.String("datasetUlid"); ulid != "" {
 		if dataset, err = content.Find[models.Dataset](ctx, may, ulid); err != nil {
 			return nil, nil, err
@@ -218,7 +295,7 @@ func sourceOf(ctx context.Context, id int64) (*models.DataSource, error) {
 
 // redefine changes what a widget asks. What was not sent stays.
 func redefine(ctx context.Context, may *permissions.Permissions, w *models.Widget, data input.Data) error {
-	dataset, source, err := reads(ctx, may, data)
+	dataset, source, err := readBy(ctx, may, data)
 	if err != nil {
 		return err
 	}
@@ -305,6 +382,42 @@ func show(ctx context.Context, may *permissions.Permissions, w *models.Widget, a
 	return answer(shown[0])
 }
 
+// chartOf is empty for a spec that cannot be read, which the lists tell in another way.
+func chartOf(w *models.Widget) string {
+	if w.Kind == string(widget.Pivot) {
+		return w.Kind
+	}
+	var spec struct {
+		Display struct {
+			Type string `json:"type"`
+		} `json:"display"`
+	}
+	if json.Unmarshal([]byte(w.Spec), &spec) != nil {
+		return ""
+	}
+
+	return spec.Display.Type
+}
+
+// homesOf are the dashboards that the widgets are only for, by id.
+func homesOf(ctx context.Context, may *permissions.Permissions, widgets []models.Widget) (map[int64]*home, error) {
+	homes := map[int64]*home{}
+	for i := range widgets {
+		if id := widgets[i].DashboardID; id != nil {
+			homes[*id] = &home{}
+		}
+	}
+	if len(homes) == 0 {
+		return homes, nil
+	}
+	found, err := content.Query[models.Dashboard](ctx, may).WhereIn("id", slices.Collect(maps.Keys(homes))).Get(ctx)
+	for i := range found {
+		homes[found[i].ID] = &home{found[i].ULID, found[i].Name}
+	}
+
+	return homes, err
+}
+
 func summaries(ctx context.Context, may *permissions.Permissions, widgets ...models.Widget) ([]summary, error) {
 	items := make([]content.Item, len(widgets))
 	var ids []int64
@@ -315,6 +428,10 @@ func summaries(ctx context.Context, may *permissions.Permissions, widgets ...mod
 		}
 	}
 	details, err := content.Describe(ctx, may, models.WidgetKind, items...)
+	if err != nil {
+		return nil, err
+	}
+	homes, err := homesOf(ctx, may, widgets)
 	if err != nil {
 		return nil, err
 	}
@@ -329,7 +446,7 @@ func summaries(ctx context.Context, may *permissions.Permissions, widgets ...mod
 		}
 	}
 
-	enforced, err := rowaccess.Enforced(ctx)
+	enforced, err := rowaccess.Guarded(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -338,9 +455,12 @@ func summaries(ctx context.Context, may *permissions.Permissions, widgets ...mod
 	for i := range widgets {
 		w := &widgets[i]
 		shown[i] = summary{
-			ULID: w.ULID, Permissions: details[i].Permissions, Name: w.Name, Description: w.Description, Kind: w.Kind,
+			ULID: w.ULID, Permissions: details[i].Permissions, Name: w.Name, Description: w.Description, Kind: w.Kind, Chart: chartOf(w),
 			DataSource: details[i].DataSource, Collection: details[i].Collection, Owner: details[i].Owner, SpecHash: w.SpecHash,
 			CreatedAt: api.Time(&w.CreatedAt), UpdatedAt: api.Time(&w.UpdatedAt), Marks: details[i].Marks,
+		}
+		if w.DashboardID != nil {
+			shown[i].Dashboard = homes[*w.DashboardID]
 		}
 		var of *models.Dataset
 		if w.DatasetID != nil {

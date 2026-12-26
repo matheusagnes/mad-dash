@@ -21,6 +21,7 @@ import { SUPPORTED_LOCALES, type Locale } from '@/app/i18n';
 import { useUiStore, type ThemePreference } from '@/app/ui-store';
 import { authApi } from '@/features/auth/api';
 import { useSessionStore } from '@/features/auth/session-store';
+import { CustomerSwitcher } from '@/features/customers/CustomerSwitcher';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { MobileWorkspaceName, WorkspaceSwitcher } from '@/features/organizations/WorkspaceSwitcher';
 import {
@@ -107,6 +108,7 @@ export function Topbar() {
         {/* Search collapses to its icon, never disappears: the palette is the
           only way to reach most of the studio from a narrow screen. */}
         <WorkspaceSwitcher />
+        <CustomerSwitcher />
         <Button
           variant="ghost"
           className="mr-auto h-11 min-w-11 gap-2 px-2 text-muted-foreground"
@@ -147,7 +149,7 @@ export function Topbar() {
           <DropdownMenuContent align="end" className="min-w-[15rem]">
             <DropdownMenuLabel>{t('help:menu')}</DropdownMenuLabel>
             {canEdit && (
-              <DropdownMenuItem onSelect={() => void navigate('/primeiros-passos')}>
+              <DropdownMenuItem onSelect={() => void navigate('/getting-started')}>
                 <Rocket className="h-4 w-4" />
                 <span className="flex-1">{t('onboarding:nav')}</span>
               </DropdownMenuItem>

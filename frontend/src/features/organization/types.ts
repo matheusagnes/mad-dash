@@ -16,6 +16,8 @@ export interface OrganizationMember {
   email: string;
   locale?: string;
   role: MemberRole;
+  /** Somebody of a customer, who only reads. */
+  external?: boolean;
   joinedAt: string | null;
 }
 
@@ -28,6 +30,8 @@ export interface Invitation {
   acceptedAt: string | null;
   /** Display name of the admin who sent it, when the API loaded it. */
   invitedBy: string | null;
+  /** The customer that the person is of. */
+  customer?: { ulid: string; name: string } | null;
   createdAt: string | null;
 }
 
@@ -37,7 +41,7 @@ export interface InvitationPayload {
 }
 
 /**
- * What the PUBLIC /convite/{token} page gets before anyone signs in.
+ * What the PUBLIC /invitations/{token} page gets before anyone signs in.
  * `expired` folds "past its expiry" and "already accepted" into one dead end;
  * `hasAccount` decides between the create-account form and "sign in to
  * accept".

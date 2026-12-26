@@ -24,6 +24,7 @@ import (
 // seen is a dashboard as its owner sees it now.
 type seen struct {
 	*prints.Board
+	request boards.Request
 	// mayNot refuses a card that the owner may not see.
 	mayNot func(card *boards.Card) error
 }
@@ -38,7 +39,7 @@ func (s *seen) card(ctx context.Context, ulid string) (*boards.Card, error) {
 	return card, s.mayNot(card)
 }
 
-// cards are the ones that the owner sees.
+// cards are the ones that the owner sees, and the ones that lend them a number.
 func (s *seen) cards(ctx context.Context) ([]*boards.Card, error) {
 	var cards []*boards.Card
 	for _, ulid := range s.Document.Layout.Widgets() {
@@ -49,7 +50,11 @@ func (s *seen) cards(ctx context.Context) ([]*boards.Card, error) {
 		if err != nil {
 			return nil, err
 		}
-		cards = append(cards, card)
+		lenders, err := card.Lenders(ctx, &s.request)
+		if err != nil {
+			return nil, err
+		}
+		cards = append(append(cards, card), lenders...)
 	}
 
 	return cards, nil
@@ -108,7 +113,12 @@ func (o Owner) open(ctx context.Context, ulid string, data input.Data) (*seen, e
 			return nil, err
 		}
 		board.Filters = board.Document.Filters
-		board.Studio, request.Access = services.From(ctx).Settings.StudioURL, dashboard.Access{Studio: true}
+		board.Studio, request.Access = services.From(ctx).Settings.StudioURL, boards.AccessOf(may, board.Document)
+		if may.External() {
+			if err := board.tellVisitor(request.Access); err != nil {
+				return nil, err
+			}
+		}
 		board.mayNot = func(card *boards.Card) error {
 			if card.Seen(may) {
 				return nil
@@ -123,6 +133,7 @@ func (o Owner) open(ctx context.Context, ulid string, data input.Data) (*seen, e
 		board.Name = document.Published().Name
 	}
 	request.Board, request.Dashboard = document.Board, document.Dashboard
+	board.request = request
 	board.Card = func(ctx context.Context, ulid string) (string, *boards.Drawing, error) {
 		card, err := board.card(ctx, ulid)
 		if err != nil {

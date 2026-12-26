@@ -17,12 +17,28 @@ nothing to keep in sync, nothing to drift.
 |---|---|
 | Model, connection and dashboard screens | An **Uso e dependências** panel: what is downstream ("Usado por") and upstream ("Depende de"), grouped by kind and collapsible. |
 | Model and widget cards | A **quem usa isto** badge with the downstream count, linking into the map. |
-| Every delete confirmation | An impact notice: *"4 objetos dependem disto — 2 widgets, 1 assinatura, 1 link público"*, with links. |
+| Every delete confirmation | An impact notice: *"4 objetos dependem disto — 2 análises, 1 assinatura, 1 link público"*, with links. |
 | The model editor's save | A warning when the edit [changes the numbers of a widget](history-and-glossary.md#what-asks-first) or removes what it reads. It names the widgets, with a way to cancel. |
-| `/linhagem` | The whole workspace as one map: four layers, collapsible, searchable, zoomable. |
+| `/lineage` | The whole workspace as one map or as lists: four layers, folded, searchable. |
 
-The map is a hand-rolled SVG. It adds **no dependency** and is code-split
-twice (route + canvas), so nothing about it reaches the studio's main chunk.
+The map opens **folded**: fields, metrics and segments are inside their model, tables inside
+their connection, analyses inside the dashboards that show them, and what is sent or shared
+inside its dashboard or analysis. The analyses that are in no dashboard are one more item. The
+number beside a name is how much is inside of it, and opens it. A line from something folded
+starts at what holds it.
+
+Choosing an object (`?node=<id>`, so the page can be shared) lights its path, back to the data
+and forward to who receives it, and dims the rest. An analysis can be on two dashboards: the
+other one is not on the path of the first. Escape shows everything again.
+
+The columns share the width of the page. **List** has the same objects, with the same folds and
+the same choice, for a screen reader, the keyboard and a phone, where it is what opens. In it,
+an object that is chosen leaves only the ones on its path.
+
+The names are buttons over an SVG with the lines. It adds **no dependency** and is code-split
+twice (route + canvas), so nothing about it reaches the studio's main chunk. Folding is done on
+the graph that the server sent: a test does it with two thousand objects and seven thousand
+links, and has to stay far under a second.
 
 ---
 
@@ -58,7 +74,7 @@ Edges always run **upstream → downstream** ("`from` feeds `to`"):
 
 | Kind | Meaning |
 |---|---|
-| `reads` | the target queries the source (`table → dataset`, `dataset → widget`, `datasource → widget`) |
+| `reads` | the target queries the source (`table → dataset`, `dataset → widget`, `datasource → widget`, and `dataset`, `widget` or `table` → `widget` for what a question [joins or asks](semantic-layer.md#joins-in-a-question)), or is a copy of it (`table → table`, from your database to the [lake](lake.md)) |
 | `defines` | the source declares the target (`dataset → field`, `datasource → table`) |
 | `usesField` / `usesMetric` / `usesSegment` | a widget spec, a metric, a segment or a calculated field names that reference |
 | `places` | a dashboard shows that widget |

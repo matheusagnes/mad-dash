@@ -19,6 +19,12 @@ func (d deaf) Query(context.Context, string, []any, int) (*Answer, error) {
 	return nil, context.Canceled
 }
 
+func (d deaf) Each(context.Context, string, []any, int, func([]Column) error, func([]any) error) (bool, error) {
+	<-d.forever
+
+	return false, context.Canceled
+}
+
 func (d deaf) hidden(message string) string { return message }
 
 func TestAQueryThatDoesNotStopEndsTheEngine(t *testing.T) {

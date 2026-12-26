@@ -79,7 +79,8 @@ export interface DataSource {
   permissions?: ResourcePermissions;
   ulid: string;
   name: string;
-  engine: Engine;
+  /** The lake is a connection that nobody makes: it comes with the first table of /lake. */
+  engine: Engine | 'lake';
   mode: Mode;
   host: string | null;
   port: number | null;
@@ -96,6 +97,8 @@ export interface DataSource {
    * this flag is only ever `true` for someone who may look at it.
    */
   restricted: boolean;
+  /** Whose it is, when it is of a customer. */
+  customer?: { ulid: string; name: string } | null;
   options: DataSourceOptions | null;
   status: DataSourceStatus;
   serverVersion: string | null;
@@ -136,6 +139,8 @@ export interface DataSourcePayload {
   /** BigQuery service-account JSON / Snowflake RSA private key. */
   credentials?: string | null;
   options?: DataSourceOptions | null;
+  /** Null is of no customer. */
+  customerUlid?: string | null;
 }
 
 export type ConnectionTestStepName = 'dns' | 'tcp' | 'connect' | 'query';

@@ -15,10 +15,12 @@ import (
 
 	"app/api"
 	"app/boards"
+	"app/customers"
 	"app/engine/dashboard"
 	"app/models"
 	"app/permissions"
 	"app/rowaccess"
+	"app/semantic"
 	"app/tenant"
 	"app/usage"
 )
@@ -48,8 +50,11 @@ type key struct{}
 
 // Enter returns the context of the visit, which has the organization of the dashboard and
 // no role in it.
-func Enter(ctx context.Context, organization *models.Organization, visit *Visit) context.Context {
-	return context.WithValue(tenant.WithOrganization(ctx, organization), key{}, visit)
+func Enter(ctx context.Context, organization *models.Organization, visit *Visit) (context.Context, error) {
+	ctx = tenant.WithOrganization(ctx, organization)
+	customer, err := customers.Of(ctx, visit.Dashboard.CollectionID)
+
+	return context.WithValue(rowaccess.GoingTo(ctx, customer), key{}, visit), err
 }
 
 // Of panics out of the routes for visitors.
@@ -66,14 +71,25 @@ func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 		return nil, err
 	}
 
+	if closed, err := closed(ctx, document); err != nil {
+		return nil, err
+	} else if closed {
+		return nil, InvalidToken()
+	}
 	if err := mayLeave(ctx, document); err != nil {
 		return nil, err
 	}
 	// What is published now may not have what the token was made to protect.
 	if v.versionID == nil {
-		if loose, err := unheld(document, v.locked); err != nil {
+		loose, err := unheld(document, v.locked)
+		if err != nil {
 			return nil, err
-		} else if len(loose) > 0 {
+		}
+		open, err := document.Unmatched(v.locked)
+		if err != nil {
+			return nil, err
+		}
+		if len(loose) > 0 || len(open) > 0 {
 			return nil, InvalidToken()
 		}
 	}
@@ -151,11 +167,24 @@ func MayLeave(ctx context.Context, board *models.Dashboard, card string) error {
 		return nil
 	}
 	document, err := open(ctx, board, board.PublishedVersionID, card)
-	if err != nil {
-		return err
+	if err == nil {
+		err = mayLeave(ctx, document)
+	}
+	if err == nil {
+		err = document.MayGoOut(ctx)
 	}
 
-	return mayLeave(ctx, document)
+	return err
+}
+
+// closed tells whether it is of an archived customer, or has something of two of them.
+func closed(ctx context.Context, document *boards.Document) (bool, error) {
+	parts, err := document.Parts(ctx)
+	if err != nil {
+		return false, err
+	}
+
+	return customers.Closed(ctx, document.Dashboard.CollectionID, parts)
 }
 
 // mayLeave refuses to show outside what has rules about who reads which rows: a visitor is
@@ -208,6 +237,12 @@ func Offer(ctx context.Context, may *permissions.Permissions, board *models.Dash
 
 // MayOffer refuses a document with something that the member does not see.
 func MayOffer(ctx context.Context, may *permissions.Permissions, document *boards.Document) error {
+	if closed, err := closed(ctx, document); err != nil {
+		return err
+	} else if closed {
+		return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed,
+			"The dashboard is of an archived customer, or has something of another one.", map[string]string{"reason": "customer"})
+	}
 	if err := mayLeave(ctx, document); err != nil {
 		return err
 	}
@@ -220,6 +255,18 @@ func MayOffer(ctx context.Context, may *permissions.Permissions, document *board
 			}
 			if !seen {
 				return api.NotFound()
+			}
+			if card.Source != nil {
+				if err := mustReadAll(ctx, card.Source, card.Dataset); err != nil {
+					return err
+				}
+				if card.Source.Engine == models.LakeEngine { // the question may join what its model does not have
+					if conceals, err := card.Conceals(ctx); err != nil {
+						return err
+					} else if conceals {
+						return rowaccess.Refused("row_scope_hidden_parts")
+					}
+				}
 			}
 		}
 		if err != nil {
@@ -235,10 +282,30 @@ func MayOffer(ctx context.Context, may *permissions.Permissions, document *board
 			return err
 		} else if dataset.ID != 0 && !may.SeeContent(boards.PlaceOf(dataset)) {
 			return api.NotFound()
+		} else if dataset.ID != 0 {
+			source, err := tenant.Query[models.DataSource](ctx).WhereEq("id", dataset.DataSourceID).First(ctx)
+			if err == nil {
+				err = mustReadAll(ctx, &source, dataset)
+			}
+			if err != nil {
+				return err
+			}
 		}
 	}
 
-	return nil
+	return document.MayGoOut(ctx)
+}
+
+// mustReadAll is about the lake, which may have tables that the member does not know of.
+func mustReadAll(ctx context.Context, source *models.DataSource, dataset *models.Dataset) error {
+	if source.Engine != models.LakeEngine {
+		return nil
+	}
+	if dataset == nil {
+		return rowaccess.MustReadAll(ctx, source)
+	}
+
+	return semantic.MustKnowAll(ctx, source, dataset)
 }
 
 // find reads the dashboard of a credential, and its organization.

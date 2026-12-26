@@ -9,6 +9,7 @@ import (
 
 	"app/access"
 	"app/api"
+	"app/customers"
 	"app/engine/timezone"
 	"app/input"
 	"app/models"
@@ -19,7 +20,21 @@ import (
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 func Show(r *web.Request) *web.Response {
-	return api.OK(tenant.Organization(r).Summary())
+	m, err := access.Memberships(r.User[models.User]()).WhereEq("organization_id", tenant.Organization(r).ID).First(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return door(r, &m)
+}
+
+func door(r *web.Request, m *models.Membership) *web.Response {
+	shown, _, err := customers.Door(r, m)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(shown)
 }
 
 func Timezones(r *web.Request) *web.Response {
@@ -50,7 +65,7 @@ func Switch(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return api.OK(chosen.Organization.Summary())
+	return door(r, chosen)
 }
 
 // Update does not touch the answers that were kept: the time zone is part of what they are
@@ -66,6 +81,7 @@ func Update(r *web.Request) *web.Response {
 		input.F("locale", "sometimes|nullable|string", input.In(models.Locales...)),
 		input.F("palette", "sometimes|nullable|array|max:6"),
 		input.F("palette.*", "string", input.Matching(hexColor.MatchString)),
+		input.F("homeDashboardUlid", "sometimes|nullable|string|max:26"),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -84,6 +100,17 @@ func Update(r *web.Request) *web.Response {
 	}
 	if data.Has("palette") {
 		if err := organization.Paint(data.Strings("palette")); err != nil {
+			return web.Fail(err)
+		}
+	}
+	if data.Has("homeDashboardUlid") {
+		ulid := data.String("homeDashboardUlid")
+		if ulid != "" {
+			if _, err := tenant.Query[models.Dashboard](r).WhereEq("ulid", ulid).First(r); err != nil {
+				return web.Fail(err)
+			}
+		}
+		if err := organization.OpenWith(ulid); err != nil {
 			return web.Fail(err)
 		}
 	}

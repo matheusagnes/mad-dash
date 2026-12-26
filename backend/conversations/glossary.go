@@ -9,7 +9,9 @@ import (
 
 	"go.laravel.com/str"
 
+	"app/connectors"
 	"app/models"
+	"app/permissions"
 	"app/tenant"
 )
 
@@ -41,6 +43,21 @@ func meanings(ctx context.Context, message string) (string, error) {
 	written, err := json.Marshal(found, jsontext.EscapeForHTML(true))
 
 	return "\n\n<glossary>" + string(written) + "</glossary>", err
+}
+
+// channels says how to read the numbers of the services that a message speaks of.
+func channels(ctx context.Context, message string) (string, error) {
+	may, err := permissions.Of(ctx)
+	if err != nil {
+		return "", err
+	}
+	said, err := connectors.Said(ctx, may, plainWords(message))
+	if err != nil || len(said) == 0 {
+		return "", err
+	}
+	written, err := json.Marshal(said, json.Deterministic(true))
+
+	return "\n\n<channels>" + string(written) + "</channels>", err
 }
 
 // plainWords leaves only the words of a text, without case and accents, with a space around

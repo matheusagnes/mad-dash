@@ -18,7 +18,7 @@ import {
 } from '@/features/widgets/types';
 import { hydrateFilterDraft } from '@/features/widgets/lib/model-spec';
 import { vizFromBlockType } from './question-spec';
-import type { ExploreQuestion, ExploreStep } from '../types';
+import { emptySource, type ExploreQuestion, type ExploreSource, type ExploreStep } from '../types';
 
 /** The steps of one question. A metric that it wrote is where it is used. */
 function stageSteps(query: ModelStep, params: WidgetParam[], id: () => string): ExploreStep[] {
@@ -30,6 +30,7 @@ function stageSteps(query: ModelStep, params: WidgetParam[], id: () => string): 
       : { id: id(), kind: 'aggregate', metric };
   });
   return [
+    ...(query.joins ?? []).map((join): ExploreStep => ({ id: id(), kind: 'join', join })),
     ...(query.columns ?? []).map((column): ExploreStep => ({ id: id(), kind: 'column', column })),
     ...(query.filters ?? []).map((filter): ExploreStep => {
       if ('segment' in filter) return { id: id(), kind: 'segment', segment: filter.segment };
@@ -80,7 +81,7 @@ function chain(queries: ModelStep[], params: WidgetParam[], id: () => string): E
 }
 
 function stepsOfModel({ query, params }: ModelWidgetSpec, id: () => string): ExploreStep[] {
-  const { steps = [], ...first } = query ?? {};
+  const { steps = [], ...first } = query;
   return chain([first, ...steps], params ?? [], id);
 }
 
@@ -96,23 +97,37 @@ function stepsOfPivot({ pivot, params }: PivotWidgetSpec, id: () => string): Exp
   return chain(pivot.from ? [first, ...steps, table] : [table], params ?? [], id);
 }
 
+/** The answer to a saved question, or the model, that a saved widget is about. */
+function sourceOf(
+  widget: Parameters<typeof questionFromWidget>[0],
+  spec: ModelWidgetSpec | PivotWidgetSpec,
+): ExploreSource | null {
+  const first = isPivotSpec(spec) ? (spec.pivot.from ?? spec.pivot) : spec.query;
+  const source = { ...emptySource(), dataSourceUlid: widget.dataSource?.ulid ?? null };
+  if (first?.source?.widget)
+    return { ...source, kind: 'question', questionUlid: first.source.widget };
+  const datasetUlid = widget.dataset?.ulid ?? null;
+  return datasetUlid === null ? null : { ...emptySource(), datasetUlid };
+}
+
 /** The question behind a saved widget, or null when it has no semantic query. */
 export function questionFromWidget(
   widget: Partial<Pick<Widget, 'ulid' | 'spec' | 'permissions'>> & {
     dataset?: { ulid: string } | null;
+    dataSource?: { ulid: string } | null;
   },
   makeId: () => string,
 ): ExploreQuestion | null {
-  const datasetUlid = widget.dataset?.ulid ?? null;
-  if (datasetUlid === null) return null;
   // GET /widgets/{ulid} only carries the spec for an editor (it IS the SQL),
   // so a viewer who lands here has nothing to rebuild the question from.
   if (!widget.spec) return null;
   const { spec } = widget;
   if (!isPivotSpec(spec) && !isModelSpec(spec)) return null;
+  const source = sourceOf(widget, spec);
+  if (source === null) return null;
   const canEdit = widget.permissions?.canEdit !== false;
   return {
-    source: { kind: 'dataset', datasetUlid, dataSourceUlid: null, table: null },
+    source,
     steps: isPivotSpec(spec) ? stepsOfPivot(spec, makeId) : stepsOfModel(spec, makeId),
     viz: isPivotSpec(spec) ? 'pivot' : vizFromBlockType(spec.display?.type),
     ...(canEdit && widget.ulid ? { widget: widget.ulid } : {}),

@@ -41,27 +41,12 @@ func newWorld(t *testing.T, d dbtest.Database) *world {
 		file:  copies.File{Path: filepath.Join(t.TempDir(), "uploads", "org.sqlite")},
 	}
 	t.Cleanup(w.pools.Close)
-	w.table(t, "customers", "id integer null, country varchar(20) null", [][]any{{1, "BR"}, {2, "PT"}, {3, nil}, {4, "Ásia"}})
-	w.table(t, "items", "id integer null, order_id integer null, product varchar(20) null, qty integer null", items())
-	w.table(t, "orders", "id integer null, customer_id integer null, total numeric(10, 2) null, rate integer null, "+
+	d.Table(t, w.pools, w.source, w.prefix+"customers", "id integer null, country varchar(20) null", [][]any{{1, "BR"}, {2, "PT"}, {3, nil}, {4, "Ásia"}})
+	d.Table(t, w.pools, w.source, w.prefix+"items", "id integer null, order_id integer null, product varchar(20) null, qty integer null", items())
+	d.Table(t, w.pools, w.source, w.prefix+"orders", "id integer null, customer_id integer null, total numeric(10, 2) null, rate integer null, "+
 		"status varchar(20) null, paid "+d.Boolean+" null, day date null, sold_at "+d.Datetime+" null", orders())
 
 	return w
-}
-
-func (w *world) table(t *testing.T, name, columns string, rows [][]any) {
-	t.Helper()
-	name = w.prefix + name
-	t.Cleanup(func() {
-		if _, err := w.pools.Run(context.Background(), w.source, "DROP TABLE IF EXISTS "+name); err != nil {
-			t.Errorf("the table %s stays behind: %v", name, err)
-		}
-	})
-	w.run(t, "CREATE TABLE "+name+" ("+columns+")"+w.database.Storage)
-	marks := "(?" + strings.Repeat(", ?", len(rows[0])-1) + ")"
-	for part := range slices.Chunk(rows, 50) {
-		w.run(t, "INSERT INTO "+name+" VALUES "+marks+strings.Repeat(", "+marks, len(part)-1), slices.Concat(part...)...)
-	}
 }
 
 func (w *world) run(t *testing.T, query string, args ...any) [][]any {
@@ -339,6 +324,9 @@ func asks(random *rand.Rand) sqlgen.Question {
 
 func TestATableGivesTheAnswerOfItsSource(t *testing.T) {
 	for _, d := range dbtest.All {
+		if d.Engine == sqlgen.Lake {
+			continue // it is one copy already, and has no others
+		}
 		t.Run(d.Name, func(t *testing.T) {
 			t.Parallel()
 			w := newWorld(t, d)

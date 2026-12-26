@@ -17,6 +17,7 @@ import (
 	"app/api"
 	"app/attributes"
 	"app/audit"
+	"app/customers"
 	semantic "app/engine/model"
 	"app/engine/ordered"
 	"app/engine/sqlgen"
@@ -78,6 +79,8 @@ type person struct {
 type name struct {
 	ULID string `json:"ulid"`
 	Name string `json:"name"`
+	// Part is team or people, in the groups of a customer.
+	Part *string `json:"part,omitzero"`
 }
 
 // Show also works when the database of the customer does not answer: an administrator has
@@ -120,7 +123,7 @@ func Show(r *web.Request) *web.Response {
 	slices.SortStableFunc(people, func(a, b person) int { return cmp.Compare(a.Name, b.Name) })
 	names := make([]name, len(groups))
 	for i, group := range groups {
-		names[i], named[group.ID] = name{group.ULID, group.Name}, group.ULID
+		names[i], named[group.ID] = name{group.ULID, group.Name, group.Part}, group.ULID
 	}
 	rules := now.saved(users, named)
 	tables, schema, err := catalog(r, source)
@@ -142,7 +145,7 @@ func Show(r *web.Request) *web.Response {
 		Members            []person    `json:"members"`
 		Groups             []name      `json:"groups"`
 	}{
-		Source: name{source.ULID, source.Name}, Enabled: source.RowSecurityEnabled, ConnectionReviewed: reviewed,
+		Source: name{ULID: source.ULID, Name: source.Name}, Enabled: source.RowSecurityEnabled, ConnectionReviewed: reviewed,
 		Baseline: baseline, Rules: rules, DefaultSchema: schema, SchemaAvailable: available, Tables: tables,
 		Members: people, Groups: names,
 	})
@@ -208,7 +211,7 @@ func Review(r *web.Request) *web.Response {
 
 // Update replaces every rule of the source.
 func Update(r *web.Request) *web.Response {
-	data, _, proposed, err := propose(r, token)
+	data, _, proposed, err := propose(r, token, input.F(customers.ConfirmField, "sometimes|boolean"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -224,11 +227,26 @@ func Update(r *web.Request) *web.Response {
 			return err
 		}
 
+		readers, err := customers.ReadersOf(ctx, proposed.source)
+		if err != nil {
+			return err
+		}
+		before := customers.Rows{Source: proposed.source, ByRules: proposed.source.RowSecurityEnabled, Rules: proposed.state.Rules}
+		after := before
+		after.Rules = proposed.rules
+		opened := after.Opened(&before, readers)
+		if err := customers.MustConfirm(opened, data.Bool(customers.ConfirmField)); err != nil {
+			return err
+		}
 		if err := proposed.save(ctx); err != nil {
 			return err
 		}
+		details := audit.Details{"rules": len(proposed.rules)}
+		if len(opened) > 0 {
+			details["shared"] = len(opened)
+		}
 
-		return audit.Record(ctx, models.DataRulesChanged, audit.OfDataSource(proposed.source), audit.Details{"rules": len(proposed.rules)})
+		return audit.Record(ctx, models.DataRulesChanged, audit.OfDataSource(proposed.source), details)
 	})
 	if err != nil {
 		return web.Fail(err)

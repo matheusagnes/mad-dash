@@ -74,7 +74,12 @@ type preview struct {
 	Formulas  int               `json:"formulaCount"`
 	Existing  *uploads.Existing `json:"existing"`
 	CanImport bool              `json:"canImport"`
-	Token     string            `json:"reviewToken"`
+	// Missing and Extra are the columns that keep the rows from being added to the table.
+	Missing []string `json:"missingColumns,omitzero"`
+	Extra   []string `json:"extraColumns,omitzero"`
+	// Repeated: this file went to this table before.
+	Repeated bool   `json:"repeated,omitzero"`
+	Token    string `json:"reviewToken"`
 }
 
 // Preview reads the whole file and changes nothing. Its token is needed to import.
@@ -91,7 +96,7 @@ func Preview(r *web.Request) *web.Response {
 
 	return api.OK(preview{
 		sent.book.Sheets(), sent.Sheet(), sent.Columns(), sent.Review.Sample, sent.Review.Rows, sent.Review.Formulas,
-		plan.Existing, plan.CanImport, plan.Token,
+		plan.Existing, plan.CanImport, plan.Missing, plan.Extra, plan.Repeated, plan.Token,
 	})
 }
 
@@ -120,6 +125,10 @@ func StoreCSV(r *web.Request) *web.Response {
 		if sent.Mode == uploads.Create && plan.Existing != nil {
 			return api.Fail(http.StatusConflict, api.UploadsTableExists,
 				fmt.Sprintf("A table named %q already exists in this organization's uploads.", sent.Table), map[string]string{"table": sent.Table})
+		}
+		if sent.Mode == uploads.Append && !plan.CanImport {
+			return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The columns of the file are not the ones of the table.",
+				map[string]any{"reason": "columns_differ", "missing": plan.Missing, "extra": plan.Extra})
 		}
 
 		return nil
@@ -177,7 +186,7 @@ func receive(r *web.Request, more ...input.Field) (*upload, error) {
 	data, err = data.Validate(r, append(more,
 		input.F("file", fmt.Sprintf("required|file|max:%d", settings.UploadKB), extensions),
 		input.F("table", "required|string", input.Matching(rowaccess.CanImport)),
-		input.F("mode", "required", input.In(string(uploads.Create), string(uploads.Replace))),
+		input.F("mode", "required", input.In(string(uploads.Create), string(uploads.Replace), string(uploads.Append))),
 		input.F("sheet", "sometimes|nullable|string|max:255"),
 		input.F("types", "sometimes|nullable|string|max:4096"),
 	)...)
@@ -215,6 +224,12 @@ func receive(r *web.Request, more ...input.Field) (*upload, error) {
 	}
 	if err == nil {
 		u.Review, err = u.book.Review(r, data.String("sheet"), types)
+	}
+	if err == nil && u.Mode == uploads.Append {
+		// The table says what its columns are, and not the file.
+		if types, err = store(r).TypesToAppend(r, &u.Import); err == nil && types != nil {
+			u.Review, err = u.book.Review(r, data.String("sheet"), types)
+		}
 	}
 	if err != nil {
 		file.Close()

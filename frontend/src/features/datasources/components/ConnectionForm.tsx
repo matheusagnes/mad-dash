@@ -17,6 +17,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { CustomerField } from '@/features/customers/CustomerField';
 import { ApiError } from '@/lib/http';
 import { cn } from '@/lib/cn';
 import {
@@ -63,6 +64,8 @@ import {
 export interface ConnectionFormProps {
   /** Present = edit mode; absent = create mode. */
   dataSource?: DataSource;
+  /** The customer that a new one begins with. */
+  customer?: string;
   onSaved?: (dataSource: DataSource) => void;
 }
 
@@ -78,11 +81,12 @@ const SSL_PROBLEMS: Record<string, 'sslMode' | 'sslCa' | 'sslCert' | 'credential
   ssl_pair: 'credentials',
 };
 
-export function ConnectionForm({ dataSource, onSaved }: ConnectionFormProps) {
+export function ConnectionForm({ dataSource, customer = '', onSaved }: ConnectionFormProps) {
   const { t } = useTranslation('connections');
   const { t: tErrors } = useTranslation('errors');
   const isEdit = dataSource !== undefined;
   const [formError, setFormError] = useState<string | null>(null);
+  const [customerUlid, setCustomerUlid] = useState(dataSource?.customer?.ulid ?? customer);
 
   const schema = useMemo(
     // On edit a blank credential means "keep the stored one", exactly like a
@@ -139,6 +143,9 @@ export function ConnectionForm({ dataSource, onSaved }: ConnectionFormProps) {
     setFormError(null);
     try {
       const payload = toDatasourcePayload(values);
+      if (customerUlid !== (dataSource?.customer?.ulid ?? '')) {
+        payload.customerUlid = customerUlid || null;
+      }
       const saved = isEdit
         ? await updateMutation.mutateAsync(payload)
         : await createMutation.mutateAsync(payload);
@@ -184,6 +191,14 @@ export function ConnectionForm({ dataSource, onSaved }: ConnectionFormProps) {
               <FormMessage />
             </FormItem>
           )}
+        />
+
+        <CustomerField
+          value={customerUlid}
+          now={dataSource?.customer}
+          isNew={!isEdit}
+          disabled={form.formState.isSubmitting}
+          onChange={setCustomerUlid}
         />
 
         <FormField

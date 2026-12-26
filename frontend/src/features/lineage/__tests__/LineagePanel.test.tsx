@@ -38,7 +38,7 @@ describe('LineagePanel', () => {
     expect(screen.getByText('Visão executiva')).toBeInTheDocument();
 
     // Group headers carry the type label, agreeing in number with the group.
-    expect(screen.getByText('Widget')).toBeInTheDocument();
+    expect(screen.getByText('Análise')).toBeInTheDocument();
     expect(screen.getByText('Dashboard')).toBeInTheDocument();
     expect(screen.getByText('Assinatura')).toBeInTheDocument();
 

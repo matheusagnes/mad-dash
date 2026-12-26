@@ -14,6 +14,7 @@ import (
 
 	"app/api"
 	"app/audit"
+	"app/customers"
 	"app/engine/ordered"
 	"app/input"
 	"app/models"
@@ -27,6 +28,7 @@ type resource struct {
 	id         int64
 	named      audit.Subject
 	restricted bool
+	customer   *int64
 	restrict   func(ctx context.Context, restricted bool) error
 }
 
@@ -41,7 +43,7 @@ func dataSource(r *web.Request) (*resource, error) {
 		return nil, err
 	}
 
-	return managed(r, &resource{models.DataSourceSubject, source.ID, audit.OfDataSource(&source), source.Restricted, func(ctx context.Context, restricted bool) error {
+	return managed(r, &resource{models.DataSourceSubject, source.ID, audit.OfDataSource(&source), source.Restricted, source.CustomerID, func(ctx context.Context, restricted bool) error {
 		return model.Update(ctx, &source, db.Values{"restricted": restricted})
 	}})
 }
@@ -52,7 +54,12 @@ func collection(r *web.Request) (*resource, error) {
 		return nil, err
 	}
 
-	return managed(r, &resource{models.CollectionSubject, collection.ID, audit.Subject{Kind: audit.Collection, Ref: collection.ULID, Name: collection.Name}, collection.Restricted, func(ctx context.Context, restricted bool) error {
+	if collection.PersonID != nil {
+		return nil, api.Fail(http.StatusConflict, api.VersionConflict, "The folder of a person is only theirs.",
+			map[string]string{"reason": "personal_folder"})
+	}
+
+	return managed(r, &resource{models.CollectionSubject, collection.ID, audit.OfCollection(&collection), collection.Restricted, collection.CustomerID, func(ctx context.Context, restricted bool) error {
 		return model.Update(ctx, &collection, db.Values{"restricted": restricted})
 	}})
 }
@@ -91,14 +98,21 @@ type group struct {
 }
 
 type access struct {
-	Restricted      bool                        `json:"restricted"`
+	Restricted bool `json:"restricted"`
+	// OfCustomer is for what cannot be open to everybody.
+	OfCustomer      bool                        `json:"ofCustomer,omitzero"`
 	AvailableGroups []models.AccessGroupSummary `json:"availableGroups"`
 	Groups          []group                     `json:"groups"`
 	Members         []member                    `json:"members"`
 }
 
 func state(ctx context.Context, of *resource) (*access, error) {
-	available, err := tenant.Query[models.AccessGroup](ctx).With("members").OrderBy("name").Get(ctx)
+	groups := tenant.Query[models.AccessGroup](ctx)
+	if !tenant.Role(ctx).Includes(models.Admin) {
+		// The name of a customer is not for everybody who may open a connection.
+		groups = groups.WhereNull("customer_id")
+	}
+	available, err := groups.With("members").OrderBy("name").Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -111,11 +125,14 @@ func state(ctx context.Context, of *resource) (*access, error) {
 		return nil, err
 	}
 
-	shown := &access{of.restricted, make([]models.AccessGroupSummary, len(available)), []group{}, []member{}}
+	shown := &access{of.restricted, of.customer != nil, make([]models.AccessGroupSummary, len(available)), []group{}, []member{}}
 	for i := range available {
 		shown.AvailableGroups[i] = available[i].Summary()
 	}
 	for _, grant := range toGroups {
+		if grant.Group.CustomerID != nil && !tenant.Role(ctx).Includes(models.Admin) {
+			continue
+		}
 		shown.Groups = append(shown.Groups, group{grant.Group.ULID, grant.Group.Name, grant.Permission})
 	}
 	for _, grant := range toMembers {
@@ -154,6 +171,7 @@ func update(r *web.Request, find func(*web.Request) (*resource, error)) *web.Res
 		input.F("userPermissions.*", input.In(permissions.Levels...)),
 		input.F("groupPermissions", "sometimes|array|max:1000"),
 		input.F("groupPermissions.*", input.In(permissions.Levels...)),
+		input.F(customers.ConfirmField, "sometimes|boolean"),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -171,8 +189,20 @@ func update(r *web.Request, find func(*web.Request) (*resource, error)) *web.Res
 
 func save(ctx context.Context, of *resource, data input.Data) error {
 	users := slices.DeleteFunc(unique(data.Strings("userIds")), func(ulid string) bool { return ulid == "" })
+	if of.customer != nil && !data.Bool("restricted") {
+		return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "What is of a customer is never open to everybody.",
+			map[string][]string{"restricted": {"customer"}})
+	}
 	members, err := permissions.Members(ctx, users)
 	if err != nil {
+		return err
+	}
+	ids := make([]int64, len(members))
+	for i, user := range members {
+		ids[i] = user.ID
+	}
+	// The people of a customer get in through its group.
+	if err := customers.MustBeStaff(ctx, ids); err != nil {
 		return err
 	}
 	toMembers, err := levels(data, "userPermissions", users)
@@ -191,6 +221,16 @@ func save(ctx context.Context, of *resource, data input.Data) error {
 	details := audit.Details{"restricted": data.Bool("restricted"), "members": len(members)}
 	if data.Has("groupIds") {
 		details["groups"] = len(groups)
+		opened, err := opens(ctx, of, groups)
+		if err != nil {
+			return err
+		}
+		if err := customers.MustConfirm(opened, data.Bool(customers.ConfirmField)); err != nil {
+			return err
+		}
+		if len(opened) > 0 {
+			details["shared"] = len(opened)
+		}
 	}
 
 	return audit.Change(ctx, models.AccessChanged, of.named, details, func(ctx context.Context) error {
@@ -212,9 +252,37 @@ func save(ctx context.Context, of *resource, data input.Data) error {
 		for _, group := range groups {
 			byID[group.ID] = toGroups[group.ULID]
 		}
+		if !tenant.Role(ctx).Includes(models.Admin) {
+			// They were not shown the groups of the customers, so they did not take them out.
+			unseen, err := granted[models.GroupAccessGrant](ctx, of).
+				WhereIn("access_group_id", db.Table("access_groups").WhereEq("organization_id", tenant.Organization(ctx).ID).WhereNotNull("customer_id").Select("id")).
+				Pluck[int64](ctx, "access_group_id")
+			if err != nil {
+				return err
+			}
+			for _, group := range unseen {
+				byID[group] = ""
+			}
+		}
 
 		return replace[models.GroupAccessGrant](ctx, of, "access_group_id", byID)
 	})
+}
+
+// opens is what the groups that did not have it yet would read whole.
+func opens(ctx context.Context, of *resource, groups []models.AccessGroup) ([]customers.Whole, error) {
+	had, err := granted[models.GroupAccessGrant](ctx, of).Pluck[int64](ctx, "access_group_id")
+	if err != nil {
+		return nil, err
+	}
+	var added []int64
+	for _, group := range groups {
+		if !slices.Contains(had, group.ID) {
+			added = append(added, group.ID)
+		}
+	}
+
+	return customers.Given(ctx, of.kind, of.id, of.customer, added)
 }
 
 // replace leaves a grant for each id in chosen, whose value is the permission, or empty
@@ -264,7 +332,11 @@ func groupsOf(ctx context.Context, ulids []string) ([]models.AccessGroup, error)
 	if len(ulids) == 0 {
 		return nil, nil
 	}
-	groups, err := tenant.Query[models.AccessGroup](ctx).WhereIn("ulid", ulids).Get(ctx)
+	query := tenant.Query[models.AccessGroup](ctx).WhereIn("ulid", ulids)
+	if !tenant.Role(ctx).Includes(models.Admin) {
+		query = query.WhereNull("customer_id")
+	}
+	groups, err := query.Get(ctx)
 	if err == nil && len(groups) != len(ulids) {
 		err = api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed,
 			"Every groupId must belong to this organization.", map[string][]string{"groupIds": {"not_a_group"}})

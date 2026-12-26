@@ -36,14 +36,14 @@ var gone = map[string][]string{
 var news = map[string][]string{
 	"sign_ins": nil, "password_links": nil, "api_keys": nil, "second_factors": nil, "recovery_codes": nil, "social_accounts": nil, "passkeys": nil,
 	"member_attributes": nil, "data_source_hidden_columns": nil, "data_source_hidden_column_groups": nil, "audit_events": nil,
-	"content_versions": nil, "glossary_terms": nil, "themes": nil, "attachments": nil, "letterheads": nil, "closed_reports": nil, "metric_goals": nil, "goal_targets": nil, "ai_member_usage": nil, "oauth_clients": nil, "oauth_grants": nil,
+	"content_versions": nil, "glossary_terms": nil, "themes": nil, "attachments": nil, "letterheads": nil, "closed_reports": nil, "metric_goals": nil, "goal_targets": nil, "ai_member_usage": nil, "oauth_clients": nil, "oauth_grants": nil, "studies": nil,
 
 	"dashboard_subscriptions":     {"filters", "charts", "only_with_rows", "subject", "reply_to"},
 	"data_source_row_rules":       {"column_type", "attribute_name", "known_columns"},
 	"data_source_row_grants":      {"every_row"},
 	"mcp_access_tokens":           {"scopes"},
 	"access_groups":               {"blocks_downloads", "assistant_monthly", "agent_tools"},
-	"agent_conversations":         {"told"},
+	"agent_conversations":         {"channel", "told"},
 	"agent_conversation_messages": {"rating", "remark", "told"},
 	"user_llm_keys":               {"small_model", "place", "chosen_at"},
 	"organization_llm_keys":       {"small_model", "place", "chosen_at"},
@@ -54,7 +54,7 @@ var news = map[string][]string{
 	"users":                       {"service", "password_changed_at"},
 	"organizations":               {"requires_second_factor", "allowed_ips", "open_hours", "refuses_passwords"},
 	"datasets":                    {"owner_id"},
-	"widgets":                     {"owner_id"},
+	"widgets":                     {"owner_id", "dashboard_id"},
 	"personal_access_tokens":      {"method", "only_in", "ended_in", "ip_address", "device"},
 }
 

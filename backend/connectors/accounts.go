@@ -14,6 +14,8 @@ import (
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/audit"
+	"app/customers"
 	"app/engine/connector"
 	"app/engine/transport"
 	"app/models"
@@ -42,7 +44,8 @@ type Chosen struct {
 type Adding struct {
 	Source     string // the data source where the tables go, or empty for a new one
 	SourceName string
-	Restricted bool // whether the new one is only for who is given access
+	Restricted bool   // whether the new one is only for who is given access
+	Customer   *int64 // whose the new one is, or nil
 	Hours      int
 	Accounts   []Chosen
 }
@@ -50,8 +53,8 @@ type Adding struct {
 // Accounts are the ones whose data source the member may open. Rules of access hide them from
 // all but administrators: in a source with many clients, their names are what the rules are about.
 func Accounts(ctx context.Context, may *permissions.Permissions) (*model.Builder[models.ConnectorAccount], error) {
-	limited, err := rowaccess.Limited(ctx)
-	if err == nil && limited {
+	ruled, err := rowaccess.Ruled(ctx)
+	if err == nil && ruled {
 		err = rowaccess.Refused("row_scope_connected_accounts")
 	}
 	if err != nil {
@@ -80,6 +83,35 @@ func FindAccount(ctx context.Context, may *permissions.Permissions, ulid string)
 	}
 
 	return account, may.MustEdit(models.DataSourceSubject, account.DataSourceID)
+}
+
+// Streams are the tables that are read of the accounts of the same service in the same data source, by the
+// name that the connector gives them, and the currency of all of them. It is empty when one has none that
+// is known: a symbol on a sum of two currencies would be a lie.
+func Streams(ctx context.Context, account *models.ConnectorAccount) (names map[string]string, currency string, err error) {
+	beside, err := tenant.Query[models.ConnectorAccount](ctx).WhereEq("data_source_id", account.DataSourceID).WhereEq("connector", account.Connector).Get(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	ids := make([]int64, len(beside))
+	var currencies []string
+	for i, one := range beside {
+		ids[i] = one.ID
+		currencies = append(currencies, "")
+		if one.Currency != nil {
+			currencies[i] = *one.Currency
+		}
+	}
+	if currencies = slices.Compact(currencies); len(currencies) == 1 {
+		currency = currencies[0]
+	}
+	tables, err := tenant.Query[models.ConnectorTable](ctx).WhereIn("connector_account_id", ids).WhereEq("enabled", true).Get(ctx)
+	names = map[string]string{}
+	for _, table := range tables {
+		names[table.Stream] = table.Name
+	}
+
+	return names, currency, err
 }
 
 func TablesOf(ctx context.Context, accounts ...int64) ([]models.ConnectorTable, error) {
@@ -165,6 +197,9 @@ func Add(ctx context.Context, may *permissions.Permissions, connection *models.C
 		if err != nil {
 			return err
 		}
+		if err := sameCurrency(ctx, source, service, all); err != nil {
+			return err
+		}
 		accounts = accounts[:0]
 		for i := range all {
 			account, err := write(ctx, source, connection, service, &all[i], adding.Hours)
@@ -186,10 +221,30 @@ func Add(ctx context.Context, may *permissions.Permissions, connection *models.C
 	return accounts, StartWaiting(ctx)
 }
 
+// sameCurrency keeps amounts that cannot be added out of the same table.
+func sameCurrency(ctx context.Context, source *models.DataSource, service connector.Connector, all []wanted) error {
+	there, err := tenant.Query[models.ConnectorAccount](ctx).WhereEq("data_source_id", source.ID).WhereEq("connector", service.Spec().Name).
+		WhereNotNull("currency").Pluck[string](ctx, "currency")
+	if err != nil {
+		return err
+	}
+	for _, one := range all {
+		if currency := one.account.Currency; currency != "" {
+			there = append(there, currency)
+		}
+	}
+	slices.Sort(there)
+	if there = slices.Compact(there); len(there) > 1 {
+		return api.Fail(http.StatusConflict, api.ConnectorCurrency, "A data source has accounts of one currency, so that nobody adds two.", map[string][]string{"currencies": there})
+	}
+
+	return nil
+}
+
 func want(ctx context.Context, service connector.Connector, connection *models.ConnectorConnection, chosen []Chosen) ([]wanted, error) {
 	var listed []connector.Account
+	var err error
 	if !isExplorer(service) {
-		var err error
 		if listed, err = Available(ctx, connection); err != nil {
 			return nil, err
 		}
@@ -206,7 +261,13 @@ func want(ctx context.Context, service connector.Connector, connection *models.C
 				return nil, api.Fail(http.StatusUnprocessableEntity, api.ConnectorMissing, "The connection does not open this account.")
 			}
 			w.account = listed[at]
-			w.account.Options = one.Options
+			if err := detail(ctx, service, connection, &w.account); err != nil {
+				return nil, err
+			}
+			if w.chosen.Options, err = chosenOf(service.Spec(), one.Options); err != nil {
+				return nil, err
+			}
+			w.account.Options = w.chosen.Options
 		}
 		tables, err := service.Tables(&w.account)
 		if err != nil {
@@ -230,6 +291,36 @@ func want(ctx context.Context, service connector.Connector, connection *models.C
 	}
 
 	return all, nil
+}
+
+func detail(ctx context.Context, service connector.Connector, connection *models.ConnectorConnection, account *connector.Account) error {
+	detailer, ok := service.(connector.Detailer)
+	if !ok {
+		return nil
+	}
+	_, s, err := open(ctx, connection, account.ID)
+	if err == nil {
+		err = detailer.Detail(ctx, s, account)
+	}
+	if err := problem(ctx, connection, err); err != nil {
+		return err
+	}
+
+	return Explain(err)
+}
+
+// chosenOf are the options that the service has, with what nobody said as it usually is.
+func chosenOf(spec *connector.Spec, options map[string]any) (map[string]any, error) {
+	chosen := map[string]any{}
+	for _, field := range spec.Options {
+		text, _ := options[field.Name].(string)
+		if text = cmpOr(text, field.Default); !slices.Contains(field.Choices, text) {
+			return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "This is not one of the choices.", map[string][]string{"options." + field.Name: {"in"}})
+		}
+		chosen[field.Name] = text
+	}
+
+	return chosen, nil
 }
 
 func checkPersonal(table *connector.Table, names []string) error {
@@ -330,9 +421,12 @@ func shelf(ctx context.Context, may *permissions.Permissions, adding *Adding) (*
 	now := date.Now(ctx)
 	source := &models.DataSource{
 		Name: short(cmpOr(adding.SourceName, "Accounts"), 255), Engine: transport.SQLite, Mode: "direct", ReadOnly: true,
-		Status: "ok", LastCheckedAt: &now, CreatedBy: tenant.Author(ctx), Restricted: adding.Restricted,
+		Status: "ok", LastCheckedAt: &now, CreatedBy: tenant.Author(ctx), Restricted: adding.Restricted || adding.Customer != nil, CustomerID: adding.Customer,
 	}
 	if err := tenant.Create(ctx, source); err != nil {
+		return nil, err
+	}
+	if err := customers.Moved(ctx, models.DataSourceSubject, source.ID, audit.OfDataSource(source), nil, adding.Customer, db.Values{}); err != nil {
 		return nil, err
 	}
 
@@ -440,6 +534,11 @@ func (c *Change) Apply(ctx context.Context, account *models.ConnectorAccount) er
 		}
 	}
 	if c.Options != nil {
+		if !isExplorer(service) {
+			if c.Options, err = chosenOf(service.Spec(), c.Options); err != nil {
+				return err
+			}
+		}
 		edited.Options = db.NewJSON(c.Options)
 		values["options"] = edited.Options
 	}

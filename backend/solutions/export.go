@@ -15,6 +15,8 @@ import (
 	"app/engine/ordered"
 	"app/models"
 	"app/permissions"
+	"app/rowaccess"
+	"app/semantic"
 )
 
 const maxDependencies = 360
@@ -125,6 +127,9 @@ func (g *graph) addWidget(ctx context.Context, ulid string) (leads []string, err
 	if err != nil {
 		return nil, err
 	}
+	if err := mustKnow(ctx, w); err != nil {
+		return nil, err
+	}
 	g.widgets[ulid] = w
 	if w.DatasetID != nil && g.byID.models[*w.DatasetID] == "" {
 		dataset, err := content.Query[models.Dataset](ctx, g.may).WhereEq("id", *w.DatasetID).First(ctx)
@@ -147,6 +152,9 @@ func (g *graph) addWidget(ctx context.Context, ulid string) (leads []string, err
 			leads = append(leads, board)
 		}
 	}
+	if question, err := boards.Reads(w); err != nil || len(question) > 0 {
+		return nil, cmp.Or(err, refuse("question_sources", ""))
+	}
 
 	return leads, nil
 }
@@ -159,8 +167,22 @@ func (g *graph) addModel(ctx context.Context, dataset *models.Dataset) error {
 		return err
 	}
 	g.models[dataset.ULID], g.byID.models[dataset.ID] = dataset, dataset.ULID
+	if err := g.addSource(ctx, dataset.DataSourceID); err != nil {
+		return err
+	}
 
-	return g.addSource(ctx, dataset.DataSourceID)
+	return semantic.MustKnowAll(ctx, g.sources[g.byID.sources[dataset.DataSourceID]], dataset)
+}
+
+// mustKnow refuses a card with something that is hidden from the member: a package has everything
+// as it is written.
+func mustKnow(ctx context.Context, w *models.Widget) error {
+	conceals, err := boards.Conceals(ctx, w)
+	if err == nil && conceals {
+		err = rowaccess.Refused("row_scope_hidden_parts")
+	}
+
+	return err
 }
 
 func (g *graph) addSource(ctx context.Context, id int64) error {
@@ -181,7 +203,7 @@ func (g *graph) addSource(ctx context.Context, id int64) error {
 
 func (g *graph) document(root string) (*Document, error) {
 	document := &Document{
-		Format: format, Version: version, Name: g.boards[root].Name,
+		Format: Format, Version: Version, Name: g.boards[root].Name,
 		Sources: []Source{}, Models: []Model{}, Widgets: []Widget{}, Dashboards: []Board{},
 	}
 	keys := references{sources: map[string]string{}, models: map[string]string{}, widgets: map[string]string{}, boards: map[string]string{}}

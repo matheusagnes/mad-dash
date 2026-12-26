@@ -22,7 +22,7 @@ export function TrashNotice() {
   return (
     <p className="text-sm text-muted-foreground">
       {t('notice.text')}{' '}
-      <Link to="/lixeira" className="underline">
+      <Link to="/trash" className="underline">
         {t('notice.link')}
       </Link>
     </p>

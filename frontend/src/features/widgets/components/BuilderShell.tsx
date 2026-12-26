@@ -10,6 +10,7 @@ import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { toast } from 'sonner';
 import { useDatasources } from '@/features/datasources/queries';
 import { AlertsModal } from '@/features/notifications/components/AlertsModal';
+import { errorText } from '@/lib/error-text';
 import { ApiError } from '@/lib/http';
 import {
   Accordion,
@@ -162,7 +163,7 @@ export function BuilderShell() {
           : [];
         if (missing.length > 0 || undeclared.length > 0) setServerError({ missing, undeclared });
       }
-      toast.error(error instanceof ApiError ? error.message : t('save.failed'));
+      toast.error(errorText(error, t('save.failed')));
     };
 
     if (state.widgetUlid !== null) update.mutate(payload, { onSuccess, onError });

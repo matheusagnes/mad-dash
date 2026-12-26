@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
+import { PHONE } from '@/lib/use-media-query';
 import { renderWithProviders } from '../__tests__/test-utils';
 import { ViewActions } from './ViewActions';
 beforeAll(async () => {
@@ -88,5 +89,23 @@ describe('dashboard reading actions', () => {
       'aria-disabled',
       'true',
     );
+  });
+  it('keeps the editor inside of the menu on a phone', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === PHONE,
+      addEventListener: noop,
+      removeEventListener: noop,
+    }));
+    renderActions({ canDistribute: false, canDownload: false, hasVersions: false });
+    expect(screen.queryByRole('link', { name: /Editar/ })).not.toBeInTheDocument();
+    const more = screen.getByRole('button', { name: 'Mais ações' });
+    expect(more).not.toHaveClass('hidden');
+    await user.click(more);
+    expect(await screen.findByRole('menuitem', { name: 'Editar' })).toHaveAttribute(
+      'href',
+      '/dashboards/dashboard/edit',
+    );
+    vi.unstubAllGlobals();
   });
 });

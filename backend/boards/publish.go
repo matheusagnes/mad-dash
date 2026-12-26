@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -16,7 +17,7 @@ import (
 	"app/audit"
 	"app/content"
 	"app/engine/dashboard"
-	"app/engine/widget"
+	"app/engine/failure"
 	"app/models"
 	"app/permissions"
 	"app/rowaccess"
@@ -160,7 +161,7 @@ func freeze(ctx context.Context, board *models.Dashboard) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		wrong, err := problems(document.Filters, item.Card.Bindings, card)
+		wrong, err := problems(ctx, document.Filters, item.Card.Bindings, card)
 		if err != nil {
 			return nil, err
 		}
@@ -205,6 +206,7 @@ func (s *snapshot) keep(card *Card) {
 		kept.Dataset = &dataset.ULID
 		s.Datasets[dataset.ULID] = &frozenDataset{dataset.Name, jsontext.Value(dataset.Definition), dataset.Version}
 	}
+	s.keepFeeds(card)
 	s.Widgets[card.Widget.ULID] = kept
 }
 
@@ -228,15 +230,24 @@ func (s *snapshot) keepOptions(ctx context.Context, dataset *models.Dataset) err
 }
 
 // problems are what would make a card fail in front of who reads it.
-func problems(filters []dashboard.Filter, bindings map[string]dashboard.Binding, card *Card) ([]Issue, error) {
+func problems(ctx context.Context, filters []dashboard.Filter, bindings map[string]dashboard.Binding, card *Card) ([]Issue, error) {
 	ulid, named := card.Widget.ULID, "`"+card.Name+"`"
+	spec, err := specOf(string(card.Kind), card.Widget.Spec)
+	if err != nil {
+		return nil, fmt.Errorf("the widget %d: %w", card.Widget.ID, err)
+	}
+	card.Spec = spec
 	switch {
-	case card.Dataset == nil && card.Kind != widget.SQL:
+	case card.lacksModel():
 		return []Issue{{Code: "widget.missing_dataset", Widget: ulid, Message: "Widget " + named + " has no dataset — it cannot be published."}}, nil
 	case card.Source == nil:
 		return []Issue{{Code: "widget.missing_data_source", Widget: ulid, Message: "Widget " + named + " has no data source — it cannot be published."}}, nil
 	}
-	if err := card.open(card.Widget.Spec); err != nil {
+	err = card.open(card.Widget.Spec, kept(ctx, card.Source))
+	if refused, ok := errors.AsType[*failure.Error](err); ok && len(spec.Sources()) > 0 {
+		return []Issue{{Code: "widget.missing_question_source", Widget: ulid, Message: "Widget " + named + ": " + refused.Message}}, nil
+	}
+	if err != nil {
 		return nil, fmt.Errorf("the widget %d: %w", card.Widget.ID, err)
 	}
 
@@ -265,21 +276,46 @@ func problems(filters []dashboard.Filter, bindings map[string]dashboard.Binding,
 	return issues, nil
 }
 
+func (s *snapshot) reads(source *models.DataSource) bool {
+	_, read := s.DataSources[source.ULID]
+
+	return read
+}
+
+// ReadsFrom tells whether a version of a dashboard has something of a data source.
+func ReadsFrom(version *models.DashboardVersion, source *models.DataSource) (bool, error) {
+	var stored snapshot
+	if err := json.Unmarshal([]byte(version.Snapshot), &stored); err != nil {
+		return false, fmt.Errorf("the version %d of a dashboard: %w", version.ID, err)
+	}
+
+	return stored.reads(source), nil
+}
+
 // Summary is what a version tells to who compares it with another one. The definitions of
-// the models are most of its size, and stay out. Only editors read what the widgets ask.
+// the models are most of its size, and stay out, as what the questions read besides their
+// models, which who sees the dashboard may not see. Only editors read what the widgets ask.
 func Summary(ctx context.Context, may *permissions.Permissions, version *models.DashboardVersion) (any, error) {
 	var stored snapshot
 	if err := json.Unmarshal([]byte(version.Snapshot), &stored); err != nil {
 		return nil, fmt.Errorf("the version %d of a dashboard: %w", version.ID, err)
 	}
+	stored.withoutFeeds()
 	for _, dataset := range stored.Datasets {
 		dataset.Definition = nil
 	}
-	limited, err := rowaccess.Limited(ctx)
+	closed, err := rowaccess.Ruled(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if limited {
+	if !closed {
+		lake, err := rowaccess.LakeOfOthers(ctx)
+		if err != nil {
+			return nil, err
+		}
+		closed = lake != nil && stored.reads(lake)
+	}
+	if closed {
 		return stored, stored.blank()
 	}
 	if !tenant.Role(ctx).Includes(models.Editor) {

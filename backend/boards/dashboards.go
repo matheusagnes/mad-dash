@@ -3,7 +3,10 @@ package boards
 import (
 	"context"
 	"encoding/json/v2"
+	"maps"
 	"net/http"
+	"reflect"
+	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -13,6 +16,7 @@ import (
 	"app/engine/dashboard"
 	"app/models"
 	"app/tenant"
+	"app/webhooks"
 )
 
 // Create stores a dashboard with nothing on it. Its address comes from the name and stays
@@ -27,9 +31,19 @@ func Create(ctx context.Context, board *models.Dashboard) error {
 
 	return tenant.CreateWithSlug(ctx, "dashboards", board.Name, "dashboard", func(ctx context.Context, slug string) error {
 		board.Slug = slug
+		if err := tenant.Create(ctx, board); err != nil {
+			return err
+		}
+		tell(ctx, webhooks.DashboardCreated, board)
 
-		return tenant.Create(ctx, board)
+		return nil
 	})
+}
+
+func tell(ctx context.Context, event string, board *models.Dashboard) {
+	webhooks.Emit(ctx, event, webhooks.Subject{
+		Kind: "dashboard", ULID: board.ULID, Name: board.Name, URL: webhooks.Page(ctx, "/dashboards/"+board.ULID),
+	}, nil)
 }
 
 // Arrange puts a layout and filters in the draft. What is nil stays as it was.
@@ -71,7 +85,49 @@ func Save(ctx context.Context, board, edited *models.Dashboard) error {
 		values["draft_updated_at"] = date.Now(ctx)
 	}
 
-	return model.Update(ctx, board, values)
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if !reflect.DeepEqual(edited.CollectionID, board.CollectionID) {
+			// Whoever may see a dashboard may see what is only on it.
+			_, err := ownWidgets(ctx, board.ID).Update(ctx, db.Values{"collection_id": edited.CollectionID})
+			if err != nil {
+				return err
+			}
+		}
+
+		return model.Update(ctx, board, values)
+	})
+}
+
+// ownWidgets are the ones that are only for a dashboard, those in the trash too.
+func ownWidgets(ctx context.Context, dashboard int64) *model.Builder[models.Widget] {
+	return tenant.WithTrash[models.Widget](ctx).WhereEq("dashboard_id", dashboard)
+}
+
+// Delete moves a dashboard to the trash with the widgets that are only on it. They have the
+// same moment there, which is how Restored knows them.
+func Delete(ctx context.Context, board *models.Dashboard) error {
+	gone := db.Values{"deleted_at": date.Now(ctx), "deleted_by": tenant.UserID(ctx)}
+
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		if _, err := ownWidgets(ctx, board.ID).WhereNull("deleted_at").Update(ctx, maps.Clone(gone)); err != nil {
+			return err
+		}
+
+		return model.Update(ctx, board, gone)
+	})
+	if err != nil {
+		return err
+	}
+	tell(ctx, webhooks.DashboardDeleted, board)
+
+	return nil
+}
+
+// Restored brings back the widgets that went to the trash with a dashboard.
+func Restored(ctx context.Context, dashboard int64, deleted time.Time) error {
+	_, err := ownWidgets(ctx, dashboard).WhereEq("deleted_at", deleted).Update(ctx, db.Values{"deleted_at": nil, "deleted_by": nil})
+
+	return err
 }
 
 // Issue is something wrong in a draft.
@@ -92,13 +148,15 @@ func refused(message string, issues []Issue) error {
 	return api.Fail(http.StatusUnprocessableEntity, api.DashboardInvalidDraft, message, map[string][]Issue{"issues": issues})
 }
 
-// CheckWidgets refuses a layout with widgets that do not exist.
-func CheckWidgets(ctx context.Context, layout *dashboard.Layout) error {
+// CheckWidgets refuses a layout with widgets that do not exist, or that are only for another
+// dashboard.
+func CheckWidgets(ctx context.Context, board *models.Dashboard, layout *dashboard.Layout) error {
 	ulids := layout.Widgets()
 	if len(ulids) == 0 {
 		return nil
 	}
-	found, err := tenant.Query[models.Widget](ctx).WhereIn("ulid", ulids).Pluck[string](ctx, "ulid")
+	found, err := tenant.Query[models.Widget](ctx).WhereIn("ulid", ulids).
+		WhereRaw("COALESCE(dashboard_id, ?) = ?", board.ID, board.ID).Pluck[string](ctx, "ulid")
 	if err != nil {
 		return err
 	}

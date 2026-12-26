@@ -70,6 +70,7 @@ func describe(ctx context.Context, name string, items []Item, back bool) (map[in
 		d.widgets()
 	case "dataset":
 		d.count(d.tell("dataset.widgets", "dataset.reenabled"), d.readers("widgets", "dataset_id"))
+		d.count(d.tell("dataset.sources", "dataset.sourcesBack"), d.asking("datasets"))
 	case "datasource":
 		d.count(d.tell("datasource.widgets", "datasource.reenabled"), d.readers("widgets", "data_source_id"))
 		d.closedReports("w.data_source_id", "datasource.closedReports")
@@ -153,6 +154,15 @@ func (d *describer) readers(table, column string) *db.Query {
 		WhereIn(column, d.ids).Select(column + " as id").SelectRaw("COUNT(*) as amount").GroupBy(column)
 }
 
+// asking counts the widgets, not deleted, whose question reads the items as another source.
+func (d *describer) asking(table string) *db.Query {
+	return db.Table(table+" as t").JoinOn("widgets as w", func(on *db.Query) *db.Query {
+		return on.WhereColumn("w.organization_id", "=", "t.organization_id")
+	}).WhereEq("t.organization_id", tenant.Organization(d.ctx).ID).WhereIn("t.id", d.ids).WhereNull("w.deleted_at").
+		WhereRaw("CAST(w.spec AS TEXT) LIKE '%' || t.ulid || '%'").
+		Select("t.id").SelectRaw("COUNT(*) as amount").GroupBy("t.id")
+}
+
 // grants warns that who had access has to get it again.
 func (d *describer) grants(table, key string) map[int64]bool {
 	restricted := map[int64]bool{}
@@ -213,6 +223,7 @@ func (d *describer) widgets() {
 			d.add(id, Note{Key: "widget.published", Count: amount, keeps: true})
 		}
 	}
+	d.count(d.tell("widget.sources", "widget.sourcesBack"), d.asking("widgets"))
 	drafts := d.counts(holding("b.layout_json"))
 	for _, id := range d.ids {
 		if amount := drafts[id]; amount > 0 {
@@ -223,13 +234,15 @@ func (d *describer) widgets() {
 	}
 }
 
-// collections: what was in one is out of any, unless it was restricted. Then it stayed
-// inside, and would open to everybody without the collection.
+// collections: what was in one is in the one around it, or out of any, unless it was restricted.
+// Then it stayed inside, and would open to more people without the collection.
 func (d *describer) collections() {
 	inside := map[int64]int{}
-	for _, table := range []string{"dashboards", "widgets", "datasets"} {
-		found := d.counts(db.Table(table).WhereEq("organization_id", tenant.Organization(d.ctx).ID).WhereIn("collection_id", d.ids).
-			Select("collection_id as id").SelectRaw("COUNT(*) as amount").GroupBy("collection_id"))
+	for table, column := range map[string]string{
+		"dashboards": "collection_id", "widgets": "collection_id", "datasets": "collection_id", "collections": "parent_id",
+	} {
+		found := d.counts(db.Table(table).WhereEq("organization_id", tenant.Organization(d.ctx).ID).WhereIn(column, d.ids).
+			Select(column + " as id").SelectRaw("COUNT(*) as amount").GroupBy(column))
 		for id, amount := range found {
 			inside[id] += amount
 		}

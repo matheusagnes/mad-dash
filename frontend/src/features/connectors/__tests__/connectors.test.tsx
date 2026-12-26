@@ -10,6 +10,7 @@ import { AccountsPage } from '../AccountsPage';
 import type { Account, AccountTable, Connection, Run, Service } from '../api';
 import { CallbackPage } from '../CallbackPage';
 import { NewAccountPage } from '../NewAccountPage';
+import { RunsDialog } from '../RunsDialog';
 import { tableName } from '../TableChooser';
 
 const server = setupTestServer();
@@ -44,6 +45,7 @@ const services: Service[] = [
     ],
     options: [],
     explores: true,
+    writesToo: false,
     rhythms: [1, 24],
   },
   {
@@ -57,6 +59,7 @@ const services: Service[] = [
     fields: [],
     options: [],
     explores: true,
+    writesToo: false,
     rhythms: [1, 24],
   },
 ];
@@ -88,6 +91,7 @@ const run = (change: Partial<Run> = {}): Run => ({
   readyAt: '2026-12-01T10:00:00+00:00',
   startedAt: '2026-12-01T10:00:00+00:00',
   finishedAt: '2026-12-01T10:01:00+00:00',
+  notes: [],
   ...change,
 });
 const table = (change: Partial<AccountTable> = {}): AccountTable => ({
@@ -117,7 +121,11 @@ const account = (change: Partial<Account> = {}): Account => ({
   enabled: true,
   nextAt: null,
   dataSource: { ulid: 'D1', name: 'Loja' },
+  customer: null,
+  ready: false,
+  dashboard: null,
   connection: { ulid: null, name: 'Loja', status: 'active' },
+  titles: {},
   tables: [table()],
   canEdit: true,
   canChange: false,
@@ -188,6 +196,47 @@ it('says how each account is, in words, and shows what a service sends as text',
   expect(screen.getByText(/deixou de enviar: total/)).toBeInTheDocument();
   expect(document.body.textContent).not.toContain('never-shown');
   expect(screen.getByRole('button', { name: 'Atualizar Folha agora' })).toBeDisabled();
+});
+
+it('makes the ready dashboard once there are rows, and opens the one that there is', async () => {
+  const user = userEvent.setup();
+  given('editor', [
+    account({
+      name: 'Anúncios',
+      ready: true,
+      customer: { ulid: 'C1', name: '<img src=x onerror=1>' },
+    }),
+    account({ ulid: 'A2', name: 'Nova', ready: true, tables: [table({ syncedAt: null })] }),
+    account({ ulid: 'A3', name: 'Site', ready: true, dashboard: { ulid: 'B3', name: 'Site' } }),
+  ]);
+  const asked: string[] = [];
+  server.use(
+    http.post(`${base}/accounts/:ulid/dashboard`, ({ params }) => {
+      asked.push(String(params.ulid));
+      return HttpResponse.json({ data: { ulid: 'B1', name: 'Meta Ads' } }, { status: 201 });
+    }),
+  );
+  renderWithProviders(<AccountsPage />);
+  await user.click(await screen.findByRole('button', { name: 'Criar painel de Anúncios' }));
+  await waitFor(() => expect(asked).toEqual(['A1']));
+  expect(screen.getByText(/<img src=x onerror=1>/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Criar painel de Nova' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Abrir painel de Site' })).toHaveAttribute(
+    'href',
+    '/dashboards/B3',
+  );
+});
+
+it('says in the history why a table may not add up', async () => {
+  given('viewer', []);
+  server.use(
+    http.get(`${base}/accounts/A1/runs`, () =>
+      HttpResponse.json({ data: [run({ notes: ['grouped', 'hidden'] })] }),
+    ),
+  );
+  renderWithProviders(<RunsDialog account={account()} onClose={() => {}} />);
+  expect(await screen.findByText(/grupos menores em “\(other\)”/)).toBeInTheDocument();
+  expect(screen.getByText(/linhas com poucas pessoas/)).toBeInTheDocument();
 });
 
 it('gives a reader nothing to change, and asks for nothing that is refused to them', async () => {
@@ -291,6 +340,11 @@ it('connects an API, from its address to the first reading', async () => {
       return HttpResponse.json({ data: [account()] }, { status: 201 });
     }),
   );
+  server.use(
+    http.get('*/api/v1/customers', () =>
+      HttpResponse.json({ data: [{ ulid: 'CU1', name: 'Padaria', archivedAt: null }] }),
+    ),
+  );
   const user = userEvent.setup();
   renderWithProviders(<NewAccountPage />);
   await user.click(await screen.findByRole('button', { name: /API \(JSON\)/ }));
@@ -309,6 +363,7 @@ it('connects an API, from its address to the first reading', async () => {
   await user.click(screen.getByRole('button', { name: 'Continuar' }));
 
   expect(await screen.findByLabelText('Nome da conexão de dados')).toHaveValue('Últimos pedidos');
+  await user.selectOptions(await screen.findByLabelText('Cliente'), 'Padaria');
   await user.click(screen.getByRole('button', { name: 'Começar a ler' }));
   await waitFor(() => expect(sent).toHaveLength(3));
   expect(sent[0]).toEqual({
@@ -318,6 +373,7 @@ it('connects an API, from its address to the first reading', async () => {
   expect(sent[2]).toMatchObject({
     connection: 'C1',
     dataSourceName: 'Últimos pedidos',
+    customerUlid: 'CU1',
     restricted: false,
     hours: 24,
     accounts: [
@@ -351,7 +407,7 @@ it('tells an editor to ask, and shows an administrator how to register', async (
   expect(await dialog.findByLabelText('Endereço de retorno')).toHaveValue(
     'https://bi.example/connectors/callback',
   );
-  expect(dialog.getAllByRole('listitem')).toHaveLength(5);
+  expect(dialog.getAllByRole('listitem')).toHaveLength(6);
 });
 
 it('takes the code out of the address, sends it once and says why it failed', async () => {
@@ -376,4 +432,33 @@ it('names a table as the server takes it', () => {
   expect(tableName('Últimos pedidos (2026)')).toBe('ultimos_pedidos_2026');
   expect(tableName('123 ação')).toBe('acao');
   expect(tableName('!!!')).toBe('');
+});
+
+it('says that a permission also writes, and waits for a yes before the login', async () => {
+  let asked = 0;
+  const ads: Service = {
+    ...services[1]!,
+    name: 'google_ads',
+    title: 'Google Ads',
+    category: 'ads',
+    ready: true,
+    explores: false,
+    writesToo: true,
+  };
+  given('editor', []);
+  server.use(
+    http.get(base, () => HttpResponse.json({ data: [ads] })),
+    http.post(`${base}/logins`, () => {
+      asked += 1;
+      return HttpResponse.json({ data: { url: '#' } });
+    }),
+  );
+  renderWithProviders(<NewAccountPage />, { route: '/connectors/new?service=google_ads' });
+  expect(await screen.findByText(/permissão que também altera campanhas/)).toBeInTheDocument();
+  expect(screen.queryByText(/Pedimos só leitura/)).not.toBeInTheDocument();
+  const enter = screen.getByRole('button', { name: 'Entrar em Google Ads' });
+  expect(enter).toBeDisabled();
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Entendi' }));
+  await userEvent.click(enter);
+  await waitFor(() => expect(asked).toBe(1));
 });

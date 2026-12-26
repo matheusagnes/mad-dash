@@ -73,6 +73,60 @@ type Install struct {
 	Mapping map[string]any
 	// Key names the installation. The same package may be installed twice, with two keys.
 	Key string
+	// Collection is where what is new goes, or nil for none.
+	Collection *int64
+}
+
+// Made are the dashboards that installations have and the member may see, by the key of each one.
+func Made(ctx context.Context, may *permissions.Permissions, keys ...string) (map[string][]Opened, error) {
+	of, err := owners(ctx, keys)
+	if err != nil || len(of) == 0 {
+		return nil, err
+	}
+	boards, err := content.Query[models.Dashboard](ctx, may).WhereIn("ulid", sorted(of)).OrderBy("id").Get(ctx)
+	made := map[string][]Opened{}
+	for _, board := range boards {
+		made[of[board.ULID]] = append(made[of[board.ULID]], Opened{board.ULID, board.Name})
+	}
+
+	return made, err
+}
+
+// Stands tells whether an installation still has a dashboard, even one that the member may not know of.
+func Stands(ctx context.Context, key string) (bool, error) {
+	of, err := owners(ctx, []string{key})
+	if err != nil || len(of) == 0 {
+		return false, err
+	}
+
+	return tenant.Query[models.Dashboard](ctx).WhereIn("ulid", sorted(of)).Exists(ctx)
+}
+
+// owners are the keys of installations by the ULID of each dashboard that they made.
+func owners(ctx context.Context, keys []string) (map[string]string, error) {
+	installations, err := tenant.Query[models.SolutionInstallation](ctx).WhereIn("key", keys).Get(ctx)
+	if err != nil || len(installations) == 0 {
+		return nil, err
+	}
+	of := map[string]string{}
+	for _, one := range installations {
+		var made resources
+		if err := json.Unmarshal([]byte(one.Resources), &made); err != nil {
+			return nil, err
+		}
+		for _, board := range made.Dashboards {
+			of[board.ULID] = one.Key
+		}
+	}
+
+	return of, nil
+}
+
+// Forget leaves what an installation made to whoever has it: the same key makes others.
+func Forget(ctx context.Context, key string) error {
+	_, err := tenant.Query[models.SolutionInstallation](ctx).WhereEq("key", key).Delete(ctx)
+
+	return err
 }
 
 // resource is what an installation remembers of something that it made.
@@ -180,6 +234,10 @@ func (i Install) prepare(ctx context.Context, may *permissions.Permissions, secr
 	if err != nil {
 		return nil, err
 	}
+	// The plan says how each one differs from the package.
+	if err := knowAll(ctx, datasets, widgets); err != nil {
+		return nil, err
+	}
 	// Every ULID has to be known before the first thing is checked: dashboards lead to each
 	// other. What does not exist yet gets one that nothing has.
 	for n, entry := range i.Document.Models {
@@ -252,6 +310,31 @@ func (i Install) prepare(ctx context.Context, may *permissions.Permissions, secr
 	w.plan.ReviewToken, err = w.sign(ctx, secret)
 
 	return w, err
+}
+
+// knowAll refuses who may not know of everything in what is installed. The rules about rows were asked
+// before, so it is about what others have in the lake.
+func knowAll(ctx context.Context, datasets map[string]*models.Dataset, widgets map[string]*models.Widget) error {
+	lake, err := rowaccess.LakeOfOthers(ctx)
+	if err != nil || lake == nil {
+		return err
+	}
+	for _, dataset := range datasets {
+		if dataset != nil && dataset.DataSourceID == lake.ID {
+			if err := semantic.MustKnowAll(ctx, lake, dataset); err != nil {
+				return err
+			}
+		}
+	}
+	for _, w := range widgets {
+		if w != nil && w.DataSourceID == lake.ID {
+			if err := mustKnow(ctx, w); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
 }
 
 // connect finds the connections that were chosen, one for each source of the package.
@@ -545,7 +628,7 @@ func (w *work) write(ctx context.Context) error {
 			continue
 		}
 		// The events to show are chosen in each organization.
-		created := models.Dashboard{Name: entry.Name, Description: entry.Description, Timelines: new("[]")}
+		created := models.Dashboard{Name: entry.Name, Description: entry.Description, Timelines: new("[]"), CollectionID: w.Collection}
 		if err := boards.Create(ctx, &created); err != nil {
 			return err
 		}
@@ -556,6 +639,7 @@ func (w *work) write(ctx context.Context) error {
 		var err error
 		switch to.entry.Status {
 		case Created:
+			to.next.CollectionID = w.Collection
 			err = semantic.Create(ctx, &to.next)
 			w.ulids.models[entry.Key] = to.next.ULID
 		case Updated:
@@ -575,6 +659,7 @@ func (w *work) write(ctx context.Context) error {
 		}
 		var err error
 		if to.now == nil {
+			to.next.CollectionID = w.Collection
 			err = boards.CreateWidget(ctx, &to.next)
 			w.ulids.widgets[entry.Key] = to.next.ULID
 		} else {

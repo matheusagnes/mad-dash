@@ -18,6 +18,7 @@ import {
   isColumnStep,
   isConditionStep,
   isGroupStep,
+  isJoinStep,
   stagesOf,
   type ExploreQuestion,
   type ExploreSource,
@@ -88,14 +89,22 @@ export interface ExploreState {
   redo: () => void;
 }
 
-/** The conditions, and the columns that they may be about. */
-const choosesRows = (step: ExploreStep) => isConditionStep(step) || isColumnStep(step);
+/** The conditions, and the sources and the columns that they may be about. */
+const choosesRows = (step: ExploreStep) =>
+  isConditionStep(step) || isColumnStep(step) || isJoinStep(step);
 
 /** Where the steps of a question of the chain end. */
 function stageEnd(steps: ExploreStep[], stage: number | null): number {
   let seen = 0;
   const end = steps.findIndex((step) => step.kind === 'next' && seen++ === stage);
   return end === -1 ? steps.length : end;
+}
+
+/** After the last join of the question, or where it begins. */
+function joinsEnd(steps: ExploreStep[], end: number): number {
+  const begin = steps.slice(0, end).findLastIndex((step) => step.kind === 'next') + 1;
+  const last = steps.slice(begin, end).findLastIndex(isJoinStep);
+  return begin + last + 1;
 }
 
 const withId = (step: ExploreStepInput): ExploreStep =>
@@ -156,7 +165,8 @@ export const useExploreStore = create<ExploreState>()((set, get) => {
       const { stage } = get();
       commit((q) => {
         const end = step.kind === 'next' ? q.steps.length : stageEnd(q.steps, stage);
-        return { ...q, steps: q.steps.toSpliced(end, 0, withId(step)) };
+        const at = step.kind === 'join' ? joinsEnd(q.steps, end) : end;
+        return { ...q, steps: q.steps.toSpliced(at, 0, withId(step)) };
       });
       if (step.kind === 'next') set({ stage: null });
     },

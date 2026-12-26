@@ -40,7 +40,7 @@ test('a group keeps a reader from downloading, a link its visitors, and the trai
   let group: string | undefined;
   try {
     // The group, on the screen.
-    await page.goto('/settings/team');
+    await page.goto('/settings/groups');
     await page.getByRole('button', { name: 'Create group', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Create group', exact: true });
     await dialog.getByLabel('Group name', { exact: true }).fill(`No files ${stamp}`);
