@@ -10472,7 +10472,8 @@
       "conflictsCopy": "Check the ones that should be as they are in the organization. The others stay as they are in the space.",
       "inside": "You are in a development space. Nobody outside it sees what changes here.",
       "leave": "Back to the organization",
-      "insideHint": "This is a space already. Go back to the organization to bring the changes."
+      "insideHint": "This is a space already. Go back to the organization to bring the changes.",
+      "nothing": "Nothing changed."
     }
   },
   "search": {

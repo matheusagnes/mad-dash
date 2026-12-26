@@ -149,7 +149,13 @@ function SpaceRow({ space }: { space: Space }) {
           <Button
             size="sm"
             disabled={enter.isPending}
-            onClick={() => enter.mutate(space.ulid, { onSuccess: () => void navigate('/home') })}
+            onClick={() =>
+              // Not in the options of mutate: this is gone from the screen before they run.
+              void enter.mutateAsync(space.ulid).then(
+                () => navigate('/home'),
+                () => undefined, // the error is on the screen
+              )
+            }
           >
             {t('spaces.enter')}
           </Button>
@@ -301,7 +307,14 @@ function Bring({ space, to, onDone }: { space: Space; to: Direction; onDone: () 
           ))}
         </fieldset>
       )}
-      {read !== undefined && <PlanList plan={read.plan} />}
+      {read !== undefined &&
+        (read.plan.canApply && changes === 0 && read.conflicts.length === 0 ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {t('spaces.nothing')}
+          </p>
+        ) : (
+          <PlanList plan={read.plan} />
+        ))}
     </div>
   );
 }

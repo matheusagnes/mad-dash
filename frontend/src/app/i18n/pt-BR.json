@@ -10472,7 +10472,8 @@
       "conflictsCopy": "Marque os que devem ficar como estão na organização. Os outros ficam como estão no espaço.",
       "inside": "Você está em um espaço de desenvolvimento. Ninguém fora dele vê o que muda aqui.",
       "leave": "Voltar para a organização",
-      "insideHint": "Isto já é um espaço. Volte para a organização para trazer as mudanças."
+      "insideHint": "Isto já é um espaço. Volte para a organização para trazer as mudanças.",
+      "nothing": "Nada mudou."
     }
   },
   "search": {

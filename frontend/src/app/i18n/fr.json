@@ -10472,7 +10472,8 @@
       "conflictsCopy": "Cochez ceux qui doivent être comme dans l’organisation. Les autres restent comme dans l’espace.",
       "inside": "Vous êtes dans un espace de développement. Personne en dehors ne voit ce qui change ici.",
       "leave": "Revenir à l’organisation",
-      "insideHint": "C’est déjà un espace. Revenez à l’organisation pour rapporter les changements."
+      "insideHint": "C’est déjà un espace. Revenez à l’organisation pour rapporter les changements.",
+      "nothing": "Rien n’a changé."
     }
   },
   "search": {
