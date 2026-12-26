@@ -121,6 +121,7 @@ var theirs = []string{
 	"POST /api/v1/me/passkeys/question", "POST /api/v1/me/passkeys", "DELETE /api/v1/me/passkeys/{id}",
 	"PUT /api/v1/me/password", "DELETE /api/v1/me/sessions", "DELETE /api/v1/me/sessions/{id}",
 	"PUT /api/v1/me/llm-keys/{provider}", "DELETE /api/v1/me/llm-keys/{provider}",
+	"POST /api/v1/mcp/authorization", "DELETE /api/v1/mcp/tokens/{id}",
 	"POST /api/v1/onboarding/start", "POST /api/v1/onboarding/intent", "POST /api/v1/onboarding/steps/{step}",
 	"POST /api/v1/onboarding/skip", "POST /api/v1/onboarding/reset",
 	"PUT /api/v1/governance/favorites/{type}/{ulid}", "DELETE /api/v1/governance/favorites/{type}/{ulid}",

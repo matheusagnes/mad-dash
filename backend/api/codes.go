@@ -82,6 +82,7 @@ const (
 	ExportOutdated                = "export.outdated"
 	DownloadForbidden             = "download.forbidden"
 	AILimitReached                = "ai.limit_reached"
+	ConnectionInvalid             = "mcp.connection_invalid"
 	AIEmbedLimitReached           = "ai.embed_limit_reached"
 	InternalError                 = "internal.error"
 	InternalUnexpected            = "internal.unexpected"

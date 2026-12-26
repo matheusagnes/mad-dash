@@ -65,6 +65,7 @@ var drawings = []Tool{{
 	Description: "Create a widget from a spec that preview_widget already accepted. " +
 		"Returns its ulid, which update_dashboard needs to place it.",
 	Minimum:   models.Editor,
+	Writes:    true,
 	Arguments: append([]Argument{{Name: "name", Type: text, Required: true}, kind, spec, description}, about...),
 	run: func(c *call) (any, error) {
 		return c.saved(request{handler: widgets.Store, body: c.only("name", "kind", "spec", "description", "dataSourceUlid", "datasetUlid")}, "widget")
@@ -74,6 +75,7 @@ var drawings = []Tool{{
 	Description: "Update a widget. What is left out stays as it is, but `spec` REPLACES the stored one: " +
 		"get_widget first, edit it, preview_widget, and send it whole.",
 	Minimum: models.Editor,
+	Writes:  true,
 	Arguments: []Argument{
 		drawing, {Name: "name", Type: text}, description,
 		{Name: "spec", Type: object, Description: "The whole new spec."},

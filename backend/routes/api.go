@@ -34,6 +34,7 @@ import (
 	"app/handlers/metadata"
 	"app/handlers/monitoring"
 	"app/handlers/notifications"
+	"app/handlers/oauth"
 	"app/handlers/onboarding"
 	"app/handlers/organizations"
 	"app/handlers/rowpolicies"
@@ -415,11 +416,14 @@ func tokensOfAgents(route *routing.Router) {
 	route.Prefix("/mcp").Name("mcp.").Group(func(route *routing.Router) {
 		admin := route.Middleware(access.Person{}, access.Role{Minimum: models.Admin})
 		route.Get("/config", agents.ShowConfig).Name("config")
+		admin.Put("/config", agents.UpdateConfig).Name("config.update")
+		route.Middleware(access.Person{}).Get("/authorization", oauth.ShowRequest).Name("authorization.show")
+		route.Middleware(access.Person{}).Post("/authorization", oauth.Answer).Name("authorization.store")
 		route.Get("/tool-catalog", agents.IndexTools).Name("tool-catalog")
 		route.Get("/tokens", agents.IndexTokens).Name("tokens.index")
 		admin.Post("/tokens", agents.StoreToken).Name("tokens.store")
 		admin.Patch("/tokens/{id}", agents.UpdateToken).Name("tokens.update")
-		admin.Delete("/tokens/{id}", agents.DestroyToken).Name("tokens.destroy")
+		route.Middleware(access.Person{}).Delete("/tokens/{id}", agents.DestroyToken).Name("tokens.destroy")
 		route.Get("/tokens/{id}/logs", agents.IndexCalls).Name("tokens.logs")
 	})
 }

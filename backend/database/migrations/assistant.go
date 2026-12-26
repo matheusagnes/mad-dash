@@ -96,12 +96,36 @@ func assistantTables(ctx context.Context) error {
 			table.String("token_prefix").Length(16).Index()
 			table.Char("token_hash").Length(64).Unique()
 			table.JSON("allowed_tools").Nullable()
+			table.JSON("scopes").Nullable()
 			table.Timestamp("last_used_at").Nullable()
 			table.Timestamp("revoked_at").Nullable()
 			table.Timestamp("expires_at").Nullable().Index()
 			table.Timestamps()
 
 			table.Index("organization_id", "revoked_at")
+		}},
+		table{"oauth_clients", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.String("name").Length(120)
+			table.JSON("redirect_uris")
+			table.Timestamps()
+		}},
+		table{"oauth_grants", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("user_id").Constrained().CascadeOnDelete()
+			table.ForeignID("client_id").References("oauth_clients").CascadeOnDelete()
+			table.ForeignID("token_id").Nullable().Index().References("mcp_access_tokens").CascadeOnDelete()
+			table.JSON("scopes")
+			table.Text("redirect_uri")
+			table.String("challenge").Length(64)
+			table.Char("code_hash").Length(64).Unique()
+			table.Timestamp("code_expires_at")
+			table.Char("renewal_hash").Length(64).Nullable().Unique()
+			table.Char("spent_hash").Length(64).Nullable().Index()
+			table.Timestamp("renewal_expires_at").Nullable()
+			table.Timestamps()
 		}},
 		table{"mcp_access_logs", func(table *schema.Blueprint) {
 			table.ID()

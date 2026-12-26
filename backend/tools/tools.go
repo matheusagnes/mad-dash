@@ -27,6 +27,8 @@ type Tool struct {
 	Name        string
 	Description string
 	Minimum     models.Role
+	// Writes is for what changes something that everybody inside already sees.
+	Writes bool
 	// Destructive is for what takes something away. Nobody gets it without asking.
 	Destructive bool
 	// Exposes is for what lets others see more, or changes what they see.
@@ -46,10 +48,37 @@ type Argument struct {
 const (
 	text    = "string"
 	integer = "integer"
+	number  = "number"
 	boolean = "boolean"
 	object  = "object"
 	list    = "array"
 )
+
+// Scope is what a person lets a program do, in few enough parts to read before agreeing.
+type Scope string
+
+const (
+	ToRead   Scope = "read"
+	ToWrite  Scope = "write"
+	ToShare  Scope = "share"
+	ToDelete Scope = "delete"
+)
+
+// Scopes are all of them, from the one that matters least.
+var Scopes = []Scope{ToRead, ToWrite, ToShare, ToDelete}
+
+func (t *Tool) Scope() Scope {
+	switch {
+	case t.Destructive:
+		return ToDelete
+	case t.Exposes:
+		return ToShare
+	case t.Writes:
+		return ToWrite
+	default:
+		return ToRead
+	}
+}
 
 // Find returns nil when there is no tool with the name.
 func Find(name string) *Tool {
@@ -59,6 +88,16 @@ func Find(name string) *Tool {
 	}
 
 	return &All[i]
+}
+
+// Names are of every tool.
+func Names() []string {
+	names := make([]string, len(All))
+	for i := range All {
+		names[i] = All[i].Name
+	}
+
+	return names
 }
 
 // Defaults are the tools that a token allows when nobody chose them.
@@ -205,7 +244,7 @@ func typed(value jsontext.Value, want string) (jsontext.Value, bool) {
 	switch want {
 	case text:
 		return value, kind == '"'
-	case integer:
+	case integer, number:
 		return value, kind == '0'
 	case boolean:
 		return value, kind == 't' || kind == 'f'

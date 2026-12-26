@@ -46,6 +46,7 @@ var dashboardTools = []Tool{{
 	Name:        "create_dashboard",
 	Description: "Create an empty dashboard. Nobody but the editors sees it until publish_dashboard.",
 	Minimum:     models.Editor,
+	Writes:      true,
 	Arguments:   []Argument{{Name: "name", Type: text, Required: true}, description},
 	run: func(c *call) (any, error) {
 		return c.saved(request{handler: dashboards.Store, body: c.only("name", "description")}, "dashboard")
@@ -56,6 +57,7 @@ var dashboardTools = []Tool{{
 		"To only place one widget, pass addWidgetUlid instead: it goes under everything in the first tab, two in each row. " +
 		"See mad-dash://reference/dashboard-layout.",
 	Minimum: models.Editor,
+	Writes:  true,
 	Arguments: []Argument{
 		board, {Name: "name", Type: text}, description,
 		{Name: "addWidgetUlid", Type: text, Description: "Place this widget, unless it is already there. Not together with `layout`."},

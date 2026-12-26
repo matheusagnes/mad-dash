@@ -11,6 +11,7 @@ import (
 	"app/access"
 	"app/handlers/agents"
 	"app/handlers/appearance"
+	"app/handlers/oauth"
 	"app/handlers/outside"
 	"app/handlers/provisioning"
 	"app/models"
@@ -61,10 +62,17 @@ func visitors(route *routing.Router) {
 		})
 }
 
-// programs come in through MCP.
+// programs come in through MCP, with a token that the first addresses give.
 func programs(route *routing.Router) {
+	known := route.Middleware(access.Counted{}, access.Compressed{}, access.Private{}, middleware.SecurityHeaders{}, access.ThrottleConnections{})
+	known.Get(access.AgentsMetadata, oauth.Resource).Name("oauth.resource")
+	known.Get(access.AgentsMetadata+access.AgentsPath, oauth.Resource).Name("oauth.resource.mcp")
+	known.Get(oauth.ServerMetadata, oauth.Server).Name("oauth.server")
+	known.Post(oauth.RegisterPath, oauth.Register).Name("oauth.register")
+	known.Post(oauth.TokenPath, oauth.Token).Name("oauth.token")
+	known.Post(oauth.RevokePath, oauth.Revoke).Name("oauth.revoke")
 	route.Middleware(access.Counted{}, access.Compressed{}, access.Private{}, middleware.SecurityHeaders{}, access.Channel{Name: models.AgentChannel}, access.Agent{}, access.ThrottleAgents{}).
-		Match(nil, agents.Path, agents.Serve).Name("mcp")
+		Match(nil, access.AgentsPath, agents.Serve).Name("mcp")
 }
 
 // directories holds SCIM. Identity providers call it, and they expect the shapes of the

@@ -134,20 +134,19 @@ func (c *call) index(name string, handler web.Handler, query url.Values, shown f
 	if err != nil {
 		return nil, err
 	}
-	var items []jsontext.Value
-	if err := json.Unmarshal(found.Data, &items); err != nil {
-		return nil, err
-	}
-	for i := range items {
-		if items[i], err = shown(items[i]); err != nil {
-			return nil, err
-		}
-	}
-	if items == nil {
-		items = []jsontext.Value{}
+	items, err := each(found.Data, shown)
+
+	return map[string]any{name: items, "meta": found.Meta}, err
+}
+
+func each(all jsontext.Value, shown func(jsontext.Value) (jsontext.Value, error)) ([]jsontext.Value, error) {
+	items := []jsontext.Value{}
+	err := json.Unmarshal(all, &items)
+	for i := 0; i < len(items) && err == nil; i++ {
+		items[i], err = shown(items[i])
 	}
 
-	return map[string]any{name: items, "meta": found.Meta}, nil
+	return items, err
 }
 
 // pick keeps some members of an object, in the order given.
