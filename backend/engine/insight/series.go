@@ -42,6 +42,9 @@ func (s *series) isEmpty() bool {
 	return !slices.ContainsFunc(s.values, isThere)
 }
 
+// adds tells whether the sum of the values means something. The one of averages does not.
+func (s *series) adds() bool { return s.format == nil || !s.format.NoSum }
+
 func isThere(value float64) bool { return !math.IsNaN(value) && !math.IsInf(value, 0) }
 
 // seriesOf are the ones somebody can name in an alert, by what the reader sees.

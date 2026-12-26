@@ -4,6 +4,7 @@ package pivot
 
 import (
 	"fmt"
+	"slices"
 
 	"app/engine/failure"
 	"app/engine/model"
@@ -50,6 +51,17 @@ type Plan struct {
 	Rows, Columns int
 	Measures      []Measure
 	Totals        Totals
+	// Asked are the questions for the totals, when some of them cannot be made from the
+	// cells. Incomplete: some cannot, and cannot be asked for either.
+	Asked      []Group
+	Incomplete bool
+}
+
+// Group is a question for the totals by the first Rows fields down the table and all, or
+// none, of the ones across it.
+type Group struct {
+	Rows, Columns int
+	Question      sqlgen.Question
 }
 
 type Measure struct {
@@ -60,6 +72,8 @@ type Measure struct {
 	Format *model.Format
 	// Weights is set for an average, whose totals cannot be made from the averages.
 	Weights *Weights
+	// Folds: its totals can be made from the cells, with the weights.
+	Folds bool
 }
 
 // Weights are the columns with the sum and the count an average comes from.
@@ -234,7 +248,7 @@ func New(m *sqlgen.Model, spec Spec, engine string, options sqlgen.Options) (*Pl
 		question.Metrics = append(question.Metrics, value.Metric)
 		measure := Measure{
 			Key: value.Metric, Label: metric.Label, Agg: metric.Agg,
-			Value: len(dimensions) + i, Format: metric.Format(m.Field(metric.Field)),
+			Value: len(dimensions) + i,
 		}
 		if value.Label != "" {
 			measure.Label = value.Label
@@ -254,13 +268,72 @@ func New(m *sqlgen.Model, spec Spec, engine string, options sqlgen.Options) (*Pl
 		question.Metrics = append(question.Metrics, metric.Name)
 	}
 
-	m, err := m.With(plan.Weights...)
+	weighted, err := m.With(plan.Weights...)
 	if err != nil {
 		return nil, err
 	}
-	plan.Query, err = sqlgen.Build(m, *question, engine, options)
+	if plan.Query, err = sqlgen.Build(weighted, *question, engine, options); err != nil {
+		return nil, err
+	}
+	plan.totals(m, spec)
 
-	return plan, err
+	return plan, nil
+}
+
+// Shows tells whether the table has a kind of total, which all of them have but the
+// subtotals when nobody chose.
+func Shows(chosen *bool) bool { return chosen == nil || *chosen }
+
+// totals finds the ones that have to be asked for: the ticket of two groups is not made
+// from their tickets, nor their different customers from two counts.
+func (p *Plan) totals(m *sqlgen.Model, spec Spec) {
+	folds := true
+	for i := range p.Measures {
+		measure := &p.Measures[i]
+		measure.Folds = !p.Query.Overlaps && m.Metric(measure.Key).Expression == "" && measure.Agg != model.CountDistinct
+		measure.Format = p.Query.Columns[measure.Value].Format
+		folds = folds && measure.Folds
+	}
+	if folds {
+		return
+	}
+
+	var groups []Group
+	add := func(rows, columns int) {
+		// The cells themselves are there already.
+		if (rows != p.Rows || columns != p.Columns) &&
+			!slices.ContainsFunc(groups, func(g Group) bool { return g.Rows == rows && g.Columns == columns }) {
+			groups = append(groups, Group{Rows: rows, Columns: columns})
+		}
+	}
+	if Shows(p.Totals.Rows) {
+		add(p.Rows, 0)
+	}
+	if Shows(p.Totals.Columns) {
+		add(0, p.Columns)
+	}
+	if Shows(p.Totals.Grand) {
+		add(0, 0)
+	}
+	if p.Totals.Subtotals != nil && *p.Totals.Subtotals {
+		for depth := 1; depth < p.Rows; depth++ {
+			add(depth, p.Columns)
+			add(depth, 0)
+		}
+	}
+	// A condition on a metric chooses cells, and would choose totals instead.
+	if slices.ContainsFunc(spec.Filters, func(f model.Filter) bool { return m.Metric(f.Field) != nil }) {
+		p.Incomplete = len(groups) > 0
+
+		return
+	}
+	for _, group := range groups {
+		group.Question = sqlgen.Question{Dimensions: append(slices.Clone(spec.Rows[:group.Rows]), spec.Columns[:group.Columns]...), Filters: spec.Filters}
+		for _, measure := range p.Measures {
+			group.Question.Metrics = append(group.Question.Metrics, measure.Key)
+		}
+		p.Asked = append(p.Asked, group)
+	}
 }
 
 // free is a metric name the model does not use.

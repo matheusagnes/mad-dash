@@ -67,6 +67,20 @@ describe('querySpecHash', () => {
     expect(querySpecHash(a)).toBe(querySpecHash(b));
   });
 
+  it('changes on the totals of a table made of a model, which the server may have to calculate', () => {
+    const spec = (style: Record<string, unknown>, type: 'table' | 'bar' = 'table') =>
+      querySpecHash({
+        kind: 'model',
+        dataset: 'x',
+        query: { dimensions: [], metrics: ['ticket'], filters: [], orderBy: [] },
+        display: { type, style },
+      } as unknown as ModelWidgetSpec);
+    expect(spec({ totals: ['Ticket'] })).not.toBe(spec({}));
+    expect(spec({ totals: ['Ticket'], groupBy: 'Country' })).not.toBe(spec({ totals: ['Ticket'] }));
+    expect(spec({ totals: ['Ticket'], grandTotal: false })).toBe(spec({ totals: ['Ticket'] }));
+    expect(spec({ totals: ['Ticket'] }, 'bar')).toBe(spec({}, 'bar'));
+  });
+
   it('does not change on the stages presentation keys', () => {
     const a = baseSpec();
     const b = baseSpec();

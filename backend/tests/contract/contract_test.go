@@ -238,6 +238,9 @@ var better = map[string]string{
 	"Feature/WidgetRenderTest/test-select-param-outside-options-is-rejected-d872ac-01":                                                   "every problem with a parameter is told in the same words",
 	"Feature/WidgetTest/test-index-filters-by-kind-and-search-c8f843-03":                                                                 "of two changed in the same second, the one created last comes first",
 	"Feature/WidgetTest/test-pivot-kind-requires-a-dataset-and-saves-with-one-22872d-02":                                                 "a pivot is stored in its full form",
+
+	"Feature/DatasetRollupTest/test-a-query-the-rollup-cannot-prove-falls-back-to-the-source-with-data-set-ordering-by-a-re-derived-average--f57b08-04": "an average is made of its sum and its count in the query, so it can be ordered by",
+	"Feature/PivotWidgetRenderTest/test-count-distinct-totals-are-null-with-a-warning-577e9e-01":                                                        "the totals that the cells do not add up to are asked for",
 }
 
 // waiting lists the tests that need something still to be ported.
@@ -370,7 +373,8 @@ func (c *recorded) replay(t *testing.T) {
 		}
 	}
 	if c.Response.Status != http.StatusNoContent && (c.Response.Body == nil || c.Response.Body.Kind != "binary") {
-		differ(t, "body", c.comparable(written(told(want))), c.comparable(written(c.withoutNew(t, told(response.Body)))))
+		want, got := alike(written(told(want)), written(c.withoutNew(t, told(response.Body))))
+		differ(t, "body", c.comparable(want), c.comparable(got))
 	}
 	differ(t, "rows", c.recordedChanges(t, client.Context()), c.changes(before, rows(t, client.Context())))
 }

@@ -4,6 +4,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"testing"
@@ -69,6 +70,11 @@ func TestEveryRecordedPivot(t *testing.T) {
 		var measures []measure
 		for _, m := range plan.Measures {
 			got := measure{Key: m.Key, Label: m.Label, Agg: m.Agg, ValueIndex: m.Value, Format: m.Format}
+			if m.Format != nil && m.Format.NoSum { // which PHP did not say
+				if got.Format.NoSum = false; *got.Format == (model.Format{Kind: "number"}) && m.Agg != model.CountDistinct {
+					got.Format = nil
+				}
+			}
 			if m.Weights != nil {
 				got.SumIndex, got.CountIndex = m.Weights.Sum, m.Weights.Count
 			}
@@ -148,6 +154,59 @@ func TestAverageBringsItsWeights(t *testing.T) {
 	spec.Values[0].Metric = "status"
 	if _, err := New(m, spec, sqlgen.PostgreSQL, sqlgen.Options{Rows: sqlgen.EveryRow}); err == nil {
 		t.Error("a field was taken as a metric")
+	}
+}
+
+// The totals that the cells do not add up to are other questions.
+func TestTotalsToAskFor(t *testing.T) {
+	m := prepare(t, model.Definition{
+		Primary: "o",
+		Tables:  []model.Table{{Alias: "o", Name: "orders", Key: []string{"id"}}, {Alias: "i", Name: "items"}},
+		Joins:   []model.Join{{Left: "o", Right: "i", Type: model.LeftJoin, Cardinality: model.Many, On: []model.Pair{{Left: "id", Right: "order_id"}}}},
+		Fields: []model.Field{
+			{Name: "status", Type: model.String, Table: "o", Column: "status"}, {Name: "city", Type: model.String, Table: "o", Column: "city"},
+			{Name: "product", Type: model.String, Table: "i", Column: "product"}, {Name: "total", Type: model.Number, Table: "o", Column: "total"},
+		},
+		Metrics: []model.Metric{
+			{Name: "revenue", Agg: model.Sum, Field: "total"}, {Name: "average", Agg: model.Avg, Field: "total"},
+			{Name: "cities", Agg: model.CountDistinct, Field: "city"},
+			{Name: "orders", Agg: model.Count, Field: "*"}, {Name: "ticket", Expression: "revenue / orders"},
+		},
+	})
+	for text, want := range map[string]string{
+		`{"rows":["status"],"cols":["city"],"values":["revenue","average"]}`:                                                                                       "[]",
+		`{"rows":["status"],"cols":["city"],"values":["revenue","ticket"]}`:                                                                                        "[[status] [city] []]",
+		`{"rows":["status"],"values":["cities"]}`:                                                                                                                  "[[]]",
+		`{"rows":["status"],"values":["ticket"],"options":{"rowTotals":false,"colTotals":false,"grandTotal":false}}`:                                               "[]",
+		`{"rows":["status","city"],"cols":["product"],"values":["ticket"],"options":{"rowTotals":false,"colTotals":false,"grandTotal":false,"rowSubtotals":true}}`: "[[status product] [status]]",
+		// An order is in the groups of all its products.
+		`{"rows":["status"],"cols":["product"],"values":["revenue"]}`:                                "[[status] [product] []]",
+		`{"rows":["status"],"cols":["product"],"values":["average"]}`:                                "[[status] [product] []]",
+		`{"rows":["status"],"values":["ticket"],"filters":[{"field":"revenue","op":">","value":1}]}`: "[] incomplete",
+	} {
+		spec, err := Parse(decode(t, []byte(text)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		plan, err := New(m, spec, sqlgen.SQLite, sqlgen.Options{MaxRows: 10, Rows: sqlgen.EveryRow})
+		if err != nil {
+			t.Fatal(err)
+		}
+		asked := [][]string{}
+		for _, group := range plan.Asked {
+			names := []string{}
+			for _, dimension := range group.Question.Dimensions {
+				names = append(names, dimension.Field)
+			}
+			asked = append(asked, names)
+		}
+		got := fmt.Sprint(asked)
+		if plan.Incomplete {
+			got += " incomplete"
+		}
+		if got != want {
+			t.Errorf("%s: got %s, want %s", text, got, want)
+		}
 	}
 }
 

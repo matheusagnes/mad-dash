@@ -1107,7 +1107,7 @@
       "filter_time_unaligned": "las consultas filtran por fechas que no caen ni al inicio ni al final de los períodos guardados.",
       "filter_not_covered": "las consultas filtran por un campo que no guarda; agrega ese campo a las dimensiones.",
       "rollup_filter_not_applied": "se construyó con un filtro fijo que las consultas no repiten, así que cubre menos filas de las que piden.",
-      "order_by_derived": "las consultas ordenan por un promedio, que se reconstruye a partir de la suma y el conteo.",
+      "metric_rounded": "la métrica compara, redondea o divide por un valor sumado, y solo el origen tiene todos los decimales para eso.",
       "rows_differ": "une tablas que las consultas no unen, y eso deja filas fuera o las repite.",
       "text_comparison": "las consultas ordenan o filtran textos, y la base de origen puede compararlos de otra manera.",
       "empty_total": "en este tipo de base, un total sin agrupar solo es correcto cuando responde el origen.",
@@ -1213,6 +1213,7 @@
       "latestDate": "Fecha más reciente del resultado: {{date}}",
       "ageFuture": "La fecha más reciente está en el futuro. Revisa la columna elegida y su zona horaria antes de probar de nuevo.",
       "resultTruncated": "El resultado se truncó y este número podría ser incorrecto. Usa un análisis que haga el cálculo en la base de datos.",
+      "sumUnavailable": "Los números de esta métrica no se pueden sumar, como los promedios y las divisiones. Elige el primer valor, el mayor o el menor.",
       "ageTruncated": "El resultado se truncó y podría faltar la fecha más reciente. Usa un análisis que devuelva la fecha máxima entre los registros deseados y vuelve a probar."
     },
     "schedule": {
@@ -1304,6 +1305,7 @@
         "numeric_unavailable": "La métrica no produjo un número válido. Revisa el análisis y prueba la condición.",
         "percent_change_unavailable": "Los períodos no se pueden comparar. Revisa las fechas, los valores y el período de referencia en la vista previa.",
         "result_truncated": "El resultado se truncó y este número podría ser incorrecto. Usa un análisis que haga el cálculo en la base de datos.",
+        "sum_unavailable": "Los números de esta métrica no se pueden sumar, como los promedios y las divisiones. Elige el primer valor, el mayor o el menor.",
         "data_age_unavailable": "La columna no contiene una fecha utilizable. Revisa su nombre, el formato de fecha y si hay resultados.",
         "data_age_future": "La fecha más reciente está en el futuro. Revisa la columna y su zona horaria.",
         "data_age_truncated": "El resultado se truncó. Usa un análisis que devuelva la fecha máxima de los registros deseados."
@@ -2555,8 +2557,8 @@
       "fieldLabel": "Campo",
       "pickField": "Elige un campo",
       "star": "Todas las filas (*)",
-      "filterTitle": "Filtro (opcional)",
-      "filterHint": "Solo las filas que cumplen todas las condiciones cuentan para la métrica.",
+      "filterTitle": "Solo las filas en las que… (opcional)",
+      "filterHint": "Para sumar o contar solo una parte. La fila debe cumplir todas las condiciones.",
       "filterField": "Campo del filtro",
       "filterOp": "Operador",
       "filterValue": "Valor del filtro",
@@ -2566,7 +2568,7 @@
       "filterInvalid": "Completa las condiciones del filtro (campo y operador).",
       "createTitle": "Nueva métrica",
       "editTitle": "Editar métrica",
-      "description": "Una agregación reutilizable sobre los campos del modelo.",
+      "description": "Un número con nombre, para usar en cualquier gráfico de este modelo.",
       "submitCreate": "Agregar métrica",
       "submitSave": "Guardar métrica",
       "edit": "Editar {{name}}",
@@ -2600,7 +2602,46 @@
       },
       "listValue": "Valor {{index}} de la condición {{condition}}",
       "removeValue": "Eliminar valor {{index}}",
-      "addValue": "Añadir valor"
+      "addValue": "Añadir valor",
+      "kind": "Cómo se calcula la métrica",
+      "kinds": {
+        "aggregated": "Resumir un campo",
+        "calculated": "Calcular con otras métricas"
+      },
+      "kindHelp": {
+        "aggregated": "Sumar, contar o promediar un campo, de todas las filas o solo de algunas.",
+        "calculated": "Por ejemplo: ingresos ÷ pedidos, o la parte de cada uno en el total."
+      },
+      "expression": "Cálculo",
+      "expressionHelp": "Elige las métricas y las operaciones. El cálculo se rehace en cada grupo, en el subtotal y en el total. Una división por cero queda vacía.",
+      "expressionEmpty": "Crea antes una métrica que resuma un campo, para usarla aquí.",
+      "expressionPlaceholder": "ingresos / pedidos",
+      "insertMetric": "Insertar métrica",
+      "operations": "Insertar operación",
+      "operation": {
+        "add": "Sumar",
+        "subtract": "Restar",
+        "multiply": "Multiplicar",
+        "divide": "Dividir",
+        "open": "Abrir paréntesis",
+        "close": "Cerrar paréntesis",
+        "total": "total de todo"
+      },
+      "totalHelp": "El valor de todas las filas juntas, sin separar por grupo. Ingresos ÷ total de todo (ingresos) es la participación de cada grupo.",
+      "format": "Formato del número",
+      "formatAuto": "Automático",
+      "decimals": "Decimales",
+      "decimalsAuto": "Automático",
+      "valueNow": "Valor ahora, con todas las filas",
+      "valueSaveFirst": "Guarda el modelo una vez para ver el valor aquí.",
+      "valueIncomplete": "Completa la métrica para ver su valor.",
+      "valueLoading": "Calculando…",
+      "valueEmpty": "Vacío: no hay datos, o la división es por cero.",
+      "valueFailed": "No se pudo calcular ahora. Inténtalo de nuevo.",
+      "circular": "La métrica vuelve a ella misma: {{path}}.",
+      "unknownMetric": "No existe una métrica llamada “{{name}}”.",
+      "didYouMean": "¿Quisiste decir “{{name}}”?",
+      "expressionWrong": "Línea {{line}}, posición {{col}}: {{message}}"
     },
     "previewTab": {
       "saveFirst": "Guarda el modelo para ejecutar la vista previa.",
@@ -3043,7 +3084,8 @@
         "count": "Conteo",
         "min": "Mínimo",
         "max": "Máximo",
-        "countDistinct": "Conteo distinto"
+        "countDistinct": "Conteo distinto",
+        "calculated": "Cálculo"
       }
     },
     "modelFilters": {

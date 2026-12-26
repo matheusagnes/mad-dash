@@ -124,7 +124,7 @@ func TestEveryRecordedPivot(t *testing.T) {
 		}
 		read(t, c.In["measures"], &measures)
 		for _, m := range measures {
-			measure := pivot.Measure{Key: m.Key, Label: m.Label, Agg: m.Agg, Value: m.ValueIndex, Format: m.Format}
+			measure := pivot.Measure{Key: m.Key, Label: m.Label, Agg: m.Agg, Value: m.ValueIndex, Format: m.Format, Folds: m.Agg != model.CountDistinct}
 			if m.Agg == model.Avg {
 				if m.SumIndex == 0 {
 					return // no plan asks for an average without what its totals need
@@ -138,6 +138,9 @@ func TestEveryRecordedPivot(t *testing.T) {
 		plan.Totals = pivot.Totals{
 			Rows: options.RowTotals, Columns: options.ColTotals, Grand: options.GrandTotal, Subtotals: options.RowSubtotals,
 		}
+		// PHP left these totals out. They are asked for now, when they can be.
+		plan.Incomplete = strings.Contains(string(c.Out), "countdistinct_totals_unavailable")
+		c.Out = bytes.ReplaceAll(c.Out, []byte("countdistinct_totals_unavailable"), []byte("totals_unavailable"))
 		limits := Limits{Rows: 500, Columns: 200, Cells: 20000}
 		for name, limit := range map[string]*int{
 			"limits.pivot_rows": &limits.Rows, "limits.pivot_cols": &limits.Columns, "limits.pivot_cells": &limits.Cells,
@@ -150,7 +153,7 @@ func TestEveryRecordedPivot(t *testing.T) {
 		if len(rows) == 2 && slices.Equal(rows[0][:2], rows[1][:2]) {
 			return // a grouped query does not give the same group twice
 		}
-		block, warnings, err := NewPivot(plan, rows, "", nil, limits)
+		block, warnings, err := NewPivot(plan, rows, nil, "", nil, limits)
 		if c.Error != nil {
 			refused(t, err, c.Error)
 

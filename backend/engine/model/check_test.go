@@ -46,6 +46,7 @@ func TestRules(t *testing.T) {
 		}
 	}
 
+	const metric = `"metrics":[`
 	for _, test := range []struct{ in, old, new, want string }{
 		{orders, orders, `5`, "The definition must be an object."},
 		{orders, `{"primary"`, `{"base":"view","primary"`, `"base" must be one of: tables, sql.`},
@@ -93,7 +94,7 @@ func TestRules(t *testing.T) {
 		{orders, `"expression":"total * 2"`, `"expression":"total * 2","column":"a"`, "fields[1] must have either table+column or an expression, not both."},
 		{orders, `"expression":"total * 2"`, `"expression":"totl"`, "Field 'double' references unknown field 'totl'."},
 		{orders, `"expression":"total * 2"`, `"expression":"revenue"`, "Field 'double' references unknown field 'revenue' ('revenue' is a metric; expressions may only reference fields)."},
-		{orders, `"expression":"total * 2"`, `"expression":"1 + double"`, "Circular reference detected in field 'double'."},
+		{orders, `"expression":"total * 2"`, `"expression":"1 + double"`, "Circular reference detected in field 'double': double → double."},
 		{orders, `"expression":"total * 2"`, `"expression":"f0"},` + many(`{"name":"f%[1]d","type":"number","expression":"f%[1]d0"},{"name":"f%[1]d0","type":"number","expression":"f%[1]d00"},{"name":"f%[1]d00","type":"number","expression":"f%[1]d000"},{"name":"f%[1]d000","type":"number","expression":"f%[1]d0000"},{"name":"f%[1]d0000","type":"number","expression":"1"`, 1), "Field 'double': calculated-field references nest deeper than 5 levels."},
 
 		{orders, `"column":"total"`, `"column":"total","semanticType":"money"`, "fields[0].semanticType must be one of: currency, percent, quantity, country, url, email, identifier."},
@@ -116,6 +117,20 @@ func TestRules(t *testing.T) {
 		{orders, `"filter":[`, `"filter":[5,`, "Metric 'revenue': filter[0] must be {field, op, value?}."},
 		{orders, `"filter":[{"field":"total","op":">","value":0}]`, `"filter":5`, "metrics[0].filter must be a list of {field, op, value?}."},
 
+		{orders, metric, `"expression":"rev / 2"`, "Metric 'm' uses unknown metric 'rev'."},
+		{orders, metric, `"expression":"revenue / total"`, "Metric 'm' uses unknown metric 'total' ('total' is a field; make a metric that adds it up or counts it, and use that one)."},
+		{orders, metric, `"expression":"revenue / m"`, "Circular reference detected in metric 'm': m → m."},
+		{orders, metric, `"expression":"a * 2"},{"name":"a","expression":"revenue + b"},{"name":"b","expression":"total(m)"`, "Circular reference detected in metric 'm': m → a → b → m."},
+		{orders, metric, `"expression":"revenue / 2","agg":"sum"`, "metrics[0] must have either agg+field or an expression, not both."},
+		{orders, metric, `"expression":"revenue / 2","filter":[{"field":"total","op":"is_null"}]`, "metrics[0] must have either agg+field or an expression, not both."},
+		{orders, metric, `"expression":"sum(revenue)"`, "Metric 'm': Aggregate function 'sum' is not allowed in expressions; define a metric with this aggregation instead."},
+		{orders, metric, `"expression":"revenue / 'a'"`, "Metric 'm': A metric is calculated with the numbers of other metrics: expected a number here."},
+		{orders, metric, `"expression":"revenue > 1"`, "Metric 'm': A metric is calculated with the numbers of other metrics: expected a number here."},
+		{orders, metric, `"expression":"case when revenue then 1 end"`, "Metric 'm': A metric is calculated with the numbers of other metrics: expected a condition here."},
+		{orders, metric, `"expression":"revenue","semanticType":"url"`, `metrics[0].semanticType "url" requires a string field ('m' is number).`},
+		{orders, metric, `"expression":"revenue","formatOptions":{"compact":true}`, "metrics[0].formatOptions requires a semanticType."},
+		{orders, metric, `"expression":"revenue","semanticType":"percent","formatOptions":{"decimals":9}`, "metrics[0].formatOptions.decimals must be an integer between 0 and 6."},
+
 		{query, `"select 1 as a"`, `"  "`, `"sql" must be a non-empty SELECT statement.`},
 		{query, `select 1 as a`, `select '` + strings.Repeat("a", 20000) + `'`, "SQL is too long (20009 chars, max 20000)."},
 		{query, `"base":"sql"`, `"base":"sql","primary":"o"`, `SQL-based datasets must not declare "primary".`},
@@ -123,6 +138,9 @@ func TestRules(t *testing.T) {
 		{query, `"column":"a"`, `"column":"a","table":"o"`, "fields[0] must not declare a table on a SQL-based dataset."},
 		{query, `,"column":"a"`, ``, "fields[0] must have either a column or an expression, not both."},
 	} {
+		if test.old == metric { // one more, made of the others
+			test.new = `"metrics":[{"name":"m",` + test.new + `},`
+		}
 		if !strings.Contains(test.in, test.old) {
 			t.Fatalf("%s is not in the definition", test.old)
 		}
@@ -143,6 +161,7 @@ func TestAccepted(t *testing.T) {
 		{orders, `"cardinality":"one"`, `"cardinality":null`},
 		{orders, `{"primary"`, `{"base":"tables","primary"`},
 		{orders, `"expression":"total * 2"`, `"expression":"f"},{"name":"f","type":"number","expression":"g"},{"name":"g","type":"number","expression":"h"},{"name":"h","type":"number","expression":"i"},{"name":"i","type":"number","expression":"total + total"`},
+		{orders, `"metrics":[`, `"metrics":[{"name":"m","expression":"case when a in (1, 2) or not (revenue is null) then round(-a % 7, 2) else null end","semanticType":"percent"},{"name":"a","expression":"1 - revenue / total(revenue)"},`},
 	} {
 		if err := check(t, strings.Replace(test.in, test.old, test.new, 1)); err != nil {
 			t.Errorf("%s: %v", test.new, err)

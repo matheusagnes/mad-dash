@@ -1107,7 +1107,7 @@
       "filter_time_unaligned": "the queries filter on dates that fall neither at the start nor at the end of the stored periods.",
       "filter_not_covered": "the queries filter on a field it does not store; add that field to the dimensions.",
       "rollup_filter_not_applied": "it was built with a fixed filter the queries do not repeat, so it covers fewer rows than they ask for.",
-      "order_by_derived": "the queries sort by an average, which is rebuilt from the stored sum and count.",
+      "metric_rounded": "the metric compares, rounds or divides by an amount that was added up, and only the source has every decimal for that.",
       "rows_differ": "it joins tables that the queries do not join, which leaves rows out or repeats them.",
       "text_comparison": "the queries sort or filter by a text, and the source database may compare texts in another way.",
       "empty_total": "in this kind of database, a total without grouping is only right when the source answers.",
@@ -1213,6 +1213,7 @@
       "latestDate": "Latest date in the result: {{date}}",
       "ageFuture": "The latest date is in the future. Check the selected column and its timezone before testing again.",
       "resultTruncated": "The result was truncated, so this number could be wrong. Use an analysis that calculates it in the database.",
+      "sumUnavailable": "The numbers of this metric cannot be added up, like averages and ratios. Choose the first, the largest or the smallest value.",
       "ageTruncated": "The result was truncated, so its latest date may be missing. Use an analysis that returns the maximum date across the intended records, then test again."
     },
     "schedule": {
@@ -1304,6 +1305,7 @@
         "numeric_unavailable": "The metric did not produce a valid number. Review the analysis and test the condition.",
         "percent_change_unavailable": "The periods cannot be compared. Check the dates, values and baseline in the preview.",
         "result_truncated": "The result was truncated, so this number could be wrong. Use an analysis that calculates it in the database.",
+        "sum_unavailable": "The numbers of this metric cannot be added up, like averages and ratios. Choose the first, the largest or the smallest value.",
         "data_age_unavailable": "The column has no usable date. Check its name, date format and whether the analysis has results.",
         "data_age_future": "The latest date is in the future. Check the column and its timezone.",
         "data_age_truncated": "The result was truncated. Use an analysis that returns the maximum date across the intended records."
@@ -2555,8 +2557,8 @@
       "fieldLabel": "Field",
       "pickField": "Pick a field",
       "star": "All rows (*)",
-      "filterTitle": "Filter (optional)",
-      "filterHint": "Only rows matching every condition count towards the metric.",
+      "filterTitle": "Only the rows where… (optional)",
+      "filterHint": "To add up or count only a part. A row has to meet every condition.",
       "filterField": "Filter field",
       "filterOp": "Operator",
       "filterValue": "Filter value",
@@ -2566,7 +2568,7 @@
       "filterInvalid": "Complete the filter conditions (field and operator).",
       "createTitle": "New metric",
       "editTitle": "Edit metric",
-      "description": "A reusable aggregation over the model's fields.",
+      "description": "A number with a name, for any chart of this model.",
       "submitCreate": "Add metric",
       "submitSave": "Save metric",
       "edit": "Edit {{name}}",
@@ -2600,7 +2602,46 @@
       },
       "listValue": "Value {{index}} of condition {{condition}}",
       "removeValue": "Remove value {{index}}",
-      "addValue": "Add value"
+      "addValue": "Add value",
+      "kind": "How the metric is calculated",
+      "kinds": {
+        "aggregated": "Summarize a field",
+        "calculated": "Calculate with other metrics"
+      },
+      "kindHelp": {
+        "aggregated": "Add up, count or average a field, over every row or only some of them.",
+        "calculated": "For example: revenue ÷ orders, or the share of each one in the total."
+      },
+      "expression": "Calculation",
+      "expressionHelp": "Pick the metrics and the operations. It is calculated again for each group, subtotal and total. A division by zero is left empty.",
+      "expressionEmpty": "First create a metric that summarizes a field, to use it here.",
+      "expressionPlaceholder": "revenue / orders",
+      "insertMetric": "Insert a metric",
+      "operations": "Insert an operation",
+      "operation": {
+        "add": "Add",
+        "subtract": "Subtract",
+        "multiply": "Multiply",
+        "divide": "Divide",
+        "open": "Open parenthesis",
+        "close": "Close parenthesis",
+        "total": "total of all"
+      },
+      "totalHelp": "The value of all the rows together, without groups. Revenue ÷ total of all (revenue) is the share of each group.",
+      "format": "Number format",
+      "formatAuto": "Automatic",
+      "decimals": "Decimal places",
+      "decimalsAuto": "Automatic",
+      "valueNow": "Value now, over every row",
+      "valueSaveFirst": "Save the model once to see the value here.",
+      "valueIncomplete": "Complete the metric to see its value.",
+      "valueLoading": "Calculating…",
+      "valueEmpty": "Empty: there is no data, or it divides by zero.",
+      "valueFailed": "It could not be calculated now. Try again.",
+      "circular": "The metric leads back to itself: {{path}}.",
+      "unknownMetric": "There is no metric called “{{name}}”.",
+      "didYouMean": "Did you mean “{{name}}”?",
+      "expressionWrong": "Line {{line}}, position {{col}}: {{message}}"
     },
     "previewTab": {
       "saveFirst": "Save the model to run a preview.",
@@ -3043,7 +3084,8 @@
         "count": "Count",
         "min": "Minimum",
         "max": "Maximum",
-        "countDistinct": "Distinct count"
+        "countDistinct": "Distinct count",
+        "calculated": "Calculation"
       }
     },
     "modelFilters": {

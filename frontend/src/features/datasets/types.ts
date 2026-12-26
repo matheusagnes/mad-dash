@@ -22,6 +22,7 @@ import type { ResourcePermissions } from '@/features/access/permissions';
  * `AnyDatasetDefinition`; inside this feature always go through
  * `definitionOf(dataset)` + `isSqlDefinition()`.
  */
+import type { BlockFormat } from '@/shared/blocks/types';
 import type { CollectionRef } from '@/features/collections/types';
 import type { Verification } from '@/features/governance/types';
 
@@ -192,13 +193,26 @@ export interface MetricFilter {
   value?: unknown;
 }
 
-export interface NamedMetric {
+export interface AggregatedMetric extends FieldSemantics {
   name: string;
   label: string;
   agg: MetricAgg;
   /** A declared field name, or '*' (rows) — valid only with agg 'count'. */
   field: string;
   filter?: MetricFilter[];
+}
+
+/** Calculated with other metrics after each was aggregated: "revenue / orders". */
+export interface CalculatedMetric extends FieldSemantics {
+  name: string;
+  label: string;
+  expression: string;
+}
+
+export type NamedMetric = AggregatedMetric | CalculatedMetric;
+
+export function isCalculatedMetric(metric: NamedMetric): metric is CalculatedMetric {
+  return 'expression' in metric;
 }
 
 /** Tables-based definition (see NAMING CAVEAT in the module doc). */
@@ -326,6 +340,7 @@ export interface DatasetPreviewMeta {
   fanoutSafe?: boolean;
   /** Table aliases whose rows were deduplicated to make that true. */
   dedupedAliases?: string[];
+  columns?: Array<{ ref: string; label: string; format?: BlockFormat | null }>;
   [key: string]: unknown;
 }
 

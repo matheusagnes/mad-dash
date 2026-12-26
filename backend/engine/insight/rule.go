@@ -86,6 +86,7 @@ const (
 	NumberUnavailable  = "numeric_unavailable"
 	ChangeUnavailable  = "percent_change_unavailable"
 	ResultTruncated    = "result_truncated"
+	SumUnavailable     = "sum_unavailable"
 	DateUnavailable    = "data_age_unavailable"
 	DateInTheFuture    = "data_age_future"
 	DateMaybeTruncated = "data_age_truncated"
@@ -198,6 +199,10 @@ func (r Rule) read(a Answer, now time.Time) (Reading, error) {
 	case Min:
 		return Reading{Value: slices.Min(values)}, nil
 	case Sum:
+		if len(values) > 1 && !s.adds() {
+			return Reading{}, unavailable(SumUnavailable, "The numbers of this metric do not add up, as averages and ratios. Look at the first, the largest or the smallest one.")
+		}
+
 		return Reading{Value: total(values)}, nil
 	}
 

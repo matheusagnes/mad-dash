@@ -43,6 +43,9 @@ type dialect struct {
 	diffs map[string]string
 	// divide gives null for a zero divisor, and never cuts the decimals of integers.
 	divide string
+	// ratio is divide for two metrics, where its decimals would be few: a third of the orders
+	// is 0.3333 for MySQL. Empty for the same.
+	ratio string
 	// modulo also gives null for a zero divisor.
 	modulo string
 	// aggregates replaces the usual functions that put rows together.
@@ -66,6 +69,8 @@ type dialect struct {
 	windowsByAlias bool
 	// strictBranches: a decimal and a float cannot be results of the same case.
 	strictBranches bool
+	// float is the type of those results among metrics, where a decimal would cut an average.
+	float string
 }
 
 const guardedDivision = "case when {1} = 0 then null else ({0} / {1}) end"
@@ -106,6 +111,7 @@ var dialects = map[string]*dialect{
 			"year":  "(extract(year from {0}) - extract(year from {1}))",
 		},
 		divide:     guardedDivision,
+		ratio:      "case when {1} = 0 then null else ({0} * 1e0 / {1}) end",
 		modulo:     "({0} % {1})",
 		concat:     "concat(",
 		functions:  map[string]string{"length": "char_length({0})"}, // length counts bytes
@@ -198,6 +204,7 @@ var dialects = map[string]*dialect{
 		extract: map[string]string{"": "datepart({1}, {0})"},
 		diffs:   map[string]string{"": "datediff({2}, {1}, {0})"},
 		divide:  guardedIntegerDivision,
+		ratio:   "case when {1} = 0 then null else (cast({0} as float) / {1}) end",
 		// The sum, the average and the count of an int are an int: 1.5 is 1, and more than
 		// 2,147,483,647 is an error. Adding zero, unlike multiplying by one, takes no decimals
 		// from a decimal(38, x).
@@ -252,6 +259,7 @@ var dialects = map[string]*dialect{
 		placeNulls:     true,
 		windowsByAlias: true,
 		strictBranches: true,
+		float:          "cast({0} as Nullable(Float64))",
 	},
 	BigQuery: {
 		name:      BigQuery,
@@ -268,6 +276,7 @@ var dialects = map[string]*dialect{
 		casts:  map[string]string{"number": "cast({0} as numeric)", "text": "cast({0} as string)", "date": "cast({0} as date)"},
 		diffs:  map[string]string{"": "date_diff(date({0}), date({1}), {2})"},
 		divide: "safe_divide({0}, {1})",
+		ratio:  "safe_divide(cast({0} as float64), {1})",
 		modulo: "case when {1} = 0 then null else mod(cast({0} as numeric), cast({1} as numeric)) end",
 		concat: "concat(",
 		like:   "like",
@@ -291,6 +300,7 @@ var dialects = map[string]*dialect{
 		casts:      map[string]string{"number": "cast({0} as number(38, 8))", "text": "cast({0} as varchar)", "date": "cast({0} as date)"},
 		diffs:      map[string]string{"": "datediff('{2}', {1}, {0})"},
 		divide:     guardedDivision, // div0 answers 0, not null
+		ratio:      "case when {1} = 0 then null else (cast({0} as double) / {1}) end",
 		modulo:     fmt.Sprintf(guardedModulo, "number(38, 8)"),
 		concat:     "concat(",
 		like:       "like",

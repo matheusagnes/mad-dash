@@ -19,8 +19,9 @@ import (
 type Limits struct{ Rows, Columns, Cells int }
 
 // NewPivot folds the answer to the query of a plan into a matrix with its totals. The
-// warnings are for the reader: they say why a total is missing.
-func NewPivot(plan *pivot.Plan, rows [][]any, title string, emit []widget.Emit, limits Limits) (Block, []string, error) {
+// totals that cannot be made from the cells come in asked, with one answer for each
+// question of the plan. The warnings are for the reader: they say why a total is missing.
+func NewPivot(plan *pivot.Plan, rows [][]any, asked [][][]any, title string, emit []widget.Emit, limits Limits) (Block, []string, error) {
 	if len(rows) == 0 {
 		return NoResults(), nil, nil
 	}
@@ -57,13 +58,21 @@ func NewPivot(plan *pivot.Plan, rows [][]any, title string, emit []widget.Emit, 
 		block.Measures = append(block.Measures, Measure{m.Key, m.Label, m.Format})
 	}
 
-	f := folder{plan, len(plan.Measures)}
+	f := folder{plan: plan, measures: len(plan.Measures)}
+	if len(plan.Asked) > 0 {
+		f.given = given{[2]int{plan.Rows, plan.Columns}: byPath(rows, plan.Rows+plan.Columns)}
+		for i, group := range plan.Asked {
+			f.given[[2]int{group.Rows, group.Columns}] = byPath(asked[i], group.Rows+group.Columns)
+		}
+	}
 	width := len(across.headers) * f.measures
 	block.Cells = make([][]Cell, len(down.headers))
 	for i := range block.Cells {
 		block.Cells[i] = empty(width)
 	}
-	byRow, byColumn, all := f.totals(len(down.headers)), f.totals(len(across.headers)), f.totals(1)
+	everywhere := newAxis(0)
+	everywhere.place(nil)
+	byRow, byColumn, all := f.totals(down, everywhere), f.totals(everywhere, across), f.totals(everywhere, everywhere)
 	for i, row := range rows {
 		r, c := places[i][0], places[i][1]
 		for m, measure := range plan.Measures {
@@ -71,29 +80,26 @@ func NewPivot(plan *pivot.Plan, rows [][]any, title string, emit []widget.Emit, 
 				block.Cells[r][c*f.measures+m] = Cell(n)
 			}
 		}
-		byRow.add(r, row)
-		byColumn.add(c, row)
-		all.add(0, row)
+		byRow.add(r, 0, row)
+		byColumn.add(0, c, row)
+		all.add(0, 0, row)
 	}
 
 	shown := plan.Totals
-	if shown.Rows == nil || *shown.Rows {
-		block.RowTotals = byRow.lines(1)
+	if pivot.Shows(shown.Rows) {
+		block.RowTotals = byRow.lines()
 	}
-	if shown.Columns == nil || *shown.Columns {
-		block.ColTotals = byColumn.lines(len(across.headers))[0]
+	if pivot.Shows(shown.Columns) {
+		block.ColTotals = byColumn.lines()[0]
 	}
-	if shown.Grand == nil || *shown.Grand {
-		block.GrandTotal = all.lines(1)[0]
+	if pivot.Shows(shown.Grand) {
+		block.GrandTotal = all.lines()[0]
 	}
 	if shown.Subtotals != nil && *shown.Subtotals {
-		block.RowSubtotals = f.subtotals(rows, places, len(across.headers))
+		block.RowSubtotals = f.subtotals(rows, places, across)
 	}
-
-	totalled := block.RowTotals != nil || block.ColTotals != nil || block.GrandTotal != nil || block.RowSubtotals != nil
-	if totalled && slices.ContainsFunc(plan.Measures, func(m pivot.Measure) bool { return m.Agg == model.CountDistinct }) {
-		// The same value may be in two groups, so they cannot be added up.
-		return block, []string{"countdistinct_totals_unavailable"}, nil
+	if plan.Incomplete {
+		return block, []string{"totals_unavailable"}, nil
 	}
 
 	return block, nil, nil
@@ -125,12 +131,7 @@ func newAxis(depth int) *axis {
 
 func (a *axis) place(values []any) int {
 	var key path
-	for i, value := range values {
-		if binary, ok := value.(result.Binary); ok {
-			value = [1]string{string(binary)} // comparable, and unlike any text
-		}
-		key[i] = value
-	}
+	copy(key[:], comparables(values))
 	place, ok := a.places[key]
 	if !ok {
 		place = len(a.places)
@@ -145,6 +146,19 @@ func (a *axis) place(values []any) int {
 	}
 
 	return place
+}
+
+// comparables are values that can be the key of a map.
+func comparables(values []any) []any {
+	out := make([]any, len(values))
+	for i, value := range values {
+		if binary, ok := value.(result.Binary); ok {
+			value = [1]string{string(binary)} // unlike any text
+		}
+		out[i] = value
+	}
+
+	return out
 }
 
 // sort puts numbers and dates in order, and the same text together. Only the database
@@ -190,11 +204,11 @@ func (a *axis) sort(columns []sqlgen.Column) []int {
 		return 0
 	})
 
-	moved, headers := make([]int, len(order)), make([][]string, len(order))
+	moved, headers, paths := make([]int, len(order)), make([][]string, len(order)), make([]path, len(order))
 	for to, from := range order {
-		moved[from], headers[to] = to, a.headers[from]
+		moved[from], headers[to], paths[to] = to, a.headers[from], a.paths[from]
 	}
-	a.headers = headers
+	a.headers, a.paths = headers, paths
 
 	return moved
 }
@@ -232,12 +246,30 @@ func empty(size int) []Cell {
 type folder struct {
 	plan     *pivot.Plan
 	measures int
+	given    given // nil when every total is made from the cells
 }
 
-// totals has one total of each measure for each group of rows.
+// given are the answers of the database by how many fields they are grouped by, down the
+// table and across it, and then by the values of those fields.
+type given map[[2]int]map[[5]any][]any
+
+// byPath takes the first fields of each row for its group.
+func byPath(rows [][]any, fields int) map[[5]any][]any {
+	groups := make(map[[5]any][]any, len(rows))
+	for _, row := range rows {
+		var key [5]any
+		copy(key[:], comparables(row[:fields]))
+		groups[key] = row[fields:]
+	}
+
+	return groups
+}
+
+// totals has one total of each measure for each group down the table and across it.
 type totals struct {
 	folder
-	sums []sum
+	down, across *axis
+	sums         []sum
 }
 
 type sum struct {
@@ -245,12 +277,19 @@ type sum struct {
 	found         bool
 }
 
-func (f folder) totals(groups int) *totals {
-	return &totals{f, make([]sum, groups*f.measures)}
+func (f folder) totals(down, across *axis) *totals {
+	return &totals{f, down, across, make([]sum, len(down.headers)*len(across.headers)*f.measures)}
 }
 
-func (t *totals) add(group int, row []any) {
+func (t *totals) add(r, c int, row []any) {
+	if t.given != nil {
+		return
+	}
+	group := r*len(t.across.headers) + c
 	for m, measure := range t.plan.Measures {
+		if !measure.Folds {
+			continue
+		}
 		total := &t.sums[group*t.measures+m]
 		if measure.Agg == model.Avg {
 			value, _ := number(row[measure.Weights.Sum])
@@ -275,8 +314,8 @@ func (t *totals) add(group int, row []any) {
 	}
 }
 
-// lines puts the totals of this many groups in each line.
-func (t *totals) lines(groups int) [][]Cell {
+// lines has one for each group down the table.
+func (t *totals) lines() [][]Cell {
 	cells := empty(len(t.sums))
 	for i, total := range t.sums {
 		switch {
@@ -286,13 +325,30 @@ func (t *totals) lines(groups int) [][]Cell {
 			cells[i] = Cell(total.value)
 		}
 	}
+	if t.given != nil {
+		groups := t.given[[2]int{t.down.depth, t.across.depth}]
+		for r, down := range t.down.paths {
+			for c, across := range t.across.paths {
+				var key [5]any
+				copy(key[:], down[:t.down.depth])
+				copy(key[t.down.depth:], across[:t.across.depth])
+				for m, value := range groups[key] {
+					if n, ok := number(value); ok && m < t.measures { // the weights follow
+						cells[(r*len(t.across.paths)+c)*t.measures+m] = Cell(n)
+					}
+				}
+			}
+		}
+	}
 
-	return slices.Collect(slices.Chunk(cells, groups*t.measures))
+	return slices.Collect(slices.Chunk(cells, len(t.across.headers)*t.measures))
 }
 
 // subtotals has one for each group of rows that share the first headers, and then the
 // first two.
-func (f folder) subtotals(rows [][]any, places [][2]int, columns int) []Subtotal {
+func (f folder) subtotals(rows [][]any, places [][2]int, across *axis) []Subtotal {
+	everywhere := newAxis(0)
+	everywhere.place(nil)
 	var all []Subtotal
 	for depth := 1; depth < f.plan.Rows; depth++ {
 		groups := newAxis(depth)
@@ -300,12 +356,12 @@ func (f folder) subtotals(rows [][]any, places [][2]int, columns int) []Subtotal
 		for i, row := range rows {
 			group[i] = groups.place(row[:depth])
 		}
-		cells, total := f.totals(len(groups.headers)*columns), f.totals(len(groups.headers))
+		cells, total := f.totals(groups, across), f.totals(groups, everywhere)
 		for i, row := range rows {
-			cells.add(group[i]*columns+places[i][1], row)
-			total.add(group[i], row)
+			cells.add(group[i], places[i][1], row)
+			total.add(group[i], 0, row)
 		}
-		cellLines, totalLines := cells.lines(columns), total.lines(1)
+		cellLines, totalLines := cells.lines(), total.lines()
 		for i, header := range groups.headers {
 			all = append(all, Subtotal{header, cellLines[i], totalLines[i]})
 		}

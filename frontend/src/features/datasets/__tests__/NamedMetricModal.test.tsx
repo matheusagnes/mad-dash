@@ -1,18 +1,29 @@
-import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render as renderPlain, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import type { ReactElement } from 'react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
+import { ApiError } from '@/lib/http';
+import { datasetsApi } from '../api';
 import { NamedMetricModal } from '../components/NamedMetricModal';
 import { useModelStore } from '../model-store';
-import type { MetricFilter, NamedMetric } from '../types';
+import type { AggregatedMetric, MetricFilter } from '../types';
 import { makeDataset, makeDefinition } from './fixtures';
 
 beforeAll(async () => {
   await i18n.changeLanguage('pt-BR');
 });
+const preview = vi.spyOn(datasetsApi, 'preview');
+afterEach(() => preview.mockReset());
+
+const render = (element: ReactElement) =>
+  renderPlain(<QueryClientProvider client={new QueryClient()}>{element}</QueryClientProvider>);
+
+const saved = () => useModelStore.getState().definition.metrics[0] as AggregatedMetric;
 
 function editMetric(filter: MetricFilter[]) {
-  const metric: NamedMetric = {
+  const metric: AggregatedMetric = {
     name: 'revenue',
     label: 'Receita',
     agg: 'sum',
@@ -37,10 +48,7 @@ describe('Metric conditions', () => {
     expect(screen.getByRole('textbox', { name: 'Valor 2 da condição 1' })).toHaveValue('RJ');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Salvar métrica' }));
     expect(close).toHaveBeenCalledWith(false);
-    expect(useModelStore.getState().definition.metrics[0].filter?.[0].value).toEqual([
-      'São Paulo, SP',
-      'RJ',
-    ]);
+    expect(saved().filter?.[0].value).toEqual(['São Paulo, SP', 'RJ']);
   });
 
   it('changes a scalar condition to a list and then to a valueless check without stale values', async () => {
@@ -53,11 +61,11 @@ describe('Metric conditions', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Operador' }), 'is_null');
     expect(screen.queryByRole('textbox', { name: /Valor/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Salvar métrica' }));
-    expect(useModelStore.getState().definition.metrics[0].filter?.[0]).toMatchObject({
+    expect(saved().filter?.[0]).toMatchObject({
       field: 'country',
       op: 'is_null',
     });
-    expect(useModelStore.getState().definition.metrics[0].filter?.[0].value).toBeUndefined();
+    expect(saved().filter?.[0].value).toBeUndefined();
   });
 
   it('preserves numeric range bounds when saving without changing them', async () => {
@@ -66,7 +74,7 @@ describe('Metric conditions', () => {
     expect(screen.getByRole('textbox', { name: 'Valor 2 da condição 1' })).toHaveValue('20');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Salvar métrica' }));
     expect(close).toHaveBeenCalledWith(false);
-    expect(useModelStore.getState().definition.metrics[0].filter?.[0].value).toEqual([10, 20]);
+    expect(saved().filter?.[0].value).toEqual([10, 20]);
   });
 
   it('rejects an empty list rather than silently changing it to a scalar', async () => {
@@ -76,5 +84,64 @@ describe('Metric conditions', () => {
     await user.click(screen.getByRole('button', { name: 'Salvar métrica' }));
     expect(screen.getByRole('alert')).toBeVisible();
     expect(close).not.toHaveBeenCalled();
+  });
+});
+
+describe('A metric calculated with others', () => {
+  const revenue: AggregatedMetric = { name: 'revenue', label: 'Receita', agg: 'sum', field: 'total' };
+
+  function create() {
+    useModelStore
+      .getState()
+      .init({ dataset: makeDataset({ definition: makeDefinition({ metrics: [revenue] }) }) });
+    render(<NamedMetricModal open onOpenChange={vi.fn()} initial={null} />);
+  }
+
+  it('is made with buttons, shows its value and is saved with its format', async () => {
+    preview.mockResolvedValue({
+      data: { columns: ['-'], rows: [['0.25']] },
+      meta: { columns: [{ ref: 'metric', label: '-', format: { kind: 'percent', noSum: true } }] },
+    });
+    create();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('radio', { name: /Calcular com outras métricas/ }));
+    await user.click(screen.getByRole('button', { name: 'Receita' }));
+    await user.click(screen.getByRole('button', { name: 'Dividir' }));
+    await user.click(screen.getByRole('button', { name: 'total de tudo' }));
+    await user.click(screen.getByRole('button', { name: 'Receita' }));
+    expect(screen.getByRole('textbox', { name: 'Cálculo' })).toHaveValue(
+      'revenue / total(revenue)',
+    );
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Formato do número' }), 'percent');
+    expect(await screen.findByText(/^25/)).toBeVisible();
+    const [, query, definition] = preview.mock.lastCall!;
+    expect(query.metrics).toEqual(['metric']);
+    expect(definition?.metrics).toHaveLength(2);
+
+    await user.type(screen.getByRole('textbox', { name: 'Nome' }), 'share');
+    await user.type(screen.getByRole('textbox', { name: 'Rótulo' }), 'Participação');
+    await user.click(screen.getByRole('button', { name: 'Adicionar métrica' }));
+    expect(useModelStore.getState().definition.metrics[1]).toEqual({
+      name: 'share',
+      label: 'Participação',
+      expression: 'revenue / total(revenue)',
+      semanticType: 'percent',
+      formatOptions: {},
+    });
+  });
+
+  it('says in plain words what is wrong with the calculation', async () => {
+    preview.mockRejectedValue(
+      new ApiError(422, 'dataset.invalid_expression', 'Circular…', { path: 'a → b → a' }),
+    );
+    create();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('radio', { name: /Calcular com outras métricas/ }));
+    await user.type(screen.getByRole('textbox', { name: 'Cálculo' }), 'revenue + 1');
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'A métrica volta para ela mesma: a → b → a.',
+      ),
+    );
   });
 });

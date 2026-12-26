@@ -59,7 +59,7 @@ func (c *Copy) Fill(rows int, now time.Time) (*sqlgen.Query, error) {
 
 // Ask writes a question over the copy, or says why it has to go to the source. The options
 // are the ones for the source. The error is of the question, and the source gives the same.
-func (c *Copy) Ask(stored Stored, question sqlgen.Question, options sqlgen.Options) (*Answer, Reason, error) {
+func (c *Copy) Ask(stored Stored, question sqlgen.Question, options sqlgen.Options) (*sqlgen.Query, Reason, error) {
 	asked, reason, err := c.ask(stored, question, options)
 	if err != nil || reason != "" {
 		return nil, reason, err
@@ -94,19 +94,24 @@ func (c *Copy) refuses(question sqlgen.Question) Reason {
 		}
 	}
 
-	metrics := question.Metrics
+	var metrics []*model.Metric
+	for _, name := range question.Metrics {
+		if m.IsSensitive(name) {
+			return MetricRounded
+		}
+		metrics = append(metrics, m.Parts(name)...)
+	}
 	filters := question.Filters
 	for _, filter := range question.Filters {
 		if metric := m.Metric(filter.Field); metric != nil {
 			// The sum of a hundred times 0.1 is not 10 in a float64, and is in a decimal.
-			if metric.Agg == model.Sum || metric.Agg == model.Avg {
+			if metric.Agg == model.Sum || metric.Agg == model.Avg || metric.Expression != "" {
 				return MetricFilter
 			}
-			metrics = append(metrics[:len(metrics):len(metrics)], filter.Field)
+			metrics = append(metrics, metric)
 		}
 	}
-	for _, name := range metrics {
-		metric := m.Metric(name)
+	for _, metric := range metrics {
 		filters = append(filters[:len(filters):len(filters)], metric.Filter...)
 		if metric.Agg == model.Count {
 			continue

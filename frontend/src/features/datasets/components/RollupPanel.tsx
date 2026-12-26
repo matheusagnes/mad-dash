@@ -57,7 +57,7 @@ import {
   type RollupGrain,
   type RollupSuggestion,
 } from '../rollups';
-import type { Dataset, MetricAgg } from '../types';
+import { isCalculatedMetric, type Dataset, type MetricAgg } from '../types';
 
 const selectCls =
   'h-9 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -510,7 +510,8 @@ function RollupForm({
         <p className="text-xs text-muted-foreground">{t('form.metricsHelp')}</p>
         <div className="grid gap-1.5 sm:grid-cols-2">
           {dataset.definition.metrics.map((metric) => {
-            const unsupported = UNSUPPORTED_AGGS.includes(metric.agg);
+            const unsupported =
+              !isCalculatedMetric(metric) && UNSUPPORTED_AGGS.includes(metric.agg);
 
             return (
               <label

@@ -209,6 +209,16 @@ type Table struct {
 	GroupBy    string          `json:"groupBy,omitzero"`
 	Totals     []string        `json:"totals,omitzero"`
 	GrandTotal *bool           `json:"grandTotal,omitzero"`
+	// TotalRow and SubtotalRows are the totals of the columns whose numbers do not add up. One
+	// that is not there is not known, and is left empty.
+	TotalRow     Keys          `json:"totalRow,omitzero"`
+	SubtotalRows []SubtotalRow `json:"subtotalRows,omitzero"`
+}
+
+// SubtotalRow is of the rows with one value of GroupBy.
+type SubtotalRow struct {
+	Group  string `json:"group"`
+	Values Keys   `json:"values"`
 }
 
 // TableRows has the cells in the order of the columns of the table: string, int64 or

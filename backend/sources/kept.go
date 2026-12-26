@@ -68,7 +68,7 @@ func keepKey(ctx context.Context, source *models.DataSource, query asked) (strin
 	if err != nil {
 		return "", err
 	}
-	written, err := json.Marshal([]any{source.ID, connection, imported, query.copied != nil, query.sql, query.args, query.limit}, json.Deterministic(true))
+	written, err := json.Marshal([]any{source.ID, connection, imported, query.copied, query.sql, query.args, query.limit}, json.Deterministic(true))
 	if err != nil {
 		return "", err
 	}

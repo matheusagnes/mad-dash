@@ -48,6 +48,17 @@ type Spec struct {
 	Map   *widget.Map   // nil to choose the columns by their types
 	Goal  *widget.Goal  // of a gauge
 	Emit  []widget.Emit // the columns a click sends to the filters
+	// Totals are the ones of a table, or nil when its rows are enough or cannot give them.
+	Totals *Totals
+}
+
+// Totals are the metrics of an answer again, for all of its rows and for the ones with each
+// value of the column that a table is grouped by. The first Dimensions columns of the
+// answer are not metrics.
+type Totals struct {
+	Dimensions int
+	All        []any
+	Groups     [][]any // each with the value first
 }
 
 // Build draws the answer. Every row that has a number is drawn, even without a label.
@@ -58,7 +69,7 @@ func Build(data Data, spec Spec) (Block, error) {
 	if spec.Map == nil {
 		spec.Map = AutoMap(spec.Type, data.Columns)
 	}
-	b := &builder{Data: data, style: &spec.Style, header: Header{Type: spec.Type}}
+	b := &builder{Data: data, style: &spec.Style, header: Header{Type: spec.Type}, totals: spec.Totals}
 	for _, emit := range spec.Emit {
 		if column := b.find(emit.From); column >= 0 {
 			b.emit = append(b.emit, emitted{column, emit.As})
@@ -104,6 +115,7 @@ type builder struct {
 	style  *widget.Style
 	header Header
 	emit   []emitted
+	totals *Totals
 }
 
 type emitted struct {
@@ -150,11 +162,27 @@ func at(row []any, column int) any {
 }
 
 func (b *builder) format(column int) *model.Format {
-	if b.style.Format != nil || column < 0 {
+	if column < 0 {
 		return b.style.Format
 	}
 
-	return b.Columns[column].Format
+	return chosen(b.style.Format, b.Columns[column].Format)
+}
+
+// chosen is the format that somebody chose for a column, or else its own. Whether the
+// numbers can be added up is not a choice.
+func chosen(format, own *model.Format) *model.Format {
+	if format == nil {
+		return own
+	}
+	if own != nil && own.NoSum {
+		same := *format
+		same.NoSum = true
+
+		return &same
+	}
+
+	return format
 }
 
 func (b *builder) color(i int) string {
@@ -509,8 +537,8 @@ func (b *builder) table(m *widget.Map) (Block, error) {
 		column := &columns[i]
 		keys[i], summed[i] = column.Key, slices.Contains(b.style.Totals, column.Key)
 		column.Align = cmp.Or(b.style.Align[column.Key], column.Align)
-		if column.Format == nil && from[i] >= 0 {
-			column.Format = b.Columns[from[i]].Format
+		if from[i] >= 0 {
+			column.Format = chosen(column.Format, b.Columns[from[i]].Format)
 		}
 	}
 	block := &Table{
@@ -528,8 +556,39 @@ func (b *builder) table(m *widget.Map) (Block, error) {
 	if total := b.style.GrandTotal; total != nil && !*total {
 		block.GrandTotal = total
 	}
+	if b.totals != nil {
+		block.TotalRow = b.totalRow(block, from, b.totals.All)
+		if block.GroupBy != "" {
+			seen := map[string]int{}
+			for _, group := range b.totals.Groups {
+				seen[text(group[0])]++
+			}
+			for _, group := range b.totals.Groups {
+				// An empty text and no value are one group on the screen, and two here.
+				if name := text(group[0]); seen[name] == 1 {
+					block.SubtotalRows = append(block.SubtotalRows, SubtotalRow{name, b.totalRow(block, from, group[1:])})
+				}
+			}
+		}
+	}
 
 	return block, nil
+}
+
+// totalRow has the totals that the rows do not add up to, by column.
+func (b *builder) totalRow(block *Table, from []int, metrics []any) Keys {
+	row := Keys{}
+	for i, column := range block.Columns {
+		metric := from[i] - b.totals.Dimensions
+		if column.Format == nil || !column.Format.NoSum || metric < 0 || metric >= len(metrics) || !slices.Contains(block.Totals, column.Key) {
+			continue
+		}
+		if n, ok := number(metrics[metric]); ok {
+			row = append(row, Key{column.Key, n})
+		}
+	}
+
+	return row
 }
 
 func (b *builder) cells(from []int, summed []bool) [][]any {

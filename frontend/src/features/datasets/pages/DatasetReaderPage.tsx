@@ -11,7 +11,7 @@ import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { useDataset } from '../queries';
-import { definitionOf, FILTER_OP_LABELS } from '../types';
+import { definitionOf, FILTER_OP_LABELS, isCalculatedMetric } from '../types';
 
 /** A model is also a dictionary: readers can understand the saved indicators. */
 export function DatasetReaderPage({ ulid }: { ulid: string }) {
@@ -103,9 +103,11 @@ export function DatasetReaderPage({ ulid }: { ulid: string }) {
                 <li key={metric.name} className="min-w-0 rounded-lg border border-border p-4">
                   <h3 className="break-words font-medium">{metric.label}</h3>
                   <p className="mt-1 break-words text-sm text-muted-foreground">
-                    {t(`metricsTab.aggs.${metric.agg}`)} · {labelFor(metric.field)}
+                    {isCalculatedMetric(metric)
+                      ? metric.expression
+                      : `${t(`metricsTab.aggs.${metric.agg}`)} · ${labelFor(metric.field)}`}
                   </p>
-                  {(metric.filter?.length ?? 0) > 0 && (
+                  {!isCalculatedMetric(metric) && (metric.filter?.length ?? 0) > 0 && (
                     <>
                       <p className="mt-3 text-xs font-medium">{t('reader.conditions')}</p>
                       <ul className="mt-1 flex flex-col gap-1 text-sm text-muted-foreground">

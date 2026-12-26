@@ -97,7 +97,7 @@ func over(s rollup.Source) sqlgen.Options {
 
 type asker interface {
 	Fingerprint() string
-	Ask(rollup.Stored, sqlgen.Question, sqlgen.Options) (*rollup.Answer, rollup.Reason, error)
+	Ask(rollup.Stored, sqlgen.Question, sqlgen.Options) (*sqlgen.Query, rollup.Reason, error)
 }
 
 func reason(t testing.TB, source rollup.Source, table asker, question string) rollup.Reason {
@@ -173,12 +173,47 @@ func TestWhichQuestionsARollupAnswers(t *testing.T) {
 			`{"metrics": ["revenue"], "filters": [{"field": "paid", "op": "=", "value": false}]}`, rollup.FilterNotCovered},
 
 		{stored, `{"dimensions": ["country"], "metrics": ["revenue"], "orderBy": [{"ref": "revenue", "dir": "desc"}, {"ref": "country"}]}`, ""},
-		{stored, `{"dimensions": ["country"], "metrics": ["ticket"], "orderBy": [{"ref": "ticket"}]}`, rollup.OrderByDerived},
+		{stored, `{"dimensions": ["country"], "metrics": ["ticket"], "orderBy": [{"ref": "ticket"}]}`, ""},
 		{stored, `{"dimensions": ["country"], "metrics": ["ticket"], "orderBy": [{"ref": "country"}]}`, ""},
 	} {
 		if got := reason(t, source, newRollup(t, source, test.definition), test.question); got != test.want {
 			t.Errorf("%s\n%s\ngot %q, want %q", test.definition, test.question, got, test.want)
 		}
+	}
+}
+
+// A metric with an expression is answered from what it is made of, unless the last decimal
+// of a sum could change it.
+func TestMetricsMadeOfOthers(t *testing.T) {
+	source := shop(t, withoutItems, func(d *model.Definition) {
+		for name, expression := range map[string]string{
+			"ratio": "revenue / orders", "share": "orders / total(orders)", "_s0": "revenue * 2 - revenue", "per_buyer": "revenue / buyers",
+			"growth": "orders / _s0", "level": "case when ratio > 1 then 1 end", "few": "case when orders <= 2 then 0 else round(orders / 3) end",
+			"many": "case when orders in (1, 2) or orders % 5 = 0 then 0 else ratio end",
+		} {
+			d.Metrics = append(d.Metrics, model.Metric{Name: name, Label: name, Expression: expression})
+		}
+	})
+	r, c := newRollup(t, source, `{"dimensions": ["country"], "metrics": ["ratio"]}`), newCopy(t, source)
+	for question, want := range map[string][2]rollup.Reason{ // of the rollup, and of the copy
+		`{"dimensions": ["country"], "metrics": ["ratio", "share", "revenue", "_s0", "many"], "orderBy": [{"ref": "share"}]}`: {},
+		`{"metrics": ["per_buyer"]}`: {rollup.MetricNotAdditive, ""},
+		`{"metrics": ["growth"]}`:    {rollup.MetricRounded, rollup.MetricRounded},
+		`{"metrics": ["few"]}`:       {rollup.MetricRounded, rollup.MetricRounded},
+		`{"metrics": ["level"]}`:     {rollup.MetricRounded, rollup.MetricRounded},
+		`{"dimensions": ["country"], "filters": [{"field": "ratio", "op": ">", "value": 1}]}`: {rollup.MetricFilter, rollup.MetricFilter},
+	} {
+		if got := [2]rollup.Reason{reason(t, source, r, question), reason(t, source, c, question)}; got != want {
+			t.Errorf("%s: got %q, want %q", question, got, want)
+		}
+	}
+	for metric, details := range map[string]string{
+		"growth":    `{"field":"metrics","reason":"metric_rounded","metric":"growth"}`,
+		"level":     `{"field":"metrics","reason":"metric_rounded","metric":"level"}`,
+		"per_buyer": `{"field":"metrics","reason":"metric_not_additive","metric":"buyers"}`,
+	} {
+		_, err := rollup.New(source, define(t, `{"dimensions": ["country"], "metrics": ["`+metric+`"]}`))
+		check(t, err, failure.InvalidRollup, details)
 	}
 }
 
@@ -578,21 +613,18 @@ func TestTheTableHasNamesOfOurs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `select "m"."d1" as "d0", sum("m"."m0") as "m0", sum("m"."m1") as "m1", sum("m"."m2") as "m2" ` +
+	const want = `select "m"."d1" as "d0", case when sum("m"."m2") = 0 then null else (sum("m"."m0") * 1.0 / sum("m"."m2")) end as "m0", ` +
+		`coalesce(sum("m"."m1"), cast(? as numeric)) as "m1" ` +
 		`from "rollup_1" as "m" where ("m"."d1" <> ?) group by "m"."d1" limit 101`
-	if answer.Query.SQL != want || !slices.Equal(answer.Query.Args, []any{"country"}) {
-		t.Errorf("got  %s %v\nwant %s", answer.Query.SQL, answer.Query.Args, want)
+	if answer.SQL != want || !slices.Equal(answer.Args, []any{int64(0), "country"}) {
+		t.Errorf("got  %s %v\nwant %s", answer.SQL, answer.Args, want)
 	}
 	var refs []string
-	for _, column := range answer.Query.Columns {
+	for _, column := range answer.Columns {
 		refs = append(refs, column.Key+" "+column.Ref+" "+column.Label)
 	}
 	if want := []string{"d0 country Country", "m0 ticket Ticket", "m1 orders Orders"}; !slices.Equal(refs, want) {
 		t.Errorf("got %q, want %q", refs, want)
-	}
-	rows := answer.Finish([][]any{{"BR", 10.0, int64(3), int64(4)}, {"PT", nil, nil, int64(0)}})
-	if want := [][]any{{"BR", 2.5, int64(3)}, {"PT", nil, int64(0)}}; fmt.Sprint(rows) != fmt.Sprint(want) {
-		t.Errorf("got %v, want %v", rows, want)
 	}
 }
 

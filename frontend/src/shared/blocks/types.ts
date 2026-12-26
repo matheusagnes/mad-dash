@@ -29,6 +29,8 @@ export interface BlockFormat {
   decimals?: number;
   /** Compact magnitudes: 3142 → "3,1 mil". */
   compact?: boolean;
+  /** The numbers do not add up (averages, ratios): a total comes from the server or is blank. */
+  noSum?: boolean;
 }
 export type Mode = 'light' | 'dark';
 
@@ -195,11 +197,15 @@ export interface TableBlock extends BlockMeta {
   /** Grouping with band breaks: key of the column whose value groups the rows
    *  (bands in order of first appearance; the column disappears from the body). */
   groupBy?: string;
-  /** Columns SUMMED in each group subtotal and in the grand total — cells of
+  /** Columns with a total (summed, unless `noSum`) in each group subtotal and in the grand total — cells of
    *  these columns MUST be numeric (the renderer formats them). */
   totals?: string[];
   /** "Total" row at the end (default: true when `totals` is present). */
   grandTotal?: boolean;
+  /** Totals of the `noSum` columns by key, calculated by the server over the rows behind them. */
+  totalRow?: Record<string, number>;
+  /** The same for each group, by the value of `groupBy`. */
+  subtotalRows?: Array<{ group: string; values: Record<string, number> }>;
   /** Drill keys aligned with rows (block-level: a per-row `k` would collide
    *  with a result column named "k"). */
   k?: DrillKeyRecord[];

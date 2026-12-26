@@ -212,8 +212,8 @@ func TestPivotWithSubtotals(t *testing.T) {
 		}},
 		Rows: 2, Columns: 2,
 		Measures: []pivot.Measure{
-			{Key: "ticket", Label: "Ticket", Agg: model.Avg, Value: 4, Weights: &pivot.Weights{Sum: 5, Count: 6}},
-			{Key: "least", Label: "Least", Agg: model.Min, Value: 7},
+			{Key: "ticket", Label: "Ticket", Agg: model.Avg, Value: 4, Weights: &pivot.Weights{Sum: 5, Count: 6}, Folds: true},
+			{Key: "least", Label: "Least", Agg: model.Min, Value: 7, Folds: true},
 		},
 		Totals: pivot.Totals{Subtotals: new(true)},
 	}
@@ -223,7 +223,7 @@ func TestPivotWithSubtotals(t *testing.T) {
 		{"∅", nil, int64(2026), "old", nil, nil, int64(0), nil},
 		{"∅", false, int64(2025), "old", 5.0, 5.0, int64(1), "3"},
 		{"∅", false, int64(2026), "new", 1.0, 3.0, int64(3), int64(-2)},
-	}, "Sales", []widget.Emit{{From: "year", As: "y"}}, Limits{10, 10, 100})
+	}, nil, "Sales", []widget.Emit{{From: "year", As: "y"}}, Limits{10, 10, 100})
 	if err != nil || warnings != nil {
 		t.Fatal(warnings, err)
 	}
@@ -239,6 +239,65 @@ func TestPivotWithSubtotals(t *testing.T) {
 	}
 }
 
+func TestTotalsOfATableThatDoNotAddUp(t *testing.T) {
+	average := &model.Format{Kind: "number", NoSum: true}
+	data := Data{Columns: []Column{{Name: "city", Type: result.String}, {Name: "sales", Type: result.Number}, {Name: "ticket", Type: result.Number, Format: average}},
+		Rows: [][]any{{"a", int64(3), 1.0}, {"", int64(2), 2.0}, {nil, int64(1), 3.0}}}
+	spec := Spec{Type: widget.Table, Totals: &Totals{
+		Dimensions: 1, All: []any{int64(6), "1.5"}, Groups: [][]any{{"a", int64(3), 1.0}, {"", int64(2), 2.0}, {nil, int64(1), 3.0}},
+	}}
+	spec.Style.Totals, spec.Style.GroupBy = []string{"sales", "ticket"}, "city"
+	spec.Style.Format = &model.Format{Kind: "currency", Currency: "BRL"}
+	built, err := Build(data, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = `"totalRow":{"ticket":1.5},"subtotalRows":[{"group":"a","values":{"ticket":1}}]}`
+	if got := string(marshal(t, built)); !strings.HasSuffix(got, want) {
+		t.Errorf("got %s\nwant %s", got, want)
+	}
+	spec.Type, spec.Totals = widget.Bar, nil
+	if built, err = Build(data, spec); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(marshal(t, built)); !strings.Contains(got, `"currency":"BRL"`) {
+		t.Errorf("got %s", got)
+	}
+}
+
+// The ticket of a group is not made from the ones of its parts, so the database gives it.
+func TestPivotWithTotalsThatWereAskedFor(t *testing.T) {
+	plan := &pivot.Plan{
+		Query: &sqlgen.Query{Limit: 10, Columns: []sqlgen.Column{
+			{Label: "Country", Type: model.String}, {Label: "Paid", Type: model.Boolean}, {Label: "Year", Type: model.Number},
+		}},
+		Rows: 2, Columns: 1,
+		Measures: []pivot.Measure{{Key: "ticket", Label: "Ticket", Value: 3}, {Key: "sales", Label: "Sales", Agg: model.Sum, Value: 4, Folds: true}},
+		Totals:   pivot.Totals{Subtotals: new(true)},
+		Asked:    []pivot.Group{{Rows: 2}, {Columns: 1}, {}, {Rows: 1, Columns: 1}, {Rows: 1}},
+	}
+	block, warnings, err := NewPivot(plan, [][]any{
+		{"BR", true, int64(2026), 1.0, int64(10)},
+		{"PT", nil, int64(2025), 2.0, int64(20)},
+		{"PT", true, int64(2025), nil, int64(30)},
+	}, [][][]any{
+		{{"BR", true, 1.0, int64(10)}, {"PT", nil, 2.0, int64(20)}, {"new since", nil, 9.0, int64(9)}},
+		{{int64(2026), 1.0, int64(10)}, {int64(2025), 1.6, int64(50)}},
+		{{1.5, int64(60)}},
+		{{"BR", int64(2026), 1.0, int64(10)}, {"PT", int64(2025), 1.6, int64(50)}},
+		{{"BR", 1.0, int64(10)}, {"PT", 1.6, int64(50)}},
+	}, "", nil, Limits{10, 10, 100})
+	if err != nil || warnings != nil {
+		t.Fatal(warnings, err)
+	}
+	const want = `"cells":[[null,null,1,10],[2,20,null,null],[null,30,null,null]],` +
+		`"rowTotals":[[1,10],[2,20],[null,null]],"colTotals":[1.6,50,1,10],"grandTotal":[1.5,60],` +
+		`"rowSubtotals":[{"path":["BR"],"cells":[null,null,1,10],"total":[1,10]},{"path":["PT"],"cells":[1.6,50,null,null],"total":[1.6,50]}]}`
+	if got := string(marshal(t, block)); !strings.HasSuffix(got, want) {
+		t.Errorf("\n got %s\nwant %s", got, want)
+	}
+}
+
 func TestPivotLimits(t *testing.T) {
 	plan := &pivot.Plan{
 		Query: &sqlgen.Query{Limit: 2, Columns: []sqlgen.Column{{Label: "Photo"}}}, Rows: 1,
@@ -246,15 +305,15 @@ func TestPivotLimits(t *testing.T) {
 		Totals:   pivot.Totals{Rows: new(false), Columns: new(false), Grand: new(false)},
 	}
 	rows := [][]any{{result.Binary("a"), int64(1)}, {result.Binary("b"), int64(2)}}
-	block, warnings, err := NewPivot(plan, rows, "", nil, Limits{2, 1, 2})
+	block, warnings, err := NewPivot(plan, rows, nil, "", nil, Limits{2, 1, 2})
 	const want = `{"type":"pivot","rowFields":["Photo"],"colFields":[],"rowHeaders":[["(binary)"],["(binary)"]],"colHeaders":[[]],"measures":[{"key":"n","label":"N"}],"cells":[[1],[2]]}`
 	if err != nil || warnings != nil || string(marshal(t, block)) != want {
 		t.Errorf("got %s %v %v", marshal(t, block), warnings, err)
 	}
-	if block, _, _ := NewPivot(plan, nil, "", nil, Limits{}); block.header().Type != CalloutType {
+	if block, _, _ := NewPivot(plan, nil, nil, "", nil, Limits{}); block.header().Type != CalloutType {
 		t.Errorf("without rows it is %+v", block)
 	}
-	_, _, err = NewPivot(plan, append(rows, rows[0]), "", nil, Limits{9, 9, 9})
+	_, _, err = NewPivot(plan, append(rows, rows[0]), nil, "", nil, Limits{9, 9, 9})
 	var refused *failure.Error
 	if !errors.As(err, &refused) || refused.Code != failure.PivotTooLarge {
 		t.Errorf("rows were left out and it said %v", err)

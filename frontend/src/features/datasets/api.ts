@@ -11,6 +11,7 @@
  */
 import { api, http } from '@/lib/http';
 import type {
+  AnyDatasetDefinition,
   Dataset,
   DatasetCreatePayload,
   DatasetPreviewData,
@@ -61,14 +62,19 @@ export const datasetsApi = {
   },
 
   /**
-   * POST …/preview — runs the query spec against the SAVED dataset (≤100
+   * POST …/preview — runs the query spec against the dataset (≤100
    * rows server-side). Uses http() directly because the UI renders the meta
    * (rowCount / truncated / execMs) alongside the rows.
    */
-  preview: async (ulid: string, query: DatasetPreviewQuery): Promise<DatasetPreviewResult> => {
+  preview: async (
+    ulid: string,
+    query: DatasetPreviewQuery,
+    /** The draft to try. Without one, the saved model answers. */
+    definition?: AnyDatasetDefinition,
+  ): Promise<DatasetPreviewResult> => {
     const envelope = await http<DatasetPreviewData>(`${BASE}/${ulid}/preview`, {
       method: 'POST',
-      body: { query },
+      body: { query, ...(definition ? { definition } : {}) },
     });
     return { data: envelope.data, meta: (envelope.meta ?? {}) as DatasetPreviewMeta };
   },

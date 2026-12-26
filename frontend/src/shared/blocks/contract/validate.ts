@@ -97,7 +97,15 @@ function blockFormat(x: unknown): BlockFormat | undefined {
         ? decimals
         : undefined,
     compact: x.compact === true ? true : undefined,
+    noSum: x.noSum === true ? true : undefined,
   };
+}
+/** Numbers by column key; whatever is not one is dropped. */
+function numbersByKey(x: unknown): Record<string, number> | undefined {
+  if (!isObj(x)) return undefined;
+  return Object.fromEntries(
+    Object.entries(x).filter((entry): entry is [string, number] => Number.isFinite(entry[1])),
+  );
 }
 function badge(x: unknown): BadgeItem | undefined {
   if (!isObj(x)) return undefined;
@@ -505,6 +513,10 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
         groupBy: groupBy !== undefined && keys.has(groupBy) ? groupBy : undefined,
         totals: totals.length ? totals : undefined,
         grandTotal: raw.grandTotal === false ? false : undefined,
+        totalRow: numbersByKey(raw.totalRow),
+        subtotalRows: arr(raw.subtotalRows)
+          .filter(isObj)
+          .map((row) => ({ group: str(row.group) ?? '', values: numbersByKey(row.values) ?? {} })),
         // Block-level drill keys aligned with rows (a per-row `k` would
         // collide with a result column named "k").
         k: drillKeyList(raw.k, rows.length),

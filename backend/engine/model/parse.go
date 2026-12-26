@@ -117,16 +117,21 @@ func (r *reader) field(object *ordered.Map, at string) Field {
 		Expression:   r.text(object, "expression", at+".expression"),
 	}
 	field.Label = label(object, field.Name)
-	if !given(object, "formatOptions") {
-		return field
-	}
-
-	r.of = failure.Details("field", field.Name)
-	defer func() { r.of = nil }()
-	value, _ := object.Get("formatOptions")
-	field.FormatOptions = r.formatOptions(value, at+".formatOptions")
+	field.FormatOptions = r.optionsOf(object, at, "field", field.Name)
 
 	return field
+}
+
+// optionsOf reads how the numbers of a field or a metric are written.
+func (r *reader) optionsOf(object *ordered.Map, at, kind, name string) *FormatOptions {
+	if !given(object, "formatOptions") {
+		return nil
+	}
+	r.of = failure.Details(kind, name)
+	defer func() { r.of = nil }()
+	value, _ := object.Get("formatOptions")
+
+	return r.formatOptions(value, at+".formatOptions")
 }
 
 // formatOptions is nil for an empty object.
@@ -184,11 +189,14 @@ func ParseFormatOptions(value any, semanticType string) (*FormatOptions, error) 
 
 func (r *reader) metric(object *ordered.Map, at string) Metric {
 	metric := Metric{
-		Name:  r.text(object, "name", at+".name"),
-		Agg:   Aggregation(r.text(object, "agg", at+".agg")),
-		Field: r.text(object, "field", at+".field"),
+		Name:         r.text(object, "name", at+".name"),
+		Agg:          Aggregation(r.text(object, "agg", at+".agg")),
+		Field:        r.text(object, "field", at+".field"),
+		Expression:   r.text(object, "expression", at+".expression"),
+		SemanticType: r.text(object, "semanticType", at+".semanticType"),
 	}
 	metric.Label = label(object, metric.Name)
+	metric.FormatOptions = r.optionsOf(object, at, "metric", metric.Name)
 	filters, _ := object.Get("filter")
 	if _, one := filters.(*ordered.Map); one {
 		filters = []any{filters}
