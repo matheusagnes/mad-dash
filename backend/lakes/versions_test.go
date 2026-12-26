@@ -210,6 +210,9 @@ func TestAnEarlierVersionFollowsTheRulesOfNow(t *testing.T) {
 	first := s.show(table).LastRun
 	s.exec(s.source, "UPDATE orders SET customer = 'Zoe', updated_at = '2026-01-05 10:00:00' WHERE customer = 'Bia'")
 	s.copy(table, nil)
+	s.lend(s.eva)
+	inspection := made + "/" + s.generate(nil).ULID + "/inspection"
+	s.as(s.eva).Get(inspection).AssertOK()
 
 	ctx := tenant.WithOrganization(s.client.Context(), &s.ana.Organization)
 	home := s.home()
@@ -246,6 +249,8 @@ func TestAnEarlierVersionFollowsTheRulesOfNow(t *testing.T) {
 		}
 	}
 	// How many rows there are says something of the ones that are not hers.
+	s.as(s.eva).Get(inspection).AssertForbidden()
+	s.as(s.ana).Get(inspection).AssertOK()
 	s.back(s.eva, table, first.ULID, http.StatusNotFound)
 	s.as(s.eva).Get(tables + "/" + table.ULID + "/period?column=updated_at&from=2026-01-01&to=2026-01-09").AssertNotFound()
 	s.as(s.ana).Get(tables + "/" + table.ULID + "/period?column=updated_at&from=2026-01-01&to=2026-01-09").AssertOK()

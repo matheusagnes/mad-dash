@@ -355,13 +355,17 @@ is not in the copy for them. Nothing has to be written again, and a rule that ch
   into a code. Copy that column as it is.
 - The rows are of when they were copied. An order that went from one seller to another is of the first one until the
   next copy.
+- The rules are about what somebody reads now, whichever version of the table that is: [going back](#when-something-wrong-was-copied)
+  brings no row that a rule closes today.
+- Who reads only some of the rows does not see the page of the copy, how many rows a period has, its versions, or
+  the inspection of a table made of it. These numbers are about every row.
 - Values are compared letter by letter. In a database that reads `South` and `south` as the same, a rule for one of them
   gives fewer rows in the lake, and never more.
 - The lake is a connection as the others, so when protection is turned on it is closed until an administrator opens
   it, in the same dialog. It may also have rules of its own, to close more of a copy. They never open what the
   rules of the source close, and while the lake has them no [generated table](#tables-made-of-others) is made.
 - A generated table has other rows than the ones that the rules are about. It is only for administrators until one of
-  them opens it.
+  them opens it, and its page tells why.
 
 ### Customers
 
