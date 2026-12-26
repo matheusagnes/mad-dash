@@ -4841,6 +4841,7 @@
     },
     "question": {
       "sourceMissing": "O que esta pergunta lê não existe mais.",
+      "sourceBroken": "Uma pergunta salva que esta lê não pode mais ser respondida. Abra essa pergunta para ver o motivo.",
       "sourceCycle": "Uma pergunta não pode ler a própria resposta: {{path}}.",
       "sourceKind": "A resposta dessa análise não pode ser lida por outra pergunta: ela é SQL, tabela dinâmica ou tem cálculos.",
       "sourceDepth": "Esta pergunta lê outras demais. Junte menos fontes.",

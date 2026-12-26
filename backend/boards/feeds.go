@@ -3,6 +3,7 @@ package boards
 import (
 	"context"
 	"encoding/json/jsontext"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -129,7 +130,7 @@ func (f *feeds) open(engine string, today time.Time, view func(*sqlgen.Model) *s
 				return nil, err
 			}
 			if m, err = sqlgen.Answer(m, *feed.Spec.Query, engine, widget.With(values)); err != nil {
-				return nil, err
+				return nil, unanswered(err)
 			}
 		}
 		opened[source] = m
@@ -143,6 +144,17 @@ func cite(values map[string]any, spec *widget.Spec, opened map[sqlgen.Source]*sq
 	for _, read := range spec.Reads {
 		values[read.Name] = sqlgen.Cited{Model: opened[read.Source]}
 	}
+}
+
+// unanswered is the error of a saved question for who reads its answer in another one. They did
+// not write it, and it can be about something that they may not know of: no name is in it.
+func unanswered(err error) error {
+	if _, ok := errors.AsType[*failure.Error](err); !ok || errors.Is(err, sqlgen.ErrHidden) {
+		return err
+	}
+
+	return failure.New(failure.InvalidWidget, "A saved question that this one reads cannot be answered any more. Open that question to see why.",
+		failure.Details("reason", "source_broken"))
 }
 
 // fed finds what the question of the card reads.
@@ -194,11 +206,15 @@ func (c *Card) Feeds() []*Feed {
 func (c *Card) Sees(may *permissions.Permissions) bool {
 	return !slices.ContainsFunc(c.Feeds(), func(feed *Feed) bool {
 		if feed.Widget != nil {
-			return !may.Includes(permissions.Place{Collection: feed.Widget.CollectionID, Source: &feed.Widget.DataSourceID})
+			return !may.Includes(placeOfWidget(feed.Widget))
 		}
 
 		return feed.Spec == nil && feed.Dataset.ID != 0 && !may.Includes(PlaceOf(feed.Dataset))
 	})
+}
+
+func placeOfWidget(w *models.Widget) permissions.Place {
+	return permissions.Place{Collection: w.CollectionID, Source: &w.DataSourceID}
 }
 
 // typed tells whether something that the card reads is a SELECT that somebody wrote, which no
@@ -387,6 +403,16 @@ func notASource(name string) error {
 func (c *Card) feed(ctx context.Context, may *permissions.Permissions) error {
 	find := kept(ctx, c.Source)
 	reads := func(named sqlgen.Source) (*Feed, error) {
+		if named.Widget != "" {
+			// Some of the refusals say what the question is called.
+			w, err := tenant.Query[models.Widget](ctx).WhereEq("ulid", named.Widget).WhereEq("data_source_id", c.Source.ID).First(ctx)
+			if err != nil {
+				return nil, missing(err)
+			}
+			if !may.Includes(placeOfWidget(&w)) {
+				return nil, ErrFeed
+			}
+		}
 		if named.Table == "" {
 			return find(named)
 		}
@@ -427,6 +453,9 @@ func (c *Card) feed(ctx context.Context, may *permissions.Permissions) error {
 		return err
 	}
 	c.Model, err = c.view(today, func(m *sqlgen.Model) *sqlgen.Model { return m.For(rows) })
+	if err != nil && rows != sqlgen.EveryRow {
+		return sqlgen.ErrHidden // nothing here was written by the member, who may not know of what is missing
+	}
 
 	return err
 }
@@ -521,6 +550,23 @@ func (s *snapshot) keepFeeds(card *Card) {
 		}
 		s.Feeds[feedKey(source)] = frozen
 	}
+}
+
+// withoutFeeds takes them out, with the models that are only there for them.
+func (s *snapshot) withoutFeeds() {
+	for _, feed := range s.Feeds {
+		if feed.Dataset == nil {
+			continue
+		}
+		own := s.Options[*feed.Dataset] != ""
+		for _, w := range s.Widgets {
+			own = own || w.Dataset != nil && *w.Dataset == *feed.Dataset
+		}
+		if !own {
+			delete(s.Datasets, *feed.Dataset)
+		}
+	}
+	s.Feeds = nil
 }
 
 // frozenFeeds finds what the cards of a version read, as it was published.
