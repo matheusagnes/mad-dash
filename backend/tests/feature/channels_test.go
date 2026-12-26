@@ -1300,8 +1300,9 @@ func (m *market) agents(t *testing.T) {
 		agent := connected(t, m.client, *person)
 		m.becomes(person, now)
 		for _, tool := range everything() {
-			// The lake has a test of its own: TestAProgramThatObeysTheDataGetsNothingApproved.
-			if slices.Contains(silent, tool) || strings.Contains(tool, "lake") {
+			// The lake has tests of its own: TestAProgramThatObeysTheDataGetsNothingApproved, and
+			// TestAnAgentMakesTablesOnlyWithThePermission for the tables that are made of it.
+			if slices.Contains(silent, tool) || strings.Contains(tool, "lake") || strings.Contains(tool, "transform") {
 				continue
 			}
 			if arguments[tool] == nil {

@@ -1,7 +1,7 @@
 /** /dictionary — what each column of a table is, with questions to begin from. */
 import { ArrowLeft, KeyRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { Link, Navigate, useSearchParams } from 'react-router';
 import { questionHref } from '@/features/explore/lib/links';
 import { LineagePanel } from '@/features/lineage/components/LineagePanel';
 import { useCurrentRole } from '@/features/organizations/queries';
@@ -128,6 +128,7 @@ export function DictionaryPage() {
   const datasource = params.get('datasource') ?? '';
   const table = params.get('table') ?? '';
   const query = useTableDictionary({ datasource, table });
+  if (!datasource || !table) return <Navigate to="/browse" replace />;
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
       <Button variant="ghost" size="sm" asChild className="self-start">
@@ -136,6 +137,7 @@ export function DictionaryPage() {
           {t('nav')}
         </Link>
       </Button>
+      {!query.data && <h1 className="break-words text-xl font-semibold">{table}</h1>}
       {query.isPending && <Skeleton className="h-64 w-full" />}
       {query.isError && (
         <div role="alert" className="flex flex-col items-start gap-3 text-sm">

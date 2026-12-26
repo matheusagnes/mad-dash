@@ -38,6 +38,7 @@ export function TvPage() {
   if (dashboards.length === 0) {
     return (
       <main className="grid min-h-screen place-items-center">
+        <h1 className="sr-only">{t('title')}</h1>
         <EmptyState icon={MonitorPlay} title={t('nothing')} description={t('nothingHint')} />
       </main>
     );

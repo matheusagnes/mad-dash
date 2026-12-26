@@ -6,6 +6,7 @@
 import { Binary, Braces, Calendar, Clock, Hash, Type } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { tableRegionLabel } from '@/shared/blocks/accessibility';
 import type { ColumnType, SqlRunResult } from '../../types';
 
 const TYPE_GLYPHS: Record<ColumnType, LucideIcon> = {
@@ -36,7 +37,12 @@ export function ResultsGrid({ result }: { result: SqlRunResult }) {
 
   return (
     <div className="flex min-h-0 flex-col gap-1.5">
-      <div className="min-h-0 overflow-auto rounded-md border border-border">
+      <div
+        role="region"
+        tabIndex={0}
+        aria-label={tableRegionLabel('table')}
+        className="min-h-0 overflow-auto rounded-md border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
         <table className="w-full min-w-max border-collapse text-sm">
           <thead className="sticky top-0 z-10 bg-muted">
             <tr>
@@ -64,9 +70,7 @@ export function ResultsGrid({ result }: { result: SqlRunResult }) {
                   <td
                     key={col.name}
                     className={`max-w-[320px] truncate px-3 py-1.5 ${
-                      col.type === 'number'
-                        ? 'text-right font-mono tabular-nums'
-                        : 'text-left'
+                      col.type === 'number' ? 'text-right font-mono tabular-nums' : 'text-left'
                     }`}
                     title={cellText(row[j])}
                   >

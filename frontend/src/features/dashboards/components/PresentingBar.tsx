@@ -24,7 +24,9 @@ export function PresentingBar({ name, refreshS, onRefresh, turnS, onTurn, onStop
 
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2">
-      <h1 className="min-w-0 flex-1 truncate text-lg font-bold">{name}</h1>
+      <h1 title={name} className="min-w-0 flex-1 truncate text-lg font-bold">
+        {name}
+      </h1>
       <RefreshIntervalSelect value={refreshS} onChange={onRefresh} />
       {onTurn && (
         <Select

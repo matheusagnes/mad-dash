@@ -546,9 +546,9 @@
       "ready": {
         "total": "Quantas linhas existem?",
         "trend": "Quantas linhas por mês de {{by}}?",
-        "ranking": "Quais {{by}} têm mais linhas?",
+        "ranking": "Quais valores de {{by}} têm mais linhas?",
         "sum": "Qual a soma de {{of}} por mês de {{by}}?",
-        "sumBy": "Quais {{by}} somam mais {{of}}?"
+        "sumBy": "Quais valores de {{by}} somam mais {{of}}?"
       }
     }
   },
@@ -2464,7 +2464,7 @@
     },
     "empty": {
       "title": "Nenhuma conexão",
-      "description": "Conecte MySQL, PostgreSQL ou SQLite para começar a consultar seus dados.",
+      "description": "Conecte o seu banco de dados, ou envie uma planilha, para começar a consultar.",
       "action": "Conectar banco",
       "viewerDescription": "Nenhuma conexão está disponível para você. Peça a um administrador para conectar os dados ou revisar seu acesso."
     },
@@ -3016,7 +3016,8 @@
         "names": {
           "pt-BR": "Português (Brasil)",
           "en": "Inglês",
-          "es": "Espanhol"
+          "es": "Espanhol",
+          "fr": "Francês"
         }
       },
       "palette": {
@@ -4170,7 +4171,6 @@
       "params_one": "{{count}} parâmetro",
       "params_other": "{{count}} parâmetros",
       "notReady": "Execute o SQL e mapeie as colunas para montar a análise.",
-      "aggOf": "{{agg}} de {{metric}}",
       "byDimensionOnly": "por {{dimension}}",
       "topN": "top {{n}}",
       "filters_one": "{{count}} filtro",

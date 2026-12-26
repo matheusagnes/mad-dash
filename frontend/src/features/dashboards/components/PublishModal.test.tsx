@@ -79,3 +79,28 @@ it('waits for the draft acknowledgement and cannot be dismissed while publishing
   await act(async () => acknowledge(true));
   await waitFor(() => expect(published).toHaveBeenCalledOnce());
 });
+
+it('publishes with Enter, and does not say that the first version has no changes', async () => {
+  const published = vi.fn();
+  server.use(
+    http.post('*/api/v1/dashboards/draft/publish', async ({ request }) => {
+      published(await request.json());
+      return HttpResponse.json({ data: { version: 1 }, meta: { deduped: false } });
+    }),
+  );
+  renderWithProviders(
+    <PublishModal
+      open
+      onOpenChange={() => {}}
+      dashboardUlid="draft"
+      beforePublish={() => Promise.resolve(true)}
+      firstVersion
+      changes={[]}
+      names={{}}
+    />,
+  );
+  expect(screen.queryByText('Nenhuma alteração desde a última versão.')).not.toBeInTheDocument();
+  await userEvent.type(screen.getByRole('textbox'), 'A primeira{Enter}');
+  await waitFor(() => expect(published).toHaveBeenCalledOnce());
+  expect(published.mock.calls[0][0]).toMatchObject({ notes: 'A primeira' });
+});

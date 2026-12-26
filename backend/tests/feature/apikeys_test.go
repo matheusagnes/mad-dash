@@ -410,6 +410,7 @@ func TestAKeyChangesItsSecretAndStaysItself(t *testing.T) {
 
 	// The old one never lasts longer than it would have.
 	client.Travel(28*24*time.Hour + 12*time.Hour)
+	ana.Token = another(t, client, &ana.User, nil) // nobody used the other one for a week
 	fourth := data[renewed](t, client.WithToken(ana.Token).PostJSON(renew, map[string]any{"keepHours": 24, "ttlDays": 90}))
 	if *fourth.PreviousUntil != *third.ExpiresAt {
 		t.Errorf("the old one works until %s, and expired on %s", *fourth.PreviousUntil, *third.ExpiresAt)

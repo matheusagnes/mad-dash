@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"app/engine/writing"
 	"app/models"
 	"app/tests"
 )
@@ -123,6 +124,40 @@ func TestEachCustomerReadsItsOwnDatabase(t *testing.T) {
 			t.Errorf("no query of connection %d is in the history: %v", source, runs)
 		}
 	}
+}
+
+// The dashboard that a form is on chooses the database, so it is one that the person sees.
+func TestAFormReadsNoDatabaseOfAnotherCustomer(t *testing.T) {
+	c := openTemplate(t, nil)
+	ctx := c.client.Context()
+	source, err := model.Query[models.DataSource]().WhereEq("ulid", c.source).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := &models.WriteTarget{
+		OrganizationID: source.OrganizationID, DataSourceID: source.ID, Kind: models.WriteTable, Name: "Orders", Subject: "orders", CanUpdate: true, MostRows: 1,
+		Fields: db.NewJSON([]writing.Field{{Name: "id", Label: "Id", Kind: writing.Integer, Key: true, Change: writing.Never}, {Name: "region", Label: "Region", Kind: writing.Text, Change: writing.Always}}),
+	}
+	if err := model.Create(ctx, target); err != nil {
+		t.Fatal(err)
+	}
+	for _, person := range []tests.Person{c.pia, c.eva} {
+		if err := model.Create(ctx, &models.AccessGrant{
+			OrganizationID: source.OrganizationID, SubjectType: models.WritingSubject, SubjectID: target.ID, UserID: person.User.ID, Permission: "edit", Queries: "none",
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	in := func(board string) string {
+		return writesURL + "/" + target.ULID + "/records?dashboard=" + strings.TrimPrefix(board, dashboards+"/")
+	}
+	for who, person := range map[string]tests.Person{"Pia": c.pia, "Eva": c.eva} {
+		c.sees(who, c.as(person).Get(in(c.kilo.board)), "kilo")
+		answer := c.as(person).Get(in(c.zulu.board))
+		refused(t, answer, http.StatusNotFound, "resource.not_found")
+		c.silentAbout(who, answer.Body, "zulu")
+	}
+	c.sees("Ana", c.owner.Get(in(c.zulu.board)), "zulu")
 }
 
 func TestWithoutADatabaseACustomerGetsAnError(t *testing.T) {

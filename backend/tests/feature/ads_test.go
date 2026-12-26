@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"go.laravel.com/console"
+	"go.laravel.com/date"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
@@ -271,7 +272,7 @@ func (a *adsHouse) confirm(person tests.Person, c adChange) *webtest.Response {
 
 func (a *adsHouse) is(ulid, wanted string) adChange {
 	a.t.Helper()
-	shown := data[adChange](a.t, a.as(a.eva).Get(adChanges+"/"+ulid).AssertOK())
+	shown := data[adChange](a.t, a.as(a.ana).Get(adChanges+"/"+ulid).AssertOK())
 	how := shown.Status
 	if shown.Error != nil {
 		how += " " + *shown.Error
@@ -542,16 +543,13 @@ func TestWhatStopsAConfirmedChange(t *testing.T) {
 				t.Fatal(err)
 			}
 			if _, err := model.Query[models.AdChange]().WhereEq("ulid", c.ULID).Update(ctx, map[string]any{
-				"status": models.AdWaiting, "digest": c.Digest, "confirmed_by": eva.ID, "confirmed_at": time.Date(2027, 1, 13, 10, 31, 0, 0, time.UTC), "next_at": time.Date(2027, 1, 13, 10, 31, 0, 0, time.UTC),
+				"status": models.AdWaiting, "digest": c.Digest, "confirmed_by": eva.ID, "confirmed_at": date.Now(ctx), "next_at": date.Now(ctx),
 			}); err != nil {
 				t.Fatal(err)
 			}
 			meanwhile(a)
 			a.tick(time.Second)
-			shown := data[adChange](t, a.as(a.ana).Get(adChanges+"/"+c.ULID).AssertOK())
-			if got := shown.Status + " " + *shown.Error; got != wanted {
-				t.Errorf("it is %q, and not %q", got, wanted)
-			}
+			a.is(c.ULID, wanted)
 			a.told()
 		})
 	}
@@ -736,7 +734,11 @@ func (a *adsHouse) published(network string, customer *int64) string {
 	if err != nil {
 		a.t.Fatal(err)
 	}
-	profile := &models.PostProfile{OrganizationID: a.ana.Organization.ID, PostLoginID: login.ID, CustomerID: customer, Network: network, Reference: "77", Name: "Bakery", Enabled: true, PerDay: 10}
+	page := "77"
+	if customer != nil {
+		page = "78" // one page is of one customer
+	}
+	profile := &models.PostProfile{OrganizationID: a.ana.Organization.ID, PostLoginID: login.ID, CustomerID: customer, Network: network, Reference: page, Name: "Bakery", Enabled: true, PerDay: 10}
 	post := &models.Post{OrganizationID: a.ana.Organization.ID, CustomerID: customer, Title: "Bread", Text: "Fresh <b>bread</b>"}
 	for _, err := range []error{model.Create(ctx, profile), model.Create(ctx, post)} {
 		if err != nil {
