@@ -286,7 +286,7 @@ func StoreDashboard(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	tables, err := connectors.Streams(r, account)
+	tables, currency, err := connectors.Streams(r, account)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -297,10 +297,6 @@ func StoreDashboard(r *web.Request) *web.Response {
 	language, err := connectors.Language(r)
 	if err != nil {
 		return web.Fail(err)
-	}
-	currency := ""
-	if account.Currency != nil {
-		currency = *account.Currency
 	}
 	made, err := ready.Make(r, may, &source, account.Connector, tables, language, currency, []byte(services.From(r).Settings.Key))
 	if err != nil {

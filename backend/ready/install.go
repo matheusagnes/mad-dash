@@ -2,6 +2,7 @@ package ready
 
 import (
 	"context"
+	"net/http"
 	"strings"
 
 	"go.laravel.com/db"
@@ -44,6 +45,13 @@ func Make(ctx context.Context, may *permissions.Permissions, of *models.DataSour
 			made = &there[key][0]
 
 			return nil
+		}
+		hidden, err := solutions.Stands(ctx, key)
+		if err != nil {
+			return err
+		}
+		if hidden {
+			return api.Fail(http.StatusConflict, api.ConnectorDashboardHidden, "There is a dashboard of this service already. Ask who takes care of it for access.")
 		}
 		// Somebody deleted it, so it is made again and not brought back in pieces.
 		if err := solutions.Forget(ctx, key); err != nil {

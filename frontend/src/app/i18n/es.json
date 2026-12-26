@@ -4490,6 +4490,7 @@
       "not_yours": "Solo quien hizo la conexión, o un administrador, cambia lo que se lee por ella.",
       "page": "La página del servicio no es un archivo. Use la dirección de publicación o de descarga.",
       "currency": "Esta conexión de datos ya tiene cuentas en otra moneda. Guarde esta en una nueva, para que los importes no se sumen.",
+      "dashboard_hidden": "Ya existe un panel de este servicio y usted no tiene acceso a él. Pídalo a quien cuida de los paneles.",
       "scope": "Uno de los permisos quedó sin marcar en la página del servicio. Conecte de nuevo y deje todos marcados."
     }
   },

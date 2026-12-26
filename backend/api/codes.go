@@ -97,6 +97,7 @@ const (
 	ConnectorDuplicate            = "connector.duplicate"
 	ConnectorCurrency             = "connector.currency"
 	ConnectorTableTaken           = "connector.table_taken"
+	ConnectorDashboardHidden      = "connector.dashboard_hidden"
 	ConnectorNotShelf             = "connector.not_shelf"
 	ConnectorPaused               = "connector.paused"
 	ConnectorRunning              = "connector.running"

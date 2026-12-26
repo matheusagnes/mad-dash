@@ -79,11 +79,36 @@ type Install struct {
 
 // Made are the dashboards that installations have and the member may see, by the key of each one.
 func Made(ctx context.Context, may *permissions.Permissions, keys ...string) (map[string][]Opened, error) {
+	of, err := owners(ctx, keys)
+	if err != nil || len(of) == 0 {
+		return nil, err
+	}
+	boards, err := content.Query[models.Dashboard](ctx, may).WhereIn("ulid", sorted(of)).OrderBy("id").Get(ctx)
+	made := map[string][]Opened{}
+	for _, board := range boards {
+		made[of[board.ULID]] = append(made[of[board.ULID]], Opened{board.ULID, board.Name})
+	}
+
+	return made, err
+}
+
+// Stands tells whether an installation still has a dashboard, even one that the member may not know of.
+func Stands(ctx context.Context, key string) (bool, error) {
+	of, err := owners(ctx, []string{key})
+	if err != nil || len(of) == 0 {
+		return false, err
+	}
+
+	return tenant.Query[models.Dashboard](ctx).WhereIn("ulid", sorted(of)).Exists(ctx)
+}
+
+// owners are the keys of installations by the ULID of each dashboard that they made.
+func owners(ctx context.Context, keys []string) (map[string]string, error) {
 	installations, err := tenant.Query[models.SolutionInstallation](ctx).WhereIn("key", keys).Get(ctx)
 	if err != nil || len(installations) == 0 {
 		return nil, err
 	}
-	of := map[string]string{} // the key, by ULID
+	of := map[string]string{}
 	for _, one := range installations {
 		var made resources
 		if err := json.Unmarshal([]byte(one.Resources), &made); err != nil {
@@ -93,13 +118,8 @@ func Made(ctx context.Context, may *permissions.Permissions, keys ...string) (ma
 			of[board.ULID] = one.Key
 		}
 	}
-	boards, err := content.Query[models.Dashboard](ctx, may).WhereIn("ulid", sorted(of)).OrderBy("id").Get(ctx)
-	made := map[string][]Opened{}
-	for _, board := range boards {
-		made[of[board.ULID]] = append(made[of[board.ULID]], Opened{board.ULID, board.Name})
-	}
 
-	return made, err
+	return of, nil
 }
 
 // Forget leaves what an installation made to whoever has it: the same key makes others.

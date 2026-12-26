@@ -4490,6 +4490,7 @@
       "not_yours": "Only who made the connection, or an administrator, changes what is read through it.",
       "page": "The page of the service is not a file. Use the address of publication or download.",
       "currency": "This data connection already has accounts in another currency. Keep this one in a new one, so the amounts are not added.",
+      "dashboard_hidden": "There is a dashboard for this service already, and you have no access to it. Ask whoever takes care of the dashboards.",
       "scope": "One of the permissions was left out at the page of the service. Connect again, and allow all of them."
     }
   },

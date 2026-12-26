@@ -170,7 +170,8 @@ func TestAnAccountOfACustomer(t *testing.T) {
 	connection := network(t, a, "meta_ads", func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == "/me/adaccounts":
-			fmt.Fprint(w, `{"data": [{"account_id": "10", "name": "Loja", "currency": "BRL", "timezone_name": "America/Sao_Paulo"}]}`)
+			fmt.Fprint(w, `{"data": [{"account_id": "10", "name": "Loja", "currency": "BRL", "timezone_name": "America/Sao_Paulo"},
+				{"account_id": "11", "name": "Shop", "currency": "USD", "timezone_name": "America/New_York"}]}`)
 		case strings.HasSuffix(r.URL.Path, "/insights") && r.FormValue("level") == "account":
 			fmt.Fprint(w, `{"data": [{"date_start": "2026-01-09", "spend": "10.50", "clicks": "7", "impressions": "100"}]}`)
 		default:
@@ -209,6 +210,22 @@ func TestAnAccountOfACustomer(t *testing.T) {
 		if body := a.as(carl).Get(list).Body; strings.Contains(body, "Meta Ads") || strings.Contains(body, "Kilo") {
 			t.Errorf("%s has %s", list, body)
 		}
+	}
+
+	// Another account in the table has to be in the same currency, so that no card adds two.
+	other := map[string]any{"connection": connection.ULID, "hours": 24, "dataSourceUlid": account.DataSource.ULID, "accounts": []any{map[string]any{"reference": "11"}}}
+	refused(t, a.as(a.ana).PostJSON(accounts, other), http.StatusConflict, "connector.currency")
+
+	// Who may not know of the one that there is does not make another, nor learns its name.
+	closed := data[struct {
+		ULID string `json:"ulid"`
+	}](t, a.as(a.ana).PostJSON("/api/v1/collections", map[string]any{"name": "Closed", "restricted": true, "customerUlid": kilo}).AssertStatus(http.StatusCreated)).ULID
+	a.as(a.ana).PatchJSON("/api/v1/dashboards/"+made.ULID, map[string]any{"collectionUlid": closed}).AssertOK()
+	a.as(a.eva).Get("/api/v1/dashboards/" + made.ULID).AssertNotFound()
+	hidden := a.as(a.eva).PostJSON(address+"/dashboard", nil)
+	refused(t, hidden, http.StatusConflict, "connector.dashboard_hidden")
+	if strings.Contains(hidden.Body, made.Name) || strings.Contains(hidden.Body, made.ULID) {
+		t.Error(hidden.Body)
 	}
 
 	// One that was deleted is made again.

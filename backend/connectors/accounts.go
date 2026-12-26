@@ -86,16 +86,32 @@ func FindAccount(ctx context.Context, may *permissions.Permissions, ulid string)
 }
 
 // Streams are the tables that are read of the accounts of the same service in the same data source, by the
-// name that the connector gives them.
-func Streams(ctx context.Context, account *models.ConnectorAccount) (map[string]string, error) {
-	beside := tenant.Query[models.ConnectorAccount](ctx).WhereEq("data_source_id", account.DataSourceID).WhereEq("connector", account.Connector)
-	tables, err := tenant.Query[models.ConnectorTable](ctx).WhereIn("connector_account_id", beside.Select("id")).WhereEq("enabled", true).Get(ctx)
-	names := map[string]string{}
+// name that the connector gives them, and the currency of all of them. It is empty when one has none that
+// is known: a symbol on a sum of two currencies would be a lie.
+func Streams(ctx context.Context, account *models.ConnectorAccount) (names map[string]string, currency string, err error) {
+	beside, err := tenant.Query[models.ConnectorAccount](ctx).WhereEq("data_source_id", account.DataSourceID).WhereEq("connector", account.Connector).Get(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	ids := make([]int64, len(beside))
+	var currencies []string
+	for i, one := range beside {
+		ids[i] = one.ID
+		currencies = append(currencies, "")
+		if one.Currency != nil {
+			currencies[i] = *one.Currency
+		}
+	}
+	if currencies = slices.Compact(currencies); len(currencies) == 1 {
+		currency = currencies[0]
+	}
+	tables, err := tenant.Query[models.ConnectorTable](ctx).WhereIn("connector_account_id", ids).WhereEq("enabled", true).Get(ctx)
+	names = map[string]string{}
 	for _, table := range tables {
 		names[table.Stream] = table.Name
 	}
 
-	return names, err
+	return names, currency, err
 }
 
 func TablesOf(ctx context.Context, accounts ...int64) ([]models.ConnectorTable, error) {
