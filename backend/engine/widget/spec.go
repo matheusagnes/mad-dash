@@ -44,7 +44,7 @@ type Spec struct {
 	// Reads are what the SELECT reads by a :name besides the tables.
 	Reads []Read `json:"reads,omitzero"`
 	// Columns are the ones that the SELECT gave when somebody ran it, for a question to read.
-	Columns []Answered       `json:"columns,omitzero"`
+	Answers []Answered       `json:"columns,omitzero"`
 	Limit   int              `json:"limit,omitzero"` // of the rows of the SELECT, zero for as many as allowed
 	Query   *sqlgen.Question `json:"query,omitzero"`
 	Goal    *Goal            `json:"goal,omitzero"`
@@ -119,7 +119,7 @@ func Parse(kind Kind, value any) (*Spec, error) {
 			spec.Limit = int(n)
 		}
 		spec.Reads = root.at("reads").reads()
-		spec.Columns = root.at("columns").answered()
+		spec.Answers = root.at("columns").answered()
 	case Model:
 		query := root.at("query")
 		if !query.isObject() {

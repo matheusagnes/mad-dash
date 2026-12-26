@@ -345,7 +345,7 @@ func answerOf(name string, dataset *models.Dataset, kind, stored string) (*Feed,
 // selected is a model over a SELECT, with a field for each column that it gave when somebody
 // saved it.
 func selected(name string, spec *widget.Spec) (*Feed, error) {
-	if len(spec.Columns) == 0 {
+	if len(spec.Answers) == 0 {
 		return nil, failure.New(failure.InvalidWidget, "Nobody ran '"+name+"' before saving it, so its columns are not known. Run it and save it again.",
 			failure.Details("reason", "source_columns"))
 	}
@@ -355,7 +355,7 @@ func selected(name string, spec *widget.Spec) (*Feed, error) {
 	var columns []meaning.Column
 	var given []widget.Answered
 	taken := map[string]bool{}
-	for i, column := range spec.Columns {
+	for i, column := range spec.Answers {
 		called := column.Name
 		if !enginemodel.IsIdentifier(called) || taken[strings.ToLower(called)] {
 			called = fmt.Sprintf("column_%d", i+1) // as the one of "count(*)"
