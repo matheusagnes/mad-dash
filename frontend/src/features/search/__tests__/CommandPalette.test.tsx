@@ -118,7 +118,7 @@ describe('CommandPalette', () => {
     expect(screen.getByText('Widgets')).toBeInTheDocument();
     expect(screen.getByText('Receita por país')).toBeInTheDocument();
     // No description → the group's metadata is the secondary line.
-    expect(screen.getByText('sql')).toBeInTheDocument();
+    expect(screen.getByText('SQL')).toBeInTheDocument();
   });
 
   it('navigates to the widget builder when a widget hit is chosen', async () => {

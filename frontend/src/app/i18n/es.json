@@ -928,7 +928,8 @@
     },
     "times": {
       "label": "Cuántas veces lo que tardó",
-      "help": "Con este número, una consulta de 10 segundos se guarda {{minutes}} minutos."
+      "help_one": "Con este número, una consulta de 10 segundos se guarda {{count}} minuto.",
+      "help_other": "Con este número, una consulta de 10 segundos se guarda {{count}} minutos."
     },
     "clear": {
       "button": "Limpiar ahora",
@@ -5736,7 +5737,8 @@
       "trashTitle_one": "¿Enviar {{count}} elemento a la papelera?",
       "trashTitle_other": "¿Enviar {{count}} elementos a la papelera?",
       "trashHelp": "Quien los abra ya no los encontrará. Puedes recuperarlos desde la papelera.",
-      "first": "Se muestran los primeros {{shown}} de {{total}}."
+      "first": "Se muestran los primeros {{shown}} de {{total}}.",
+      "sameAs": "Igual que {{names}}"
     },
     "deliveries": {
       "kind": "Tipo",

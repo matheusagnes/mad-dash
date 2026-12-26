@@ -1,4 +1,5 @@
 import { Boxes, Cable, ChartColumn, Folder, LayoutDashboard, type LucideIcon } from 'lucide-react';
+import type { TFunction } from 'i18next';
 import type { SearchGroup, SearchHit } from './types';
 
 export const GROUP_ICONS: Record<SearchGroup, LucideIcon> = {
@@ -30,7 +31,7 @@ export function hrefFor(group: SearchGroup, hit: SearchHit, canEdit: boolean): s
 }
 
 /** Secondary line: the description, or the group's own metadata when absent. */
-export function subtitleFor(group: SearchGroup, hit: SearchHit): string {
+export function subtitleFor(group: SearchGroup, hit: SearchHit, t: TFunction): string {
   if (hit.description) return hit.description;
 
   const extra = hit.extra ?? {};
@@ -38,11 +39,11 @@ export function subtitleFor(group: SearchGroup, hit: SearchHit): string {
 
   switch (group) {
     case 'widgets':
-      return [pick('kind'), pick('dataset')].filter(Boolean).join(' · ');
+      return pick('kind') === 'sql' ? 'SQL' : pick('dataset');
     case 'datasets':
       return pick('dataSource');
     case 'datasources':
-      return [pick('engine'), pick('status')].filter(Boolean).join(' · ');
+      return t(`connections:engines.${pick('engine')}`, { defaultValue: '' });
     default:
       return '';
   }

@@ -200,7 +200,7 @@ export function SearchPage() {
                         )}
                         <span className="block break-words text-xs text-muted-foreground">
                           {[
-                            subtitleFor(group, hit),
+                            subtitleFor(group, hit, t),
                             hit.updatedAt &&
                               t('changed', { at: when(hit.updatedAt, i18n.language) }),
                           ]

@@ -226,7 +226,7 @@ function PaletteBody({ onNavigate }: { onNavigate: (href: string) => void }) {
             return (
               <CommandGroup key={group} heading={t(`palette.groups.${group}`)}>
                 {hits.map((hit) => {
-                  const subtitle = subtitleFor(group, hit);
+                  const subtitle = subtitleFor(group, hit, t);
                   return (
                     <CommandItem
                       key={`${group}:${hit.ulid}`}

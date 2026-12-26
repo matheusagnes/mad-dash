@@ -54,6 +54,23 @@ describe('ContentHealthPage', () => {
     expect(screen.queryByText(/query\.timeout/)).not.toBeInTheDocument();
   });
 
+  it('says which ones are the same', async () => {
+    server.use(
+      http.get(`${root}/content`, () =>
+        HttpResponse.json({
+          data: ['Um', 'Dois', 'Outro', 'Igual ao outro'].map((name, at) =>
+            subject('widget', name, { group: at < 2 ? 'a' : 'b', at: null, createdAt: null }),
+          ),
+          meta,
+        }),
+      ),
+    );
+    renderWithProviders(<ContentHealthPage />, { route: '/operations/content?view=duplicated' });
+
+    expect(await screen.findByText('Igual a Dois')).toBeInTheDocument();
+    expect(screen.getByText('Igual a Outro')).toBeInTheDocument();
+  });
+
   it('moves only what was chosen to the trash, after asking', async () => {
     const removed = vi.fn();
     server.use(

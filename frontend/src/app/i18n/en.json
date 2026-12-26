@@ -928,7 +928,8 @@
     },
     "times": {
       "label": "How many times what it took",
-      "help": "With this number, a question of 10 seconds is kept for {{minutes}} minutes."
+      "help_one": "With this number, a question of 10 seconds is kept for {{count}} minute.",
+      "help_other": "With this number, a question of 10 seconds is kept for {{count}} minutes."
     },
     "clear": {
       "button": "Clear now",
@@ -5736,7 +5737,8 @@
       "trashTitle_one": "Move {{count}} item to the trash?",
       "trashTitle_other": "Move {{count}} items to the trash?",
       "trashHelp": "Whoever opens them will not find them any more. You can bring them back from the trash.",
-      "first": "Showing the first {{shown}} of {{total}}."
+      "first": "Showing the first {{shown}} of {{total}}.",
+      "sameAs": "The same as {{names}}"
     },
     "deliveries": {
       "kind": "Kind",

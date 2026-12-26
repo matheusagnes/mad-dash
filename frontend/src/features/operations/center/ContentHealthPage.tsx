@@ -86,13 +86,18 @@ function Findings({ problem }: { problem: Problem }) {
         ];
       case 'broken':
         return [
-          t(`content.reasons.${one.reason}`),
-          one.missing?.length ? one.missing.join(', ') : null,
+          [t(`content.reasons.${one.reason}`), one.missing?.join(', ')].filter(Boolean).join(' '),
         ];
       case 'unused':
         return [day ? t('content.lastSeen', { at: day }) : t('content.neverSeen')];
       case 'duplicated':
         return [
+          t('content.sameAs', {
+            names: items
+              .filter((other) => other.group === one.group && other !== one)
+              .map((other) => other.name)
+              .join(', '),
+          }),
           one.createdAt && t('content.createdAt', { at: when(one.createdAt, i18n.language) }),
         ];
     }
@@ -139,7 +144,7 @@ function Findings({ problem }: { problem: Problem }) {
               problem === 'duplicated' &&
                 at > 0 &&
                 items[at - 1].group !== one.group &&
-                'border-t-4',
+                '!border-t-4',
             )}
           >
             <input
