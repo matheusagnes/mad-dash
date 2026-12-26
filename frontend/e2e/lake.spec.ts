@@ -204,7 +204,7 @@ test('an assistant writes a plan, and nothing is copied until a person approves 
   ).filter((source) => source.name === 'Shop');
   const program = await call<{ token: string }>(request, 'POST', '/mcp/tokens', {
     name: 'Program',
-    tools: ['propose_lake_plan'],
+    allowedTools: ['propose_lake_plan'],
   });
   const answer = await request.post(`${api}/mcp/v1`, {
     headers: { Authorization: `Bearer ${program.token}` },

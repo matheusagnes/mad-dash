@@ -170,6 +170,14 @@ func lakeMarket(t *testing.T) *market {
 	inLake(t, m.client, shop, "sales", lake.Field{Name: "id", Type: lake.Integer}, lake.Field{Name: "place", Type: lake.Text}, lake.Field{Name: "total", Type: lake.Integer}, lake.Field{Name: "day", Type: lake.Date})
 	copied := inLake(t, m.client, payroll, "qxsalaries", lake.Field{Name: "id", Type: lake.Integer}, lake.Field{Name: "qxperson", Type: lake.Text}, lake.Field{Name: "qxwage", Type: lake.Integer}, lake.Field{Name: "day", Type: lake.Date})
 
+	plan := models.LakePlan{
+		OrganizationID: m.ana.Organization.ID, DataSourceID: payroll.ID, SourceTable: "qxsalaries", Status: models.LakePlanWaiting, Seal: "seal", ExpiresAt: date.Now(m.client.Context()).Add(time.Hour),
+		Choice: db.NewJSON(models.LakeChoice{Label: "Qxsalaries", Mode: models.LakeWhole, Columns: []lake.Column{{Name: "qxwage", Type: lake.Integer}}, Key: []string{}, Checks: []lake.Check{}}),
+	}
+	if err := model.Create(m.client.Context(), &plan); err != nil {
+		t.Fatal(err)
+	}
+
 	owner := m.client.WithToken(m.ana.Token)
 	home := tenant.WithOrganization(m.client.Context(), &m.ana.Organization)
 	if err := services.From(home).Databases.Remember(home, &m.source); err != nil { // as when a copy is published
@@ -204,7 +212,7 @@ func lakeMarket(t *testing.T) *market {
 	goal := made(goals, map[string]any{"name": "Wanted", "dataset": m.boxes, "metric": "qxwage_sum", "field": "day"})
 	owner.PutJSON(goals+"/"+goal+"/values", amounts("year", "2026-01-01", 990099)).AssertOK()
 	channel := made(channels, map[string]any{"type": "webhook", "name": "Ops", "config": map[string]any{"url": m.hook.url}})
-	m.places = map[string]string{"dashboard": board, "channel": channel, "copy": copied, "shop": shop.ULID, "payroll": payroll.ULID, "goal": goal}
+	m.places = map[string]string{"dashboard": board, "channel": channel, "copy": copied, "plan": plan.ULID, "shop": shop.ULID, "payroll": payroll.ULID, "goal": goal}
 	// Ana reads everything first, so what is kept has it all.
 	for _, one := range m.cards {
 		contains(t, owner.Get(widgets+"/"+one+"/render").AssertOK().Body, `"rows":[{`)

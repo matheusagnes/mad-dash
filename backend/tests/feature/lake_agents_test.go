@@ -229,6 +229,11 @@ func TestATokenThatNobodyChoseForDoesNotPlan(t *testing.T) {
 	other := connected(t, client, bia, everything()...)
 	other.fails("resource.not_found", "get_lake_table", map[string]any{"tableUlid": table})
 	other.fails("resource.not_found", "propose_lake_plan", map[string]any{"tableUlid": table})
-	leo := tests.Join(t, client, "leo@example.com", models.Viewer, &ana.Organization)
-	connected(t, client, leo, everything()...).fails("auth.forbidden", "query_lake", map[string]any{"sql": "SELECT 1"})
+	leo := tests.Join(t, client, "leo@example.com", models.Admin, &ana.Organization)
+	reader := connected(t, client, leo, everything()...)
+	reader.must("query_lake", map[string]any{"sql": "SELECT 1"})
+	if _, err := db.Table("organization_user").WhereEq("user_id", leo.User.ID).Update(client.Context(), db.Values{"role": models.Viewer}); err != nil {
+		t.Fatal(err)
+	}
+	reader.fails("auth.forbidden", "query_lake", map[string]any{"sql": "SELECT 1"})
 }

@@ -20,4 +20,4 @@ var All = []any{
 }
 
 // Workflows are what goes on for hours, in many short jobs.
-var Workflows = []any{connectors.Sync{}, lakes.Copy{}}
+var Workflows = []any{connectors.Sync{}, lakes.Copy{}, lakes.EraseOne{}}

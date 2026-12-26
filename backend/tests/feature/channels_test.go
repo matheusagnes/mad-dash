@@ -522,7 +522,7 @@ var toFill = regexp.MustCompile(`\{[^}]+\}`)
 func (m *market) fill(uri string) []string {
 	about := map[string][]string{
 		"/dashboards/{": {m.places["dashboard"]}, "/datasets/{": {m.dataset, m.boxes, m.raw}, "/datasources/{": {m.source.ULID},
-		"/widgets/{": slices.Sorted(stdmaps.Values(m.cards)), "/query-runs/{": m.runs(), "/lake/tables/{": {m.places["copy"]},
+		"/widgets/{": slices.Sorted(stdmaps.Values(m.cards)), "/query-runs/{": m.runs(), "/lake/tables/{": {m.places["copy"]}, "/lake/plans/{": {m.places["plan"]},
 		"/goals/{": {m.places["goal"]}, "/connections/{connection": {m.connection}, "/accounts/{account": {m.account},
 	}
 	if !strings.Contains(uri, "{") {

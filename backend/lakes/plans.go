@@ -258,20 +258,21 @@ func Approve(ctx context.Context, plan *models.LakePlan, source *models.DataSour
 
 // write puts in the plan what it would do now.
 func write(ctx context.Context, plan *models.LakePlan, source *models.DataSource, table *models.LakeTable, wish *Wish) error {
-	if err := fill(ctx, plan, source, table, wish); err != nil {
+	now := *plan
+	if err := fill(ctx, &now, source, table, wish); err != nil {
 		return err
 	}
-	if names := opened(&plan.Choice.V, table); len(names) > 0 {
+	if names := opened(&now.Choice.V, table); len(names) > 0 {
 		// It was found to be personal only now.
 		for _, name := range names {
 			wish.Treatments[name] = lake.LeaveOut
 		}
-		if err := fill(ctx, plan, source, table, wish); err != nil {
+		if err := fill(ctx, &now, source, table, wish); err != nil {
 			return err
 		}
 	}
 
-	return model.Update(ctx, plan, db.Values{"choice": plan.Choice, "before": plan.Before, "rows": plan.Rows, "seal": plan.Seal})
+	return model.Update(ctx, plan, db.Values{"choice": now.Choice, "before": now.Before, "rows": now.Rows, "seal": now.Seal})
 }
 
 // Refuse ends a plan that nobody wants.
