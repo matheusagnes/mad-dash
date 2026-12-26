@@ -141,7 +141,7 @@ func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*dr
 			texts = append(texts, chart.Text{Title: item.Heading, Text: item.Text, Tone: item.Tone})
 		}
 	}
-	if d.texts, err = say(ctx, b.Filters, b.Values, b.Locale, texts); err != nil {
+	if d.texts, err = say(ctx, chart.Asking{Locale: b.Locale, Filters: b.Filters, Values: b.Values, Texts: texts}); err != nil {
 		return nil, err
 	}
 	total, done, text := len(b.Document.Layout.Widgets()), 0, 0

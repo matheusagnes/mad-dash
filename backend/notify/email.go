@@ -17,7 +17,7 @@ func (w writer) email(m Message) mail.Mailable {
 		alert := mails.WidgetAlert{
 			Subject: w.subject(m), Widget: line(m.Title), URL: m.URL, At: at,
 			Metric: w.watched(c.Rule), Aggregation: w.aggregation(c.Rule.Aggregation),
-			Value: w.amount(c.Reading.Value, c.Rule.Aggregation), Condition: w.condition(c),
+			Value: w.amount(c.Reading.Value, c.Rule.Aggregation), Condition: w.condition(c), Brand: m.Brand,
 		}
 		if len(m.Tables) > 0 {
 			alert.Table = new(w.table(m.Tables[0]))
@@ -25,14 +25,14 @@ func (w writer) email(m Message) mail.Mailable {
 
 		return alert
 	case Check:
-		return mails.ChannelCheck{Subject: w.subject(m), URL: m.URL, At: at}
+		return mails.ChannelCheck{Subject: w.subject(m), URL: m.URL, At: at, Brand: m.Brand}
 	case Stopped:
-		return mails.DeliveryStopped{Subject: w.subject(m), Name: line(m.Title), URL: m.URL}
+		return mails.DeliveryStopped{Subject: w.subject(m), Name: line(m.Title), URL: m.URL, Brand: m.Brand}
 	}
 
 	report := mails.DashboardReport{
 		Subject: w.subject(m), Dashboard: line(m.Title), URL: m.URL, At: at, Notes: w.notes(m), Files: m.Files,
-		Filters: strings.Join(m.Filters, " · "), ReplyTo: m.ReplyTo, Charts: map[string][]byte{},
+		Filters: strings.Join(m.Filters, " · "), ReplyTo: m.ReplyTo, Charts: map[string][]byte{}, Brand: m.Brand,
 	}
 	for i, table := range m.Tables {
 		one := w.table(table)

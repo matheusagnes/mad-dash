@@ -18,6 +18,7 @@ type closed struct {
 	Rows      int             `json:"rows"`
 	Bytes     int64           `json:"bytes"`
 	Truncated bool            `json:"truncated"`
+	Filters   []string        `json:"filters"`  // the ones that leave only some of the rows in it
 	ClosedBy  *content.Person `json:"closedBy"` // nil after they left
 	ClosedAt  *string         `json:"closedAt"`
 }
@@ -108,7 +109,10 @@ func widgetOf(r *web.Request) (*permissions.Permissions, *models.Widget, error) 
 }
 
 func present(report *models.ClosedReport) closed {
-	shown := closed{report.ULID, report.Name, report.Format, report.RowCount, report.Bytes, report.Truncated, nil, api.Time(&report.CreatedAt)}
+	shown := closed{report.ULID, report.Name, report.Format, report.RowCount, report.Bytes, report.Truncated, nil, nil, api.Time(&report.CreatedAt)}
+	if report.Filters != nil {
+		shown.Filters = report.Filters.V
+	}
 	if by := report.Closer; by != nil {
 		shown.ClosedBy = &content.Person{ULID: by.ULID, Name: by.Name}
 	}

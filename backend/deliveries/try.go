@@ -24,6 +24,7 @@ import (
 	"go.laravel.com/queue"
 
 	"app/api"
+	"app/appearance"
 	"app/engine/failure"
 	"app/engine/locale"
 	"app/models"
@@ -219,6 +220,10 @@ const together = 5
 // deliver sends a message to each address and channel, asking before each one whether it
 // still may.
 func deliver(ctx context.Context, m notify.Message, recipients []string, channels []models.NotificationChannel, still func() error) (models.DeliveryCounts, error) {
+	var err error
+	if m.Brand, err = appearance.Mail(ctx, tenant.Organization(ctx)); err != nil {
+		return models.DeliveryCounts{}, err
+	}
 	type target struct {
 		channel notify.Channel
 		stored  *models.NotificationChannel

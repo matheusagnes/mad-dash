@@ -227,7 +227,10 @@ function details(of: Record<string, unknown>, t: Say): string[] {
     const name = t(`details.${key}`, { defaultValue: '' });
     if (name === '') return [];
     if (typeof value === 'boolean') return [`${name}: ${t(value ? 'yes' : 'no')}`];
-    if (Array.isArray(value)) return value.length > 0 ? [`${name}: ${value.join(', ')}`] : [];
+    if (Array.isArray(value)) {
+      const words = key === 'changed' ? value.map((part) => t(`parts.${part}`)) : value;
+      return words.length > 0 ? [`${name}: ${words.join(', ')}`] : [];
+    }
     if (typeof value === 'string' || typeof value === 'number')
       return [`${name}: ${t(`values.${value}`, { defaultValue: String(value) })}`];
     return [];

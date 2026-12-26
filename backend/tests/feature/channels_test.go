@@ -298,6 +298,7 @@ var quiet = strings.Fields(`
 	/api/v1/organizations/members/{userUlid}/attributes /api/v1/organizations/members/{userUlid}/second-factor
 	/api/v1/organizations/members/{userUlid}/sessions
 	/api/v1/collections/{ulid} /api/v1/collections/{ulid}/access /api/v1/governance/verifications/{type}/{ulid}
+	/api/v1/dashboards/{ulid}/pictures/{picture}
 	/api/v1/browse/xray/{ulid} /api/v1/timelines/{ulid} /api/v1/snippets/{ulid}`)
 
 // refusing are the ones that have no answer here: nobody can be let out of the organization
@@ -524,6 +525,9 @@ var writes = strings.Fields(`
 	POST /api/v1/uploads/csv POST /api/v1/uploads/preview POST /api/v1/uploads/spreadsheet
 
 	POST /api/v1/datasources PATCH /api/v1/datasources/{ulid} PUT /api/v1/datasources/{ulid}/access
+	POST /api/v1/organizations/current/pictures PUT /api/v1/organizations/current/brand
+	POST /api/v1/organizations/current/brand/files POST /api/v1/organizations/current/themes
+	POST /api/v1/organizations/current/themes/check PUT /api/v1/organizations/current/themes/{theme}
 	PUT /api/v1/datasources/{ulid}/row-policy POST /api/v1/datasources/{ulid}/row-policy/preview
 	PUT /api/v1/datasources/{ulid}/row-policy/protection POST /api/v1/datasources/{ulid}/row-policy/review
 	PUT /api/v1/metadata/datasources/{ulid} PUT /api/v1/cache/dashboards/{ulid} PUT /api/v1/cache/datasources/{ulid}

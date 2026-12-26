@@ -250,7 +250,7 @@ func TestVisitorsDoNotFillTheQueue(t *testing.T) {
 	// Without the link nobody waits for the file.
 	w.client.WithToken(w.ana.Token).Delete(w.board + "/public-link").AssertNoContent()
 	w.client.Attempt(queued.Pushed[exports.Write]()[0].Job).AssertSucceeded()
-	if waiting, err := db.Table("exports").WhereEq("status", models.ExportWaiting).Count(w.client.Context()); err != nil || waiting != 10 {
+	if waiting, err := db.Table("exports").WhereEq("status", models.ExportWaiting).Count(w.client.Context()); err != nil || waiting != 9 {
 		t.Errorf("%d are waiting: %v", waiting, err)
 	}
 }
@@ -319,5 +319,8 @@ func TestTheFileHasOnlyWhatTheLinkOpens(t *testing.T) {
 	client.Attempt(queued.Pushed[exports.Write]()[0].Job).AssertSucceeded()
 	if seen() != before {
 		t.Error("a link that is over made a file")
+	}
+	if stopped, err := db.Table("exports").WhereEq("status", models.ExportFailed).Count(client.Context()); err != nil || stopped != 1 {
+		t.Errorf("%d files stopped waiting: %v", stopped, err)
 	}
 }

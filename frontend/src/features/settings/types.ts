@@ -9,6 +9,8 @@
  * distinct from an absent key.
  */
 
+import type { Brand } from '@/shared/look';
+
 export interface CurrentOrganization {
   ulid: string;
   name: string;
@@ -25,6 +27,8 @@ export interface CurrentOrganization {
   locale: string | null;
   /** The colors of the charts, absent while they are the ones of the product. */
   palette?: string[];
+  /** Absent when nobody chose anything. */
+  brand?: Brand;
   createdAt: string | null;
 }
 

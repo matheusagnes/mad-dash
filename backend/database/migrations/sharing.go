@@ -41,6 +41,7 @@ func sharingTables(ctx context.Context) error {
 			table.Boolean("downloads_enabled").Default(false)
 			table.Boolean("goals_shown").Default(false)
 			table.ULID("widget_ulid").Nullable()
+			table.ForeignID("theme_id").Nullable().Constrained().NullOnDelete()
 		}},
 		table{"public_links", func(table *schema.Blueprint) {
 			table.ID()

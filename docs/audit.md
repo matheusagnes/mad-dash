@@ -22,6 +22,7 @@ line, and the application refuses to do either.
 | `group_created`, `group_changed`, `group_deleted`, `access_changed` | [groups and access](access-groups.md) |
 | `data_rules_changed`, `data_protection_changed` | [data access rules](studio-row-security.md) |
 | `sign_in_rules_changed`, `sign_on_changed` | how people enter |
+| `brand_changed`, `theme_created`, `theme_changed`, `theme_deleted` | how the organization [looks](brand-and-themes.md) to others: which parts changed, and not what is in the files |
 | `key_created`, `key_changed`, `key_revoked` | keys of the API, of agents, of directories and of the language models |
 
 Each line has the moment, the person, the address on the network, and the way in (`channel`):

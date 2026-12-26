@@ -34,10 +34,11 @@ func (t *total) add(some *block.Table, rows [][]sheet.Cell) {
 	}
 }
 
-// write asks for the known totals only when some column does not add up.
-func (t *total) write(to sheet.Writer, known func() (block.Keys, error)) error {
+// write asks for the known totals only when some column does not add up, and tells when even so
+// one of them stays blank.
+func (t *total) write(to sheet.Writer, known func() (block.Keys, error)) (blank bool, err error) {
 	if len(t.chosen) == 0 {
-		return nil
+		return false, nil
 	}
 	row := make([]sheet.Cell, len(t.columns))
 	var asked block.Keys
@@ -50,18 +51,19 @@ func (t *total) write(to sheet.Writer, known func() (block.Keys, error)) error {
 			continue
 		}
 		if asked == nil {
-			var err error
 			if asked, err = known(); err != nil {
-				return err
+				return false, err
 			}
 			asked = append(block.Keys{}, asked...) // not nil: it was asked
 		}
 		row[i].Value = nil
 		if at := slices.IndexFunc(asked, func(key block.Key) bool { return key.Name == column.Key }); at >= 0 {
 			row[i].Value = asked[at].Value
+		} else {
+			blank = true
 		}
 	}
 	row[0] = sheet.Cell{Value: "Total"}
 
-	return to.Row(row)
+	return blank, to.Row(row)
 }

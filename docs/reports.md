@@ -59,12 +59,18 @@ for the unformatted CSV and the JSON, which are for other systems and have only 
 the files are made, who may have them and for how long is in
 [Reading a table](analysis-editor.md#all-the-rows-in-a-file).
 
+A file with only some of the rows says so: the filters of the dashboard that reach the table, the
+ones of its columns and the parameters that somebody chose are above the table in the PDF, the
+HTML page and the workbook for reading. The CSV has only the table. When a total cannot be worked
+out, as the average of a table with a limit of rows, it is blank and a note says why.
+
 ### Closed reports
 
 A **closed report** is a file kept as it was on the day it was made. The numbers in it do not
 change when the data, the model or the report changes, and it does not go away after a day.
 Whoever may edit the widget closes one of their ready files, in the same window, and gives it a
-name: *Closing of March*. Any format can be closed.
+name: *Closing of March*. Any format can be closed. The list says with which filters each one was made,
+whatever its format.
 
 Everybody who sees the widget finds it there, as long as they may read the same rows and columns
 as whoever closed it: somebody who reads every row sees all of them, and whoever has other

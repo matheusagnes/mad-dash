@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/appearance"
 	"app/audit"
 	"app/boards"
 	"app/content"
@@ -242,6 +243,8 @@ func StoreToken(r *web.Request) *web.Response {
 		input.F("ai", "sometimes|boolean"),
 		input.F("downloads", "sometimes|boolean"),
 		input.F("goals", "sometimes|boolean"),
+		// The name of one. Any other is the one of the dashboard.
+		input.F("theme", "sometimes|nullable|string|max:60"),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -266,6 +269,13 @@ func StoreToken(r *web.Request) *web.Response {
 		downloads = &may
 	}
 	terms.Downloads = *downloads
+	theme, err := appearance.Named(r, data.String("theme"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if theme != nil {
+		terms.ThemeID = &theme.ID
+	}
 	if ttl := data.IntOrNil("ttl"); ttl != nil {
 		terms.TTL = time.Duration(min(*ttl, int64(services.From(r).Settings.Embed.MaxTTL/time.Second))) * time.Second
 	}

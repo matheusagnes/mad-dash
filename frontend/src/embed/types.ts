@@ -11,6 +11,7 @@
 import type { TableMeta } from '@/shared/table/reading';
 import type { CardStyle } from '@/shared/blocks/card-style';
 import type { Block } from '@/shared/blocks/types';
+import type { Brand, Look } from '@/shared/look';
 
 /** Explicit filter→widget binding stored on a layout item. */
 export interface EmbedLayoutBinding {
@@ -45,7 +46,9 @@ export interface EmbedTextItem extends EmbedGeometry {
   kind: 'text';
   id: string;
   text: string;
-  variant: 'text' | 'heading' | 'callout' | 'link';
+  variant: 'text' | 'heading' | 'callout' | 'link' | 'image';
+  /** image only: the file, asked for with the dashboard. */
+  picture?: string;
   /** callout only. Absent in snapshots frozen before callout cards existed. */
   tone?: 'info' | 'pos' | 'warn' | 'neg';
   title?: string;
@@ -123,6 +126,9 @@ export interface EmbedDashboard {
   refreshIntervalS?: number | null;
   /** Where the days of the organization begin, or null for UTC. */
   timezone?: string | null;
+  /** Left out when the organization chose nothing. */
+  brand?: Brand;
+  look?: Look;
   /** The colors of the organization for its charts, when it chose them. */
   palette?: string[];
   /**

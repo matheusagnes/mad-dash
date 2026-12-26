@@ -38,6 +38,11 @@ minute at most (`MD_USAGE_VIEW_DEDUPE_S`), and only when the dashboard got to th
 visits of your own team do not count: a browser where somebody used the studio of the
 organization says so to the page. Neither the address nor the browser of a visitor is kept.
 
+## How it looks
+
+The page has the logo, the color and the font of the [brand](brand-and-themes.md), and the theme of
+the dashboard. The page that asks for the password has none of them.
+
 ## What visitors may do
 
 They change filters, sort and read. **Visitors may download** and the **assistant** are

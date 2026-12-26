@@ -35,6 +35,8 @@ void i18n
     supportedLngs: [...SUPPORTED_LOCALES],
     defaultNS: 'common',
     ns: [
+      // The name, logo, colors and themes of the organization.
+      'brand',
       'common',
       'glossary',
       'goals',

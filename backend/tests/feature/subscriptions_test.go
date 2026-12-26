@@ -3,6 +3,7 @@ package feature_test
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -189,14 +190,17 @@ func TestADigestWithItsChartsAndTheDashboardInPages(t *testing.T) {
 	settings["MD_SQLITE_ROOT"], settings["APP_URL"] = filepath.Dir(t.TempDir()), "https://api.example.com"
 	w := tell(t, settings)
 	w.toPrint()
-	url := w.subscription(map[string]any{
+	owner := w.client.WithToken(w.ana.Token)
+	logo := stored(t, owner.Upload(current+"/brand/files", url.Values{"kind": {"picture"}}, asFile("logo.png", photo(t, 200))))
+	owner.PutJSON(current+"/brand", map[string]any{"name": "Acme", "logo": logo}).AssertOK()
+	digest := w.subscription(map[string]any{
 		"channels": []string{w.slack()}, "attachments": []string{"pdf", "csv"}, "filters": map[string]string{"place": "north"},
 	})
-	w.shows(url, `"attachments":["csv","pdf"]`)
+	w.shows(digest, `"attachments":["csv","pdf"]`)
 	w.client.Travel(30 * time.Minute)
 	w.run()
 	w.expect(1, 1)
-	w.shows(url, `"status":"accepted"`)
+	w.shows(digest, `"status":"accepted"`)
 
 	email, starts := w.sent.Emails()[0], map[string]string{}
 	for _, file := range email.Attachments {
@@ -206,7 +210,7 @@ func TestADigestWithItsChartsAndTheDashboardInPages(t *testing.T) {
 		}
 		starts[file.ContentID()+filepath.Ext(file.Name())] = string(content[:4])
 	}
-	if len(starts) != 3 || starts[".pdf"] != "%PDF" || starts["chart-1.png"] != "\x89PNG" || starts[".csv"] == "" {
+	if len(starts) != 4 || starts["logo"] != "\x89PNG" || starts[".pdf"] != "%PDF" || starts["chart-1.png"] != "\x89PNG" || starts[".csv"] == "" {
 		t.Errorf("%q", starts)
 	}
 	contains(t, email.HTML, `src="cid:chart-1"`)
@@ -226,7 +230,7 @@ func TestADigestWithItsChartsAndTheDashboardInPages(t *testing.T) {
 
 	// Slack refuses all of a message with a picture that it cannot read.
 	w.hook.set(http.StatusBadRequest, func() { w.hook.set(http.StatusOK, nil) })
-	w.client.WithToken(w.ana.Token).PostJSON(url+"/send", nil).AssertStatus(http.StatusAccepted)
+	w.client.WithToken(w.ana.Token).PostJSON(digest+"/send", nil).AssertStatus(http.StatusAccepted)
 	last := w.hook.messages[len(w.hook.messages)-1]
 	if w.hook.count() != 3 || strings.Contains(last, "image_url") {
 		t.Error(w.hook.count(), last)

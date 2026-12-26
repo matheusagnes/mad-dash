@@ -236,6 +236,9 @@ func (b *book) Header(names []string) error {
 
 func (b *book) Row(cells []Cell) error { return b.next(cells, false) }
 
+// Text is a row with only a text, as wide as it needs.
+func (b *book) Text(text string) error { return b.next([]Cell{{Value: text}}, false) }
+
 // Strong is a row in bold.
 func (b *book) Strong(cells []Cell) error { return b.next(cells, true) }
 

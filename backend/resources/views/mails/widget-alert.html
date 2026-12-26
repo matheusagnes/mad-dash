@@ -1,6 +1,6 @@
 {{template "mails.base" .}}
 
-{{define "label"}}mad-dash · {{__ "alert"}}{{end}}
+{{define "label"}}{{.Brand.Title}} · {{__ "alert"}}{{end}}
 
 {{define "content"}}
 {{template "title" (__ ":widget reached :value" "widget" .Widget "value" .Value)}}
@@ -9,6 +9,6 @@
     {{.At}}
 </p>
 {{with .Table}}{{template "table" .}}{{end}}
-{{template "button" (list .URL (__ "Open the widget"))}}
+{{template "button" (list .URL (__ "Open the widget") .Brand)}}
 {{template "footer" (__ "You will not be told again until the pause of this alert is over.")}}
 {{end}}

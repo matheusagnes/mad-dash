@@ -36,7 +36,7 @@ func Close(ctx context.Context, may *permissions.Permissions, ulid, name string)
 	}
 	report := &models.ClosedReport{
 		ULID: export.ULID, WidgetID: widget.ID, DataSourceID: &cards[0].Source.ID, Name: name, Format: export.Format,
-		RowCount: export.RowCount, Bytes: export.Bytes, Truncated: export.Truncated, Scope: *export.Scope, ClosedBy: tenant.Author(ctx),
+		RowCount: export.RowCount, Bytes: export.Bytes, Truncated: export.Truncated, Scope: *export.Scope, Filters: export.Filters, ClosedBy: tenant.Author(ctx),
 	}
 
 	err = db.Transaction(ctx, func(ctx context.Context) error {

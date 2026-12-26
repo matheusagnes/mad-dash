@@ -23,6 +23,7 @@ type EmbedToken struct {
 	DownloadsEnabled   bool       `json:"-"`
 	GoalsShown         bool       `json:"-"`
 	WidgetULID         *string    `json:"-" db:"widget_ulid"` // the only card that it opens, or nil for all
+	ThemeID            *int64     `json:"-"`                  // before the one of the dashboard
 	IssuedBy           *int64     `json:"-"`
 	ExpiresAt          time.Time  `json:"-"`
 	RevokedAt          *time.Time `json:"-"`

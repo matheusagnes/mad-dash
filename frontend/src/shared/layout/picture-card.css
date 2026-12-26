@@ -1,0 +1,27 @@
+/* A picture in a dashboard, the same in the three bundles. */
+.picc {
+  display: flex;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+}
+.picc img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: var(--r-md);
+}
+a.picc:focus-visible {
+  outline: 2px solid var(--c-1);
+  outline-offset: -2px;
+}
+.picc-empty {
+  padding: 12px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-md);
+  color: var(--muted);
+  font: 12px/1.4 var(--font-sans);
+  text-align: center;
+}
