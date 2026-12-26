@@ -129,6 +129,7 @@ type verticaConnection struct {
 	from    *bufio.Reader
 	process []byte // what stops a query of this one, from another connection
 	broken  bool
+	asked   int // how many queries, each with a name of its own: one without a name is not kept until its values come
 }
 
 func (c *verticaConnection) enter(ctx context.Context) error {
@@ -382,8 +383,10 @@ func (r *verticaRows) begin(query string, values [][]byte) error {
 	if strings.ContainsRune(query, 0) {
 		return errors.New("a query cannot have the character zero")
 	}
-	parse := append([]byte("\x00"+query), 0, 0, 0)
-	if err := c.fail(c.send(message{'P', parse}, message{'D', []byte("S\x00")}, message{'H', nil})); err != nil {
+	c.asked++
+	name := "md" + strconv.Itoa(c.asked) + "\x00"
+	parse := append([]byte(name+query), 0, 0, 0)
+	if err := c.fail(c.send(message{'P', parse}, message{'D', []byte("S" + name)}, message{'H', nil})); err != nil {
 		return err
 	}
 	var kinds []uint32
@@ -415,7 +418,7 @@ func (r *verticaRows) begin(query string, values [][]byte) error {
 
 		return fmt.Errorf("the query has %d parameters, and %d values came", len(kinds), len(values))
 	}
-	bind := binary.BigEndian.AppendUint16([]byte{0, 0, 0, 0}, uint16(len(values)))
+	bind := binary.BigEndian.AppendUint16(append([]byte("\x00"+name), 0, 0), uint16(len(values)))
 	for _, kind := range kinds {
 		bind = binary.BigEndian.AppendUint32(bind, kind)
 	}
@@ -427,7 +430,8 @@ func (r *verticaRows) begin(query string, values [][]byte) error {
 		}
 		bind = append(binary.BigEndian.AppendUint32(bind, uint32(len(value))), value...)
 	}
-	if err := c.fail(c.send(message{'B', append(bind, 0, 0)}, message{'E', []byte{0, 0, 0, 0, 0}}, message{'S', nil})); err != nil {
+	if err := c.fail(c.send(message{'B', append(bind, 0, 0)}, message{'E', []byte{0, 0, 0, 0, 0}},
+		message{'C', []byte("S" + name)}, message{'S', nil})); err != nil {
 		return err
 	}
 	// Most of what can go wrong does so before the first row.

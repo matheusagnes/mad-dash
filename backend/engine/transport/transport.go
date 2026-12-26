@@ -303,8 +303,10 @@ func (p *Pools) run(ctx context.Context, source Source, query string, args []any
 // and MongoDB never, so they get an empty result.
 func (p *Pools) Explain(ctx context.Context, source Source, query string, args ...any) (*Result, error) {
 	switch source.Engine {
-	case SQLServer, Oracle, Firebird, Lake, MongoDB:
+	case SQLServer, Oracle, Firebird, Sybase, Lake, MongoDB:
 		return &Result{}, nil
+	case Druid:
+		return p.Run(ctx, source, "EXPLAIN PLAN FOR "+query, args...)
 	case SQLite:
 		return p.Run(ctx, source, "EXPLAIN QUERY PLAN "+query, args...)
 	case Snowflake:

@@ -651,6 +651,7 @@ whatever is not a query, also when it comes after one without a semicolon, as AS
 - **The first rows of a question cannot be read by another one**, as ASE takes no order inside. A
   question that needs it is refused, and says so.
 - There is no function for JSON, so a field cannot come from inside of a column.
+- There is no query plan.
 - An empty text is one space, and a null in a text that is put together counts as nothing.
 - Upper and lower case are different in names and, in most servers, in texts too. The filters
   that contain a text look at neither.

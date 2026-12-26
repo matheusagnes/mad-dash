@@ -872,7 +872,7 @@ func TestVersionAndPlan(t *testing.T) {
 			t.Errorf("%+v, %v", status, err)
 		}
 		plan, err := pools.Explain(t.Context(), source, one(source.Engine))
-		silent := source.Engine == SQLServer || source.Engine == Oracle || source.Engine == Firebird
+		silent := source.Engine == SQLServer || source.Engine == Oracle || source.Engine == Firebird || source.Engine == Sybase
 		if err != nil || len(plan.Rows) == 0 && !silent {
 			t.Errorf("%+v, %v", plan, err)
 		}
