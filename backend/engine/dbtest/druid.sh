@@ -16,7 +16,7 @@ sed -i 's/^druid.extensions.loadList=.*/druid.extensions.loadList=["druid-datask
 
 cd "$home"
 JAVA_HOME="$JAVA_HOME_25_X64" DRUID_SKIP_JAVA_CHECK=1 DRUID_SKIP_PORT_CHECK=1 \
-	nohup python3 bin/start-druid-main.py -m 6g > "$RUNNER_TEMP/druid.log" 2>&1 &
+	nohup python3 bin/start-druid-main.py -m 10g > "$RUNNER_TEMP/druid.log" 2>&1 &
 
 # The one that answers and the one that writes are ready at their own time.
 for _ in $(seq 1 90); do

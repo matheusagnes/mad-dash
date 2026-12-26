@@ -741,7 +741,7 @@ databricks: substr(`o`.`status`, ?) <- [2]
 spark: substr(`o`.`status`, ?) <- [2]
 mongodb: substr("o"."status", cast(? as numeric)) <- [2]
 motherduck: substr("o"."status", ?) <- [2]
-druid: substr("o"."status", ?) <- [2]
+druid: substr(cast("o"."status" as varchar), ?) <- [2]
 vertica: substr("o"."status", cast(? as integer)) <- [2]
 sybase: substring([o].[status], ?, char_length([o].[status])) <- [2]
 lake: substr("o"."status", ?) <- [2]
@@ -763,7 +763,7 @@ databricks: substr(`o`.`status`, ?, ?) <- [2,3]
 spark: substr(`o`.`status`, ?, ?) <- [2,3]
 mongodb: substr("o"."status", cast(? as numeric), cast(? as numeric)) <- [2,3]
 motherduck: substr("o"."status", ?, ?) <- [2,3]
-druid: substr("o"."status", ?, ?) <- [2,3]
+druid: substr(cast("o"."status" as varchar), ?, ?) <- [2,3]
 vertica: substr("o"."status", cast(? as integer), cast(? as integer)) <- [2,3]
 sybase: substring([o].[status], ?, ?) <- [2,3]
 lake: substr("o"."status", ?, ?) <- [2,3]
@@ -785,7 +785,7 @@ databricks: cast(`o`.`day` as date)
 spark: cast(`o`.`day` as date)
 mongodb: date("o"."day")
 motherduck: cast(date_trunc('day', "o"."day") as date)
-druid: cast(date_trunc('day', "o"."day") as date)
+druid: cast(date_trunc('day', cast("o"."day" as timestamp)) as date)
 vertica: cast("o"."day" as date)
 sybase: cast([o].[day] as date)
 lake: cast(date_trunc('day', "o"."day") as date)
@@ -807,7 +807,7 @@ databricks: cast(from_utc_timestamp(`o`.`sold_at`, 'America/Sao_Paulo') as date)
 spark: cast(from_utc_timestamp(`o`.`sold_at`, 'America/Sao_Paulo') as date)
 mongodb: date(datetime("o"."sold_at", (case when "o"."sold_at" < '2015-10-18 03:00:00' then -180 when "o"."sold_at" < '2016-02-21 02:00:00' then -120 when "o"."sold_at" < '2016-10-16 03:00:00' then -180 when "o"."sold_at" < '2017-02-19 02:00:00' then -120 when "o"."sold_at" < '2017-10-15 03:00:00' then -180 when "o"."sold_at" < '2018-02-18 02:00:00' then -120 when "o"."sold_at" < '2018-11-04 03:00:00' then -180 when "o"."sold_at" < '2019-02-17 02:00:00' then -120 else -180 end) || ' minutes'))
 motherduck: cast(date_trunc('day', timezone('America/Sao_Paulo', to_timestamp(epoch("o"."sold_at")))) as date)
-druid: cast(date_trunc('day', time_parse(time_format("o"."sold_at", 'yyyy-MM-dd HH:mm:ss', 'America/Sao_Paulo'), 'yyyy-MM-dd HH:mm:ss')) as date)
+druid: cast(date_trunc('day', cast(time_parse(time_format("o"."sold_at", 'yyyy-MM-dd HH:mm:ss', 'America/Sao_Paulo'), 'yyyy-MM-dd HH:mm:ss') as timestamp)) as date)
 vertica: cast((cast("o"."sold_at" as timestamptz) at time zone 'America/Sao_Paulo') as date)
 sybase: cast(dateadd(minute, case when [o].[sold_at] < '2015-10-18 03:00:00' then -180 when [o].[sold_at] < '2016-02-21 02:00:00' then -120 when [o].[sold_at] < '2016-10-16 03:00:00' then -180 when [o].[sold_at] < '2017-02-19 02:00:00' then -120 when [o].[sold_at] < '2017-10-15 03:00:00' then -180 when [o].[sold_at] < '2018-02-18 02:00:00' then -120 when [o].[sold_at] < '2018-11-04 03:00:00' then -180 when [o].[sold_at] < '2019-02-17 02:00:00' then -120 else -180 end, [o].[sold_at]) as date)
 lake: cast(date_trunc('day', timezone('America/Sao_Paulo', to_timestamp(epoch("o"."sold_at")))) as date)
@@ -829,7 +829,7 @@ databricks: cast(`o`.`sold_at` as date)
 spark: cast(`o`.`sold_at` as date)
 mongodb: date("o"."sold_at")
 motherduck: cast(date_trunc('day', "o"."sold_at") as date)
-druid: cast(date_trunc('day', "o"."sold_at") as date)
+druid: cast(date_trunc('day', cast("o"."sold_at" as timestamp)) as date)
 vertica: cast("o"."sold_at" as date)
 sybase: cast([o].[sold_at] as date)
 lake: cast(date_trunc('day', "o"."sold_at") as date)
@@ -851,7 +851,7 @@ databricks: cast(date_trunc('week', `o`.`sold_at`) as date)
 spark: cast(date_trunc('week', `o`.`sold_at`) as date)
 mongodb: date("o"."sold_at", '-' || ((cast(strftime('%w', "o"."sold_at") as integer) + 6) % 7) || ' days')
 motherduck: cast(date_trunc('week', "o"."sold_at") as date)
-druid: cast(date_trunc('week', "o"."sold_at") as date)
+druid: cast(date_trunc('week', cast("o"."sold_at" as timestamp)) as date)
 vertica: cast(date_trunc('week', "o"."sold_at") as date)
 sybase: cast(dateadd(day, -(datediff(day, '19000101', [o].[sold_at]) % 7), cast([o].[sold_at] as date)) as date)
 lake: cast(date_trunc('week', "o"."sold_at") as date)
@@ -873,7 +873,7 @@ databricks: cast(date_trunc('month', `o`.`sold_at`) as date)
 spark: cast(date_trunc('month', `o`.`sold_at`) as date)
 mongodb: date("o"."sold_at", 'start of month')
 motherduck: cast(date_trunc('month', "o"."sold_at") as date)
-druid: cast(date_trunc('month', "o"."sold_at") as date)
+druid: cast(date_trunc('month', cast("o"."sold_at" as timestamp)) as date)
 vertica: cast(date_trunc('month', "o"."sold_at") as date)
 sybase: cast(dateadd(month, datediff(month, '19000101', [o].[sold_at]), '19000101') as date)
 lake: cast(date_trunc('month', "o"."sold_at") as date)
@@ -895,7 +895,7 @@ databricks: cast(date_trunc('quarter', `o`.`sold_at`) as date)
 spark: cast(date_trunc('quarter', `o`.`sold_at`) as date)
 mongodb: date("o"."sold_at", 'start of month', '-' || ((cast(strftime('%m', "o"."sold_at") as integer) - 1) % 3) || ' months')
 motherduck: cast(date_trunc('quarter', "o"."sold_at") as date)
-druid: cast(date_trunc('quarter', "o"."sold_at") as date)
+druid: cast(date_trunc('quarter', cast("o"."sold_at" as timestamp)) as date)
 vertica: cast(date_trunc('quarter', "o"."sold_at") as date)
 sybase: cast(dateadd(quarter, datediff(quarter, '19000101', [o].[sold_at]), '19000101') as date)
 lake: cast(date_trunc('quarter', "o"."sold_at") as date)
@@ -917,7 +917,7 @@ databricks: cast(date_trunc('year', `o`.`sold_at`) as date)
 spark: cast(date_trunc('year', `o`.`sold_at`) as date)
 mongodb: date("o"."sold_at", 'start of year')
 motherduck: cast(date_trunc('year', "o"."sold_at") as date)
-druid: cast(date_trunc('year', "o"."sold_at") as date)
+druid: cast(date_trunc('year', cast("o"."sold_at" as timestamp)) as date)
 vertica: cast(date_trunc('year', "o"."sold_at") as date)
 sybase: cast(dateadd(year, datediff(year, '19000101', [o].[sold_at]), '19000101') as date)
 lake: cast(date_trunc('year', "o"."sold_at") as date)
@@ -1093,7 +1093,7 @@ databricks: date_trunc('hour', from_utc_timestamp(`o`.`sold_at`, 'America/Sao_Pa
 spark: date_trunc('hour', from_utc_timestamp(`o`.`sold_at`, 'America/Sao_Paulo'))
 mongodb: strftime('%Y-%m-%d %H:00:00', datetime("o"."sold_at", (case when "o"."sold_at" < '2015-10-18 03:00:00' then -180 when "o"."sold_at" < '2016-02-21 02:00:00' then -120 when "o"."sold_at" < '2016-10-16 03:00:00' then -180 when "o"."sold_at" < '2017-02-19 02:00:00' then -120 when "o"."sold_at" < '2017-10-15 03:00:00' then -180 when "o"."sold_at" < '2018-02-18 02:00:00' then -120 when "o"."sold_at" < '2018-11-04 03:00:00' then -180 when "o"."sold_at" < '2019-02-17 02:00:00' then -120 else -180 end) || ' minutes'))
 motherduck: cast(date_trunc('hour', timezone('America/Sao_Paulo', to_timestamp(epoch("o"."sold_at")))) as timestamp)
-druid: date_trunc('hour', time_parse(time_format("o"."sold_at", 'yyyy-MM-dd HH:mm:ss', 'America/Sao_Paulo'), 'yyyy-MM-dd HH:mm:ss'))
+druid: date_trunc('hour', cast(time_parse(time_format("o"."sold_at", 'yyyy-MM-dd HH:mm:ss', 'America/Sao_Paulo'), 'yyyy-MM-dd HH:mm:ss') as timestamp))
 vertica: cast(date_trunc('hour', (cast("o"."sold_at" as timestamptz) at time zone 'America/Sao_Paulo')) as timestamp)
 sybase: dateadd(hour, datepart(hour, dateadd(minute, case when [o].[sold_at] < '2015-10-18 03:00:00' then -180 when [o].[sold_at] < '2016-02-21 02:00:00' then -120 when [o].[sold_at] < '2016-10-16 03:00:00' then -180 when [o].[sold_at] < '2017-02-19 02:00:00' then -120 when [o].[sold_at] < '2017-10-15 03:00:00' then -180 when [o].[sold_at] < '2018-02-18 02:00:00' then -120 when [o].[sold_at] < '2018-11-04 03:00:00' then -180 when [o].[sold_at] < '2019-02-17 02:00:00' then -120 else -180 end, [o].[sold_at])), cast(cast(dateadd(minute, case when [o].[sold_at] < '2015-10-18 03:00:00' then -180 when [o].[sold_at] < '2016-02-21 02:00:00' then -120 when [o].[sold_at] < '2016-10-16 03:00:00' then -180 when [o].[sold_at] < '2017-02-19 02:00:00' then -120 when [o].[sold_at] < '2017-10-15 03:00:00' then -180 when [o].[sold_at] < '2018-02-18 02:00:00' then -120 when [o].[sold_at] < '2018-11-04 03:00:00' then -180 when [o].[sold_at] < '2019-02-17 02:00:00' then -120 else -180 end, [o].[sold_at]) as date) as datetime))
 lake: cast(date_trunc('hour', timezone('America/Sao_Paulo', to_timestamp(epoch("o"."sold_at")))) as timestamp)
@@ -1159,7 +1159,7 @@ databricks: cast(date_trunc('week', cast(`o`.`day` as date)) as date)
 spark: cast(date_trunc('week', cast(`o`.`day` as date)) as date)
 mongodb: date(date("o"."day"), '-' || ((cast(strftime('%w', date("o"."day")) as integer) + 6) % 7) || ' days')
 motherduck: cast(date_trunc('week', cast("o"."day" as date)) as date)
-druid: cast(date_trunc('week', cast("o"."day" as date)) as date)
+druid: cast(date_trunc('week', cast(cast("o"."day" as date) as timestamp)) as date)
 vertica: cast(date_trunc('week', cast("o"."day" as date)) as date)
 sybase: cast(dateadd(day, -(datediff(day, '19000101', cast([o].[day] as date)) % 7), cast(cast([o].[day] as date) as date)) as date)
 lake: cast(date_trunc('week', cast("o"."day" as date)) as date)

@@ -716,7 +716,7 @@ func parsed(t *testing.T, query string) url.Values {
 func unpacked(t *testing.T, answer *webtest.Response) string {
 	t.Helper()
 	if !strings.HasPrefix(answer.Body, "PK") {
-		return answer.Body
+		return strings.ReplaceAll(answer.Body, "\x00", "") // an old workbook has two bytes for each letter
 	}
 	files, err := zip.NewReader(strings.NewReader(answer.Body), int64(len(answer.Body)))
 	if err != nil {
@@ -1391,13 +1391,24 @@ func (m *market) deliveries(t *testing.T) {
 }
 
 func (m *market) files(t *testing.T) {
+	owner, words := m.client.WithToken(m.ana.Token), map[string]string{} // a document of each card, to fill in
+	for name, card := range m.cards {
+		shelf := widgets + "/" + card + "/documents"
+		if starter := owner.Get(shelf + "/starter"); starter.Status == http.StatusOK {
+			words[name] = ulidOf(t, owner.Upload(shelf, url.Values{"name": {"Letter"}}, asFile("a.docx", []byte(starter.Body))).AssertStatus(http.StatusCreated).Body)
+		}
+	}
 	for _, person := range m.people() {
 		for _, name := range slices.Sorted(stdmaps.Keys(m.cards)) {
 			for _, format := range exports.Formats {
 				if format == "pdf" {
 					continue // its text is only in what draws it: TestNoPDFGivesWhatARuleHides
 				}
-				answer := m.send(person, http.MethodPost, "/api/v1/widgets/"+m.cards[name]+"/exports", map[string]any{"format": format, "raw": true})
+				asked := map[string]any{"format": format, "raw": true}
+				if format == "docx" {
+					asked["document"] = words[name]
+				}
+				answer := m.send(person, http.MethodPost, "/api/v1/widgets/"+m.cards[name]+"/exports", asked)
 				m.check(t, "asking for a file", person, answer.Body)
 				if answer.Status != http.StatusAccepted {
 					// The ones that are split are charts, which have no table to put in a file.

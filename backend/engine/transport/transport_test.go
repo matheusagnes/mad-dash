@@ -697,7 +697,8 @@ var slow = map[string]string{
 	Redshift: "SELECT pg_sleep(30)",
 	Trino: "SELECT count(*) FROM UNNEST(sequence(1, 10000)) x (a) CROSS JOIN UNNEST(sequence(1, 10000)) y (b) CROSS JOIN UNNEST(sequence(1, 10000)) z (c)" +
 		" WHERE (a + b * c) % 7 = 3",
-	Spark:      "SELECT count(*) FROM range(100000) a, range(100000) b, range(100000) c WHERE (a.id + b.id * c.id) % 7 = 3",
+	// It looks for who gave up between the rows of a table, and never inside of a join.
+	Spark:      "SELECT count(*) FROM range(100000000000000) WHERE (id * id) % 7 = 3",
 	SQLServer:  "WAITFOR DELAY '00:00:30'",
 	ClickHouse: "SELECT sum(cityHash64(number)) FROM numbers(1000000000000)",
 	SQLite:     "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n",

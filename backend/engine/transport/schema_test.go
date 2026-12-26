@@ -133,7 +133,7 @@ func TestTheSchemaOfASource(t *testing.T) {
 		}
 		if source.Engine == Sybase { // where a column that says nothing takes no null
 			statements[0] = strings.Replace(statements[0], "(20)", "(20) NULL", 1)
-			statements[1] = strings.Replace(statements[1], "x INTEGER, y INTEGER", "x INTEGER NULL, y INTEGER NULL", 1)
+			statements[1] = strings.NewReplacer("id INTEGER", "id INTEGER NOT NULL", "x INTEGER, y INTEGER", "x INTEGER NULL, y INTEGER NULL").Replace(statements[1])
 		}
 		for _, statement := range statements {
 			run(t, pools, source, statement)

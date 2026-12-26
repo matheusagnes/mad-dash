@@ -513,7 +513,7 @@ func (c *sybaseConnection) QueryContext(ctx context.Context, query string, args 
 		}
 	}
 	c.counts = most >= 0
-	rows := &sybaseRows{connection: c, skip: from}
+	rows := &sybaseRows{connection: c, ctx: ctx, skip: from}
 	rows.leave = context.AfterFunc(ctx, func() {
 		c.network.SetDeadline(time.Now().Add(time.Second))
 		c.send(sybaseCancel, nil)
@@ -580,6 +580,7 @@ func (c *sybaseConnection) Close() error {
 
 type sybaseRows struct {
 	connection *sybaseConnection
+	ctx        context.Context
 	leave      func() bool
 	columns    []sybaseColumn
 	first      []any // a row that came before anybody asked
@@ -628,7 +629,8 @@ func (r *sybaseRows) row() ([]any, error) {
 		return nil, r.err
 	}
 
-	return nil, io.EOF
+	// The answer to a stop looks like the end of the rows.
+	return nil, cmp.Or(r.ctx.Err(), io.EOF)
 }
 
 func (r *sybaseRows) finish() {

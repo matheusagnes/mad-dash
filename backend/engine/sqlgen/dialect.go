@@ -702,23 +702,30 @@ var dialects = map[string]*dialect{
 		quotes:    doubleQuotes,
 		escape:    strings.NewReplacer(`"`, `""`),
 		buckets: map[string]string{
-			"day":     "cast(date_trunc('day', {0}) as date)",
-			"week":    "cast(date_trunc('week', {0}) as date)",
-			"month":   "cast(date_trunc('month', {0}) as date)",
-			"quarter": "cast(date_trunc('quarter', {0}) as date)",
-			"year":    "cast(date_trunc('year', {0}) as date)",
-			"hour":    "date_trunc('hour', {0})",
+			"day":     "cast(date_trunc('day', cast({0} as timestamp)) as date)",
+			"week":    "cast(date_trunc('week', cast({0} as timestamp)) as date)",
+			"month":   "cast(date_trunc('month', cast({0} as timestamp)) as date)",
+			"quarter": "cast(date_trunc('quarter', cast({0} as timestamp)) as date)",
+			"year":    "cast(date_trunc('year', cast({0} as timestamp)) as date)",
+			"hour":    "date_trunc('hour', cast({0} as timestamp))",
 			DayOfWeek: "extract(isodow from {0})",
 		},
 		casts:   map[string]string{"number": "cast({0} as double)", "text": "cast({0} as varchar)", "date": "cast({0} as date)"},
+		dayText: "time_format(cast({0} as timestamp), 'yyyy-MM-dd')",
 		extract: map[string]string{"weekday": "extract(isodow from {0})"},
 		// timestampdiff counts whole months, and not the changes of month.
 		diffs: map[string]string{
 			"": "timestampdiff({2}, date_trunc('{2}', cast({1} as timestamp)), date_trunc('{2}', cast({0} as timestamp)))",
 		},
-		adds:       map[string]string{"": "cast(timestampadd({2}, cast(round({1}) as integer), cast({0} as timestamp)) as date)"},
-		position:   "strpos({0}, {1})",
-		functions:  map[string]string{"length": "char_length({0})"},
+		adds:     map[string]string{"": "cast(timestampadd({2}, cast(round({1}) as integer), cast({0} as timestamp)) as date)"},
+		position: "strpos({0}, {1})",
+		functions: map[string]string{
+			"length": "char_length({0})",
+			"sign":   "case when {0} > 0 then 1 when {0} < 0 then -1 when {0} = 0 then 0 end",
+			// A part of a text that is in the question has the length of the whole, with blanks.
+			"substr":  "substr(cast({0} as varchar), {1}, {2})",
+			"substr2": "substr(cast({0} as varchar), {1})",
+		},
 		aggregates: map[model.Aggregation]string{model.Avg: "avg(cast({0} as double))"},
 		// Its own are guesses, and need an extension.
 		spreads: map[model.Aggregation]string{

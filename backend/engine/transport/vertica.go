@@ -638,6 +638,9 @@ func (r *verticaReader) kind(theirs []uint32) uint32 {
 func verticaParameters(body []byte) ([]uint32, error) {
 	from := verticaReader{rest: body}
 	count := from.short()
+	if count == 0 && !from.broken { // and nothing comes after it
+		return nil, nil
+	}
 	theirs := from.theirs()
 	var kinds []uint32
 	for range count {
@@ -654,6 +657,9 @@ func verticaParameters(body []byte) ([]uint32, error) {
 func verticaColumns(body []byte) ([]verticaColumn, error) {
 	from := verticaReader{rest: body}
 	count := from.short()
+	if count == 0 && !from.broken {
+		return nil, nil
+	}
 	theirs := from.theirs()
 	var columns []verticaColumn
 	for range count {

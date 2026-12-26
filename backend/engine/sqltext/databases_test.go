@@ -146,7 +146,7 @@ func TestALimitedStatementGivesTheSameFirstRows(t *testing.T) {
 					t.Fatal(err)
 				}
 				bare := sql
-				if source.Engine == transport.Oracle {
+				if source.Engine == transport.Oracle || source.Engine == transport.Sybase {
 					if bare, err = sqltext.TrimSemicolon(sql, source.Engine); err != nil {
 						t.Fatal(err)
 					}

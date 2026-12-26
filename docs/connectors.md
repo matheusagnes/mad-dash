@@ -535,6 +535,9 @@ with a name and a password, with TLS or without it. Kerberos and HTTP as its tra
 
 ### A user that only reads
 
+A query that passes its limit or that nobody waits for is stopped, and Spark notices it between the rows of a table:
+one inside of a join of everything with everything goes on until it leaves it.
+
 There is no session that only reads, and the server that comes with Spark lets anybody in who can reach
 it, with any password. Leave it in a private network, behind the authentication that you have, and with a
 user that only reads the files. The guard refuses what is not a query, and the same functions and paths as in
