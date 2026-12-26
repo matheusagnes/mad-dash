@@ -116,7 +116,7 @@ type opened struct {
 	}
 	Meta struct {
 		Points *struct {
-			Records []string
+			Records []struct{ Metric, Label string }
 			By      []struct{ Field, Bucket string }
 			Groups  []struct{ Zoom, Filter string }
 			Parts   bool
@@ -204,9 +204,12 @@ func TestTheRecordsOfAPointAddUpToIt(t *testing.T) {
 	}
 	c.t = t
 
+	// Rows are of people more often than sums are, so it is written who saw them.
+	contains(t, owner.Get(trail+"?action=viewed").AssertOK().Body, `"records":true`)
+
 	// A number made of others has no rows, so nobody is offered them.
 	card := widgets + "/" + c.card(by("state", "ticket", "pieces"), map[string]any{"type": "table"})
-	if got := readOpened(t, into(owner, card, `{}`)).Meta.Points.Records; len(got) != 1 || got[0] != "pieces" {
+	if got := readOpened(t, into(owner, card, `{}`)).Meta.Points.Records; len(got) != 1 || got[0].Metric != "pieces" {
 		t.Errorf("there are records of %v", got)
 	}
 	refused(t, into(owner, card, going(map[string]any{"at": map[string]any{"@0": "SP"}, "records": "ticket"})), http.StatusUnprocessableEntity, "params.invalid")

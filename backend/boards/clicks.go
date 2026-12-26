@@ -13,6 +13,7 @@ import (
 
 	"go.laravel.com/lang"
 
+	"app/audit"
 	"app/content"
 	"app/engine/block"
 	"app/engine/calculation"
@@ -116,7 +117,7 @@ type Points struct {
 	// Parts: a point may leave groups out, as the total of a line does.
 	Parts bool `json:"parts,omitzero"`
 	// Records are the metrics with rows to show.
-	Records []string `json:"records,omitzero"`
+	Records []Number `json:"records,omitzero"`
 	By      []Group  `json:"by,omitzero"`
 	// Level is where a click goes straight to.
 	Level *Group `json:"level,omitzero"`
@@ -149,6 +150,12 @@ type PointGroup struct {
 	Zoom string `json:"zoom,omitzero"`
 	// Filter is the one of the dashboard that the value goes into.
 	Filter string `json:"filter,omitzero"`
+}
+
+// Number is a metric of the card.
+type Number struct {
+	Metric string `json:"metric"`
+	Label  string `json:"label"`
 }
 
 // Group is something to break a number by.
@@ -211,8 +218,8 @@ func (d *drawer) opened(ctx context.Context) (*Points, error) {
 	}
 
 	if len(p.metrics) > 0 {
-		if drill := display.Drill; drill != nil && drill.Enabled && len(drill.Levels) > 0 {
-			p.Level = &d.labeled(drill.Levels[:1])[0]
+		if levels := d.levels(); len(levels) > 0 {
+			p.Level = &d.labeled(levels[:1])[0]
 		}
 		if d.opens(widget.OpenBy) {
 			p.by = d.offered(free)
@@ -221,7 +228,7 @@ func (d *drawer) opened(ctx context.Context) (*Points, error) {
 	}
 	for _, name := range p.metrics {
 		if len(d.recordFields(name, free)) > 0 {
-			p.Records = append(p.Records, name)
+			p.Records = append(p.Records, Number{Metric: name, Label: d.Model.Metric(name).Label})
 		}
 	}
 	p.Rest = free && len(p.By) > 0
@@ -337,6 +344,17 @@ func (d *drawer) labeled(chosen []sqlgen.Dimension) []Group {
 	}
 
 	return groups
+}
+
+// levels are the groups that the author put one under the other, without the ones that the
+// person may not know of.
+func (d *drawer) levels() []sqlgen.Dimension {
+	drill := d.Spec.Display.Drill
+	if drill == nil || !drill.Enabled {
+		return nil
+	}
+
+	return slices.DeleteFunc(slices.Clone(drill.Levels), func(level sqlgen.Dimension) bool { return d.Model.Field(level.Field) == nil })
 }
 
 // offered are the groups to break a number by: the ones that the author chose, or what a
@@ -587,7 +605,7 @@ func (d *drawer) step(ctx context.Context, points *Points, step Step, point []mo
 
 	switch {
 	case step.Records != "":
-		if !slices.Contains(points.Records, step.Records) {
+		if !slices.ContainsFunc(points.Records, func(number Number) bool { return number.Metric == step.Records }) {
 			return noPoint()
 		}
 
@@ -611,8 +629,8 @@ func (d *drawer) step(ctx context.Context, points *Points, step Step, point []mo
 		by, offered := points.find(*step.By)
 		own := slices.IndexFunc(d.Spec.Dimensions(), func(dimension sqlgen.Dimension) bool { return dimension.Field == by.Field })
 		switch {
-		case points.Level != nil && same(d.Spec.Display.Drill.Levels[0], by):
-			levels := d.Spec.Display.Drill.Levels
+		case points.Level != nil && points.Level.Field == by.Field && points.Level.Bucket == by.Bucket:
+			levels := d.levels()
 			d.breakBy(levels[0], metrics, filters)
 			d.Spec.Display.Drill = &widget.Drill{Enabled: true, Mode: "levels", Levels: levels[1:]}
 		case own >= 0 && own < len(points.Groups) && by.Bucket != "" && points.Groups[own].Zoom == by.Bucket:
@@ -704,9 +722,22 @@ func (d *drawer) list(ctx context.Context, name string, filters []model.Filter) 
 		}
 	}
 	d.becomes(question, widget.Display{Type: widget.Table, Style: style})
-	d.over = true
+	d.over, d.listed = true, true
 
 	return nil
+}
+
+// witness writes down that somebody saw records: they are of people more often than a sum is.
+func (d *drawer) witness(ctx context.Context) {
+	subject := audit.Subject{Kind: audit.Widget, Ref: d.Widget.ULID, Name: d.Name}
+	if d.Widget.ID == 0 { // somebody is still writing it
+		subject = audit.OfDataset(d.Dataset)
+	}
+	details := audit.Details{"records": true}
+	if d.request.Dashboard != nil {
+		details["dashboard"] = d.request.Dashboard.Name
+	}
+	audit.Viewed(ctx, subject, d.request.Origin+" "+d.request.EmbedJTI, details)
 }
 
 // zoom shows one period by shorter ones, in the same chart.
@@ -802,12 +833,15 @@ func (d *drawer) compared(ctx context.Context) (*Drawing, error) {
 	}
 	data := modeled(answers[0].query, nil, question)
 	number := data.Columns[1]
-	number.Name, number.Label = "the point", lang.Get(ctx, "This point")
+	point, others := "This point", "The rest"
 	if adds {
+		// The names say it, or somebody would read a part as the number itself.
+		point, others = "This point (% of its total)", "The rest (% of its total)"
 		number.Format = &model.Format{Kind: "percent", NoSum: true}
 	}
 	rest := number
-	rest.Name, rest.Label = "the rest", lang.Get(ctx, "The rest")
+	number.Name, number.Label = "the point", lang.Get(ctx, point)
+	rest.Name, rest.Label = "the rest", lang.Get(ctx, others)
 	data.Rows, data.Columns = rows, []block.Column{data.Columns[0], number, rest}
 	inOrder := question.Dimensions[0].Bucket != ""
 	slices.SortStableFunc(data.Rows, func(one, other []any) int {

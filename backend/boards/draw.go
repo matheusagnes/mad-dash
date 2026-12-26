@@ -273,6 +273,7 @@ type drawer struct {
 	rest   []model.Filter
 	// isOther: it is not the chart of the author any more. over: no click goes on from here.
 	isOther, over bool
+	listed        bool // the rows behind a number, one by one
 }
 
 // Draw asks the data source and draws the answer. A preview shows few rows and is never
@@ -303,6 +304,9 @@ func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
 		return nil, err
 	}
 	drawing.Emit, drawing.Drill = d.emit, d.drill
+	if d.listed {
+		d.witness(ctx)
+	}
 	if request.Points {
 		drawing.Meta.Points, err = d.opened(ctx)
 	}
@@ -880,10 +884,15 @@ func (d *drawer) build(ctx context.Context, data block.Data, totals *block.Total
 	spec := block.Spec{
 		Type: display.Type, Style: display.Style, Map: d.Spec.Map, Goal: d.Spec.Goal, Emit: d.emit, Totals: totals, Notices: d.notices,
 	}
-	if d.drill != nil {
+	if d.drill != nil && d.drill.Columns != nil {
+		// A column that the table does not show is nobody's to click, or to know of.
+		drill, shown := *d.drill, block.Shows(data.Columns, spec)
+		drill.Columns = maps.Clone(drill.Columns)
+		maps.DeleteFunc(drill.Columns, func(name string, _ *widget.Drill) bool { return !slices.Contains(shown, name) })
+		d.drill = &drill
 		// The names of the columns are never two values: the spec was refused if they were.
-		for _, name := range slices.Sorted(maps.Keys(d.drill.Columns)) {
-			for _, emit := range d.drill.Columns[name].Emit {
+		for _, name := range slices.Sorted(maps.Keys(drill.Columns)) {
+			for _, emit := range drill.Columns[name].Emit {
 				if !slices.Contains(spec.Emit, emit) {
 					spec.Emit = append(slices.Clone(spec.Emit), emit)
 				}

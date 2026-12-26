@@ -109,7 +109,7 @@ func Render(r *web.Request) *web.Response {
 	}
 
 	if request.Dashboard == nil { // the one of a dashboard is a part of it
-		audit.Viewed(r, audit.Subject{Kind: audit.Widget, Ref: card.Widget.ULID, Name: card.Name}, "")
+		audit.Viewed(r, audit.Subject{Kind: audit.Widget, Ref: card.Widget.ULID, Name: card.Name}, "", nil)
 	}
 
 	return answer(r, card, request, usage.Studio,

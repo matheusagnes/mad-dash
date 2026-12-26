@@ -135,7 +135,7 @@ func Preview(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	audit.Viewed(r, audit.OfDataset(dataset), "")
+	audit.Viewed(r, audit.OfDataset(dataset), "", nil)
 
 	type column struct {
 		sqlgen.Column
