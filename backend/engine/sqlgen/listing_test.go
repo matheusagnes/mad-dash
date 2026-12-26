@@ -65,7 +65,7 @@ func listings(t *testing.T, prefix string) []question {
 
 	columns := []sqlgen.Listed{{Name: "id", Type: model.Number}, {Name: "status", Type: model.String}, {Name: "Total Pago", Type: model.Number}}
 	statement := func(engine string) string {
-		quoted := map[string]string{sqlgen.MySQL: "`Total Pago`", sqlgen.SQLServer: "[Total Pago]"}[engine]
+		quoted := map[string]string{sqlgen.MySQL: "`Total Pago`", sqlgen.Spark: "`Total Pago`", sqlgen.SQLServer: "[Total Pago]"}[engine]
 		if quoted == "" {
 			quoted = `"Total Pago"`
 		}

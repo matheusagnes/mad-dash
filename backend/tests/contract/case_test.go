@@ -455,6 +455,8 @@ var curated = regexp.MustCompile(`"internal":false,"kind":null,|"library":false,
 var more = strings.NewReplacer(
 	"trend, stages, pie, waterfall, heatmap, calendar, map_br, map_points, radar, treemap, sunburst, sankey, boxplot, gantt.", "trend, stages.",
 	"in:pt-BR,en,es,fr", "in:pt-BR,en,es",
+	"in:email,slack,webhook,telegram,discord,slack_app,whatsapp", "in:email,slack,webhook",
+	"one email recipient, one group or one notification channel", "one email recipient or one notification channel",
 	"quantity, duration,", "quantity,", `"quantity","duration"`, `"quantity"`,
 	`"snippet","term","goal","letterhead","region"`, `"snippet"`, "snippet,term,goal,letterhead,region,", "snippet,",
 	"get_glossary,list_goals,get_goal_progress,get_dataset_usage,list_versions,restore_version,", "", "list_customers,compare_customers,", "", "list_metrics,", "", "search_records,", "",
