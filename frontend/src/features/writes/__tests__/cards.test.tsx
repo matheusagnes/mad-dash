@@ -79,6 +79,8 @@ it('says a day in the order of the person, and the hour as the database has it',
   expect(say('2026-01-02 23:30:00', pt, 'datetime')).toBe('02/01/2026 23:30:00');
   expect(say('2026-13-45', pt, 'date')).toBe('2026-13-45');
   expect(say('2026-01-02', pt, 'text')).toBe('2026-01-02');
+  expect(say('99.5', pt, 'number')).toBe('99,5');
+  expect(say('9007199254740993.10', pt, 'number')).toBe('9.007.199.254.740.993,1');
 });
 
 it('shows what changes before it saves, and sends only that', async () => {

@@ -113,8 +113,14 @@
   border-radius: var(--r-sm);
   background: var(--surface);
   color: var(--ink);
-  color-scheme: inherit;
   font: 13px/1.4 var(--font-sans);
+}
+.dark .wr-input,
+[data-theme='dark'] .wr-input {
+  color-scheme: dark;
+}
+[data-theme='light'] .wr-input {
+  color-scheme: light;
 }
 .wr-input[aria-invalid] {
   border-color: var(--neg);
