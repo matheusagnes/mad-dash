@@ -321,6 +321,38 @@ func TestAFileForAReader(t *testing.T) {
 	}
 }
 
+// A spreadsheet keeps a number to calculate with, and shows what the screen does.
+func TestAWorkbookWritesNumbersAsTheScreen(t *testing.T) {
+	format := func(kind string, options model.FormatOptions) *model.Format {
+		return &model.Format{Kind: kind, FormatOptions: options}
+	}
+	cells := []Cell{
+		{1500.0, format("number", model.FormatOptions{Prefix: `"≈ `, Suffix: " kg", Scale: new(0.001), Decimals: new(1)})},
+		{int64(90), format("duration", model.FormatOptions{Unit: "minutes"})},
+		{-90.0, format("duration", model.FormatOptions{Unit: "minutes"})},
+	}
+	write := func(reader *locale.Locale) []byte {
+		var b bytes.Buffer
+		to := NewWriter(&b, XLSX, "Sales", reader)
+		if err := errors.Join(to.Header([]string{"a", "b", "c"}), to.Row(cells), to.Close()); err != nil {
+			t.Fatal(err)
+		}
+
+		return b.Bytes()
+	}
+	book := write(new(locale.Of("pt-BR")))
+	if sheet := inside(t, book, "xl/worksheets/sheet1.xml"); !strings.Contains(sheet, `<v>1.5</v></c><c r="B2" s="3"><v>0.0625</v></c><c r="C2"><v>-90</v>`) {
+		t.Errorf("got %s", sheet)
+	}
+	styles := inside(t, book, "xl/styles.xml")
+	if !strings.Contains(styles, `formatCode="&#34;≈ &#34;#,##0.0&#34; kg&#34;"`) || !strings.Contains(styles, `formatCode="[h]:mm:ss"`) {
+		t.Errorf("got %s", styles)
+	}
+	if sheet := inside(t, write(nil), "xl/worksheets/sheet1.xml"); !strings.Contains(sheet, `<v>1500</v></c><c r="B2"><v>90</v>`) {
+		t.Errorf("a machine got %s", sheet)
+	}
+}
+
 func TestAWorkbookGoesOnInAnotherSheet(t *testing.T) {
 	var b bytes.Buffer
 	book := newBook(&b, false)
