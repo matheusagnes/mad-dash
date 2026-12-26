@@ -20,6 +20,7 @@
 import { useState, type CSSProperties } from 'react';
 import type { BlockEvent, TrendBlock } from './types';
 import { collapseEventMarkers, markerBudget } from './annotations';
+import { LookChip } from './Look';
 import { Comparisons } from './Comparisons';
 import { EventCard } from './EventCard';
 import { formatNumber, getBlockLocale } from './format';
@@ -136,6 +137,7 @@ export function Trend({ block }: { block: TrendBlock }) {
           {previousValue !== undefined && !kpi && (
             <div className="trend-prev">{formatNumber(previousValue, block.format)}</div>
           )}
+          <LookChip look={block.look} />
           <Comparisons items={block.comparisons} />
         </div>
 

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DemoBanner, DemoWorkspaceOutlet } from '@/features/demo/DemoBanner';
 import { useSessionStore } from '@/features/auth/session-store';
@@ -8,11 +9,18 @@ import { AssistantDock } from '@/features/assistant/components/AssistantDock';
 import { FirstRunGate } from '@/features/onboarding/components/FirstRunGate';
 import { ShortcutLayer } from '@/features/shortcuts/components/ShortcutLayer';
 import { useCurrentRole } from '@/features/organizations/queries';
+import { useCurrentOrganization } from '@/features/settings/queries';
+import { applyPalette } from '@/shared/blocks/palette';
 
 export function StudioLayout() {
   const { t } = useTranslation('common');
   const { role } = useCurrentRole();
   const demo = useSessionStore((state) => state.user?.demo);
+  const palette = useCurrentOrganization().data?.palette;
+  useEffect(() => {
+    applyPalette(palette);
+    return () => applyPalette(null);
+  }, [palette]);
   const canEdit = role !== null && role !== 'viewer';
   return (
     <div className="flex h-screen overflow-hidden bg-background">

@@ -441,7 +441,7 @@ func (d *drawer) sql(ctx context.Context) (*Drawing, error) {
 		columns[i] = column{c.Name, c.Type, c.Format}
 	}
 
-	return d.drawn(data, columns, &answered{Answer: answer}, nil)
+	return d.drawn(ctx, data, columns, &answered{Answer: answer}, nil)
 }
 
 // typed is the answer to a SELECT, whose columns say nothing about how to write them.
@@ -537,17 +537,18 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 		return nil, err
 	}
 
-	data := modeled(answer.query, answer.Rows, question.Calculations)
+	data := modeled(answer.query, answer.Rows, question)
 	totals, err := d.totals(ctx, question, data.Columns, answer)
 	if err != nil {
 		return nil, err
 	}
 
-	return d.drawn(data, answer.query.Columns, answer, totals)
+	return d.drawn(ctx, data, answer.query.Columns, answer, totals)
 }
 
-// modeled is the answer to a query of the model, with the calculations in its last columns.
-func modeled(query *sqlgen.Query, rows [][]any, calculations []sqlgen.Calculation) block.Data {
+// modeled is the answer to a query of the model: the groups of the question, its metrics and
+// its calculations.
+func modeled(query *sqlgen.Query, rows [][]any, question sqlgen.Question) block.Data {
 	data := block.Data{Rows: truths(rows, query.Columns), Columns: make([]block.Column, len(query.Columns))}
 	named := map[string]bool{}
 	for i, column := range query.Columns {
@@ -556,9 +557,12 @@ func modeled(query *sqlgen.Query, rows [][]any, calculations []sqlgen.Calculatio
 			name = column.Key
 		}
 		named[name] = true
-		data.Columns[i] = block.Column{Name: name, Type: result.Type(column.Type), Format: column.Format}
+		data.Columns[i] = block.Column{
+			Name: name, Type: result.Type(column.Type), Format: column.Format, Group: i < len(question.Dimensions), Bucket: column.Bucket,
+		}
 	}
 
+	calculations := question.Calculations
 	for i, c := range calculations { // whose names nobody wrote to be read
 		at := len(data.Columns) - len(calculations) + i
 		data.Columns[at].Label, data.Columns[at].Of = query.Columns[at].Label, c.Metric
@@ -732,7 +736,7 @@ func (d *drawer) pivot(ctx context.Context) (*Drawing, error) {
 	for i, answer := range answers {
 		totals[i] = truths(answer.Rows, answer.query.Columns)
 	}
-	drawn, warnings, err := block.NewPivot(plan, truths(answer.Rows, query.Columns), totals, d.Spec.Display.Style.Title, d.emit, d.settings.Pivot)
+	drawn, warnings, err := block.NewPivot(plan, truths(answer.Rows, query.Columns), totals, &d.Spec.Display.Style, d.emit, d.settings.Pivot)
 	if err != nil {
 		return nil, err
 	}
@@ -831,7 +835,12 @@ func (d *drawer) build(data block.Data, totals *block.Totals) (block.Block, erro
 	})
 }
 
-func (d *drawer) drawn(data block.Data, columns any, answer *answered, totals *block.Totals) (*Drawing, error) {
+func (d *drawer) drawn(ctx context.Context, data block.Data, columns any, answer *answered, totals *block.Totals) (*Drawing, error) {
+	if d.table != nil && (answer.Truncated || d.table.reading.Page > 1) {
+		if err := d.ranged(ctx); err != nil {
+			return nil, err
+		}
+	}
 	built, err := d.build(data, totals)
 	if err != nil {
 		return nil, err

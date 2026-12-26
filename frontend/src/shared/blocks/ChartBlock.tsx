@@ -1,44 +1,30 @@
 import { formatCompact } from './format';
 import { useTranslation } from 'react-i18next';
-import type {
-  AreaBlock,
-  BarBlock,
-  BarsBlock,
-  ComboBlock,
-  DonutBlock,
-  FunnelBlock,
-  GaugeBlock,
-  HeatmapBlock,
-  LineBlock,
-  ScatterBlock,
-} from './types';
 import { EChart, type EChartClickParams } from './echarts/EChart';
-import { isEChartable } from './echarts/options';
+import type { EChartableBlock } from './echarts/options';
+import { ScaleLegend } from './ScaleLegend';
 
-type ChartBlockT =
-  | BarBlock
-  | BarsBlock
-  | LineBlock
-  | DonutBlock
-  | AreaBlock
-  | GaugeBlock
-  | FunnelBlock
-  | ScatterBlock
-  | HeatmapBlock
-  | ComboBlock;
+/** The cells of the charts that are read by color. */
+function scaleOf(block: EChartableBlock) {
+  if (block.type === 'calendar') return { cells: block.days, hasGaps: true };
+  if (block.type !== 'heatmap') return null;
+  const cells = block.values.flatMap((row, y) =>
+    row.flatMap((value, x) => (value === null ? [] : [{ value, shade: block.shades[y]?.[x] }])),
+  );
+  return { cells, hasGaps: cells.length < block.values.length * block.xLabels.length };
+}
 
-// All charts render via ECharts (rich tooltip, legends, animation, live dark
-// mode). The reference also handled map_br here (tile-grid cartogram); the
-// MapBr renderer is not ported in mad-dash v1, so map_br is out of this union.
+// All charts render via ECharts (rich tooltip, legends, animation, live dark mode).
 export function ChartBlock({
   block,
   onDataClick,
 }: {
-  block: ChartBlockT;
+  block: EChartableBlock;
   onDataClick?: (params: EChartClickParams) => void;
 }) {
   const { t } = useTranslation();
   const unit = 'unit' in block ? block.unit : undefined;
+  const scale = scaleOf(block);
   return (
     <div className="block-chart block">
       <div className="block-head">
@@ -59,7 +45,8 @@ export function ChartBlock({
           })}
         </p>
       )}
-      {isEChartable(block) && <EChart block={block} onDataClick={onDataClick} />}
+      <EChart block={block} onDataClick={onDataClick} />
+      {scale && 'format' in block && <ScaleLegend {...scale} format={block.format} />}
     </div>
   );
 }

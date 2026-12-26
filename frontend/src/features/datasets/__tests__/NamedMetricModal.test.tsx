@@ -38,6 +38,19 @@ function editMetric(filter: MetricFilter[]) {
   return close;
 }
 
+it('writes a metric as a duration, and with a text around it', async () => {
+  editMetric([]);
+  const user = userEvent.setup();
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Formato do número' }), 'duration');
+  await user.selectOptions(screen.getByRole('combobox', { name: 'O número está em' }), 'minutos');
+  await user.type(screen.getByLabelText('Texto antes'), '~');
+  await user.click(screen.getByRole('button', { name: 'Salvar métrica' }));
+  expect(saved()).toMatchObject({
+    semanticType: 'duration',
+    formatOptions: { unit: 'minutes', prefix: '~' },
+  });
+});
+
 describe('Metric conditions', () => {
   it('preserves list values and comma-containing strings when an existing metric is edited', async () => {
     const close = editMetric([{ field: 'country', op: 'in', value: ['São Paulo, SP', 'RJ'] }]);
@@ -106,7 +119,12 @@ describe('A percentile', () => {
 });
 
 describe('A metric calculated with others', () => {
-  const revenue: AggregatedMetric = { name: 'revenue', label: 'Receita', agg: 'sum', field: 'total' };
+  const revenue: AggregatedMetric = {
+    name: 'revenue',
+    label: 'Receita',
+    agg: 'sum',
+    field: 'total',
+  };
 
   function create() {
     useModelStore
@@ -130,7 +148,10 @@ describe('A metric calculated with others', () => {
     expect(screen.getByRole('textbox', { name: 'Cálculo' })).toHaveValue(
       'revenue / total(revenue)',
     );
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Formato do número' }), 'percent');
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Formato do número' }),
+      'percent',
+    );
     expect(await screen.findByText(/^25/)).toBeVisible();
     const [, query, definition] = preview.mock.lastCall!;
     expect(query.metrics).toEqual(['metric']);

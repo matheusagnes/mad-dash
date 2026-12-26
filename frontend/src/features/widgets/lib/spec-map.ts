@@ -1,28 +1,51 @@
 /**
  * Two-well model ⇄ spec.map (the per-type mapping engine/block consumes).
  *
- * The builder keeps a single, viz-independent mapping — one dimension column
+ * The builder keeps a single, viz-independent mapping — the dimension columns
  * + N metric columns — and derives the backend's per-type map shape from it
  * at spec-build time (labelCol/valueCol, xCol/series, items, …). Editing a
  * saved widget reverses the derivation (mappingFromSpec).
  */
-import type { BlockType, SqlWidgetSpec, WellMapping, WidgetMap } from '../types';
+import type { BlockType, DisplayStyle, SqlWidgetSpec, WellMapping, WidgetMap } from '../types';
+
+/** The mapping without the columns that are only a goal of the others. */
+export function drawnMapping(mapping: WellMapping, style: DisplayStyle): WellMapping {
+  const goals = new Set((style.goals ?? []).map((goal) => goal.col));
+  if (goals.size === 0) return mapping;
+  const isDrawn = (col: string) => !goals.has(col);
+  return {
+    ...mapping,
+    valueCols: mapping.valueCols.filter(isDrawn),
+    calculations: mapping.calculations?.filter(isDrawn),
+  };
+}
+
+/** Every dimension of a mapping, in order. */
+export function groupsOf(mapping: WellMapping): string[] {
+  return mapping.labelCol ? [mapping.labelCol, ...(mapping.groupCols ?? [])] : [];
+}
 
 /** Derive spec.map for the given display type; undefined → backend auto-map. */
 export function deriveMap(type: BlockType, mapping: WellMapping): WidgetMap | undefined {
   const label = mapping.labelCol;
   const values = mapping.valueCols;
+  const groups = groupsOf(mapping);
   const series = values.map((col) => ({ name: col, col }));
 
   switch (type) {
     case 'bar':
     case 'donut':
+    case 'pie':
     case 'funnel':
     case 'progress':
     case 'stages':
+    case 'waterfall':
+    case 'map_br':
+    case 'boxplot':
       if (!label || values.length === 0) return undefined;
       return { labelCol: label, valueCol: values[0] };
     case 'bars':
+    case 'radar':
       if (!label || values.length === 0) return undefined;
       return { labelCol: label, series };
     case 'line':
@@ -59,10 +82,23 @@ export function deriveMap(type: BlockType, mapping: WellMapping): WidgetMap | un
       if (!label || values.length < 2) return undefined;
       return { labelCol: label, series };
     case 'trend':
+    case 'calendar':
       if (!label || values.length === 0) return undefined;
       return { xCol: label, valueCol: values[0] };
+    case 'heatmap':
+      if (groups.length < 2 || values.length === 0) return undefined;
+      return { xCol: groups[0], yCol: groups[1], valueCol: values[0] };
+    case 'sankey':
+      if (groups.length < 2 || values.length === 0) return undefined;
+      return { labelCol: groups[0], toCol: groups[1], valueCol: values[0] };
+    case 'treemap':
+    case 'sunburst':
+      if (groups.length === 0 || values.length === 0) return undefined;
+      return { levels: groups, valueCol: values[0] };
+    // Auto: every column of the answer for a table, and for a gantt the name and the dates
+    // by their types.
+    case 'gantt':
     case 'table':
-      // Auto: every result column (engine/block fallback).
       return undefined;
   }
 }
@@ -70,6 +106,19 @@ export function deriveMap(type: BlockType, mapping: WellMapping): WidgetMap | un
 /** Reverse: hydrate the two-well model from a saved SQL-kind spec. */
 export function mappingFromSpec(spec: SqlWidgetSpec): WellMapping {
   const map = spec.map ?? {};
+  const groups = [
+    ...(map.levels ?? []),
+    ...(spec.display.type === 'heatmap' ? [map.xCol, map.yCol] : []),
+    ...(map.toCol ? [map.labelCol, map.toCol] : []),
+    ...(map.startCol ? [map.labelCol, map.startCol, map.endCol, map.colorCol] : []),
+  ].filter((col): col is string => typeof col === 'string' && col !== '');
+  if (groups.length > 0) {
+    return {
+      labelCol: groups[0] ?? null,
+      groupCols: groups.slice(1),
+      valueCols: map.valueCol ? [map.valueCol] : [],
+    };
+  }
   // scatter puts its x axis in xCol and NAMES points with labelCol, so its
   // dimension is labelCol — checked before the xCol fallback below.
   const scatter = typeof map.yCol === 'string';
@@ -98,6 +147,11 @@ export function mappingSatisfies(type: BlockType, mapping: WellMapping): boolean
       return mapping.valueCols.length > 0;
     case 'list':
       return mapping.labelCol !== null;
+    case 'heatmap':
+    case 'sankey':
+      return groupsOf(mapping).length >= 2 && mapping.valueCols.length > 0;
+    case 'gantt':
+      return groupsOf(mapping).length >= 3;
     case 'scatter':
       // Both axes come from the metric well; the dimension is optional.
       return mapping.valueCols.length >= 2;

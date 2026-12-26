@@ -2205,6 +2205,22 @@
           "en": "English",
           "es": "Spanish"
         }
+      },
+      "palette": {
+        "label": "Chart colors",
+        "help": "The colors of your brand, in the order the charts use them. They apply in the studio, in public links and in embedded dashboards. Without colors here, the ones of the product apply.",
+        "color": "Color {{n}}",
+        "add": "Add color",
+        "remove": "Remove {{name}}",
+        "save": "Save colors",
+        "saved": "Chart colors saved.",
+        "cleared": "The charts are back to the colors of the product.",
+        "adminOnly": "Only administrators can change the colors.",
+        "faint": {
+          "light": "Hard to see in the light mode.",
+          "dark": "Hard to see in the dark mode.",
+          "both": "Hard to see in the light and in the dark mode."
+        }
       }
     },
     "usage": {
@@ -2659,7 +2675,8 @@
       "labelFor": "Label for {{name}}",
       "semanticTypeFor": "Semantic type for {{name}}",
       "semanticTypeNone": "No semantic type",
-      "currencyFor": "Currency for {{name}}"
+      "currencyFor": "Currency for {{name}}",
+      "unitFor": "Unit of {{name}}"
     },
     "calc": {
       "createTitle": "New calculated field",
@@ -2805,7 +2822,8 @@
       "country": "country",
       "url": "URL",
       "email": "email",
-      "identifier": "identifier"
+      "identifier": "identifier",
+      "duration": "duration"
     },
     "validation": {
       "nameRequired": "Enter a name for the model",
@@ -2948,7 +2966,9 @@
       "emptyModel": {
         "dimension": "Drag fields here to group by them.",
         "metric": "Drag metrics or numeric fields here."
-      }
+      },
+      "unusedDimensions_one": "This chart uses only the first dimension.",
+      "unusedDimensions_other": "This chart uses only the first {{count}} dimensions."
     },
     "calculations": {
       "title": "Calculations",
@@ -3082,14 +3102,27 @@
         "needMetric": "Needs at least one metric.",
         "singleMetric": "Takes a single metric.",
         "needTwoMetrics": "Needs at least two metrics.",
-        "needTemporal": "Needs a date dimension."
+        "needTemporal": "Needs a date dimension.",
+        "needTwoDimensions": "Needs two dimensions.",
+        "needTask": "Needs a name and two dates, the start and the end."
       },
       "scatter": "Scatter",
       "combo": "Combo",
       "trend": "Trend",
       "stages": "Stages",
       "showAll": "Show all visualizations",
-      "showRecommended": "Show suggestions"
+      "showRecommended": "Show suggestions",
+      "pie": "Pie",
+      "waterfall": "Waterfall",
+      "heatmap": "Heat map",
+      "calendar": "Calendar",
+      "map_br": "Map of Brazil",
+      "radar": "Radar",
+      "treemap": "Treemap",
+      "sunburst": "Sunburst",
+      "sankey": "Flow",
+      "boxplot": "Distribution",
+      "gantt": "Timeline"
     },
     "preview": {
       "emptyTitle": "No preview yet",
@@ -3134,9 +3167,6 @@
       "limitPlaceholder": "Server default",
       "format": "Format",
       "formatNone": "No format",
-      "formatNumber": "Number",
-      "formatCurrency": "Currency",
-      "formatPercent": "Percent",
       "decimals": "Decimals",
       "pointSize": "Point size",
       "dualAxis": "Secondary axis for lines",
@@ -3195,7 +3225,7 @@
       "stageNote": "Caption between {{from}} and {{to}}",
       "stageNotePlaceholder": "of the baseline…",
       "advanced": "More visualization options",
-      "advancedHint": "Colors, legends, axes, chart details and row limit."
+      "advancedHint": "Labels, legends, axes, series colors and the row limit."
     },
     "params": {
       "detected": "Detected in the SQL (click to declare):",
@@ -3454,6 +3484,137 @@
       "apply": "Apply goal",
       "remove": "Remove goal and period",
       "locked": "Remove the period goal before changing the visualization."
+    },
+    "format": {
+      "kinds": {
+        "number": "Number",
+        "currency": "Currency",
+        "percent": "Percent",
+        "duration": "Duration",
+        "date": "Date"
+      },
+      "byColumn": "Format of each column",
+      "currency": "Currency",
+      "unit": "The number is in",
+      "units": {
+        "milliseconds": "milliseconds",
+        "seconds": "seconds",
+        "minutes": "minutes",
+        "hours": "hours",
+        "days": "days"
+      },
+      "prefix": "Text before",
+      "suffix": "Text after",
+      "scale": "Multiply by",
+      "scaleHint": "0.01 shows cents as an amount.",
+      "dateStyle": "Date style",
+      "dates": {
+        "short": "01/31/2026",
+        "medium": "Jan 31, 2026",
+        "long": "January 31, 2026",
+        "weekday": "Sat, 01/31",
+        "day_month": "Jan 31",
+        "month": "Jan 2026",
+        "month_long": "January 2026",
+        "quarter": "Q1 2026",
+        "year": "2026"
+      }
+    },
+    "conditions": {
+      "title": "Colors by rule",
+      "hint": "When more than one rule fits, the first one wins.",
+      "noColumns": "Choose the metrics before coloring them.",
+      "nth": "Rule {{n}}",
+      "add": "Add color",
+      "raise": "Move {{name}} up",
+      "remove": "Remove {{name}}",
+      "column": "Column",
+      "kind": "How to color",
+      "kinds": {
+        "rule": "When it follows a rule",
+        "scale": "By the size of the number",
+        "bar": "With a bar in the cell"
+      },
+      "op": "When the value",
+      "ops": {
+        "=": "is equal to",
+        "!=": "is not equal to",
+        ">": "is greater than",
+        ">=": "is at least",
+        "<": "is less than",
+        "<=": "is at most",
+        "between": "is between",
+        "contains": "contains",
+        "is_null": "is empty",
+        "is_not_null": "is not empty"
+      },
+      "than": "Compare with",
+      "fixed": "A fixed value",
+      "value": "Value",
+      "from": "From",
+      "to": "To",
+      "tone": "Color",
+      "tones": {
+        "pos": "Green: good",
+        "warn": "Yellow: attention",
+        "neg": "Red: bad",
+        "neutral": "Gray: neutral"
+      },
+      "label": "What the color means",
+      "labelHint": "Shown to people who cannot tell the colors apart. E.g. Below the goal"
+    },
+    "scale": {
+      "title": "What the colors show",
+      "kinds": {
+        "intensity": "Little → a lot",
+        "good_bad": "Bad → good"
+      },
+      "auto": "Automatic",
+      "middle": "Neutral point",
+      "middleHint": "Below it is bad, above it is good.",
+      "invert": "The lower, the better"
+    },
+    "goals": {
+      "title": "Goals",
+      "hint": "The goal shows in the chart with the name you give it.",
+      "tableHint": "The table gets a column with how much of the goal was reached.",
+      "nth": "Goal {{n}}",
+      "add": "Add goal",
+      "remove": "Remove {{name}}",
+      "of": "Goal for",
+      "from": "Where the goal comes from",
+      "fromHint": "To use another metric, add it to Metrics first.",
+      "fixed": "A fixed number",
+      "value": "Goal value",
+      "label": "Name",
+      "labelPlaceholder": "Goal"
+    },
+    "guides": {
+      "percent": "Stacked to 100%",
+      "percentHint": "Shows the share of each series in the whole.",
+      "byYear": "One series per year",
+      "byYearHint": "Puts the same months of each year side by side. Needs more than one year of data.",
+      "trendLine": "Trend line",
+      "trendLineHint": "The straight line closest to the points.",
+      "totalLabel": "Name of the total bar"
+    },
+    "axes": {
+      "title": "Axes",
+      "x": "Title of the labels axis",
+      "y": "Title of the numbers axis",
+      "min": "Starts at",
+      "max": "Ends at",
+      "ticks": "Number of marks",
+      "zero": "Start at zero",
+      "zeroHint": "Without the zero, small differences look large.",
+      "log": "Logarithmic scale",
+      "logHint": "For numbers of very different sizes. Takes no zeros or negatives."
+    },
+    "order": {
+      "title": "Order of the items",
+      "up": "Move {{label}} up",
+      "down": "Move {{label}} down",
+      "reset": "Back to the order of the query"
     }
   },
   "dash": {

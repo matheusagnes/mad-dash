@@ -26,8 +26,11 @@ import {
   CommandList,
 } from '@/shared/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
+import { useBuilderStore } from '../../builder-store';
 import { wellAccepts, type WellId } from '../../lib/field-compat';
+import { groupsOf } from '../../lib/spec-map';
 import type { ResultColumn, WellMapping } from '../../types';
+import { vizMeta } from '../../viz-registry';
 
 interface WellsProps {
   columns: ResultColumn[];
@@ -142,9 +145,11 @@ function Well({
   onAdd,
   onRemove,
   sortable,
+  hint,
 }: {
   well: WellId;
   title: string;
+  hint?: string;
   columns: ResultColumn[];
   chips: string[];
   activeColumn: ResultColumn | null;
@@ -201,6 +206,7 @@ function Well({
       ) : (
         body
       )}
+      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
       {reason !== null && (
         <p className="mt-1 text-xs text-destructive">{t(reason.replace('builder:', ''))}</p>
       )}
@@ -210,13 +216,19 @@ function Well({
 
 export function MappingWells({ columns, mapping, activeColumn, onAdd, onRemove }: WellsProps) {
   const { t } = useTranslation('builder');
+  const type = useBuilderStore((s) => s.draft.display.type);
+  // A table and a list read the columns, and not the wells.
+  const used = type === 'table' || type === 'list' ? Infinity : vizMeta(type).dims.max;
   return (
     <div className="flex flex-col gap-2">
       <Well
         well="dimension"
         title={t('wells.dimensions')}
         columns={columns}
-        chips={mapping.labelCol ? [mapping.labelCol] : []}
+        chips={groupsOf(mapping)}
+        hint={
+          groupsOf(mapping).length > used ? t('wells.unusedDimensions', { count: used }) : undefined
+        }
         activeColumn={activeColumn}
         onAdd={(col) => onAdd('dimension', col)}
         onRemove={(col) => onRemove('dimension', col)}

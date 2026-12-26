@@ -18,6 +18,7 @@ import { fieldsForTable } from '../lib/definition';
 import { useModelStore } from '../model-store';
 import {
   CURRENCIES,
+  TIME_UNITS,
   isCalculatedField,
   isNumericSemanticType,
   semanticTypesFor,
@@ -25,7 +26,9 @@ import {
   type ColumnField,
   type Currency,
   type DatasetField,
+  type FormatOptions,
   type SemanticType,
+  type TimeUnit,
 } from '../types';
 import { CalculatedFieldModal, type ExpressionIssue } from './CalculatedFieldModal';
 import { NativeSelect } from './NativeSelect';
@@ -67,14 +70,13 @@ export function SemanticTypeControls({ field }: { field: DatasetField }) {
         currency: next.formatOptions?.currency ?? CURRENCIES[0],
       };
     } else {
-      // `currency` is legal only under the currency semantics, and textual
+      // `currency` and `unit` are legal only under their own semantics, and textual
       // semantics take no formatOptions at all — an empty object would 422
       // just like a stray currency, so the key goes away entirely.
-      const { decimals, compact } = next.formatOptions ?? {};
-      const kept = {
-        ...(decimals !== undefined ? { decimals } : {}),
-        ...(compact !== undefined ? { compact } : {}),
-      };
+      const kept: FormatOptions = { ...next.formatOptions };
+      delete kept.currency;
+      delete kept.unit;
+      if (semanticType === 'duration') kept.unit = 'seconds';
       if (isNumericSemanticType(semanticType) && Object.keys(kept).length > 0) {
         next.formatOptions = kept;
       } else {
@@ -119,6 +121,26 @@ export function SemanticTypeControls({ field }: { field: DatasetField }) {
           {CURRENCIES.map((currency) => (
             <option key={currency} value={currency}>
               {currency}
+            </option>
+          ))}
+        </NativeSelect>
+      )}
+      {field.semanticType === 'duration' && (
+        <NativeSelect
+          className="h-8 w-36"
+          value={field.formatOptions?.unit ?? 'seconds'}
+          title={t('builder:format.unit')}
+          aria-label={t('fieldList.unitFor', { name: field.name })}
+          onChange={(event) =>
+            updateField(field.name, {
+              ...field,
+              formatOptions: { ...field.formatOptions, unit: event.target.value as TimeUnit },
+            })
+          }
+        >
+          {TIME_UNITS.map((unit) => (
+            <option key={unit} value={unit}>
+              {t(`builder:format.units.${unit}`)}
             </option>
           ))}
         </NativeSelect>

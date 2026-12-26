@@ -1,0 +1,309 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BlockRenderer } from './BlockRenderer';
+import { blockToRows } from './blockToRows';
+import { validateBlock } from './contract/validate';
+import { chartHit } from './drill';
+import { contrast, inkOn, mix } from './color';
+import { echarts } from './echarts/core';
+import { blockToOption, isEChartable } from './echarts/options';
+import { setBlockLocale } from './format';
+import { MOST_COLOR } from './look-props';
+import type { Block } from './types';
+
+afterEach(() => {
+  cleanup();
+  setBlockLocale('pt-BR');
+});
+
+function valid(raw: unknown): Block {
+  const block = validateBlock(raw);
+  expect(block).not.toBeNull();
+  return block!;
+}
+
+/** What the reader sees. A chart that is not registered would be empty. */
+function drawn(raw: unknown): string {
+  const block = valid(raw);
+  if (!isEChartable(block)) throw new Error(`${block.type} is not of ECharts`);
+  const chart = echarts.init(null, undefined, {
+    renderer: 'svg',
+    ssr: true,
+    width: 640,
+    height: 360,
+  });
+  chart.setOption({ ...blockToOption(block), animation: false });
+  const svg = chart.renderToSVGString();
+  chart.dispose();
+  return svg;
+}
+
+const months = ['2026-01-01', '2026-02-01'];
+const month = { kind: 'date', date: 'month' };
+const shade = { strength: 1 };
+
+describe('the shapes of the charts', () => {
+  const shapes: Record<string, [unknown, string[]]> = {
+    waterfall: [
+      {
+        type: 'waterfall',
+        total: -20,
+        steps: [
+          { label: 'Vendas', value: 100, from: 0, to: 100, tone: 'pos' },
+          { label: 'Custos', value: -120, from: 100, to: -20, tone: 'neg' },
+        ],
+      },
+      ['Vendas', '+100', '-120', '-20', 'Total'],
+    ],
+    heatmap: [
+      {
+        type: 'heatmap',
+        labelFormat: month,
+        xLabels: months,
+        yLabels: ['SP'],
+        values: [[7, null]],
+        shades: [[shade, null]],
+      },
+      ['jan 2026', 'fev 2026', 'SP', '>7<'],
+    ],
+    calendar: [
+      {
+        type: 'calendar',
+        days: [
+          { date: '2026-01-05', value: 3, shade },
+          { date: '2026-02-10', value: 4, shade },
+        ],
+      },
+      ['jan', 'fev'],
+    ],
+    radar: [
+      {
+        type: 'radar',
+        max: 10,
+        categories: ['Preço', 'Prazo', 'Marca'],
+        series: [{ name: 'Nós', values: [1, 2, 3] }],
+      },
+      ['Preço', 'Prazo', 'Nós'],
+    ],
+    treemap: [
+      {
+        type: 'treemap',
+        nodes: [{ label: 'Sul', value: 3, children: [{ label: 'PR', value: 3 }] }],
+      },
+      ['Sul', 'PR'],
+    ],
+    sunburst: [
+      {
+        type: 'sunburst',
+        nodes: [{ label: 'Sul', value: 3, children: [{ label: 'PR', value: 3 }] }],
+      },
+      ['Sul', 'PR'],
+    ],
+    sankey: [
+      { type: 'sankey', links: [{ from: 'Busca', to: 'Site', value: 5 }] },
+      ['Busca', 'Site'],
+    ],
+    boxplot: [
+      {
+        type: 'boxplot',
+        axes: { y: 'Prazo' },
+        boxes: [
+          { label: 'Sul', count: 3, low: 1, q1: 2, median: 3, q3: 4, high: 5, outliers: [9] },
+        ],
+      },
+      ['Sul', 'Prazo'],
+    ],
+    pie: [
+      {
+        type: 'pie',
+        showValues: true,
+        legend: 'off',
+        data: [
+          { label: 'A', value: 5 },
+          { label: 'B', value: 3 },
+        ],
+      },
+      ['A', 'B', '>5<'],
+    ],
+  };
+  it.each(Object.entries(shapes))('draws a %s', (_, [raw, texts]) => {
+    const svg = drawn(raw);
+    for (const text of texts) expect(svg).toContain(text);
+  });
+
+  it('draws a goal, a trend line and the titles of the axes', () => {
+    const svg = drawn({
+      type: 'bar',
+      labelFormat: month,
+      data: months.map((label, i) => ({ label, value: 10 + i })),
+      goals: [{ label: 'Alvo', value: 500 }],
+      trendLines: [{ name: '', points: [10, 11] }],
+      axes: { x: 'Mês', y: 'Pedidos' },
+    });
+    for (const text of ['Alvo: 500', 'Mês', 'Pedidos', 'stroke-dasharray'])
+      expect(svg).toContain(text);
+    // The axis goes up to the goal, far above the bars.
+    expect(svg).toMatch(/>(500|600)</);
+  });
+
+  it('writes the share of each number, and the number behind it', () => {
+    const block = valid({
+      type: 'bars',
+      percent: true,
+      categories: ['a'],
+      series: [
+        { name: 'x', values: [30], shares: [0.75] },
+        { name: 'y', values: [10], shares: [0.25] },
+      ],
+    });
+    const option = blockToOption(block as never) as {
+      series: Array<{
+        data: number[];
+        tooltip: { valueFormatter: (v: number, i: number) => string };
+      }>;
+    };
+    expect(option.series.map((s) => s.data[0])).toEqual([0.75, 0.25]);
+    expect(option.series[0]!.tooltip.valueFormatter(0.75, 0)).toBe('75,0% (30)');
+  });
+});
+
+describe('the map of Brazil and the plan', () => {
+  const map = {
+    type: 'map_br',
+    data: [{ uf: 'SP', value: 0, shade: { strength: 0 }, k: { uf: 'São Paulo' } }],
+    notices: [{ reason: 'unknown_state', count: 3, examples: ['Lisboa', 'XX'] }],
+  };
+  it('tells no data from zero, and counts what it did not find', () => {
+    render(<BlockRenderer block={valid(map)} />);
+    expect(screen.getByLabelText('SP: 0')).toBeTruthy();
+    expect(screen.getByLabelText('BA: Sem dados')).toBeTruthy();
+    expect(
+      screen.getByText(/3 linhas não são estados do Brasil e ficaram fora: Lisboa, XX…/),
+    ).toBeTruthy();
+  });
+  it('filters by a state with the keyboard', () => {
+    const block = valid(map);
+    const onClick = vi.fn();
+    render(<BlockRenderer block={block} onDataClick={onClick} />);
+    fireEvent.keyDown(screen.getByRole('button'), { key: 'Enter' });
+    expect(chartHit(block, onClick.mock.calls[0]![0])).toEqual({ uf: 'São Paulo' });
+  });
+  it('writes when a task begins, and that it has no end', () => {
+    render(
+      <BlockRenderer
+        block={valid({
+          type: 'gantt',
+          from: '2026-01-05',
+          to: '2026-03-01',
+          tasks: [{ label: 'Obra', start: '2026-01-05' }],
+        })}
+      />,
+    );
+    expect(screen.getByLabelText('5 jan 2026 – em andamento')).toBeTruthy();
+  });
+});
+
+describe('looks', () => {
+  const low = { tone: 'neg', label: 'Abaixo' };
+  it.each([
+    {
+      type: 'table',
+      columns: [{ key: 'n', label: 'N' }],
+      rows: [{ n: 1 }, { n: 2 }],
+      looks: [{ col: 'n', cells: [low, null] }],
+    },
+    {
+      type: 'pivot',
+      rowFields: ['r'],
+      colFields: [],
+      rowHeaders: [['a'], ['b']],
+      colHeaders: [],
+      measures: [{ key: 'n' }],
+      cells: [[1], [2]],
+      looks: [[low], [null]],
+    },
+    {
+      type: 'kpis',
+      items: [
+        { label: 'x', value: '1', look: low },
+        { label: 'y', value: '2' },
+      ],
+    },
+  ])('says in $type what a color means', (raw) => {
+    const { container } = render(<BlockRenderer block={valid(raw)} />);
+    expect(container.querySelectorAll('.look-neg')).toHaveLength(1);
+    expect(container.querySelector('.look-neg')!.textContent).toContain('Abaixo');
+  });
+
+  it('drops the colors that do not match the cells', () => {
+    const block = valid({
+      type: 'pivot',
+      rowFields: ['r'],
+      colFields: [],
+      rowHeaders: [['a'], ['b']],
+      colHeaders: [],
+      measures: [{ key: 'n' }],
+      cells: [[1], [2]],
+      looks: [[low]],
+    });
+    expect(block).toMatchObject({ looks: undefined });
+  });
+
+  it('leaves the text readable over any palette', () => {
+    const themes = [
+      [
+        '#ffffff',
+        '#1c2433',
+        ['#166534', '#92400e', '#b91c1c', '#000000', '#ffffff', '#ffff00', '#0000ff'],
+      ],
+      [
+        '#151b28',
+        '#e6eaf2',
+        ['#4ade80', '#fbbf24', '#f87171', '#000000', '#ffffff', '#ffff00', '#0000ff'],
+      ],
+    ] as const;
+    for (const [surface, ink, colors] of themes) {
+      for (const color of colors) {
+        expect(
+          contrast(mix(color, surface, MOST_COLOR / 100), ink),
+          `${color} on ${surface}`,
+        ).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(color, inkOn(color)), `label on ${color}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+});
+
+it('exports every shape as rows', () => {
+  expect(
+    blockToRows(
+      valid({
+        type: 'treemap',
+        nodes: [
+          {
+            label: 'Sul',
+            value: 3,
+            children: [
+              { label: 'PR', value: 2 },
+              { label: 'SC', value: 1 },
+            ],
+          },
+        ],
+      }),
+    ),
+  ).toEqual({
+    headers: ['', '', ''],
+    rows: [
+      ['Sul', 'PR', 2],
+      ['Sul', 'SC', 1],
+    ],
+  });
+  expect(
+    blockToRows(
+      valid({ type: 'heatmap', xLabels: ['x'], yLabels: ['a', 'b'], values: [[0], [null]] }),
+    )!.rows,
+  ).toEqual([
+    ['a', 0],
+    ['b', ''],
+  ]);
+});

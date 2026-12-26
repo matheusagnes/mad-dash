@@ -61,6 +61,8 @@ func TestReadings(t *testing.T) {
 		"bar":              draw(t, widget.Bar, countries, rows{{"BR", int64(1)}, {"DE", int64(2)}, {"BR", int64(3)}}),
 		"bar with a hole":  draw(t, widget.Bar, countries, rows{{"BR", nil}, {"DE", int64(2)}}),
 		"kpis":             draw(t, widget.KPIs, []block.Column{number("a"), number("b")}, rows{{int64(1200), nil}}),
+		"waterfall":        draw(t, widget.Waterfall, countries, rows{{"BR", 10.0}, {"DE", -4.0}}),
+		"states":           draw(t, widget.Brazil, countries, rows{{"SP", 10.0}, {"Bahia", 4.0}}),
 		"compared": {Block: &block.KPIs{Items: []block.KPI{{Label: "a", Value: "5", Comparisons: []block.Comparison{
 			{Label: "last year", Value: "-0.25"}, {Label: "last month"},
 		}}}}},
@@ -113,6 +115,9 @@ func TestReadings(t *testing.T) {
 		{"bar with a hole", "value", Max, 2, ""},
 		{"kpis", "a", First, 1200, ""},
 		{"kpis", "b", First, 0, NumberUnavailable},
+		{"waterfall", "value", Sum, 6, ""},
+		{"waterfall", "DE", First, -4, ""},
+		{"states", "BA", First, 4, ""},
 		{"compared", "a: last year", First, -0.25, ""},
 		{"compared", "a: last month", First, 0, NumberUnavailable},
 		// The database has no room for it, and PHP failed when it kept the reading.

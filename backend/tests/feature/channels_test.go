@@ -129,6 +129,14 @@ func openMarket(t *testing.T) *market {
 	card("open", "model", by("place", "revenue"))
 	card("persons", "model", by("person", "revenue"))
 	card("closed", "model", by("place", "qxmoney"))
+	// What it draws names columns that are not in its question any more.
+	styled := by("place", "revenue")
+	styled["display"] = map[string]any{"type": "table", "style": map[string]any{
+		"conditions": []any{map[string]any{"col": "qxmoney", "kind": "scale"}},
+		"goals":      []any{map[string]any{"col": "qxmoney", "of": "revenue"}},
+		"formats":    map[string]any{"qxdoc": map[string]any{"kind": "number"}},
+	}}
+	card("styled", "model", styled)
 	m.dataset = made("/api/v1/datasets", map[string]any{"name": "Boxes", "dataSourceUlid": m.source.ULID, "definition": map[string]any{
 		"primary": "v", "tables": []any{map[string]any{"alias": "v", "name": "qxvault"}},
 		"fields":  []any{map[string]any{"name": "qxcode", "type": "string", "table": "v", "column": "code"}},
@@ -139,7 +147,7 @@ func openMarket(t *testing.T) *market {
 	card("raw", "sql", map[string]any{"sql": "SELECT place, qxpay FROM customers", "display": map[string]any{"type": "table"}})
 
 	m.board = arranged(t, m.client, m.ana, "Customers")
-	layout := showing(m.cards["open"], m.cards["persons"], m.cards["closed"], m.cards["boxes"], m.cards["raw"])
+	layout := showing(m.cards["open"], m.cards["persons"], m.cards["closed"], m.cards["boxes"], m.cards["raw"], m.cards["styled"])
 	layout["items"].([]any)[0].(map[string]any)["bindings"] = map[string]any{
 		"where": map[string]string{"target": "field", "field": "place", "op": "="},
 		"paper": map[string]string{"target": "field", "field": "qxdoc", "op": "="},

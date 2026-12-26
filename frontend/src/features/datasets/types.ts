@@ -40,12 +40,15 @@ export type FieldType = (typeof FIELD_TYPES)[number];
  * The two families are bound to the field's storage `type`: the numeric ones
  * are only valid on `number` fields, the textual ones only on `string`.
  */
-export const NUMERIC_SEMANTIC_TYPES = ['currency', 'percent', 'quantity'] as const;
+export const NUMERIC_SEMANTIC_TYPES = ['currency', 'percent', 'quantity', 'duration'] as const;
 export const TEXTUAL_SEMANTIC_TYPES = ['country', 'url', 'email', 'identifier'] as const;
 export const SEMANTIC_TYPES = [...NUMERIC_SEMANTIC_TYPES, ...TEXTUAL_SEMANTIC_TYPES] as const;
 export type NumericSemanticType = (typeof NUMERIC_SEMANTIC_TYPES)[number];
 export type TextualSemanticType = (typeof TEXTUAL_SEMANTIC_TYPES)[number];
 export type SemanticType = (typeof SEMANTIC_TYPES)[number];
+
+export const TIME_UNITS = ['milliseconds', 'seconds', 'minutes', 'hours', 'days'] as const;
+export type TimeUnit = (typeof TIME_UNITS)[number];
 
 export const CURRENCIES = ['BRL', 'USD', 'EUR'] as const;
 export type Currency = (typeof CURRENCIES)[number];
@@ -57,6 +60,13 @@ export interface FormatOptions {
   /** 0..6 server-side. */
   decimals?: number;
   compact?: boolean;
+  /** Around the number, at most 12 characters each. */
+  prefix?: string;
+  suffix?: string;
+  /** Multiplies the number: 0.01 shows cents as an amount. */
+  scale?: number;
+  /** What a duration is in. */
+  unit?: TimeUnit;
 }
 
 export function isNumericSemanticType(value: SemanticType): value is NumericSemanticType {

@@ -295,9 +295,9 @@ export function WidgetCell({
 
   const clickHandlers = block
     ? {
-        onDataClick: (p: { dataIndex: number }) => {
+        onDataClick: (p: { dataIndex: number; data?: unknown }) => {
           if (drill) {
-            const hit = chartHit(block, p.dataIndex);
+            const hit = chartHit(block, p);
             if (hit) {
               applyHit(hit);
               return;

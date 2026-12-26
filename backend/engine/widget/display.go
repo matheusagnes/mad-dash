@@ -28,6 +28,18 @@ const (
 	Combo    Type = "combo"
 	Trend    Type = "trend"
 	Stages   Type = "stages"
+
+	Pie       Type = "pie"
+	Waterfall Type = "waterfall"
+	Heatmap   Type = "heatmap"
+	Calendar  Type = "calendar"
+	Brazil    Type = "map_br"
+	Radar     Type = "radar"
+	Treemap   Type = "treemap"
+	Sunburst  Type = "sunburst"
+	Sankey    Type = "sankey"
+	BoxPlot   Type = "boxplot"
+	Gantt     Type = "gantt"
 )
 
 type (
@@ -69,10 +81,26 @@ type Style struct {
 	Info        string        `json:"info,omitzero"`
 	Label       string        `json:"label,omitzero"`
 
-	// Only the browser reads these.
-	Legend     string            `json:"legend,omitzero"` // auto, bottom, right, off
-	ShowValues bool              `json:"showValues,omitzero"`
-	Labels     map[string]string `json:"labels,omitzero"` // of the dimensions, by field
+	Legend     string `json:"legend,omitzero"` // auto, bottom, right, off
+	ShowValues bool   `json:"showValues,omitzero"`
+	// Labels of the dimensions, by field. Only the browser reads them.
+	Labels map[string]string `json:"labels,omitzero"`
+
+	// Formats of the columns, instead of Format.
+	Formats    map[string]*model.Format `json:"formats,omitzero"`
+	Conditions []Condition              `json:"conditions,omitzero"`
+	Goals      []GoalLine               `json:"goals,omitzero"`
+	TrendLine  bool                     `json:"trendLine,omitzero"`
+	Axes       *Axes                    `json:"axes,omitzero"`
+	// ByYear draws each year of a chart over time as a series.
+	ByYear bool `json:"byYear,omitzero"`
+	// Percent stacks the part that each series is of the whole.
+	Percent bool `json:"percent,omitzero"`
+	// Order has the labels that come first, in their order.
+	Order      []string `json:"order,omitzero"`
+	TotalLabel string   `json:"totalLabel,omitzero"` // of a waterfall
+	Scale      Scale    `json:"scale,omitzero"`      // of a heat map, a calendar or a map
+	Middle     *float64 `json:"middle,omitzero"`     // of a Scale with two sides
 
 	Horizontal  bool            `json:"horizontal,omitzero"`
 	Stacked     bool            `json:"stacked,omitzero"`
@@ -108,6 +136,66 @@ type Style struct {
 	Totals     []string        `json:"totals,omitzero"`
 	GrandTotal *bool           `json:"grandTotal,omitzero"`
 	Align      map[string]Side `json:"align,omitzero"` // by column
+}
+
+// Condition colors the numbers of a column.
+type Condition struct {
+	Col  string        `json:"col"`
+	Kind ConditionKind `json:"kind"`
+
+	// A rule compares the number with Value, a number or a text, or with another column.
+	Op       string   `json:"op,omitzero"`
+	Value    any      `json:"value,omitzero"`
+	To       *float64 `json:"to,omitzero"` // the end of between
+	ValueCol string   `json:"valueCol,omitzero"`
+	Tone     Tone     `json:"tone,omitzero"`
+	Label    string   `json:"label,omitzero"` // what the color means
+
+	// A scale and a bar go from Min to Max, or from the least to the most there is.
+	Scale  Scale    `json:"scale,omitzero"`
+	Min    *float64 `json:"min,omitzero"`
+	Max    *float64 `json:"max,omitzero"`
+	Middle *float64 `json:"middle,omitzero"` // of a scale with two sides, zero when nil
+	Invert bool     `json:"invert,omitzero"` // the least is the best
+}
+
+type ConditionKind string
+
+const (
+	RuleCondition  ConditionKind = "rule"
+	ScaleCondition ConditionKind = "scale"
+	BarCondition   ConditionKind = "bar"
+)
+
+// Scale is how the size of a number becomes a color.
+type Scale string
+
+const (
+	Intensity Scale = "intensity" // one color, stronger for more
+	GoodBad   Scale = "good_bad"  // two, on the sides of a middle
+)
+
+// RuleOps are how a rule may compare.
+var RuleOps = []string{"=", "!=", ">", ">=", "<", "<=", "between", "contains", "is_null", "is_not_null"}
+
+// GoalLine is a number to reach: a fixed one, or the one of a column, which is then not
+// drawn as one more series.
+type GoalLine struct {
+	Value *float64 `json:"value,omitzero"`
+	Col   string   `json:"col,omitzero"`
+	Label string   `json:"label,omitzero"`
+	Of    string   `json:"of,omitzero"` // the number it is for, where there are many
+}
+
+// Axes are how the numbers of a chart are measured.
+type Axes struct {
+	X     string   `json:"x,omitzero"` // titles
+	Y     string   `json:"y,omitzero"`
+	Min   *float64 `json:"min,omitzero"`
+	Max   *float64 `json:"max,omitzero"`
+	Zero  *bool    `json:"zero,omitzero"` // false to begin near the least number
+	Log   bool     `json:"log,omitzero"`
+	Ticks int      `json:"ticks,omitzero"` // about how many marks
 }
 
 // ReaderNotes tell the reader of a dashboard what a number means.
@@ -183,6 +271,10 @@ type Map struct {
 	SubCol    string   `json:"subCol,omitzero"`
 	TitleCol  string   `json:"titleCol,omitzero"`
 	RightCol  string   `json:"rightCol,omitzero"`
+	ToCol     string   `json:"toCol,omitzero"` // where a flow goes, from LabelCol
+	StartCol  string   `json:"startCol,omitzero"`
+	EndCol    string   `json:"endCol,omitzero"`
+	Levels    []string `json:"levels,omitzero"` // of a tree, from the outside
 	Series    []Series `json:"series,omitzero"`
 	Items     []KPI    `json:"items,omitzero"`
 	// Comparisons of a trend. The ones of kpis are in each number.

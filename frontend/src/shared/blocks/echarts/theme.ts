@@ -3,11 +3,12 @@
 // documentElement at render time (and the wrapper re-applies when the host's
 // data-theme changes — live dark mode).
 
-import type { BlockFormat } from '../types';
+import type { BlockFormat, Tone } from '../types';
 import { formatCompact } from '../format';
 
 export interface ResolvedTheme {
   palette: string[];
+  tones: Record<Tone, string>;
   ink: string;
   ink2: string;
   muted: string;
@@ -44,6 +45,12 @@ export function resolveTheme(): ResolvedTheme {
   );
   return {
     palette,
+    tones: {
+      pos: cssVar('--pos', '#166534'),
+      warn: cssVar('--warn', '#92400e'),
+      neg: cssVar('--neg', '#b91c1c'),
+      neutral: cssVar('--muted', '#526176'),
+    },
     ink: cssVar('--ink', '#1f2430'),
     ink2: cssVar('--ink-2', '#3d4457'),
     muted: cssVar('--muted', '#8a91a5'),

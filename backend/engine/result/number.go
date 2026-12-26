@@ -24,3 +24,14 @@ func Float(value any) (float64, bool) {
 
 	return 0, false
 }
+
+// Tidy leaves out the digits after the 15th, which are the noise of a sum, as in
+// 0.30000000000000004.
+func Tidy(n float64) float64 {
+	tidy, err := strconv.ParseFloat(strconv.FormatFloat(n, 'g', 15, 64), 64)
+	if err != nil {
+		return n
+	}
+
+	return tidy
+}

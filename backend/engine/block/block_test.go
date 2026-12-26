@@ -27,6 +27,10 @@ import (
 // did not tell from the others.
 var places = regexp.MustCompile(`,"missing":\[[0-9,]+\]`)
 
+// dates are the formats of labels and columns with dates, which PHP left as the database
+// wrote them.
+var dates = regexp.MustCompile(`,"(labelFormat|format)":\{"kind":"date"[^}]*\}|,"(row|col)Formats":\[[^\]]*\]`)
+
 func TestEveryRecordedBlock(t *testing.T) {
 	reference.Each(t, "BlockBuilder.build", func(t *testing.T, c reference.Case) {
 		block, err := Build(recordedData(t, c), recordedSpec(t, c))
@@ -42,7 +46,7 @@ func TestEveryRecordedBlock(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		equal(t, jsontext.Value(places.ReplaceAll(marshal(t, asPHP(block)), nil)), c.Out)
+		equal(t, jsontext.Value(dates.ReplaceAll(places.ReplaceAll(marshal(t, asPHP(block)), nil), nil)), c.Out)
 	})
 }
 
@@ -171,7 +175,7 @@ func TestEveryRecordedPivot(t *testing.T) {
 		if len(rows) == 2 && slices.Equal(rows[0][:2], rows[1][:2]) {
 			return // a grouped query does not give the same group twice
 		}
-		block, warnings, err := NewPivot(plan, rows, nil, "", nil, limits)
+		block, warnings, err := NewPivot(plan, rows, nil, &widget.Style{}, nil, limits)
 		if c.Error != nil {
 			refused(t, err, c.Error)
 
@@ -186,8 +190,16 @@ func TestEveryRecordedPivot(t *testing.T) {
 		equal(t, struct {
 			Block    Block    `json:"block"`
 			Warnings []string `json:"warnings"`
-		}{block, warnings}, inOrder(t, c.Out, block.(*Pivot)))
+		}{withoutDates{block}, warnings}, inOrder(t, c.Out, block.(*Pivot)))
 	})
+}
+
+type withoutDates struct{ Block }
+
+func (b withoutDates) MarshalJSON() ([]byte, error) {
+	data, err := json.Marshal(b.Block)
+
+	return dates.ReplaceAll(data, nil), err
 }
 
 // inOrder moves the recorded columns to where they are now. They were in the order they

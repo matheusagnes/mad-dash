@@ -25,7 +25,38 @@ func (c *Card) Conceals(ctx context.Context) (bool, error) {
 		return false, err
 	}
 
-	return hidden(""), nil
+	if hidden("") {
+		return true, nil
+	}
+	// A color or a format can still name a column that left the question.
+	drawing, err := json.Marshal(c.Spec.Display)
+	if err != nil {
+		return false, err
+	}
+	var display any
+	if err := json.Unmarshal(drawing, &display); err != nil {
+		return false, err
+	}
+
+	return mentions(display, hidden), nil
+}
+
+// mentions tells whether some text or key in a JSON value is a hidden name.
+func mentions(value any, hidden func(name string) bool) bool {
+	switch value := value.(type) {
+	case string:
+		return value != "" && hidden(value)
+	case []any:
+		return slices.ContainsFunc(value, func(one any) bool { return mentions(one, hidden) })
+	case map[string]any:
+		for key, one := range value {
+			if hidden(key) || mentions(one, hidden) {
+				return true
+			}
+		}
+	}
+
+	return false
 }
 
 // hidden is nil for a card of which the member may know everything. Of the others, it tells

@@ -443,6 +443,7 @@ mad-dash/
 | [table-metadata](docs/table-metadata.md) | display names, hidden columns, semantic types, FK labels |
 | [browse-and-xray](docs/browse-and-xray.md) | the table browser and the X-ray heuristics |
 | [explore](docs/explore.md) | ad-hoc exploration and how a question becomes a widget |
+| [charts](docs/charts.md) | what each chart needs, colors by rule, goals, trend lines, axes, formats and the colors of the organization |
 | [analysis-editor](docs/analysis-editor.md) | focused editors, saved-analysis reading, data freshness and role-aware actions |
 | [dashboard-filters](docs/dashboard-filters.md) | field/SQL parameter bindings, defaults, published versions and external filter scope |
 | [accessibility](docs/accessibility.md) | keyboard navigation, default contrast checks, audit coverage and outstanding findings |

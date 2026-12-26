@@ -14,6 +14,7 @@ import type { HostInit } from '@/shared/bridge/protocol';
 import type { OutboundInput } from '@/shared/bridge/protocol';
 import { type ColumnSummary, isPart, type Reading, turned, wholeOf } from '@/shared/table/reading';
 import type { Block, ThemeConfig } from '@/shared/blocks/types';
+import { applyPalette } from '@/shared/blocks/palette';
 import { EmbedApi, EmbedApiError } from './api';
 import { widgetItems } from './lib/layout';
 import {
@@ -89,6 +90,8 @@ export function bindApi(instance: EmbedApi | null): void {
 
 export const useEmbedStore = create<EmbedState>((set, get) => {
   let sessionEpoch = 0;
+  /** The page of the customer chose the accent, which is also the first color of the charts. */
+  let isBranded = false;
 
   /** Dashboard-level failure funnel: 401 → expired, else error; both emitted. */
   function fail(e: unknown): void {
@@ -165,7 +168,12 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
       if (theme.mode) root.setAttribute('data-theme', theme.mode);
       // Single re-brand primitive: everything accent-ish derives from
       // --accent in embed.css via color-mix, so one property re-themes all.
-      if (theme.accent) root.style.setProperty('--accent', theme.accent);
+      if (theme.accent) {
+        isBranded = true;
+        root.style.setProperty('--accent', theme.accent);
+        applyPalette(get().dashboard?.palette, 1);
+        root.style.removeProperty('--c-1');
+      }
     },
 
     applyToken(token) {
@@ -210,6 +218,8 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
             ),
           };
         }
+        // The first color is the accent, which the page of the customer may have chosen.
+        applyPalette(dashboard.palette, isBranded ? 1 : 0);
         set({ dashboard, filterValues, cells, status: 'ready', error: null });
         for (const item of renderable) void get().renderCell(item.widget);
       } catch (e) {

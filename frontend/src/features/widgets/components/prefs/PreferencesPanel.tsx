@@ -1,9 +1,8 @@
 /**
- * PreferencesPanel — display preferences writing into display.style (Tier B:
- * instant, no refetch) and spec.limit (Tier A). Controls only render for viz
- * types they apply to. The format descriptor ({kind, currency, decimals})
- * rides in style.format for client-side Intl formatting — the server never
- * formats values.
+ * PreferencesPanel — display preferences writing into display.style and spec.limit.
+ * Controls only render for viz types they apply to. What the server draws with
+ * (formats, colors by rule, goals, axes) refetches the preview; the rest is instant
+ * (lib/spec-hash.ts tells which is which).
  */
 import { useTranslation } from 'react-i18next';
 import type { Block } from '@/shared/blocks/types';
@@ -14,9 +13,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/shared/ui/switch';
 import { useBuilderStore } from '../../builder-store';
 import { modelCompatMapping } from '../../lib/model-fields';
-import type { ComboRole, DisplayStyle, FormatDescriptor, ResultColumn } from '../../types';
+import { useShownColumns } from '../../lib/shown-columns';
+import type { ComboRole, DisplayStyle, ResultColumn } from '../../types';
 import { ReaderNotesFields } from './ReaderNotesFields';
 import { ColorField } from './ColorField';
+import { ConditionsEditor, ScaleRange } from './ConditionsEditor';
+import { NumberField } from './fields';
+import { ColumnFormats, FormatFields } from './FormatFields';
+import { GoalsEditor, GuideFields } from './GuideFields';
 
 const CHART_TYPES = [
   'bar',
@@ -29,10 +33,34 @@ const CHART_TYPES = [
   'combo',
   'trend',
   'stages',
+  'waterfall',
+  'heatmap',
+  'calendar',
+  'map_br',
+  'radar',
+  'treemap',
+  'sunburst',
+  'sankey',
+  'boxplot',
 ];
-const LEGEND_TYPES = ['bars', 'line', 'area', 'donut', 'combo'];
+const LEGEND_TYPES = ['bars', 'line', 'area', 'donut', 'pie', 'combo', 'radar'];
+/** The numbers that a rule may color, and the charts whose colors say how much there is. */
+const CONDITION_TYPES = ['table', 'kpis', 'trend'];
+const SCALE_TYPES = ['heatmap', 'calendar', 'map_br'];
 /** showValues is meaningless where the renderer draws no per-point label. */
-const VALUE_LABEL_TYPES = ['bar', 'bars', 'line', 'area', 'donut', 'gauge', 'funnel', 'combo'];
+const VALUE_LABEL_TYPES = [
+  'bar',
+  'bars',
+  'line',
+  'area',
+  'donut',
+  'pie',
+  'gauge',
+  'funnel',
+  'combo',
+  'waterfall',
+  'heatmap',
+];
 /** Types whose block carries a single block-level accent. */
 const ACCENT_TYPES = ['trend'];
 /** Types whose block colors a LIST — per item or per series — from style.colors. */
@@ -42,10 +70,14 @@ const SERIES_COLOR_TYPES = [
   'line',
   'area',
   'donut',
+  'pie',
   'funnel',
   'combo',
   'kpis',
   'stages',
+  'radar',
+  'treemap',
+  'sunburst',
 ];
 
 /** The metric column names feeding the current draft, whatever the kind. */
@@ -341,9 +373,11 @@ function SeriesColors({ preview }: { preview: Block | null }) {
 /** Item labels of a label+value / kpis block — the palette's real slots. */
 function itemLabels(block: Block | null): string[] | null {
   if (!block) return null;
-  if (block.type === 'bar' || block.type === 'donut') return block.data.map((d) => d.label);
+  if (block.type === 'bar' || block.type === 'donut' || block.type === 'pie')
+    return block.data.map((d) => d.label);
   if (block.type === 'funnel' || block.type === 'stages') return block.steps.map((s) => s.label);
   if (block.type === 'kpis') return block.items.map((i) => i.label);
+  if (block.type === 'treemap' || block.type === 'sunburst') return block.nodes.map((n) => n.label);
   return null;
 }
 
@@ -501,17 +535,7 @@ export function PreferencesPanel({
   const periodGoal = useBuilderStore((s) => (s.kind === 'model' ? s.draft.model.goal : undefined));
   const type = display.type;
   const style = display.style;
-  const format: FormatDescriptor | undefined = style.format;
-
-  const patchFormat = (patch: Partial<FormatDescriptor> | null) => {
-    if (patch === null) {
-      store.patchStyle({ format: undefined });
-      return;
-    }
-    store.patchStyle({
-      format: { kind: 'number', ...format, ...patch } as FormatDescriptor,
-    });
-  };
+  const shown = useShownColumns(columns);
 
   return (
     <div className="flex flex-col gap-3">
@@ -541,73 +565,20 @@ export function PreferencesPanel({
         </div>
       )}
 
-      <div className="flex flex-col gap-1.5">
-        <Label>{t('prefs.format')}</Label>
-        <Select
-          value={format?.kind ?? 'none'}
-          onValueChange={(value) =>
-            value === 'none'
-              ? patchFormat(null)
-              : patchFormat({ kind: value as FormatDescriptor['kind'] })
-          }
-        >
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">{t('prefs.formatNone')}</SelectItem>
-            <SelectItem value="number">{t('prefs.formatNumber')}</SelectItem>
-            <SelectItem value="currency">{t('prefs.formatCurrency')}</SelectItem>
-            <SelectItem value="percent">{t('prefs.formatPercent')}</SelectItem>
-          </SelectContent>
-        </Select>
-        {format && (
-          <div className="grid grid-cols-2 gap-2">
-            {format.kind === 'currency' && (
-              <Select
-                value={format.currency ?? 'BRL'}
-                onValueChange={(currency) => patchFormat({ currency })}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="BRL">BRL</SelectItem>
-                  <SelectItem value="USD">USD</SelectItem>
-                  <SelectItem value="EUR">EUR</SelectItem>
-                </SelectContent>
-              </Select>
-            )}
-            <Input
-              type="number"
-              min={0}
-              max={6}
-              aria-label={t('prefs.decimals')}
-              value={format.decimals ?? ''}
-              onChange={(e) =>
-                patchFormat({
-                  decimals: e.target.value === '' ? undefined : Number(e.target.value),
-                })
-              }
-              placeholder={t('prefs.decimals')}
-            />
-          </div>
-        )}
-        {/* Compact notation is a property of the EXISTING descriptor, not a new
-            channel: Intl already renders it per locale ("28,1 mil" / "28.1K").
-            Ticking it with no descriptor set creates a plain number one. */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex flex-col">
-            <Label htmlFor="wb-pref-compact">{t('prefs.compact')}</Label>
-            <span className="text-xs text-muted-foreground">{t('prefs.compactHint')}</span>
-          </div>
-          <Switch
-            id="wb-pref-compact"
-            checked={format?.compact === true}
-            onCheckedChange={(checked) => patchFormat({ compact: checked || undefined })}
-          />
-        </div>
-      </div>
+      <FormatFields
+        label={t('prefs.format')}
+        format={style.format}
+        onChange={(format) => store.patchStyle({ format }, 'format')}
+      />
+      <ColumnFormats columns={shown} />
+      {CONDITION_TYPES.includes(type) && (
+        <ConditionsEditor columns={shown} hasCells={type === 'table'} />
+      )}
+      <GoalsEditor columns={shown} />
+      {SCALE_TYPES.includes(type) && (
+        <ScaleRange value={style} onChange={(change) => store.patchStyle(change, 'scale')} />
+      )}
+
       <details className="group border-t border-border pt-3">
         <summary className="cursor-pointer rounded py-1 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {t('prefs.advanced')}
@@ -671,9 +642,29 @@ export function PreferencesPanel({
               <Switch
                 id="wb-pref-stacked"
                 checked={style.stacked === true}
-                onCheckedChange={(checked) => store.patchStyle({ stacked: checked })}
+                onCheckedChange={(checked) =>
+                  store.patchStyle({
+                    stacked: checked,
+                    // The heights of a stack do not add up on a logarithm.
+                    ...(checked && style.axes?.log
+                      ? { axes: { ...style.axes, log: undefined } }
+                      : {}),
+                  })
+                }
               />
             </div>
+          )}
+
+          <GuideFields preview={preview} />
+
+          {type === 'radar' && (
+            <NumberField
+              label={t('prefs.max')}
+              placeholder={t('scale.auto')}
+              value={style.max}
+              onChange={(max) => store.patchStyle({ max }, 'max')}
+              onBlur={() => store.endCoalesce()}
+            />
           )}
 
           {type === 'gauge' && !periodGoal && (

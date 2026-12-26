@@ -53,15 +53,24 @@ func TestTabulate(t *testing.T) {
 		block block.Block
 		want  string
 	}{
-		"table":    {draw(t, widget.Table, "country:string n", []any{"BR", 200.5}, []any{"JP", nil}), "country,n\r\nBR,200.5\r\nJP,\r\n"},
-		"kpis":     {draw(t, widget.KPIs, "a b", []any{int64(1200), nil}), "a,1200\r\nb,\r\n"},
-		"compared": {&block.KPIs{Items: []block.KPI{{Label: "a", Value: "3", Comparisons: []block.Comparison{{Label: "last", Value: "2"}, {Label: "none"}}}}}, "a,3\r\na: last,2\r\na: none,\r\n"},
-		"bar":      {draw(t, widget.Bar, "c:string n", []any{"BR", int64(1)}), "BR,1\r\n"},
-		"donut":    {draw(t, widget.Donut, "c:string n", []any{"BR", int64(1)}), "BR,1\r\n"},
-		"stages":   {draw(t, widget.Stages, "c:string n", []any{"BR", int64(1)}), "BR,1\r\n"},
-		"progress": {&block.Progress{Items: []block.ProgressItem{{Label: "a", Value: 3, Max: new(10.0)}, {Label: "b", Value: 4}}}, ",,max\r\na,3,10\r\nb,4,\r\n"},
-		"gauge":    {gauge, ",BRL,max\r\nSales,3,10\r\n"},
-		"goal":     {&goal, ",BRL,max,from,to\r\nSales,3,10,2026-01-01,2026-01-31\r\n"},
+		"table":     {draw(t, widget.Table, "country:string n", []any{"BR", 200.5}, []any{"JP", nil}), "country,n\r\nBR,200.5\r\nJP,\r\n"},
+		"kpis":      {draw(t, widget.KPIs, "a b", []any{int64(1200), nil}), "a,1200\r\nb,\r\n"},
+		"waterfall": {draw(t, widget.Waterfall, "c:string n", []any{"In", 5.0}, []any{"Out", -2.0}), "In,5\r\nOut,-2\r\nTotal,3\r\n"},
+		"heatmap":   {draw(t, widget.Heatmap, "a:string b:string n", []any{"x", "1", 5.0}, []any{"y", "2", 0.0}), ",x,y\r\n1,5,\r\n2,,0\r\n"},
+		"calendar":  {draw(t, widget.Calendar, "d:date n", []any{"2026-01-01", 5.0}), "2026-01-01,5\r\n"},
+		"brazil":    {draw(t, widget.Brazil, "uf:string n", []any{"Bahia", 5.0}), "UF,\r\nBA,5\r\n"},
+		"radar":     {draw(t, widget.Radar, "c:string a", []any{"x", 5.0}), ",a\r\nx,5\r\n"},
+		"treemap":   {draw(t, widget.Treemap, "a:string b:string n", []any{"x", "1", 5.0}, []any{"x", "2", 4.0}), "x,1,5\r\nx,2,4\r\n"},
+		"sankey":    {draw(t, widget.Sankey, "a:string b:string n", []any{"x", "y", 5.0}), "x,y,5\r\n"},
+		"boxplot":   {draw(t, widget.BoxPlot, "a:string n", []any{"x", 1.0}, []any{"x", 3.0}), ",count,low,q1,median,q3,high\r\nx,2,1,1.5,2,2.5,3\r\n"},
+		"gantt":     {draw(t, widget.Gantt, "a:string s:date e:date", []any{"x", "2026-01-01", "2026-01-05"}), ",,start,end\r\nx,,2026-01-01,2026-01-05\r\n"},
+		"compared":  {&block.KPIs{Items: []block.KPI{{Label: "a", Value: "3", Comparisons: []block.Comparison{{Label: "last", Value: "2"}, {Label: "none"}}}}}, "a,3\r\na: last,2\r\na: none,\r\n"},
+		"bar":       {draw(t, widget.Bar, "c:string n", []any{"BR", int64(1)}), "BR,1\r\n"},
+		"donut":     {draw(t, widget.Donut, "c:string n", []any{"BR", int64(1)}), "BR,1\r\n"},
+		"stages":    {draw(t, widget.Stages, "c:string n", []any{"BR", int64(1)}), "BR,1\r\n"},
+		"progress":  {&block.Progress{Items: []block.ProgressItem{{Label: "a", Value: 3, Max: new(10.0)}, {Label: "b", Value: 4}}}, ",,max\r\na,3,10\r\nb,4,\r\n"},
+		"gauge":     {gauge, ",BRL,max\r\nSales,3,10\r\n"},
+		"goal":      {&goal, ",BRL,max,from,to\r\nSales,3,10,2026-01-01,2026-01-31\r\n"},
 		// PHP wrote zero where there was nothing.
 		"line": {draw(t, widget.Line, "m:string a b", []any{"Jan", int64(10), int64(4)}, []any{"Feb", int64(20), nil}), ",a,b\r\nJan,10,4\r\nFeb,20,\r\n"},
 		"bars": {draw(t, widget.Bars, "m:string a b", []any{"Jan", int64(10), int64(4)}), ",a,b\r\nJan,10,4\r\n"},
@@ -309,6 +318,38 @@ func TestAFileForAReader(t *testing.T) {
 	var none bytes.Buffer
 	if err := NewWriter(&none, JSON, "", nil).Close(); err != nil || none.String() != "[]\n" {
 		t.Errorf("no rows gave %q", none.String())
+	}
+}
+
+// A spreadsheet keeps a number to calculate with, and shows what the screen does.
+func TestAWorkbookWritesNumbersAsTheScreen(t *testing.T) {
+	format := func(kind string, options model.FormatOptions) *model.Format {
+		return &model.Format{Kind: kind, FormatOptions: options}
+	}
+	cells := []Cell{
+		{1500.0, format("number", model.FormatOptions{Prefix: `"≈ `, Suffix: " kg", Scale: new(0.001), Decimals: new(1)})},
+		{int64(90), format("duration", model.FormatOptions{Unit: "minutes"})},
+		{-90.0, format("duration", model.FormatOptions{Unit: "minutes"})},
+	}
+	write := func(reader *locale.Locale) []byte {
+		var b bytes.Buffer
+		to := NewWriter(&b, XLSX, "Sales", reader)
+		if err := errors.Join(to.Header([]string{"a", "b", "c"}), to.Row(cells), to.Close()); err != nil {
+			t.Fatal(err)
+		}
+
+		return b.Bytes()
+	}
+	book := write(new(locale.Of("pt-BR")))
+	if sheet := inside(t, book, "xl/worksheets/sheet1.xml"); !strings.Contains(sheet, `<v>1.5</v></c><c r="B2" s="3"><v>0.0625</v></c><c r="C2"><v>-90</v>`) {
+		t.Errorf("got %s", sheet)
+	}
+	styles := inside(t, book, "xl/styles.xml")
+	if !strings.Contains(styles, `formatCode="&#34;≈ &#34;#,##0.0&#34; kg&#34;"`) || !strings.Contains(styles, `formatCode="[h]:mm:ss"`) {
+		t.Errorf("got %s", styles)
+	}
+	if sheet := inside(t, write(nil), "xl/worksheets/sheet1.xml"); !strings.Contains(sheet, `<v>1500</v></c><c r="B2"><v>90</v>`) {
+		t.Errorf("a machine got %s", sheet)
 	}
 }
 

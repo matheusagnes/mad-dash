@@ -37,16 +37,17 @@ const multiLine = (): LineBlock => ({
 
 describe('allowedDisplayTypes (engine/block parity)', () => {
   it('label+value family is mutually convertible', () => {
-    const family = ['bar', 'donut', 'funnel', 'progress', 'stages'];
+    const family = ['bar', 'donut', 'pie', 'funnel', 'progress', 'stages'];
     for (const type of family) {
       expect(allowedDisplayTypes(type)).toEqual(family);
     }
   });
 
   it('series family: single series adds bar/donut, multi stays line/area', () => {
-    expect(allowedDisplayTypes('line', singleLine())).toEqual(['line', 'area', 'bar', 'donut']);
+    const all = ['line', 'area', 'bar', 'donut', 'pie'];
+    expect(allowedDisplayTypes('line', singleLine())).toEqual(all);
     expect(allowedDisplayTypes('line', multiLine())).toEqual(['line', 'area']);
-    expect(allowedDisplayTypes('area')).toEqual(['line', 'area', 'bar', 'donut']);
+    expect(allowedDisplayTypes('area')).toEqual(all);
   });
 
   it('other types do not convert', () => {
