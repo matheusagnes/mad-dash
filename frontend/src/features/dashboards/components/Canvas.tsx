@@ -21,8 +21,11 @@ import { type CSSProperties, useCallback, useMemo, useState } from 'react';
 import { GridLayout, noCompactor, useContainerWidth, type Layout } from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 import { useTranslation } from 'react-i18next';
+import { CommentMark } from '@/features/comments/components/CommentMark';
 import { cn } from '@/lib/cn';
+import { useReach } from '@/features/organizations/queries';
 import { useCurrentOrganization } from '@/features/settings/queries';
+import { figureParams } from '@/shared/notes/figures';
 import { fillAddress, fillWith, inCard } from '@/shared/filters/filters';
 import { StaticGrid } from '@/shared/layout/StaticGrid';
 import {
@@ -35,6 +38,7 @@ import { todayIn } from '@/shared/period/period';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { useEditorStore } from '../editor-store';
+import { useFigures } from '../queries';
 import {
   fromGridLayout,
   GRID_GAP,
@@ -48,6 +52,7 @@ import type {
   DashboardFilterDef,
   DashboardTab,
   LayoutDoc,
+  LayoutSource,
   TextItem,
 } from '../types';
 import { CardFilterControls } from './CardFilterControls';
@@ -55,6 +60,7 @@ import { EmptyWatch } from './EmptyWatch';
 import { useQueryClient } from '@tanstack/react-query';
 import { StudioOwnCard } from '@/features/owncode/StudioOwnCard';
 import { studioWriter } from '@/features/writes/api';
+import { NumberDialog } from './NumberDialog';
 import { TextCell } from './TextCell';
 import { WidgetCell } from './WidgetCell';
 
@@ -88,6 +94,11 @@ interface Props {
   /** Opens the dialog of a card that is a link or a picture. */
   onLinkEdit?: (item: TextItem) => void;
   onArrange?: (item: AnyLayoutItem) => void;
+  /** How many conversations go on about each card and text, for who may open them. */
+  comments?: Record<string, number>;
+  onComment?: (about: string) => void;
+  /** Of a draft: what the server has, which is where the numbers in the texts come from. */
+  savedLayout?: LayoutSource;
 }
 
 export function Canvas({
@@ -108,13 +119,26 @@ export function Canvas({
   loadPicture,
   gap = GRID_GAP,
   onArrange,
+  savedLayout,
+  comments,
+  onComment,
 }: Props) {
   const { t, i18n } = useTranslation('dash');
   const zone = useCurrentOrganization().data?.timezone;
   const filterValues = useEditorStore((s) => s.filterValues);
+  const { inside } = useReach();
   const client = useQueryClient();
   const writer = useMemo(() => studioWriter(client, dashUlid), [client, dashUlid]);
-  const fill = fillWith(filterDefs, filterValues, i18n, todayIn(zone));
+  const figures = useFigures(
+    dashUlid,
+    savedLayout ?? doc,
+    editMode ? 'draft' : undefined,
+    figureParams(filterDefs, filterValues, i18n.language),
+  );
+  const fill = fillWith(filterDefs, filterValues, i18n, todayIn(zone), figures);
+  const isDocument = doc.form === 'document';
+  /** What waits for a number, which the author is choosing. */
+  const [numberFor, setNumberFor] = useState<((text: string) => void) | null>(null);
   const { t: tHelp } = useTranslation('help');
 
   // measureBeforeMount: no first frame at initialWidth (1280) before measuring
@@ -166,10 +190,11 @@ export function Canvas({
     );
   };
 
-  const draw = (item: AnyLayoutItem) =>
+  const drawItem = (item: AnyLayoutItem) =>
     isTextItem(item) ? (
       <TextCell
-        item={item}
+        // The page of another system does not write.
+        item={inside !== null && item.write ? { ...item, closed: true } : item}
         editMode={interactive}
         onChange={onTextChange}
         onRemove={onTextRemove}
@@ -194,6 +219,8 @@ export function Canvas({
           )
         }
         onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
+        isPassage={isDocument}
+        onNumber={editMode ? (insert) => setNumberFor(() => insert) : undefined}
       />
     ) : (
       <WidgetCell
@@ -206,6 +233,17 @@ export function Canvas({
         onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
       />
     );
+
+  const draw = (item: AnyLayoutItem) => {
+    if (!onComment) return drawItem(item);
+    const about = isTextItem(item) ? item.id : item.widget;
+    return (
+      <div className="group/comment relative h-full">
+        {drawItem(item)}
+        <CommentMark count={comments?.[about] ?? 0} onOpen={() => onComment(about)} />
+      </div>
+    );
+  };
 
   const addButtons = editMode && (onAddWidget || onAddText) && (
     <div className="mt-3 flex flex-col gap-3 sm:flex-row">
@@ -244,6 +282,14 @@ export function Canvas({
           'bg-[radial-gradient(hsl(var(--border))_1px,transparent_1px)] [background-size:20px_20px]',
       )}
     >
+      {numberFor && (
+        <NumberDialog
+          dashUlid={dashUlid}
+          filterDefs={filterDefs}
+          onInsert={numberFor}
+          onClose={() => setNumberFor(null)}
+        />
+      )}
       {watched.map((item) => (
         <EmptyWatch
           key={item.widget}
@@ -278,12 +324,12 @@ export function Canvas({
         </>
       ) : (
         <>
-          {mounted && resolved.breakpoint === 'sm' && (
-            <StaticGrid cells={cells} keyOf={itemKey}>
+          {mounted && (isDocument || resolved.breakpoint === 'sm') && (
+            <StaticGrid cells={cells} keyOf={itemKey} isDocument={isDocument}>
               {draw}
             </StaticGrid>
           )}
-          {mounted && resolved.breakpoint !== 'sm' && (
+          {mounted && !isDocument && resolved.breakpoint !== 'sm' && (
             <GridLayout
               compactor={authoredCompactor}
               width={width}

@@ -194,6 +194,7 @@ var (
 // moment is a time on the clocks of the zone, as the database stores it: in UTC, and so
 // that neither the zone of the session nor the language of the server changes it.
 func (w *writer) moment(clock time.Time) (fragment, error) {
+	value := func(text string) fragment { return w.dated(value(text)) }
 	// SQLite groups by the days of UTC, having no zones, and the filter has to agree.
 	if w.options.Timezone == "" || w.name == SQLite {
 		clock = within(clock)
@@ -228,6 +229,15 @@ func (w *writer) moment(clock time.Time) (fragment, error) {
 	}
 
 	return value(at.Format(time.DateTime)), nil
+}
+
+// dated writes a text that is next to a date.
+func (d *dialect) dated(text fragment) fragment {
+	if d.typedDates {
+		return format("cast({0} as timestamp)", text)
+	}
+
+	return text
 }
 
 func within(at time.Time) time.Time {

@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/http';
 
-export type AttributeOrigin = 'local' | 'scim' | 'saml' | 'ldap' | 'oidc';
+export type AttributeOrigin = 'local' | 'scim' | 'saml' | 'ldap' | 'oidc' | 'host';
 export interface MemberAttribute {
   name: string;
   values: string[];

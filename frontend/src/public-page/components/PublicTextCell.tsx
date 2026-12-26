@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { Callout } from '@/shared/blocks/Callout';
 import { fillAddress, fillWith, inCard } from '@/shared/filters/filters';
 import { LinkCard } from '@/shared/layout/LinkCard';
+import { LiveCard } from '@/shared/layout/LiveCard';
 import { PictureCard } from '@/shared/layout/PictureCard';
+import { SheetCard } from '@/shared/layout/SheetCard';
 import { Markdown } from '@/shared/notes/Markdown';
 import { namedCards } from '@/shared/own/data';
 import { OwnCard } from '@/shared/own/OwnCard';
@@ -17,9 +19,11 @@ export function PublicTextCell({ item }: { item: PublicTextItem }) {
   const { i18n } = useTranslation();
   const dashboard = usePublicStore((s) => s.dashboard);
   const loadPicture = usePublicStore((s) => s.picture);
+  const loadLive = usePublicStore((s) => s.live);
   const values = usePublicStore((s) => s.filterValues);
+  const figures = usePublicStore((s) => s.figures);
   const defs = dashboard?.filters ?? [];
-  const fill = fillWith(defs, values, i18n, todayIn(dashboard?.timezone));
+  const fill = fillWith(defs, values, i18n, todayIn(dashboard?.timezone), figures);
   const url = item.url && fillAddress(item.url, defs, values);
   const filters = inCard(defs, item.id).length > 0 && <PublicCardFilters at={item.id} />;
 
@@ -33,6 +37,26 @@ export function PublicTextCell({ item }: { item: PublicTextItem }) {
   if (item.variant === 'image' && item.picture) {
     return (
       <PictureCard picture={item.picture} text={fill(item.text)} load={loadPicture} url={url} />
+    );
+  }
+
+  if (item.variant === 'sheet' && item.block) {
+    return (
+      <div className="ecell">
+        <div className="ecell-body cell-block">
+          <SheetCard title={fill(item.title ?? '')} block={item.block} />
+        </div>
+      </div>
+    );
+  }
+
+  if (item.variant === 'live') {
+    return (
+      <div className="ecell">
+        <div className="ecell-body cell-block">
+          <LiveCard title={fill(item.title ?? '')} ask={item.id} load={loadLive} />
+        </div>
+      </div>
     );
   }
 

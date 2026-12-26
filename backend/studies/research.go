@@ -155,9 +155,6 @@ func (w *worker) draw(ctx context.Context, source models.StudySource, filters ma
 		source.Name = strings.Join(card.Names(), ", ")
 	}
 	answer := drawing.Answer()
-	if drawing.Meta.Table != nil && drawing.Meta.Table.More {
-		answer.Truncated = true
-	}
 	made := &sketch{figures: insight.Figures{}, page: models.StudyPage{
 		Title: card.Name, Block: block, Source: source, GeneratedAt: drawing.Meta.GeneratedAt, Rows: drawing.Meta.RowCount,
 		Incomplete: answer.Truncated || answer.CellsCut, Scope: scope,
@@ -479,7 +476,7 @@ func (w *worker) present(ctx context.Context) error {
 	}
 	var ended error
 	cards := []*drawn{}
-	for _, ulid := range document.Layout.Widgets() {
+	for _, ulid := range document.Layout.Cards() {
 		if len(cards) == maxCards {
 			break
 		}

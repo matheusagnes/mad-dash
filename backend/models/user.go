@@ -26,6 +26,7 @@ type User struct {
 	Service               bool       `json:"-"` // the account of a key, which nobody signs in to
 	DeactivatedAt         *time.Time `json:"-"`
 	DemoExpiresAt         *time.Time `json:"-"`
+	QuietComments         bool       `json:"-"` // no emails about comments
 	CreatedAt             time.Time  `json:"-"`
 	UpdatedAt             time.Time  `json:"-"`
 
@@ -35,6 +36,8 @@ type User struct {
 	Method    Method  `json:"-" db:"-"`
 	OnlyIn    int64   `json:"-" db:"-"`
 	EndedIn   []int64 `json:"-" db:"-"`
+	// Inside is what a session in the page of another system may do, or nil for one of the studio.
+	Inside *Inside `json:"-" db:"-"`
 	// KeyID and Scopes are of a key of the API. Without scopes it may do all that its role does.
 	KeyID  int64    `json:"-" db:"-"`
 	Scopes []string `json:"-" db:"-"`

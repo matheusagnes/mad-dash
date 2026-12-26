@@ -152,6 +152,7 @@ func TestWhoDescribesTheTablesOfOneConnection(t *testing.T) {
 	owner, eva := w.client.WithToken(w.ana.Token), w.client.WithToken(w.eva.Token)
 	url := "/api/v1/metadata/datasources/" + w.source.ULID
 	named := map[string]any{"table": "orders", "attributes": map[string]any{"description": "What was sold"}}
+	owner.Post("/api/v1/browse/datasources/"+w.source.ULID+"/sync", nil).AssertOK()
 	refused(t, eva.PutJSON(url, named), http.StatusForbidden, "auth.forbidden")
 	owner.PutJSON("/api/v1/datasources/"+w.source.ULID+"/access", map[string]any{
 		"restricted": false, "userIds": []string{w.eva.User.ULID}, "userPermissions": map[string]string{w.eva.User.ULID: "manage"},

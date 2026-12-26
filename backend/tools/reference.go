@@ -3,10 +3,14 @@ package tools
 import (
 	"embed"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"text/template"
 
+	"app/engine/cells"
 	"app/engine/dashboard"
+	"app/engine/live"
 	"app/engine/model"
 	"app/engine/widget"
 )
@@ -24,7 +28,7 @@ func (r Reference) URI() string { return "mad-dash://reference/" + r.Name }
 
 var References = []Reference{
 	{"widget-spec", "How to write the spec of a widget: kinds, types of chart, columns and style."},
-	{"dashboard-layout", "The layout of a dashboard: tabs, grid, notes, the style of a card and filters."},
+	{"dashboard-layout", "The layout of a dashboard: tabs, grid, notes, the style of a card, filters and documents."},
 	{"content-files", "The content as YAML files: which ones there are and what each one has."},
 	{"errors", "The errors a tool may return, and what to do about each one."},
 	{"embed", "How to put a dashboard inside another product, with each customer seeing only their rows."},
@@ -39,6 +43,9 @@ func (r Reference) Text() string {
 			dashboard.Location, dashboard.ID,
 		}),
 		"MaxItems": dashboard.MaxItems, "MaxTabs": dashboard.MaxTabs, "MaxFilters": dashboard.MaxFilters, "MaxNote": dashboard.MaxNote,
+		"MaxColumns": cells.MaxColumns, "MaxRows": cells.MaxRows, "MaxSheets": cells.MaxSheets, "Formulas": strings.Join(cells.Functions(), ", "),
+		"Quotes":   `"` + strings.Join(slices.Sorted(maps.Keys(live.Quotes)), `", "`) + `"`,
+		"MaxParts": dashboard.MaxParts, "MaxPassage": dashboard.MaxPassage, "MaxFigures": dashboard.MaxFigures,
 	})
 }
 

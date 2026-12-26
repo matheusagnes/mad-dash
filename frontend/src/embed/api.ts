@@ -10,6 +10,8 @@
 import { type Asked, askedParams, type Choices, choicesFrom } from '@/shared/filters/filters';
 import type { FileInTheMaking } from '@/shared/export/follow';
 import { type ColumnSummary, type Reading, written } from '@/shared/table/reading';
+import type { LiveShown } from '@/shared/layout/LiveCard';
+import type { Told } from '@/shared/notes/figures';
 import { validateBlock } from '@/shared/blocks/contract/validate';
 import {
   askedOf,
@@ -51,9 +53,22 @@ export class EmbedApi {
   private readonly apiBase: string;
   private readonly getToken: () => string | null;
 
-  constructor(apiBase: string, getToken: () => string | null) {
+  private readonly getLocale: () => string | null;
+
+  constructor(
+    apiBase: string,
+    getToken: () => string | null,
+    getLocale: () => string | null = () => null,
+  ) {
     this.apiBase = apiBase.replace(/\/+$/, '');
     this.getToken = getToken;
+    this.getLocale = getLocale;
+  }
+
+  /** The language that the page chose, for what the organization wrote in it. */
+  private speak(search: URLSearchParams): void {
+    const locale = this.getLocale();
+    if (locale) search.set('locale', locale);
   }
 
   private get<T>(path: string): Promise<Envelope<T>> {
@@ -123,6 +138,11 @@ export class EmbedApi {
     return response.blob();
   }
 
+  async live(dashboard: string, item: string, locale: string): Promise<LiveShown> {
+    const path = `/dashboards/${encodeURIComponent(dashboard)}/live/${encodeURIComponent(item)}`;
+    return (await this.get<LiveShown>(`${path}?locale=${encodeURIComponent(locale)}`)).data;
+  }
+
   /**
    * The dashboard snapshot pinned by the token (name, layout, filters, widgets).
    *
@@ -132,10 +152,17 @@ export class EmbedApi {
    * chunk at all (see EmbedApp's lazy import).
    */
   async getDashboard(ulid: string, host?: string): Promise<EmbedDashboard> {
+    const search = new URLSearchParams(host ? { host } : {});
+    this.speak(search);
     const { data, meta } = await this.get<EmbedDashboard>(
-      `/dashboards/${encodeURIComponent(ulid)}${host ? `?host=${encodeURIComponent(host)}` : ''}`,
+      `/dashboards/${encodeURIComponent(ulid)}?${search}`,
     );
-    return { ...data, aiEnabled: meta?.ai === true, downloads: meta?.downloads === true };
+    return {
+      ...data,
+      aiEnabled: meta?.ai === true,
+      downloads: meta?.downloads === true,
+      can: Array.isArray(meta?.can) ? (meta.can as string[]) : [],
+    };
   }
 
   /**
@@ -196,11 +223,21 @@ export class EmbedApi {
   /** The options of a filter that are read from the data, for the values of the others. */
   async choices(dashboard: string, key: string, asked: Asked): Promise<Choices> {
     const search = new URLSearchParams(askedParams(asked));
+    this.speak(search);
     return choicesFrom(
       await this.get<{ values: unknown[] }>(
         `/dashboards/${encodeURIComponent(dashboard)}/filters/${encodeURIComponent(key)}/options?${search}`,
       ),
     );
+  }
+
+  /** The numbers in the texts. */
+  async figures(dashboard: string, asked: Record<string, string>): Promise<Told> {
+    return (
+      await this.get<Told>(
+        `/dashboards/${encodeURIComponent(dashboard)}/figures?${new URLSearchParams(asked)}`,
+      )
+    ).data;
   }
 
   /** One column of a table, summed up over all its rows. */
@@ -225,6 +262,7 @@ export class EmbedApi {
     reading: Reading,
   ): URLSearchParams {
     const search = new URLSearchParams();
+    this.speak(search);
     if (Object.keys(params).length) search.set('params', JSON.stringify(params));
     if (Object.keys(filters).length) search.set('filters', JSON.stringify(filters));
     // Even empty: it asks for the first page of a table, and not for all that fits.

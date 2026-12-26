@@ -35,7 +35,12 @@ import {
   useRevokeEmbedToken,
 } from '../queries';
 import { CardChoice } from './CardChoice';
-import type { Dashboard, EmbedTokenPayload } from '../types';
+import {
+  type Dashboard,
+  EMBED_ABILITIES,
+  type EmbedAbility,
+  type EmbedTokenPayload,
+} from '../types';
 
 const TTL_OPTIONS = [900, 3600, 86400, 604800] as const;
 
@@ -72,6 +77,7 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
   const writable = (targets.data ?? []).filter(({ ulid }) =>
     normalizeDoc(dashboard.layout).items.some((item) => isTextItem(item) && item.write === ulid),
   );
+  const [can, setCan] = useState<EmbedAbility[]>([]);
   const cards = usePublishedCards(dashboard.ulid, dashboard.publishedVersion ?? null);
   const [card, setCard] = useState<string | null>(null);
   const [customer, setCustomer] = useState('');
@@ -109,6 +115,7 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
       downloads,
       ...(goals ? { goals: true } : {}),
       ...(writes.length > 0 && card === null ? { writes } : {}),
+      ...(can.length > 0 ? { can } : {}),
     };
     createMutation.mutate(payload, {
       onSuccess: ({ token, readsOthers: cards }) => {
@@ -333,6 +340,29 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
               )}
             </fieldset>
           )}
+          <fieldset className="flex flex-col gap-2 rounded-md border p-2.5">
+            <legend className="px-1 text-xs font-medium">{t('embedModal.can.title')}</legend>
+            {EMBED_ABILITIES.map((one) => (
+              <label key={one} className="flex items-start gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={can.includes(one)}
+                  onChange={() =>
+                    setCan((now) =>
+                      now.includes(one) ? now.filter((other) => other !== one) : [...now, one],
+                    )
+                  }
+                />
+                <span>
+                  {t(`embedModal.can.${one}`)}
+                  <span className="block text-[10px] text-muted-foreground">
+                    {t(`embedModal.can.${one}Hint`)}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
 
           {/* Embedded assistant — a SPEND decision, hence off by default and
               stated in full: read-only, locked to this token's filters, paid
@@ -418,6 +448,11 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
                     {token.ai === true && (
                       <span className="shrink-0 rounded border px-1 text-[10px] text-muted-foreground">
                         {tAi('embedToken.badge')}
+                      </span>
+                    )}
+                    {(token.can?.length ?? 0) > 0 && (
+                      <span className="max-w-48 shrink-0 truncate rounded border px-1 text-[10px] text-muted-foreground">
+                        {token.can?.map((one) => t(`embedModal.can.${one}`)).join(', ')}
                       </span>
                     )}
                     {token.downloads === false && (

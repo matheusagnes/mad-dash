@@ -50,11 +50,16 @@ void i18n
       'templates',
       'glossary',
       'goals',
+      // Each number on its own, the library, and where whoever looks after the data begins.
+      'metrics',
+      'data',
       'history',
       'operations',
       'account',
       'apiKeys',
       'webhooks',
+      'slack',
+      'referrals',
       'auth',
       'demo',
       'connections',
@@ -82,6 +87,8 @@ void i18n
       'owncode',
       'audit',
       'embed',
+      // The systems of the organization that say who somebody is.
+      'hostLogins',
       'errors',
       'assistant',
       // What the assistant does by itself: researches and presentations.
@@ -104,6 +111,8 @@ void i18n
       // Timelines & events: the /timelines screen, the "marcar evento
       // aqui" flow on a chart and the per-dashboard toggle.
       'timelines',
+      // Links with campaign marks and the calculators of ads, at /tools.
+      'tools',
       // Server-side query history: the editors' "Histórico" panel and the
       // admin performance panel in Settings.
       'queryHistory',

@@ -18,8 +18,8 @@ import { StateBadge } from '../components/StateBadge';
 import { WhatIsMissing } from '../components/WhatIsMissing';
 import { useSay } from '../lib/say';
 import { canCopyFrom } from '../lib/sources';
-import { useLake, useLakeTables } from '../queries';
-import type { LakeState, LakeTable } from '../types';
+import { useLake, useLakeTables, usePlans } from '../queries';
+import type { LakePlan, LakeState, LakeTable } from '../types';
 
 export function LakePage() {
   const { t } = useTranslation('lake');
@@ -28,6 +28,8 @@ export function LakePage() {
   const tables = useLakeTables(lake.data?.enabled === true);
   const failed = lake.isError ? lake : tables.isError ? tables : null;
   const has = (tables.data?.length ?? 0) > 0;
+  const plans = usePlans(lake.data?.enabled === true);
+  const waiting = (plans.data ?? []).filter((plan) => plan.status === 'waiting');
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
@@ -61,12 +63,41 @@ export function LakePage() {
         </div>
       )}
       {lake.isSuccess && <WhatIsMissing state={lake.data} isAdmin={isAdmin} />}
+      {waiting.length > 0 && <Waiting plans={waiting} />}
       {lake.isSuccess && has && tables.data && (
         <Tables tables={tables.data} source={lake.data.dataSourceUlid} />
       )}
       {lake.isSuccess && lake.data.bytes !== null && has && <Space state={lake.data} />}
+      {isAdmin && has && (
+        <Link to="/lake/people" className="w-fit text-sm underline underline-offset-4">
+          {t('person.link')}
+        </Link>
+      )}
       {lake.data?.working && tables.isSuccess && !has && <Begin />}
     </div>
+  );
+}
+
+function Waiting({ plans }: { plans: LakePlan[] }) {
+  const { t } = useTranslation('lake');
+  return (
+    <section
+      aria-labelledby="lake-plans"
+      className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-4 text-sm"
+    >
+      <h2 id="lake-plans" className="font-semibold">
+        {t('plan.waiting', { count: plans.length })}
+      </h2>
+      <ul className="flex flex-col gap-1">
+        {plans.map((plan) => (
+          <li key={plan.ulid}>
+            <Link to={`/lake/plans/${plan.ulid}`} className="break-all underline underline-offset-4">
+              {t(plan.changes ? 'plan.change' : 'plan.new', { table: plan.sourceTable })}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

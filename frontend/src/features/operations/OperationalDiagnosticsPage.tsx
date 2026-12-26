@@ -17,6 +17,7 @@ import {
 const paths: Record<OperationCategory, string> = {
   connections: '/connections',
   localUpdates: '/models',
+  lake: '/lake',
   alerts: '/widgets',
   reports: '/dashboards',
 };

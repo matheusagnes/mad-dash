@@ -39,9 +39,21 @@ export type HostInit = Envelope & {
   theme?: ThemeConfig;
   locale?: string;
   filters?: HostFilterValues;
+  hooks?: HostHooks;
   /** The tab that opens first, by its id or its name. */
   tab?: string;
 };
+
+/** What the page does in place of the iframe. The token has to be given `hooks`. */
+export interface HostHooks {
+  /** Tells what was clicked: `also`, besides what the card does, or `only`. */
+  clicks?: 'also' | 'only';
+  /** A link of the dashboard is told with embed:navigate, and not opened. */
+  links?: boolean;
+  /** What a card without rows shows. The picture is a data: address. */
+  noData?: { image?: string; text?: string };
+}
+export type HostHooksMessage = Envelope & { type: 'host:hooks'; hooks: HostHooks };
 export type HostTheme = Envelope & { type: 'host:theme'; theme: ThemeConfig };
 export type HostToken = Envelope & { type: 'host:token'; token: string; ttl?: number };
 
@@ -55,7 +67,18 @@ export type HostFilterValues = Record<
 >;
 export type HostFilters = Envelope & { type: 'host:filters'; filters: HostFilterValues };
 
-export type InboundMessage = HostInit | HostTheme | HostToken | HostFilters;
+/** Who the person is, for the pages of the product (inside.html). */
+export type HostEnter = Envelope & {
+  type: 'host:enter';
+  /** What the server of the page signed. It works once. */
+  jwt: string;
+  dashboard?: string;
+  theme?: ThemeConfig;
+  locale?: string;
+};
+
+export type InboundMessage =
+  HostInit | HostTheme | HostToken | HostFilters | HostHooksMessage | HostEnter;
 
 /* ── iframe → host (outbound) ────────────────────────────── */
 export type EmbedReady = Envelope & { type: 'embed:ready'; capabilities: string[] };
@@ -69,11 +92,29 @@ export type EmbedNavigate = Envelope & {
   target: { dashboard?: string; url?: string; params?: Record<string, unknown> };
 };
 export type EmbedError = Envelope & { type: 'embed:error'; code: string; message: string };
+/** A point that was clicked: its groups in their order, and the metric. */
+export type EmbedClick = Envelope & {
+  type: 'embed:click';
+  card: { ulid: string; name: string };
+  label: string;
+  values: Array<string | number | boolean | null>;
+  metric?: string;
+};
 /** Filter values currently applied inside the embed (host-side observability). */
 export type EmbedFilter = Envelope & { type: 'embed:filter'; filters: Record<string, unknown> };
 
+/** The session of the person ends soon, or did: the page has to say again who they are. */
+export type EmbedRenew = Envelope & { type: 'embed:renew' };
+
 export type OutboundMessage =
-  EmbedReady | EmbedLoaded | EmbedResize | EmbedNavigate | EmbedError | EmbedFilter;
+  | EmbedReady
+  | EmbedLoaded
+  | EmbedResize
+  | EmbedNavigate
+  | EmbedError
+  | EmbedFilter
+  | EmbedClick
+  | EmbedRenew;
 
 export type OutboundInput =
   | Omit<EmbedReady, 'v'>
@@ -81,7 +122,9 @@ export type OutboundInput =
   | Omit<EmbedResize, 'v'>
   | Omit<EmbedNavigate, 'v'>
   | Omit<EmbedError, 'v'>
-  | Omit<EmbedFilter, 'v'>;
+  | Omit<EmbedFilter, 'v'>
+  | Omit<EmbedClick, 'v'>
+  | Omit<EmbedRenew, 'v'>;
 
 /**
  * Validate an inbound MessageEvent: version guard + `host:` prefix. Origin

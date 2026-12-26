@@ -15,7 +15,8 @@ type words struct {
 	group, category         string
 	buckets                 map[string]string
 	include, everything     string
-	largest, latest, filter string
+	largest, latest, months string
+	in, out, filter         string
 	goal                    string
 }
 
@@ -29,6 +30,8 @@ var locales = map[string]words{
 		group: "Grouped by %s (%s)", category: "category", buckets: map[string]string{"month": "month", "day": "day"},
 		include: "Include only %s %s %s", everything: "The kit applies no fixed filter.",
 		largest: "Shows up to %d groups with the largest values.", latest: "Shows up to %d days with records, newest first.",
+		months: "Shows up to %d months with records, newest first.",
+		in:     "sum of the values of %s above zero", out: "sum of the values of %s below zero, shown without the sign",
 		goal:   "Illustrative target of %v from %s to %s, inclusive, using %s.",
 		filter: "Active filters may restrict the rows. Review this definition if you change the calculation.",
 	},
@@ -41,6 +44,8 @@ var locales = map[string]words{
 		group: "Agrupamento por %s (%s)", category: "categoria", buckets: map[string]string{"month": "mês", "day": "dia"},
 		include: "Incluir somente %s %s %s", everything: "O kit não aplica filtro fixo.",
 		largest: "Exibe até %d grupos com os maiores valores.", latest: "Exibe até %d dias com registros, do mais recente ao mais antigo.",
+		months: "Exibe até %d meses com registros, do mais recente ao mais antigo.",
+		in:     "soma dos valores de %s acima de zero", out: "soma dos valores de %s abaixo de zero, sem o sinal",
 		goal:   "Meta ilustrativa de %v no período de %s a %s, inclusive, usando %s.",
 		filter: "Filtros ativos podem restringir as linhas. Revise esta definição se alterar o cálculo.",
 	},
@@ -53,6 +58,8 @@ var locales = map[string]words{
 		group: "Agrupación por %s (%s)", category: "categoría", buckets: map[string]string{"month": "mes", "day": "día"},
 		include: "Incluir solo %s %s %s", everything: "El kit no aplica un filtro fijo.",
 		largest: "Muestra hasta %d grupos con los mayores valores.", latest: "Muestra hasta %d días con registros, del más reciente al más antiguo.",
+		months: "Muestra hasta %d meses con registros, del más reciente al más antiguo.",
+		in:     "suma de los valores de %s por encima de cero", out: "suma de los valores de %s por debajo de cero, sin el signo",
 		goal:   "Meta ilustrativa de %v del %s al %s, inclusive, usando %s.",
 		filter: "Los filtros activos pueden restringir las filas. Revisa esta definición si cambias el cálculo.",
 	},
@@ -65,6 +72,8 @@ var locales = map[string]words{
 		group: "Regroupement par %s (%s)", category: "catégorie", buckets: map[string]string{"month": "mois", "day": "jour"},
 		include: "Inclure uniquement %s %s %s", everything: "Le kit n’applique aucun filtre fixe.",
 		largest: "Affiche jusqu’à %d groupes avec les plus grandes valeurs.", latest: "Affiche jusqu’à %d jours avec des enregistrements, du plus récent au plus ancien.",
+		months: "Affiche jusqu’à %d mois avec des enregistrements, du plus récent au plus ancien.",
+		in:     "somme des valeurs de %s supérieures à zéro", out: "somme des valeurs de %s inférieures à zéro, sans le signe",
 		goal:   "Objectif illustratif de %v du %s au %s inclus, d’après %s.",
 		filter: "Les filtres actifs peuvent restreindre les lignes. Relisez cette définition si vous modifiez le calcul.",
 	},
@@ -101,9 +110,15 @@ func explain(spec *widget.Spec, definition *model.Definition, locale string) (st
 			if metric.Name != name {
 				continue
 			}
-			how := text.metrics[metric.Agg]
+			how, of := text.metrics[metric.Agg], metric.Field
+			switch metric.Name {
+			case in:
+				how, of = text.in, value
+			case out:
+				how, of = text.out, value
+			}
 			if metric.Agg != model.Count {
-				how = fmt.Sprintf(how, labels[metric.Field])
+				how = fmt.Sprintf(how, labels[of])
 			}
 			lines = append(lines, metric.Label+": "+how+".")
 		}
@@ -116,11 +131,11 @@ func explain(spec *widget.Spec, definition *model.Definition, locale string) (st
 		lines = append(lines, fmt.Sprintf(text.group, labels[dimension.Field], by)+".")
 	}
 	for _, filter := range spec.Query.Filters {
-		value, err := json.Marshal(filter.Value)
+		written, err := json.Marshal(filter.Value)
 		if err != nil {
 			return "", err
 		}
-		lines = append(lines, fmt.Sprintf(text.include, labels[filter.Field], filter.Op, value)+".")
+		lines = append(lines, fmt.Sprintf(text.include, labels[filter.Field], filter.Op, written)+".")
 	}
 	if len(spec.Query.Filters) == 0 {
 		lines = append(lines, text.everything)
@@ -129,6 +144,8 @@ func explain(spec *widget.Spec, definition *model.Definition, locale string) (st
 		most := text.latest
 		if spec.Display.Type == widget.Bar {
 			most = text.largest
+		} else if spec.Query.Dimensions[0].Bucket == "month" {
+			most = text.months
 		}
 		lines = append(lines, fmt.Sprintf(most, limit))
 	}

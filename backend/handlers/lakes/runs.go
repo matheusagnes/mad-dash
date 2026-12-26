@@ -42,7 +42,11 @@ func Start(r *web.Request) *web.Response {
 	if data, err = data.Validate(r, input.F("whole", "sometimes|boolean")); err != nil {
 		return web.Fail(err)
 	}
-	table, _, err := change(r)
+	may, err := permissions.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	table, _, err := change(r, may, r.PathValue("ulid"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -67,7 +71,11 @@ func Discard(r *web.Request) *web.Response {
 }
 
 func decide(r *web.Request, do func(*models.LakeTable, *models.LakeRun) error) *web.Response {
-	table, _, err := change(r)
+	may, err := permissions.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	table, _, err := change(r, may, r.PathValue("ulid"))
 	if err != nil {
 		return web.Fail(err)
 	}

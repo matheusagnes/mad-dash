@@ -61,7 +61,7 @@ var (
 		{name: "tables", each: append(names("alias", "schema", "key"), key{name: "table", stored: "name"})},
 		{name: "joins", each: append(names("left", "right", "type", "cardinality"), key{name: "on", each: names("left", "right")})},
 	}
-	fieldKeys = append(names("name", "label", "description", "type", "column", "expression"),
+	fieldKeys = append(names("name", "label", "description", "type", "column", "read", "path", "expression"),
 		key{name: "semantic_type", stored: "semanticType"}, key{name: "format", stored: "formatOptions"})
 	filterKeys = names("segment", "field", "op", "value")
 	metricKeys = append(names("name", "label", "description", "agg", "percentile", "field", "expression"),
@@ -181,7 +181,7 @@ func (f *File) Write(header string) (string, error) {
 		}),
 		"fields", list(d.Fields, func(f model.Field) *yaml.Node {
 			return mapping("name", f.Name, "label", unless(f.Name, f.Label), "description", f.Description, "type", string(f.Type), "table", f.Table,
-				"column", f.Column, "expression", f.Expression, "semantic_type", f.SemanticType, "format", format(f.FormatOptions))
+				"column", f.Column, "read", string(f.Read), "path", f.Path, "expression", f.Expression, "semantic_type", f.SemanticType, "format", format(f.FormatOptions))
 		}),
 		"metrics", list(d.Metrics, func(m model.Metric) *yaml.Node {
 			return mapping("name", m.Name, "label", unless(m.Name, m.Label), "description", m.Description, "agg", string(m.Agg), "percentile", m.Percentile, "field", m.Field,

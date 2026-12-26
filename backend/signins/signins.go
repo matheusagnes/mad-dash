@@ -17,22 +17,22 @@ import (
 // Start opens a session for a person, and returns its token. OnlyIn is the one
 // organization that whoever vouched for them answers for, or nil.
 func Start(r *web.Request, user *models.User, method models.Method, onlyIn *int64) (string, error) {
-	return start(r, user, tokens.Session{Method: method, OnlyIn: onlyIn})
+	return Open(r, user, tokens.Session{Method: method, OnlyIn: onlyIn})
 }
 
 // StartSAML opens one that ends when the provider says so.
 func StartSAML(r *web.Request, user *models.User, onlyIn int64, provider models.ProviderSession) (string, error) {
-	return start(r, user, tokens.Session{Method: models.BySAML, OnlyIn: &onlyIn, Provider: &provider})
+	return Open(r, user, tokens.Session{Method: models.BySAML, OnlyIn: &onlyIn, Provider: &provider})
 }
 
-func start(r *web.Request, user *models.User, session tokens.Session) (string, error) {
+// Open is Start for any session, also one that does not do all that the person may.
+func Open(r *web.Request, user *models.User, session tokens.Session) (string, error) {
 	if err := Record(r, &user.ID, session.Method, models.SignedIn, session.OnlyIn); err != nil {
 		return "", err
 	}
 	if err := tell(r, user, session.Method, session.OnlyIn); err != nil {
 		return "", err
 	}
-
 	session.IP, session.Device = r.IP(), tokens.Device(r)
 
 	return tokens.Issue(r, user, session)

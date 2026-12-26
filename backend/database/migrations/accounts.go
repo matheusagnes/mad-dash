@@ -26,8 +26,15 @@ func accountTables(ctx context.Context) error {
 			table.JSON("open_hours").Nullable()
 			table.Boolean("refuses_passwords").Default(false)
 			table.Boolean("own_code").Default(false)
+			table.String("referral_code").Length(16).Nullable().Unique()
 			table.Timestamps()
 			table.SoftDeletes()
+		}},
+		table{"referrals", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Index().Constrained().CascadeOnDelete()
+			table.ForeignID("brought_id").Unique().References("organizations").CascadeOnDelete()
+			table.Timestamp("created_at")
 		}},
 		table{"users", func(table *schema.Blueprint) {
 			table.ID()
@@ -42,21 +49,7 @@ func accountTables(ctx context.Context) error {
 			table.Boolean("service").Default(false)
 			table.Timestamp("deactivated_at").Nullable().Index()
 			table.Timestamp("demo_expires_at").Nullable()
-			table.Timestamps()
-		}},
-		table{"personal_access_tokens", func(table *schema.Blueprint) {
-			table.ID()
-			table.ForeignID("user_id").Index().Constrained().CascadeOnDelete()
-			table.String("method").Length(16)
-			table.String("token").Length(64).Unique()
-			table.ForeignID("only_in").Nullable().References("organizations").CascadeOnDelete()
-			table.JSON("ended_in").Nullable()
-			table.JSON("provider").Nullable()
-			table.Char("provider_digest").Length(64).Nullable().Index()
-			table.String("ip_address").Length(45).Nullable()
-			table.String("device").Length(80).Nullable()
-			table.Timestamp("last_used_at").Nullable()
-			table.Timestamp("expires_at").Nullable().Index()
+			table.Boolean("quiet_comments").Default(false)
 			table.Timestamps()
 		}},
 		table{"password_links", func(table *schema.Blueprint) {
@@ -83,6 +76,18 @@ func accountTables(ctx context.Context) error {
 			table.Char("credential_id").Length(64).Unique()
 			table.Text("credential")
 			table.Timestamp("last_used_at").Nullable()
+			table.Timestamps()
+		}},
+		table{"push_devices", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("user_id").Index().Constrained().CascadeOnDelete()
+			table.ForeignID("token_id").Nullable().Index().References("personal_access_tokens").CascadeOnDelete()
+			table.ForeignID("only_in").Nullable().References("organizations").CascadeOnDelete()
+			table.String("name").Length(120)
+			table.Text("address")
+			table.Char("address_hash").Length(64).Unique()
+			table.Timestamp("last_sent_at").Nullable()
+			table.String("last_error").Nullable()
 			table.Timestamps()
 		}},
 		table{"second_factors", func(table *schema.Blueprint) {
@@ -131,6 +136,41 @@ func accountTables(ctx context.Context) error {
 			table.Unique("organization_id", "code")
 			// For keys that also say the organization, so that no row joins two of them.
 			table.Unique("organization_id", "id")
+		}},
+		// The own systems of the organization, which say who somebody is.
+		table{"host_logins", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Index().Constrained().CascadeOnDelete()
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.String("name").Length(120)
+			table.Text("secret")
+			table.Boolean("enabled")
+			table.Boolean("adds_people")
+			table.Boolean("opens_studio")
+			table.JSON("can_json")
+			table.Timestamp("last_used_at").Nullable()
+			table.String("last_refusal").Length(24).Nullable()
+			table.Timestamp("last_refused_at").Nullable()
+			table.Timestamps()
+		}},
+		table{"personal_access_tokens", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("user_id").Index().Constrained().CascadeOnDelete()
+			table.String("method").Length(16)
+			table.String("token").Length(64).Unique()
+			table.ForeignID("only_in").Nullable().References("organizations").CascadeOnDelete()
+			table.JSON("ended_in").Nullable()
+			table.ForeignID("host_login_id").Nullable().Index().Constrained().CascadeOnDelete()
+			table.ForeignID("customer_id").Nullable().Index().Constrained().CascadeOnDelete()
+			table.JSON("can_json").Nullable()
+			table.JSON("provider").Nullable()
+			table.Char("provider_digest").Length(64).Nullable().Index()
+			table.String("ip_address").Length(45).Nullable()
+			table.String("device").Length(80).Nullable()
+			table.Timestamp("last_used_at").Nullable()
+			table.Timestamp("expires_at").Nullable().Index()
+			table.Timestamps()
 		}},
 		table{"organization_user", func(table *schema.Blueprint) {
 			table.ID()
