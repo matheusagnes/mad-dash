@@ -143,6 +143,7 @@ export function DocumentEditor({
         item={item}
         editMode={false}
         isPassage
+        isWritten
         loadPicture={loadPicture}
         loadLive={loadLive}
         fill={fill}

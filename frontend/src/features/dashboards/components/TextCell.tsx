@@ -73,6 +73,8 @@ interface Props {
   writer?: Writer;
   /** In a document: the texts are the page, and not notes between the cards. */
   isPassage?: boolean;
+  /** Says how to write in an empty text, which who only reads cannot do. */
+  isWritten?: boolean;
   /** Opens the numbers of the questions, and gets the mark of the chosen one. */
   onNumber?: (insert: (text: string) => void) => void;
 }
@@ -96,6 +98,7 @@ export function TextCell({
   filterValues = NONE,
   writer,
   isPassage = false,
+  isWritten = editMode,
   onNumber,
 }: Props) {
   const { t } = useTranslation('dash');
@@ -147,7 +150,7 @@ export function TextCell({
 
   const empty = item.text.trim() === '';
   const body = empty ? (
-    <p className="text-sm italic text-muted-foreground">{t('text.emptyHint')}</p>
+    isWritten && <p className="text-sm italic text-muted-foreground">{t('text.emptyHint')}</p>
   ) : (
     <Markdown
       text={item.text}

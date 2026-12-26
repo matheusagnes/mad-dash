@@ -58,9 +58,12 @@ describe('TextCell — rendering', () => {
     expect(links[0].getAttribute('href')).toBe('https://example.com');
   });
 
-  it('shows a hint instead of nothing for an empty card', () => {
-    renderWithProviders(<TextCell item={card({ text: '' })} editMode={false} />);
+  it('says how to write in an empty card only to who may write in it', () => {
+    const { unmount } = renderWithProviders(<TextCell item={card({ text: '' })} editMode />);
     expect(screen.getByText(i18n.t('dash:text.emptyHint'))).toBeInTheDocument();
+    unmount();
+    renderWithProviders(<TextCell item={card({ text: '' })} editMode={false} />);
+    expect(screen.queryByText(i18n.t('dash:text.emptyHint'))).not.toBeInTheDocument();
   });
 
   it('exposes no edit affordance in view mode', () => {
