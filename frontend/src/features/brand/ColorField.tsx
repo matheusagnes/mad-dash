@@ -19,7 +19,7 @@ export function ColorField({ label, value, starter, disabled, onChange }: Props)
   const id = useId();
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Label htmlFor={id} className="w-32 text-sm font-normal">
+      <Label htmlFor={id} className="w-24 text-sm font-normal sm:w-32">
         {label}
       </Label>
       <input
@@ -34,7 +34,7 @@ export function ColorField({ label, value, starter, disabled, onChange }: Props)
         <span className="text-sm text-muted-foreground">{t('usualColor')}</span>
       ) : (
         <>
-          <span className="font-mono text-sm">{value}</span>
+          <span className="hidden font-mono text-sm sm:inline">{value}</span>
           <Button
             type="button"
             variant="ghost"

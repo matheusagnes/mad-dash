@@ -196,7 +196,7 @@ function FileRow({ kind, settings, isSending, isBusy, onSend, onRemove }: RowPro
           className="flex h-12 items-center rounded border border-border px-2"
           style={{ background: kind === 'logoDark' ? '#151b28' : '#ffffff' }}
         >
-          <img src={address} alt={name} className="max-h-9 max-w-40 object-contain" />
+          <img src={address} alt={name} className="h-9 w-auto max-w-40 object-contain" />
         </span>
       )}
       {isFont && settings.shown?.font && (
