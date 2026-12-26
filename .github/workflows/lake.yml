@@ -1,0 +1,64 @@
+# The engine of the copies of the data: C++, so it is built and tried on each architecture.
+# Only runs when it changes.
+name: Lake
+
+on:
+  push:
+    branches: [main]
+    paths: [lake/**, .github/workflows/lake.yml]
+  pull_request:
+    paths: [lake/**, .github/workflows/lake.yml]
+  schedule:
+    - cron: '50 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A push replaces the run of the one before it. In main each commit has its own.
+concurrency: { group: "lake-${{ github.event.pull_request.number || github.sha }}", cancel-in-progress: true }
+
+jobs:
+  # In the image that people install, as its user, without a network and without writing
+  # outside of /tmp.
+  engine:
+    strategy:
+      fail-fast: false
+      matrix: { machine: [ubuntu-latest, ubuntu-24.04-arm] }
+    runs-on: ${{ matrix.machine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: lake/go.mod, cache-dependency-path: lake/go.sum }
+      - name: Formatting and tidy modules
+        working-directory: lake
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
+          go mod tidy -diff
+      - run: |
+          docker build --target engine -t mad-lake:ci lake
+          docker build --target test -t mad-lake:test lake
+          docker image ls mad-lake
+      - run: >
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges
+          --memory 2g --cpus 2 --tmpfs /tmp:mode=1777,size=1g mad-lake:test -test.v
+
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run: { working-directory: lake }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: lake/go.mod, cache-dependency-path: lake/go.sum }
+      - run: go vet ./... && go run ./extensions "$RUNNER_TEMP/duckdb"
+      - name: Ten minutes looking for a query that reads what it may not
+        env: { MD_LAKE_EXTENSIONS: '${{ runner.temp }}/duckdb' }
+        run: |
+          go test ./engine -run '^$' -fuzz '^FuzzPlaces$' -fuzztime 5m
+          go test ./engine -run '^$' -fuzz '^FuzzQuery$' -fuzztime 5m
+      # The input that failed: put it in testdata/fuzz, and it stays a test.
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: failures, path: 'lake/engine/testdata/fuzz/**' }

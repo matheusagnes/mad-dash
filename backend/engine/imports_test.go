@@ -4,6 +4,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -30,5 +31,16 @@ func TestTheEngineDoesNotKnowTheFrameworkOrTheApplication(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// DuckDB is C++. It is in the module of ../../lake, so the server stays one static binary.
+func TestTheServerHasNoDuckDB(t *testing.T) {
+	modules, err := os.ReadFile("../go.mod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(modules), "duckdb") {
+		t.Error("the server requires DuckDB")
 	}
 }
