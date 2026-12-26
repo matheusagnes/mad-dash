@@ -11,12 +11,7 @@
  *   query cache under the run text's hash, and useSqlRunResult subscribes to
  *   it with a disabled query (manual-only refetch).
  */
-import {
-  keepPreviousData,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { dashboardKeys } from '@/features/dashboards/queries';
 import { datasourcesApi } from '@/features/datasources/api';
 import { datasourceKeys } from '@/features/datasources/queries';
@@ -42,6 +37,7 @@ export const widgetKeys = {
       filters.search ?? '',
       filters.collection ?? '',
       filters.page ?? 1,
+      filters.perPage ?? null,
     ] as const,
   lists: () => [...widgetKeys.all, 'list'] as const,
   detail: (ulid: string) => [...widgetKeys.all, 'detail', ulid] as const,

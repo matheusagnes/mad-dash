@@ -1,4 +1,6 @@
 import type { ResourcePermissions } from '@/features/access/permissions';
+import type { GovernanceCard } from '@/features/governance/types';
+
 /**
  * Frontend mirror of the collections contract:
  * - Collection     = a collection of the API
@@ -45,6 +47,12 @@ export interface Collection extends CollectionRef {
    * receives the row at all.
    */
   restricted: boolean;
+  /** The folder around it, when this member may see that one. */
+  parentUlid: string | null;
+  /** The organization goes by what is in it. Only administrators say so. */
+  official: boolean;
+  /** Whose personal folder it is. */
+  person?: { ulid: string; name: string; you: boolean } | null;
   counts: CollectionCounts;
   createdAt: string | null;
   updatedAt: string | null;
@@ -58,6 +66,28 @@ export interface CollectionPayload {
   name: string;
   description?: string | null;
   color?: CollectionColor | null;
+  parentUlid?: string | null;
+  official?: boolean;
+}
+
+/** What goes together to a folder or to the trash. */
+export interface FiledItem {
+  type: 'dashboard' | 'widget' | 'dataset' | 'collection';
+  ulid: string;
+  name: string;
+}
+
+/** Who else sees something where it goes. */
+export interface Opening {
+  everybody: boolean;
+  people: number;
+}
+
+export interface Unused {
+  counting: boolean;
+  days: number;
+  items: GovernanceCard[];
+  more: boolean;
 }
 
 /** Domains an item can be filed from — also the API path segment. */
@@ -72,3 +102,9 @@ export type CollectionFilter = string;
 
 export const COLLECTION_FILTER_ALL: CollectionFilter = '';
 export const COLLECTION_FILTER_NONE: CollectionFilter = 'none';
+
+export const TYPE_OF = {
+  dashboards: 'dashboard',
+  widgets: 'widget',
+  datasets: 'dataset',
+} as const satisfies Record<CollectionItemKind, FiledItem['type']>;

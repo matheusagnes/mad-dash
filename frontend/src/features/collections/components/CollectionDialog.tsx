@@ -1,7 +1,6 @@
 /**
- * Create / rename a collection: name + one of the eight palette tokens.
- * Deliberately tiny — collections are a filing aid, not a resource with its
- * own screen, so there is no route and no description field here.
+ * Create / rename a collection: name, one of the eight palette tokens and, for
+ * administrators, whether the organization goes by what is in it.
  *
  * The form state lives in {@link CollectionForm}, which Radix unmounts with
  * the dialog: every open therefore starts from the current values without a
@@ -10,7 +9,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccessSection } from '@/features/access/components/AccessSection';
-import { ApiError } from '@/lib/http';
+import { useCurrentRole } from '@/features/organizations/queries';
+import { useErrorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -23,7 +23,9 @@ import {
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { toast } from '@/shared/ui/sonner';
+import { Switch } from '@/shared/ui/switch';
 import { collectionColorVar } from '../colors';
+import { nameOf } from '../names';
 import { useCreateCollection, useUpdateCollection } from '../queries';
 import { COLLECTION_COLORS, type Collection, type CollectionColor } from '../types';
 
@@ -31,10 +33,12 @@ const NAME_MAX = 120;
 
 function CollectionForm({
   collection,
+  parent,
   onDone,
   onCreated,
 }: {
   collection: Collection | null;
+  parent?: Collection;
   onDone: () => void;
   onCreated?: (collection: Collection) => void;
 }) {
@@ -44,6 +48,9 @@ function CollectionForm({
 
   const [name, setName] = useState(collection?.name ?? '');
   const [color, setColor] = useState<CollectionColor>(collection?.color ?? 'blue');
+  const [isOfficial, setOfficial] = useState(collection?.official ?? false);
+  const { isAdmin } = useCurrentRole();
+  const errorText = useErrorText();
 
   const pending = createMutation.isPending || updateMutation.isPending;
   const trimmed = name.trim();
@@ -51,19 +58,20 @@ function CollectionForm({
   const submit = () => {
     if (trimmed === '' || pending) return;
 
-    const onError = (error: unknown) =>
-      toast.error(error instanceof ApiError ? error.message : String(error));
+    const onError = (error: unknown) => toast.error(errorText(error));
+    const chosen = {
+      name: trimmed,
+      color,
+      ...(isOfficial !== (collection?.official ?? false) ? { official: isOfficial } : {}),
+    };
 
     if (collection) {
-      updateMutation.mutate(
-        { ulid: collection.ulid, name: trimmed, color },
-        { onSuccess: onDone, onError },
-      );
+      updateMutation.mutate({ ulid: collection.ulid, ...chosen }, { onSuccess: onDone, onError });
       return;
     }
 
     createMutation.mutate(
-      { name: trimmed, color },
+      { ...chosen, ...(parent ? { parentUlid: parent.ulid } : {}) },
       {
         onSuccess: (created) => {
           onDone();
@@ -113,6 +121,18 @@ function CollectionForm({
         </div>
       </div>
 
+      {isAdmin && (
+        <label className="flex items-start gap-3 text-sm">
+          <Switch checked={isOfficial} onCheckedChange={setOfficial} />
+          <span>
+            <span className="font-medium">{t('collections.official')}</span>
+            <span className="block text-xs text-muted-foreground">
+              {t('collections.officialHint')}
+            </span>
+          </span>
+        </label>
+      )}
+
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
           {t('cancel')}
@@ -129,12 +149,15 @@ export function CollectionDialog({
   open,
   onOpenChange,
   collection = null,
+  parent,
   onCreated,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Present = rename/re-colour that collection; absent = create a new one. */
   collection?: Collection | null;
+  /** The folder that a new one goes in. */
+  parent?: Collection;
   onCreated?: (collection: Collection) => void;
 }) {
   const { t } = useTranslation('common');
@@ -146,12 +169,17 @@ export function CollectionDialog({
           <DialogTitle>
             {collection ? t('collections.edit.title') : t('collections.create.title')}
           </DialogTitle>
-          <DialogDescription>{t('collections.create.description')}</DialogDescription>
+          <DialogDescription>
+            {parent && !collection
+              ? t('collections.create.inside', { name: nameOf(parent, t) })
+              : t('collections.create.description')}
+          </DialogDescription>
         </DialogHeader>
 
         <CollectionForm
           key={collection?.ulid ?? 'new'}
           collection={collection}
+          parent={parent}
           onDone={() => onOpenChange(false)}
           onCreated={onCreated}
         />

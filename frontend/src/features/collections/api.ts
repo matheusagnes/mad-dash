@@ -1,5 +1,5 @@
 import { api } from '@/lib/http';
-import type { Collection, CollectionItemKind, CollectionPayload } from './types';
+import type { Collection, CollectionPayload, FiledItem, Unused } from './types';
 
 const BASE = '/api/v1/collections';
 
@@ -11,13 +11,24 @@ export const collectionsApi = {
   update: (ulid: string, payload: Partial<CollectionPayload>) =>
     api.patch<Collection>(`${BASE}/${ulid}`, payload),
 
-  /** Items are UNCOLLECTED, never deleted, when their collection goes away. */
+  /** What is in it goes to the folder around it. */
   remove: (ulid: string) => api.delete<null>(`${BASE}/${ulid}`),
 
-  /**
-   * Files one item. This is the item's OWN update endpoint — collections
-   * carry no membership route: `collectionUlid: null` uncollects it.
-   */
-  assign: (kind: CollectionItemKind, ulid: string, collectionUlid: string | null) =>
-    api.patch<unknown>(`/api/v1/${kind}/${ulid}`, { collectionUlid }),
+  /** The folder of who asks. The first time makes it. */
+  mine: () => api.post<Collection>(`${BASE}/mine`),
+
+  /** All of them, or none. */
+  move: (items: FiledItem[], collectionUlid: string | null, confirmAccess: boolean) =>
+    api.post<{ count: number }>(`${BASE}/move`, {
+      items: refs(items),
+      collectionUlid,
+      ...(confirmAccess ? { confirmAccess } : {}),
+    }),
+
+  trash: (items: FiledItem[]) =>
+    api.post<{ count: number }>(`${BASE}/trash`, { items: refs(items) }),
+
+  unused: (days: number) => api.get<Unused>(`${BASE}/unused?days=${days}`),
 };
+
+const refs = (items: FiledItem[]) => items.map(({ type, ulid }) => ({ type, ulid }));

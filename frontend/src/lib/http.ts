@@ -44,6 +44,9 @@ const REFUSALS: Record<string, string> = {
   row_scope_hidden_parts: 'refused.hiddenParts',
   row_scope_connection_administration: 'refused.administrators',
   row_scope_acceleration_admin: 'refused.administrators',
+  circle: 'refused.circle',
+  depth: 'refused.depth',
+  personal_folder: 'refused.personalFolder',
 };
 
 /** The text of an error in the `errors` namespace. The rules of data access have their own. */
