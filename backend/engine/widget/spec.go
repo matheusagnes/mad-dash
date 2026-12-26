@@ -9,8 +9,8 @@ import (
 
 	"app/engine/calculation"
 	"app/engine/failure"
-	"app/engine/guard"
 	"app/engine/model"
+	"app/engine/ordered"
 	"app/engine/params"
 	"app/engine/pivot"
 	"app/engine/sqlgen"
@@ -55,6 +55,19 @@ type Param struct {
 	Options  []any           `json:"options,omitzero"`
 	Default  any             `json:"default,omitzero"`
 	Required bool            `json:"required,omitzero"`
+	// These are as in the parameters of a model.
+	Multiple bool   `json:"multiple,omitzero"`
+	Column   string `json:"column,omitzero"`
+	Op       string `json:"op,omitzero"`
+	Time     bool   `json:"time,omitzero"`
+}
+
+// InSQL is what the parameter does in a query, without the control that it has.
+func (p *Param) InSQL() model.Param {
+	return model.Param{
+		Name: p.Name, Type: p.Type, Default: p.Default, Required: p.Required,
+		Multiple: p.Multiple, Column: p.Column, Op: p.Op, Time: p.Time,
+	}
 }
 
 var identifier = regexp.MustCompile(`\A[A-Za-z_][A-Za-z0-9_]*\z`)
@@ -165,11 +178,6 @@ func (n node) params() []Param {
 		if !identifier.MatchString(name) {
 			item.at("name").refuse(identifierRule)
 		}
-		kind, _ := item.at("type").value.(string)
-		if model.Clashes(seen, name, model.FieldType(kind)) {
-			n.r.keep(failure.New(failure.InvalidWidget, fmt.Sprintf(`Duplicate param "%s".`, name), failure.Details("param", name)))
-		}
-
 		// The rest is about a parameter that has a name to be called by.
 		of := &reader{}
 		item.r = of
@@ -179,9 +187,19 @@ func (n node) params() []Param {
 			Kind:     choice(item.at("kind"), "", "search", "select"),
 			Type:     choice(item.at("type"), "", model.String, model.Number, model.Date, model.DateRange),
 			Required: item.at("required").flag(),
+			Multiple: item.at("multiple").flag(),
+			Column:   item.at("column").text("must be a string."),
+			Op:       item.at("op").text("must be a string."),
+			Time:     item.at("time").flag(),
 		}
 		if param.Type == "" {
 			param.Type = model.String
+		}
+		if model.Clashes(seen, param.InSQL()) {
+			n.r.keep(failure.New(failure.InvalidWidget, fmt.Sprintf(`Duplicate param "%s".`, name), failure.Details("param", name)))
+		}
+		if part, problem := param.InSQL().Problem(); problem != "" {
+			item.at(part).refuse(problem)
 		}
 		for _, option := range item.at("options").items("must be a list of scalars.") {
 			if !isScalar(option.value) {
@@ -190,9 +208,11 @@ func (n node) params() []Param {
 			param.Options = append(param.Options, option.value)
 		}
 		param.Default = item.at("default").value
-		if param.Default != nil && !isScalar(param.Default) {
+		if values, isList := param.Default.([]any); param.Default != nil && !isScalar(param.Default) && !(param.Multiple && isList) {
 			item.at("default").refuse("must be a scalar or null.")
-		} else if problem := sqlgen.CheckParam(param.Type, param.Default); problem != "" {
+		} else if len(values) > 0 && slices.ContainsFunc(values, func(v any) bool { return !isScalar(v) }) {
+			item.at("default").refuse("must be a list of scalars.")
+		} else if problem := sqlgen.CheckParam(param.InSQL(), param.Default); problem != "" {
 			item.at("default").refuse(problem + ".")
 		} else if param.Kind == "select" && !param.offers(param.Default) {
 			item.at("default").refuse("must be one of its options.")
@@ -210,8 +230,12 @@ func (n node) params() []Param {
 	return params
 }
 
-// offers tells whether a value can be chosen. Without options any value can.
+// offers tells whether a value, or each one of a list, can be chosen. Without options any
+// value can.
 func (p *Param) offers(value any) bool {
+	if values, ok := value.([]any); ok {
+		return !slices.ContainsFunc(values, func(v any) bool { return !p.offers(v) })
+	}
 	if value == nil || value == "" || len(p.Options) == 0 {
 		return true
 	}
@@ -409,15 +433,16 @@ func ParseFor(kind Kind, value any, m *sqlgen.Model, engine string) (*Spec, erro
 // widget is refused for what would be wrong when somebody looks at it.
 func (s *Spec) Check(m *sqlgen.Model, engine string) error {
 	if s.Kind == SQL {
-		if err := guard.Validate(s.SQL, engine); err != nil {
-			return err
+		declared := make([]model.Param, len(s.Params))
+		for i := range s.Params {
+			declared[i] = s.Params[i].InSQL()
 		}
-		used, err := params.Placeholders(s.SQL, engine)
+		unmatched, err := model.CheckSQL(s.SQL, engine, declared)
 		if err != nil {
 			return err
 		}
 
-		return s.checkParams(used, ":placeholders used in the SQL")
+		return badParams(unmatched, ":placeholders used in the SQL")
 	}
 
 	var filters []model.Filter
@@ -434,7 +459,7 @@ func (s *Spec) Check(m *sqlgen.Model, engine string) error {
 			used = append(used, filter.Param)
 		}
 	}
-	if err := s.checkParams(used, fmt.Sprintf("{param} references used in spec.%s.filters", at)); err != nil {
+	if err := s.checkParams(filters, used, at); err != nil {
 		return err
 	}
 
@@ -480,25 +505,44 @@ func (s *Spec) Check(m *sqlgen.Model, engine string) error {
 	return nil
 }
 
-func (s *Spec) checkParams(used []string, where string) error {
+// checkParams is about the ones that filters on a model wait for.
+func (s *Spec) checkParams(filters []model.Filter, used []string, at string) error {
 	var declared []string
-	for _, param := range s.Params {
-		declared = append(declared, model.ParamNames(param.Name, param.Type)...)
-	}
-	if details := params.Unmatched(used, declared); details != nil {
-		return failure.New(failure.InvalidWidget, "spec.params must declare exactly the "+where+".", details)
+	for i := range s.Params {
+		param := &s.Params[i]
+		declared = append(declared, param.InSQL().Names()...)
+		if param.Column != "" {
+			return failure.New(failure.InvalidWidget,
+				fmt.Sprintf(`Param "%s" has a column, which is only for SQL. Filter a field of the model.`, param.Name), failure.Details("param", param.Name))
+		}
+		if param.Multiple && slices.ContainsFunc(filters, func(f model.Filter) bool { return f.Param == param.Name && !takesList(f.Op) }) {
+			return failure.New(failure.InvalidWidget,
+				fmt.Sprintf(`Param "%s" takes several values, so its filters are =, !=, in or not_in.`, param.Name), failure.Details("param", param.Name))
+		}
 	}
 
-	return nil
+	return badParams(params.Unmatched(used, declared), fmt.Sprintf("{param} references used in spec.%s.filters", at))
 }
+
+func badParams(unmatched *ordered.Map, where string) error {
+	if unmatched == nil {
+		return nil
+	}
+
+	return failure.New(failure.InvalidWidget, "spec.params must declare exactly the "+where+".", unmatched)
+}
+
+func takesList(op string) bool { return op == "=" || op == "!=" || op == "in" || op == "not_in" }
 
 func declares(m *sqlgen.Model, name string, own []Param) bool {
 	if slices.ContainsFunc(own, func(p Param) bool { return p.Name == name }) {
 		return false
 	}
 
-	// A filter has one value, and a range has two: that is for the SQL of the model.
-	return slices.ContainsFunc(m.Definition().Params, func(p model.Param) bool { return p.Name == name && p.Type != model.DateRange })
+	// The two ends of a range, a list and a condition are for the SQL of the model.
+	return slices.ContainsFunc(m.Definition().Params, func(p model.Param) bool {
+		return p.Name == name && p.Type != model.DateRange && !p.Multiple && p.Column == ""
+	})
 }
 
 // withValues gives the filters that wait for a parameter a value of the right type, in

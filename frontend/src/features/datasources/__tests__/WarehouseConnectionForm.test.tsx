@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import i18n from '@/app/i18n';
 import { setupTestServer } from '@/test/msw';
 import { ConnectionForm } from '../components/ConnectionForm';
-import { humanBytes } from '../components/WarehouseFields';
+import { humanBytes } from '../components/CredentialField';
 import { makeDatasource } from './fixtures';
 import { renderWithProviders } from './test-utils';
 

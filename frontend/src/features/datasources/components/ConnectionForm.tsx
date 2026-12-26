@@ -41,6 +41,7 @@ import { Input } from '@/shared/ui/input';
 import { Switch } from '@/shared/ui/switch';
 import { toast } from '@/shared/ui/sonner';
 import { useCreateDatasource, useUpdateDatasource } from '../queries';
+import { SslFields } from './SslFields';
 import { WarehouseFields } from './WarehouseFields';
 import {
   connectionFormSchema,
@@ -51,7 +52,13 @@ import {
   valuesFromDatasource,
   type ConnectionFormValues,
 } from '../schemas';
-import { DATA_SOURCE_ENGINES, isWarehouseEngine, type DataSource, type Engine } from '../types';
+import {
+  DATA_SOURCE_ENGINES,
+  hasSslModes,
+  isWarehouseEngine,
+  type DataSource,
+  type Engine,
+} from '../types';
 
 export interface ConnectionFormProps {
   /** Present = edit mode; absent = create mode. */
@@ -60,6 +67,16 @@ export interface ConnectionFormProps {
 }
 
 const SECRETS = ['password', 'credentials', 'sshPassword', 'sshPrivateKey'] as const;
+
+/** The field to correct for each problem that the server finds in the certificates. */
+const SSL_PROBLEMS: Record<string, 'sslMode' | 'sslCa' | 'sslCert' | 'credentials'> = {
+  ssl_mode: 'sslMode',
+  ssl_ca: 'sslCa',
+  ssl_key_misplaced: 'sslMode',
+  ssl_key_missing: 'credentials',
+  ssl_key_password: 'credentials',
+  ssl_pair: 'credentials',
+};
 
 export function ConnectionForm({ dataSource, onSaved }: ConnectionFormProps) {
   const { t } = useTranslation('connections');
@@ -140,6 +157,11 @@ export function ConnectionForm({ dataSource, onSaved }: ConnectionFormProps) {
         for (const field of missing) {
           form.setError(field, { message: t('validation.secretAgain') });
         }
+        return;
+      }
+      const wrong = SSL_PROBLEMS[String(details.reason)];
+      if (wrong) {
+        form.setError(wrong, { message: t(`validation.${String(details.reason)}`) });
         return;
       }
       const code = error instanceof ApiError ? error.code : 'http.unexpected';
@@ -302,6 +324,8 @@ export function ConnectionForm({ dataSource, onSaved }: ConnectionFormProps) {
                   </FormItem>
                 )}
               />
+
+              {hasSslModes(engine) && <SslFields form={form} dataSource={dataSource} />}
 
               {isSqlSrv && (
                 <div className="flex flex-col gap-3 rounded-md border border-border p-3">

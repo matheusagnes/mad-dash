@@ -3,6 +3,7 @@ import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { describe, expect, it, vi } from 'vitest';
 import { ChoiceSelect } from './ChoiceSelect';
+import { ManyChoice } from './ManyChoice';
 import { type AskChoices, type FilterLike, fillWith, follow, namedOptions } from './filters';
 import { addPeriodTexts } from '../period/texts';
 import { addFilterTexts } from './texts';
@@ -89,6 +90,52 @@ describe('filters that depend on others', () => {
     await screen.findByRole('option', { name: 'Campinas' });
     expect(screen.queryByRole('option', { name: 'Niterói' })).toBeNull();
     expect(ask).toHaveBeenLastCalledWith('city', { filters: { uf: 'SP' }, search: '' });
+  });
+});
+
+describe('a filter with several choices', () => {
+  const city = { ...defs[1], choices: undefined };
+  const options = [
+    { value: 'Santos', label: 'Santos' },
+    { value: 'Niterói', label: 'Niterói' },
+  ];
+  const show = (value: string) => {
+    const onChange = vi.fn();
+    render(<ManyChoice def={city} value={value} options={options} onChange={onChange} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Cidade:/ }));
+    return onChange;
+  };
+
+  it('adds an option to the ones that are chosen, and takes them all out', () => {
+    const onChange = show('Santos');
+    expect(screen.getByRole('checkbox', { name: 'Santos' })).toBeChecked();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Niterói' }));
+    expect(onChange).toHaveBeenLastCalledWith('Santos,Niterói');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Santos' }));
+    expect(onChange).toHaveBeenLastCalledWith('');
+    fireEvent.click(screen.getByRole('button', { name: 'Todos' }));
+    expect(onChange).toHaveBeenLastCalledWith('');
+  });
+
+  it('keeps on the list what is chosen and is no longer an option', () => {
+    const onChange = show('Recife,Santos');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Recife' }));
+    expect(onChange).toHaveBeenCalledWith('Santos');
+  });
+
+  it('offers the options of the data as boxes too', async () => {
+    render(
+      <ChoiceSelect
+        def={defs[1]}
+        values={{ uf: 'SP' }}
+        ask={answer}
+        onChange={vi.fn()}
+        selectClass=""
+        inputClass=""
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cidade: Todos' }));
+    expect(await screen.findByRole('checkbox', { name: 'Campinas' })).not.toBeChecked();
   });
 });
 

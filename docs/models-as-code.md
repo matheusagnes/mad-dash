@@ -217,7 +217,7 @@ metrics:
 | `tables[]` | table mode | `alias`, `table`, `schema?`, `key?` |
 | `joins[]` | no | `left`, `right`, `type` (`left`/`inner`), `cardinality?` (`one`/`many`), `on[]` of `{left, right}` |
 | `sql` | sql mode | The base SELECT, as a literal block |
-| `params[]` | no | `name`, `type` (`string`/`number`/`date`), `default?`, `required?` |
+| `params[]` | no | `name`, `type` (`string`/`number`/`date`/`date_range`), `default?`, `required?`, `multiple?`, `column?`, `op?`, `time?`: [filters in SQL](dashboard-filters.md#in-sql) |
 | `fields[]` | yes | `name`, `label?`, `type`, then either `table`+`column` (`column` alone in sql mode) or `expression`; plus `description?`, `semantic_type?` and `format?` |
 | `segments[]` | no | `name`, `label?`, `description?` and `filters` of `{field, op, value?}` |
 | `metrics[]` | no | `name`, `label?`, then either `agg`, `field`, `percentile?` and `filters?` of `{field, op, value?}` or `{segment}`, or `expression` over other metrics; plus `description?`, `semantic_type?` and `format?` |

@@ -39,6 +39,13 @@ const (
 	anyDollarMaybe
 )
 
+// WithoutBrackets reads [ as a symbol, for who looks for brackets of their own.
+func (d Dialect) WithoutBrackets() Dialect {
+	d.brackets = false
+
+	return d
+}
+
 func always(string) bool { return true }
 
 func beforeBlank(following string) bool {

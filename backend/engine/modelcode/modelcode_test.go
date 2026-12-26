@@ -92,6 +92,45 @@ func TestNothingIsLost(t *testing.T) {
 	}
 }
 
+func TestTheParametersOfSQLAreWrittenAsTheyWereRead(t *testing.T) {
+	const written = `version: 1
+model: visits
+name: Visits
+source: site
+status: active
+base: sql
+sql: SELECT * FROM visits WHERE :day [[AND state IN (:states)]]
+params:
+  - name: day
+    type: date_range
+    column: at
+    time: true
+  - name: states
+    type: string
+    default:
+      - SP
+      - "a, b"
+    multiple: true
+fields:
+  - name: state
+    label: State
+    type: string
+    column: state
+`
+	file := read1(t, written)
+	day, states := file.Definition.Params[0], file.Definition.Params[1]
+	if day.Column != "at" || !day.Time || !states.Multiple || !reflect.DeepEqual(states.Default, []any{"SP", "a, b"}) {
+		t.Errorf("got %+v", file.Definition.Params)
+	}
+	text, err := file.Write(fileHeader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, err := Read("a.yaml", text); err != nil || !reflect.DeepEqual(file, again) {
+		t.Errorf("%v\n%s", err, text)
+	}
+}
+
 func TestSchedulesAreWrittenAsTheyWereRead(t *testing.T) {
 	for _, when := range []schedule.Schedule{
 		{Kind: "daily", Timezone: "UTC"},

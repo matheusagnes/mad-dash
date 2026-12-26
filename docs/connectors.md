@@ -303,6 +303,46 @@ quoted.
 
 ---
 
+## PostgreSQL and MySQL: SSL
+
+The **SSL** field of the connection says how much the network between mad-dash and the
+database is trusted. The names are the ones of PostgreSQL, in `options.ssl_mode`:
+
+| Mode | Encrypted | Who answers is checked |
+|---|---|---|
+| `disable` | no | no |
+| `prefer` (default) | when the database offers it, without it otherwise | no |
+| `require` | always, or the connection fails | no |
+| `verify-ca` | always | the certificate was signed by the authority |
+| `verify-full` | always | and is for the host of the connection |
+
+Use `verify-full` for a database reached over the internet. The other modes let somebody in
+the middle of the way pretend to be the database, and only `disable` and `prefer` let
+somebody who listens read the password's exchange and the data.
+
+| Option | Holds |
+|---|---|
+| `options.ssl_ca` | the certificates (PEM) of the authorities to trust, for the two modes that verify. Blank trusts the ones of the server that runs mad-dash; the managed databases of the cloud usually have a file of their own to download |
+| `options.ssl_cert` | the certificate (PEM) of the client, when the database asks for one |
+| `credentials` | the private key (PEM) of that certificate, **write-only**: it is stored encrypted, and answers only say whether there is one. A key with a password is refused |
+
+- `require` does not look at the authority even when there is one, unlike the `psql` client:
+  what was not asked to be verified is not announced as verified.
+- With an SSH tunnel, the name that `verify-full` looks for is still the host of the
+  connection, as the tunnel sees it.
+- The password and the private key have to be typed again when the connection moves to another
+  server, when the mode becomes weaker or when the authority changes. Otherwise whoever may
+  edit a connection could send them somewhere they can read them.
+- A certificate that MySQL made for itself has no name in it, so it can pass `verify-ca` but
+  never `verify-full`.
+
+When the connection test fails for one of these, its `reason` says which:
+`certificate_untrusted` (another authority signed it, or it has expired), `certificate_host`
+(it is for another name), `tls_unsupported` (the database does not offer encryption) and
+`tls_failed` for the rest.
+
+---
+
 ## Troubleshooting
 
 The **Testar conexão** panel runs DNS → TCP → handshake → trivial query and shows

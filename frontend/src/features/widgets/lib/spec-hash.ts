@@ -79,11 +79,15 @@ export function blockShape(type: BlockType): string {
   }
 }
 
-// Only name + default affect execution (defaults become bound values);
-// label/kind/required are presentation/save-time concerns.
+// What affects execution: the defaults become bound values, and the rest is how each one
+// compares. label/kind/required are presentation/save-time concerns.
 function paramProjection(params: WidgetParam[] | undefined): Array<Record<string, unknown>> {
   return [...(params ?? [])]
-    .map((p) => ({ name: p.name, default: p.default ?? null }))
+    .map(({ name, default: value, type, multiple, column, op, time }) => ({
+      name,
+      default: value ?? null,
+      ...(multiple || column ? { type, multiple, column, op, time } : {}),
+    }))
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 

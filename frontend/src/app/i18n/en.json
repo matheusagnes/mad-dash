@@ -1883,7 +1883,11 @@
       "warehouse": "Warehouse",
       "role": "Role",
       "privateKey": "RSA private key",
-      "keyPassphrase": "Private key passphrase"
+      "keyPassphrase": "Private key passphrase",
+      "sslMode": "SSL",
+      "sslCa": "Authority certificate (CA)",
+      "sslCert": "Client certificate (optional)",
+      "sslKey": "Client private key"
     },
     "test": "Test connection",
     "testing": "Testing…",
@@ -1957,7 +1961,11 @@
       "saved": "Changes saved",
       "deleted": "Connection deleted",
       "notFound": "Connection not found.",
-      "viewerDescription": "Browse tables and see where this data is used. Editors and administrators manage the connection settings."
+      "viewerDescription": "Browse tables and see where this data is used. Editors and administrators manage the connection settings.",
+      "sslFile": "Upload file",
+      "sslCaHint": "Leave it blank to trust the authorities known to the mad-dash server. Cloud providers usually have a file of their own to download.",
+      "sslCertHint": "Only if the database asks clients to identify themselves with a certificate.",
+      "sslKeyHint": "Without a password. It is stored encrypted and never shown again."
     },
     "validation": {
       "nameRequired": "Enter a name",
@@ -1969,9 +1977,15 @@
       "sshUserRequired": "Enter the SSH user",
       "credentialsRequired": "Upload or paste the service-account JSON",
       "privateKeyRequired": "Upload or paste the private key",
-      "secretAgain": "The connection goes to another server. Type it again.",
+      "secretAgain": "The server or the protection of the connection changed. Type it again.",
       "accountRequired": "Enter the account identifier",
-      "maxBytesBilledInvalid": "Enter the limit in bytes (digits only)"
+      "maxBytesBilledInvalid": "Enter the limit in bytes (digits only)",
+      "ssl_mode": "Choose one of the options.",
+      "ssl_ca": "This is not a certificate in PEM format.",
+      "ssl_key_misplaced": "There is a private key in the field of a certificate. It has a field of its own, where it is never shown again.",
+      "ssl_key_missing": "Give the private key of the certificate.",
+      "ssl_key_password": "This key has a password. Remove it from the key and send it again.",
+      "ssl_pair": "The client certificate and this key are not a pair in PEM format."
     },
     "testHint": "Runs DNS, TCP, handshake and a trivial query against the database.",
     "testSteps": {
@@ -1987,7 +2001,10 @@
       "connection_refused": "The connection was refused — check the port and that the server accepts remote clients.",
       "timed_out": "The connection timed out — check the network route and any firewall in between.",
       "unknown_database": "Connected, but the database or schema does not exist for this user.",
-      "permission_denied": "Connected, but this user is not allowed to run the query."
+      "permission_denied": "Connected, but this user is not allowed to run the query.",
+      "tls_unsupported": "The server does not accept SSL connections. Turn SSL on there, or choose another SSL option.",
+      "certificate_untrusted": "The certificate of the database was not signed by the authority that this connection trusts, or it has expired. Check the certificate of the authority.",
+      "certificate_host": "The certificate of the database is for another host. Check the host, or check only the authority."
     },
     "schemaTree": {
       "filter": "Filter tables and columns",
@@ -1998,6 +2015,20 @@
       "tables": "{{n}} tables",
       "rows": "{{n}} rows",
       "nullable": "null"
+    },
+    "sslModes": {
+      "disable": "Off",
+      "prefer": "When the database accepts it",
+      "require": "Always, without checking the certificate",
+      "verify-ca": "Always, checking the authority",
+      "verify-full": "Always, checking the authority and the host"
+    },
+    "sslModeHints": {
+      "disable": "The password and the data cross the network without encryption.",
+      "prefer": "Uses encryption if the database offers it, and connects without it otherwise.",
+      "require": "Protects against somebody who listens to the network, not against somebody who pretends to be the database.",
+      "verify-ca": "The certificate of the database has to be signed by the authority below.",
+      "verify-full": "The safest option: signed by the authority, and for the host above."
     }
   },
   "settings": {
@@ -2788,11 +2819,7 @@
         "date": "Date",
         "date_range": "Date range"
       },
-      "defaultFor": "Default value of {{name}}",
-      "defaultPlaceholder": "Default value (optional)",
-      "required": "Required",
-      "requiredFor": "Required: {{name}}",
-      "hint": "Tip: WHERE (:x IS NULL OR column = :x) makes the parameter optional. A date range called x fills :x_from and :x_to."
+      "hint": "Optional piece: [[AND total >= :x]] is only there when x has a value. A period called x, without a column, fills :x_from and :x_to."
     },
     "sqlFields": {
       "columnsTitle": "Result fields",
@@ -3175,7 +3202,26 @@
       },
       "defaultPlaceholder": "Default value (optional)",
       "required": "Required",
-      "hint": "Tip: WHERE (:x IS NULL OR column = :x) makes the filter optional. A date range called x fills :x_from and :x_to."
+      "hint": "Optional piece: [[AND total >= :x]] is only there when x has a value. A period called x, without a column, fills :x_from and :x_to.",
+      "defaultFor": "Default of {{name}}",
+      "defaultLines": "Default values, one per line",
+      "options": "Options, one per line",
+      "column": "Compares the column (optional)",
+      "columnPlaceholder": "orders.created_at",
+      "opFor": "How {{name}} compares",
+      "time": "The column has hours, in UTC",
+      "multiple": "Takes several values",
+      "ops": {
+        "=": "is",
+        "!=": "is not",
+        ">": "is greater than",
+        ">=": "is at least",
+        "<": "is less than",
+        "<=": "is at most",
+        "contains": "contains",
+        "starts_with": "starts with",
+        "ends_with": "ends with"
+      }
     },
     "rail": {
       "datasource": "Connection",
@@ -4082,7 +4128,9 @@
       "timeout": "The query took longer than it may. Filter the table and try again."
     },
     "sql": {
-      "forbidden": "Only read queries are allowed."
+      "forbidden": "Only read queries are allowed.",
+      "parameter_list": "A parameter with several values goes between parentheses, as in IN (:name), or has a column.",
+      "optional_piece": "An optional piece starts with [[ and ends with ]], and does not go inside another one."
     },
     "widget": {
       "not_found": "Widget not found."

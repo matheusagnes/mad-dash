@@ -2,12 +2,10 @@ package datasets
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"slices"
 	"time"
 
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
@@ -15,8 +13,6 @@ import (
 	"app/boards"
 	"app/content"
 	"app/engine/calculation"
-	"app/engine/failure"
-	"app/engine/model"
 	"app/engine/ordered"
 	"app/engine/result"
 	"app/engine/sqlgen"
@@ -67,13 +63,13 @@ func Probe(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	defaults, err := defaultsOf(params, today)
+	defaults, err := sqlgen.Defaults(params, today)
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	// More rows than are shown, because in SQLite the type of a column comes from them.
-	question := sources.Question{SQL: data.String("sql"), Values: defaults, Limit: services.From(r).Settings.PreviewRows}
+	question := sources.Question{SQL: data.String("sql"), Values: defaults, Options: sources.Clock(r), Limit: services.From(r).Settings.PreviewRows}
 	answer, err := services.From(r).Databases.Ask(r, source, question, sources.Origin{Name: "preview"}, sources.Keep{})
 	if err != nil {
 		return web.Fail(err)
@@ -84,25 +80,6 @@ func Probe(r *web.Request) *web.Response {
 		Columns []sources.Column `json:"columns"`
 		Rows    [][]any          `json:"rows"`
 	}{answer.Columns, shown}, meta{len(answer.Rows), answer.Took.Milliseconds(), answer.Truncated || len(shown) < len(answer.Rows)})
-}
-
-// defaultsOf reads the values that the parameters of the SQL have when nobody sends one.
-func defaultsOf(params any, today time.Time) (map[string]any, error) {
-	values := map[string]any{}
-	for _, param := range ordered.Entries(params) {
-		data := input.NewData(param)
-		name := data.String("name")
-		if name == "" {
-			continue
-		}
-		written, _ := data.Get("default")
-		_, problem := sqlgen.FillParam(values, name, model.FieldType(data.String("type")), written, today)
-		if problem != "" {
-			return nil, failure.New(failure.InvalidParams, fmt.Sprintf(`Param "%s" %s.`, name, problem), failure.Details("param", name))
-		}
-	}
-
-	return values, nil
 }
 
 // Preview answers a question about a saved model, for whoever edits it. With a definition,
@@ -258,10 +235,8 @@ func ask(ctx context.Context, dataset *models.Dataset, question sqlgen.Question,
 	if err != nil {
 		return nil, nil, err
 	}
-	options := sqlgen.Options{MaxRows: limit, Now: date.Now(ctx), Params: values}
-	if chosen := tenant.Organization(ctx).Timezone; chosen != nil {
-		options.Timezone = *chosen
-	}
+	options := sources.Clock(ctx)
+	options.MaxRows, options.Params = limit, values
 	read := func(question sqlgen.Question, limit int) (query *sqlgen.Query, answer *sources.Answer, err error) {
 		answer, err = services.From(ctx).Databases.Read(ctx, source, sources.Origin{Name: "preview", DatasetID: &dataset.ID}, keep,
 			func(rows *sqlgen.RowScope) (*sqlgen.Query, error) {

@@ -27,12 +27,21 @@ type postgres struct {
 }
 
 func openPostgres(source Source, settings Settings) (engine, error) {
+	encryption, err := source.Encryption()
+	if err != nil {
+		return nil, err
+	}
+	// The driver only learns from this whether to go on without encryption.
+	mode := Require
+	if encryption == nil || source.TLS.mode() == Prefer {
+		mode = source.TLS.mode()
+	}
 	address := url.URL{
 		Scheme:   "postgres",
 		User:     url.UserPassword(source.Username, source.Password),
 		Host:     source.address(5432),
 		Path:     "/" + source.Database,
-		RawQuery: url.Values{"sslmode": {"prefer"}, "application_name": {"mad-dash"}}.Encode(),
+		RawQuery: url.Values{"sslmode": {mode}, "application_name": {"mad-dash"}}.Encode(),
 	}
 	configuration, err := pgxpool.ParseConfig(address.String())
 	if err != nil {
@@ -42,6 +51,7 @@ func openPostgres(source Source, settings Settings) (engine, error) {
 	connection := configuration.ConnConfig
 	// Otherwise an empty one is looked up in the files of whoever runs this server.
 	connection.Password = source.Password
+	connection.TLSConfig = encryption
 	connection.ConnectTimeout = settings.Connect
 	connection.DialFunc = pgconn.DialFunc(settings.Dial)
 	// Names are resolved by who dials: the tunnel, or the guard against private addresses.

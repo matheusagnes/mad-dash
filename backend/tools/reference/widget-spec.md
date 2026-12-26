@@ -18,9 +18,20 @@ wrong; guessing twice costs more than asking once.
 ```
 
 One read-only statement, in the dialect of the connection. Each `:name` has to be in
-`params` as `{name, type, default?, required?}`, with type string, number, date or
-date_range. One that is declared and not used, or used and not declared, is refused. Needs
-`dataSourceUlid`.
+`params` as `{name, type, default?, required?, label?, kind?, options?, multiple?, column?, op?, time?}`,
+with type string, number, date or date_range. One that is declared and not used, or used and
+not declared, is refused. `kind` select offers its `options`. Needs `dataSourceUlid`.
+
+- `column` makes of `:name` a whole condition, true without a value: `WHERE :when`, with
+  `{"name":"when","type":"date_range","column":"o.sold_at"}`. Only the name of a column fits.
+  `op` is `=` (the default) or `!=`; for a string also contains, starts_with, ends_with; for a
+  number or a date also `>`, `>=`, `<`, `<=`. `time: true` says that the column has hours in
+  UTC, and counts the days in the time zone of the organization.
+- `multiple` takes a list. It goes between parentheses, `state IN (:states)`, or has a `column`.
+- `[[AND total >= :least]]` is only there when all the `:names` in it have a value. Not one
+  inside another.
+- These two give every row without a value: a param that keeps customers apart needs
+  `required`.
 
 A date_range called `when` is two names in the SQL, the first and the last day:
 `WHERE day >= :when_from AND day <= :when_to`. Its value is a period (see Periods below),

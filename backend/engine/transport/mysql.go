@@ -15,6 +15,10 @@ import (
 var readsMySQL = regexp.MustCompile(`(?i)^[\s(]*(SELECT|WITH|SHOW|EXPLAIN)\b`)
 
 func openMySQL(source Source, settings Settings) (engine, error) {
+	encryption, err := source.Encryption()
+	if err != nil {
+		return nil, err
+	}
 	configuration := mysql.NewConfig()
 	configuration.User = source.Username
 	configuration.Passwd = source.Password
@@ -22,6 +26,8 @@ func openMySQL(source Source, settings Settings) (engine, error) {
 	configuration.Addr = source.address(3306)
 	configuration.DBName = source.Database
 	configuration.DialFunc = settings.Dial
+	configuration.TLS = encryption
+	configuration.AllowFallbackToPlaintext = source.TLS.mode() == Prefer
 	configuration.Logger = &mysql.NopLogger{}
 	connector, err := mysql.NewConnector(configuration)
 	if err != nil {

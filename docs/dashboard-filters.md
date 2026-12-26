@@ -66,6 +66,52 @@ has for it. An end that is empty is `NULL`. The computed days are part of the ca
 so yesterday's answer is never read as today's. The date picker in
 `frontend/src/shared/period` shows the days with the same test cases as the server.
 
+#### A condition on a column
+
+A parameter with a **column** is the whole condition, and not only its value:
+
+```sql
+SELECT status, sum(total) FROM orders o WHERE :when AND :status GROUP BY 1
+```
+
+With `when` as a `date_range` on the column `o.created_at`, `:when` becomes the days of the
+period with the last one included, whatever the hours in the column. Say that the column
+**has hours, in UTC** for its days to begin at midnight in the time zone of the organization.
+A text compares with `=`, `!=`, `contains`, `starts_with` or `ends_with`, and a number or a date
+with `=`, `!=`, `>`, `>=`, `<` or `<=`. Without a value the condition is always true, so
+nothing else has to be written for the filter to be optional.
+
+The column is part of the query, so only a name fits there, with its table and its schema if
+it needs them: `created_at`, `o.created_at`, `"Created At"`. Whoever only sees the
+analysis is not told which one it is.
+
+#### Several values
+
+A parameter that **takes several values** goes between parentheses, as in
+`WHERE state IN (:states)`, or has a column and needs none. A filter with several choices sends
+all of them, and a value with a comma does not fit in such a filter, because the comma
+separates them. In a filter of one value it is part of the value. A list has up to 200 values.
+
+An editor who makes a dashboard filter of a parameter gets its options, its default and
+whether it is required and takes several values.
+
+#### Optional pieces
+
+What is between `[[` and `]]` is only part of the query when every `:name` in it has a value:
+
+```sql
+SELECT sum(total) FROM orders WHERE status = 'paid' [[AND state IN (:states)]] [[AND total >= :least]]
+```
+
+One piece cannot be inside another. Both the whole query and the one without any piece have to
+be a single statement that only reads, or it is not saved.
+
+**Do not put in an optional piece, or in a condition on a column, the parameter that keeps the
+rows of your customers apart, unless it is Required.** Without a value, both let every row in.
+
+Values are always bound, in every kind of parameter: no text that somebody types, chooses or
+puts in a link becomes part of the SQL.
+
 ## Options that depend on other filters
 
 The options of a select can be fixed, or the values of a field of a model. In the second

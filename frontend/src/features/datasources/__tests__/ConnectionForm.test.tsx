@@ -91,7 +91,7 @@ describe('ConnectionForm', () => {
     await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
 
     expect(
-      await screen.findByText('A conexão vai para outro servidor. Digite de novo.'),
+      await screen.findByText('O servidor ou a proteção da conexão mudou. Digite de novo.'),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Senha')).toBeInvalid();
   });

@@ -16,32 +16,36 @@ func (o Options) Dated(filter model.Filter) (model.Filter, error) {
 	if !Moves(filter) {
 		return filter, nil
 	}
-	values, isList := filter.Value.([]any)
-	if !isList {
-		values = []any{filter.Value}
-	}
 	today, err := o.Today()
 	if err != nil {
 		return filter, err
 	}
 
-	dated := make([]any, len(values))
+	return dated(filter, today)
+}
+
+func dated(filter model.Filter, today time.Time) (model.Filter, error) {
+	values, isList := filter.Value.([]any)
+	if !isList {
+		values = []any{filter.Value}
+	}
+	days := make([]any, len(values))
 	for i, value := range values {
 		text, _ := value.(string)
 		p, ok := period.Parse(text)
 		if !ok {
-			dated[i] = value
+			days[i] = value
 
 			continue
 		}
 		first, last := period.First(text, today), period.Last(text, today)
-		dated[i] = first
+		days[i] = first
 		switch filter.Op {
 		case ">", "<=":
-			dated[i] = last
+			days[i] = last
 		case "between":
 			if i > 0 {
-				dated[i] = last
+				days[i] = last
 			}
 		case "=":
 			filter.Period = text
@@ -56,9 +60,9 @@ func (o Options) Dated(filter model.Filter) (model.Filter, error) {
 			}
 		}
 	}
-	filter.Value = dated
+	filter.Value = days
 	if !isList {
-		filter.Value = dated[0]
+		filter.Value = days[0]
 	}
 
 	return filter, nil

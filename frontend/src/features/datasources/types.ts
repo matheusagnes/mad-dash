@@ -32,10 +32,24 @@ export function isWarehouseEngine(engine: Engine): boolean {
   return (WAREHOUSE_ENGINES as readonly string[]).includes(engine);
 }
 
+/** Of PostgreSQL and MySQL, from the weakest to the strongest. */
+export const SSL_MODES = ['disable', 'prefer', 'require', 'verify-ca', 'verify-full'] as const;
+export type SslMode = (typeof SSL_MODES)[number];
+
+export const hasSslModes = (engine: Engine) => engine === 'pgsql' || engine === 'mysql';
+
+/** Which certificates a mode has a use for. */
+export const sslUses = (mode: SslMode) => ({
+  authority: mode === 'verify-ca' || mode === 'verify-full',
+  certificate: mode !== 'disable' && mode !== 'prefer',
+});
+
 /**
  * Engine-specific extras stored in the free-form `options` json:
  * - sqlsrv: `encrypt` / `trust_server_certificate` ride the DSN (see SqlSrvDsn)
  *   and default to an encrypted, certificate-validating connection.
+ * - pgsql/mysql: `ssl_mode` (prefer when missing), and the certificates `ssl_ca` and
+ *   `ssl_cert`. The private key of the second is in `credentials`, and never comes back.
  * - clickhouse: `secure` picks https (see ClickHouseEndpoint) and defaults off,
  *   which is why the default port hint flips 8123 → 8443 with it.
  * - bigquery: `project_id` (the project the JOB is billed to), `location` (the
@@ -46,6 +60,9 @@ export function isWarehouseEngine(engine: Engine): boolean {
  *   UPPER CASE by Snowflake itself, which the backend reproduces at the edge.
  */
 export interface DataSourceOptions {
+  ssl_mode?: SslMode;
+  ssl_ca?: string;
+  ssl_cert?: string;
   encrypt?: boolean;
   trust_server_certificate?: boolean;
   secure?: boolean;
@@ -87,7 +104,7 @@ export interface DataSource {
   hasSshKey: boolean;
   /**
    * A cloud-warehouse credential is stored (BigQuery service-account JSON /
-   * Snowflake RSA private key). Like every other secret the value itself is
+   * Snowflake RSA private key), or the private key of the SSL certificate. Like every other secret the value itself is
    * never serialized — only this boolean.
    */
   hasCredentials: boolean;
@@ -131,6 +148,9 @@ export type ConnectionTestStepName = 'dns' | 'tcp' | 'connect' | 'query';
 export type ConnectionTestReason =
   | 'auth_failed'
   | 'tls_failed'
+  | 'tls_unsupported'
+  | 'certificate_untrusted'
+  | 'certificate_host'
   | 'host_unresolved'
   | 'connection_refused'
   | 'timed_out'

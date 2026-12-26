@@ -1,6 +1,7 @@
 /** A filter whose options are read from the data. Its style comes from who shows it. */
 import { useTranslation } from 'react-i18next';
 import { type AskChoices, type FilterLike, type FilterValues, valueIn } from './filters';
+import { ManyChoice } from './ManyChoice';
 import { useChoices } from './useFilterForm';
 
 interface Props {
@@ -31,22 +32,34 @@ export function ChoiceSelect({ def, values, ask, onChange, selectClass, inputCla
           onChange={(e) => setSearch(e.target.value)}
         />
       )}
-      <select
-        className={selectClass}
-        aria-label={def.label}
-        aria-busy={loading}
-        value={current}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        <option value="">{t('all')}</option>
-        {current !== '' && !options.includes(current) && <option value={current}>{current}</option>}
-        {options.map((value) => (
-          <option key={value} value={value}>
-            {value}
-          </option>
-        ))}
-        {!loading && !failed && options.length === 0 && <option disabled>{t('none')}</option>}
-      </select>
+      {def.multiple ? (
+        <ManyChoice
+          def={def}
+          value={current}
+          options={options.map((value) => ({ value, label: value }))}
+          onChange={onChange}
+          busy={loading}
+        />
+      ) : (
+        <select
+          className={selectClass}
+          aria-label={def.label}
+          aria-busy={loading}
+          value={current}
+          onChange={(e) => onChange(e.target.value)}
+        >
+          <option value="">{t('all')}</option>
+          {current !== '' && !options.includes(current) && (
+            <option value={current}>{current}</option>
+          )}
+          {options.map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+          {!loading && !failed && options.length === 0 && <option disabled>{t('none')}</option>}
+        </select>
+      )}
       {loading && (
         <span className="mdf-note" role="status">
           {t('loading')}

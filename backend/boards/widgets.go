@@ -317,6 +317,9 @@ type Param struct {
 	Label string `json:"label"`
 	Kind  string `json:"kind"`
 	Type  string `json:"type"`
+	// Multiple is a list of values. The options and the default are only in the spec, because
+	// they may say things that not every reader knows.
+	Multiple bool `json:"multiple,omitzero"`
 }
 
 // Params are the ones of the widget, and then the ones in the SQL of its model.
@@ -328,7 +331,7 @@ func Params(w *models.Widget, dataset *models.Dataset) ([]Param, error) {
 	params := []Param{}
 	named := map[string]bool{}
 	for _, param := range spec.Params {
-		params = append(params, Param{param.Name, cmp.Or(param.Label, param.Name), cmp.Or(param.Kind, "search"), string(param.Type)})
+		params = append(params, Param{param.Name, cmp.Or(param.Label, param.Name), cmp.Or(param.Kind, "search"), string(param.Type), param.Multiple})
 		named[param.Name] = true
 	}
 	if dataset == nil {
@@ -340,7 +343,7 @@ func Params(w *models.Widget, dataset *models.Dataset) ([]Param, error) {
 	}
 	for _, param := range m.Definition().Params {
 		if !named[param.Name] {
-			params = append(params, Param{param.Name, param.Name, "search", string(param.Type)})
+			params = append(params, Param{param.Name, param.Name, "search", string(param.Type), param.Multiple})
 		}
 	}
 

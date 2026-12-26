@@ -25,10 +25,14 @@ import { z } from 'zod';
 import {
   DATA_SOURCE_ENGINES,
   DATA_SOURCE_MODES,
+  hasSslModes,
   isWarehouseEngine,
+  SSL_MODES,
+  sslUses,
   type DataSource,
   type DataSourcePayload,
   type Engine,
+  type SslMode,
 } from './types';
 
 export interface ConnectionFormValues {
@@ -50,6 +54,10 @@ export interface ConnectionFormValues {
   /** '' on edit = keep the stored private key. */
   sshPrivateKey: string;
   readOnly: boolean;
+  /** pgsql/mysql only — options.ssl_mode, ssl_ca and ssl_cert. The key goes in credentials. */
+  sslMode: SslMode;
+  sslCa: string;
+  sslCert: string;
   /** sqlsrv only — mapped onto options.encrypt. */
   encrypt: boolean;
   /** sqlsrv only — mapped onto options.trust_server_certificate. */
@@ -145,6 +153,9 @@ export function connectionFormSchema(t: TFunction<'connections'>, hasStoredCrede
       sshPassword: z.string(),
       sshPrivateKey: z.string(),
       readOnly: z.boolean(),
+      sslMode: z.enum(SSL_MODES),
+      sslCa: z.string(),
+      sslCert: z.string(),
       encrypt: z.boolean(),
       trustServerCertificate: z.boolean(),
       secure: z.boolean(),
@@ -181,7 +192,11 @@ export function connectionFormSchema(t: TFunction<'connections'>, hasStoredCrede
 
       if (values.engine === 'snowflake') {
         if (!values.host.trim()) {
-          ctx.addIssue({ code: 'custom', path: ['host'], message: t('validation.accountRequired') });
+          ctx.addIssue({
+            code: 'custom',
+            path: ['host'],
+            message: t('validation.accountRequired'),
+          });
         }
         if (!values.username.trim()) {
           ctx.addIssue({
@@ -208,6 +223,20 @@ export function connectionFormSchema(t: TFunction<'connections'>, hasStoredCrede
           code: 'custom',
           path: ['username'],
           message: t('validation.usernameRequired'),
+        });
+      }
+
+      if (
+        hasSslModes(values.engine) &&
+        sslUses(values.sslMode).certificate &&
+        values.sslCert.trim() !== '' &&
+        values.credentials.trim() === '' &&
+        !hasStoredCredentials
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['credentials'],
+          message: t('validation.privateKeyRequired'),
         });
       }
 
@@ -247,6 +276,9 @@ export function emptyConnectionValues(): ConnectionFormValues {
     sshPassword: '',
     sshPrivateKey: '',
     readOnly: true,
+    sslMode: 'prefer',
+    sslCa: '',
+    sslCert: '',
     encrypt: true,
     trustServerCertificate: false,
     secure: false,
@@ -278,6 +310,9 @@ export function valuesFromDatasource(dataSource: DataSource): ConnectionFormValu
     sshPassword: '',
     sshPrivateKey: '',
     readOnly: dataSource.readOnly,
+    sslMode: dataSource.options?.ssl_mode ?? 'prefer',
+    sslCa: dataSource.options?.ssl_ca ?? '',
+    sslCert: dataSource.options?.ssl_cert ?? '',
     encrypt: dataSource.options?.encrypt !== false,
     trustServerCertificate: dataSource.options?.trust_server_certificate === true,
     secure: dataSource.options?.secure === true,
@@ -315,11 +350,12 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
     database: values.database.trim(),
     readOnly: values.readOnly,
     host: hostless ? null : values.host.trim() || null,
-    port: sqlite || warehouse
-      ? null
-      : values.port === ''
-        ? defaultPortNumberFor(values.engine, values.secure)
-        : Number(values.port),
+    port:
+      sqlite || warehouse
+        ? null
+        : values.port === ''
+          ? defaultPortNumberFor(values.engine, values.secure)
+          : Number(values.port),
     username: hostless ? null : values.username.trim() || null,
   };
 
@@ -331,13 +367,25 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
 
   // Same secret semantics as the password: blank = keep the stored credential,
   // so the key is simply left out of the payload.
-  if (warehouse && values.credentials.trim() !== '') {
+  const shows =
+    hasSslModes(values.engine) &&
+    sslUses(values.sslMode).certificate &&
+    values.sslCert.trim() !== '';
+  if ((warehouse || shows) && values.credentials.trim() !== '') {
     payload.credentials = values.credentials.trim();
   }
 
   // Only the engines that HAVE options write `options`: leaving it untouched
   // on the others keeps any unrelated key a future engine stores there.
-  if (values.engine === 'sqlsrv') {
+  if (hasSslModes(values.engine)) {
+    payload.options = {
+      ssl_mode: values.sslMode,
+      ...(sslUses(values.sslMode).authority && values.sslCa.trim() !== ''
+        ? { ssl_ca: values.sslCa.trim() }
+        : {}),
+      ...(shows ? { ssl_cert: values.sslCert.trim() } : {}),
+    };
+  } else if (values.engine === 'sqlsrv') {
     payload.options = {
       encrypt: values.encrypt,
       trust_server_certificate: values.trustServerCertificate,
