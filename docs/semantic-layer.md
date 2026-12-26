@@ -301,6 +301,8 @@ one query.
 All of them are exact on the seven engines. Where an engine has no function for one, or
 only an approximate one, the query puts the values in order and calculates it.
 
+Each metric has [a page](metrics.md) with its owner, its badge and its chart.
+
 In the studio this is the section "Only the rows where…" of the metric editor: *sum if*
 and *count if* are a sum or a count with a condition.
 

@@ -128,8 +128,8 @@ write path, and nothing is added to the render hot path.
 
 ## Verified content — and why it expires
 
-An admin (or owner) can mark a **dashboard** or a **model** as verified: "this is the
-number the company stands behind". A widget cannot be verified — it is a cell of a
+An admin (or owner) can mark a **dashboard**, a **model** or [one metric](metrics.md) of it as
+verified: "this is the number the company stands behind". A widget cannot be verified — it is a cell of a
 dashboard, and the dashboard is what makes the claim.
 
 The badge has three states:

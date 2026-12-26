@@ -491,6 +491,7 @@ mad-dash/
 | [mcp](docs/mcp.md) | the MCP Gateway for external agents |
 | [notifications](docs/notifications.md) | channels, subscriptions, alerts, insight digests, PDF export |
 | [governance](docs/governance.md) | collections, favorites, pins, recents, verified content |
+| [metrics](docs/metrics.md) | the page of a metric, comparing, the library, the dictionary, records in the search |
 | [timelines](docs/timelines.md) | timelines and events on time charts |
 | [lineage](docs/lineage.md) | the dependency graph and impact analysis |
 | [tutorial recordings](docs/tutorial-recordings.md) | reproduce the guided videos, captions and website trial entry |
