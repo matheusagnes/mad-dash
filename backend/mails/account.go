@@ -139,7 +139,7 @@ func ConnectionNeedsYou(ctx context.Context, from Brand, user *models.User, orga
 
 // PostAccountNeedsYou tells that an account where the organization publishes has to be connected again.
 func PostAccountNeedsYou(ctx context.Context, from Brand, user *models.User, organization, account string, isEnding bool, studio string) error {
-	ctx = speaking(ctx, user)
+	ctx = Speaking(ctx, user)
 	subject := lang.Get(ctx, "Connect again: :name", "name", account)
 	text := lang.Get(ctx, "This account of :organization does not work any more, so nothing is published through it until somebody connects it again.", "organization", organization)
 	if isEnding {
@@ -157,7 +157,7 @@ func PostAccountNeedsYou(ctx context.Context, from Brand, user *models.User, org
 
 // PostNeedsYou tells that a post did not go out, or that nobody knows whether it did.
 func PostNeedsYou(ctx context.Context, from Brand, user *models.User, post, profile string, inDoubt bool, address string) error {
-	ctx = speaking(ctx, user)
+	ctx = Speaking(ctx, user)
 	subject := lang.Get(ctx, "This post was not published: :name", "name", post)
 	text := lang.Get(ctx, "The post for :profile did not go out. Open it to see why, and confirm it again if you still want it.", "profile", profile)
 	if inDoubt {
