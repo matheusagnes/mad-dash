@@ -157,12 +157,8 @@ func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*dr
 		return nil, err
 	}
 	if !b.Embedded {
-		logo, err := appearance.Logo(ctx, d.dress.of)
-		if err != nil {
+		if err := d.dress.sign(ctx); err != nil {
 			return nil, err
-		}
-		if logo != nil {
-			d.dress.Logo = logo.Content
 		}
 	}
 	items := b.Document.Layout.Items
