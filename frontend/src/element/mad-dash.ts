@@ -8,7 +8,11 @@
  * The page's own server answers token-url, as docs/embedding.md tells.
  */
 import { EmbedHost, embedUrl, type HostOptions } from '../../../packages/mad-dash-react/src/host';
-import type { MadDashFilters, MadDashTheme } from '../../../packages/mad-dash-react/src/protocol';
+import type {
+  MadDashFilters,
+  MadDashHooks,
+  MadDashTheme,
+} from '../../../packages/mad-dash-react/src/protocol';
 import type {
   MadDashTokenProvider,
   MadDashTokenResult,
@@ -54,6 +58,7 @@ export class MadDashElement extends HTMLElement {
     'accent',
     'locale',
     'filters',
+    'hooks',
     'min-height',
     'title',
   ];
@@ -62,7 +67,11 @@ export class MadDashElement extends HTMLElement {
   private host: EmbedHost | null = null;
   private isWaiting = false;
   private height = 0;
-  private given: { filters?: MadDashFilters; token?: string | MadDashTokenProvider } = {};
+  private given: {
+    filters?: MadDashFilters;
+    hooks?: MadDashHooks;
+    token?: string | MadDashTokenProvider;
+  } = {};
 
   constructor() {
     super();
@@ -77,11 +86,21 @@ export class MadDashElement extends HTMLElement {
 
   /** Values for the filters, as an object. The attribute takes the same as JSON. */
   get filters(): MadDashFilters | undefined {
-    return this.given.filters ?? this.written();
+    return this.given.filters ?? this.written<MadDashFilters>('filters');
   }
 
   set filters(filters: MadDashFilters | undefined) {
     this.given.filters = filters;
+    this.change();
+  }
+
+  /** What the page does in place of the iframe, as an object. The attribute takes JSON. */
+  get hooks(): MadDashHooks | undefined {
+    return this.given.hooks ?? this.written<MadDashHooks>('hooks');
+  }
+
+  set hooks(hooks: MadDashHooks | undefined) {
+    this.given.hooks = hooks;
     this.change();
   }
 
@@ -97,7 +116,7 @@ export class MadDashElement extends HTMLElement {
 
   connectedCallback(): void {
     // What a framework wrote before this file arrived is on the element, over the accessors.
-    for (const name of ['filters', 'token'] as const) {
+    for (const name of ['filters', 'hooks', 'token'] as const) {
       if (!Object.hasOwn(this, name)) continue;
       const value = this[name];
       delete (this as Partial<Record<typeof name, unknown>>)[name];
@@ -150,11 +169,11 @@ export class MadDashElement extends HTMLElement {
     this.iframe.style.height = `${Math.max(this.height, least)}px`;
   }
 
-  private written(): MadDashFilters | undefined {
-    const text = this.getAttribute('filters');
+  private written<T>(name: string): T | undefined {
+    const text = this.getAttribute(name);
     if (!text) return undefined;
     try {
-      return JSON.parse(text) as MadDashFilters;
+      return JSON.parse(text) as T;
     } catch {
       return undefined;
     }
@@ -178,11 +197,13 @@ export class MadDashElement extends HTMLElement {
       theme: Object.keys(theme).length > 0 ? theme : undefined,
       locale: this.getAttribute('locale') ?? undefined,
       filters: this.filters,
+      hooks: this.hooks,
       onReady: () => this.tell('ready'),
       onLoad: (loaded) => this.tell('load', loaded),
       onError: (error) => this.tell('error', error),
       onFilterChange: (filters) => this.tell('filterchange', filters),
       onNavigate: (target) => this.tell('navigate', target),
+      onClick: (point) => this.tell('pointclick', point),
       onHeight: (height) => {
         this.height = height;
         this.draw();

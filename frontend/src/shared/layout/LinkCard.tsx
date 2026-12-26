@@ -15,11 +15,13 @@ interface Props {
   item: LinkItem;
   /** Another dashboard, in the studio. */
   inside?: { href: string; open: () => void };
+  /** The page around it opens the address. */
+  onLeave?: (url: string) => void;
 }
 
 const HTTPS = /^https:\/\//i;
 
-export function LinkCard({ item, inside }: Props) {
+export function LinkCard({ item, inside, onLeave }: Props) {
   const { t } = useTranslation('filters');
   const href = inside?.href ?? (item.url && HTTPS.test(item.url) ? item.url : undefined);
   if (item.closed || href === undefined) {
@@ -30,9 +32,12 @@ export function LinkCard({ item, inside }: Props) {
     );
   }
   const onClick = (event: MouseEvent) => {
-    if (!inside || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!(inside || onLeave) || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
     event.preventDefault();
-    inside.open();
+    if (inside) inside.open();
+    else onLeave?.(href);
   };
 
   return (

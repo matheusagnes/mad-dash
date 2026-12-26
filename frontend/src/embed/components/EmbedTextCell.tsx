@@ -6,7 +6,7 @@ import { LinkCard } from '@/shared/layout/LinkCard';
 import { PictureCard } from '@/shared/layout/PictureCard';
 import { Markdown } from '@/shared/notes/Markdown';
 import { todayIn } from '@/shared/period/period';
-import { useEmbedStore } from '../store';
+import { hooksOf, useEmbedStore } from '../store';
 import type { EmbedTextItem } from '../types';
 
 export function EmbedTextCell({ item }: { item: EmbedTextItem }) {
@@ -14,11 +14,13 @@ export function EmbedTextCell({ item }: { item: EmbedTextItem }) {
   const dashboard = useEmbedStore((s) => s.dashboard);
   const loadPicture = useEmbedStore((s) => s.picture);
   const values = useEmbedStore((s) => s.filterValues);
+  const tellLink = useEmbedStore((s) => s.tellLink);
+  const leaves = useEmbedStore((s) => hooksOf(s).links === true);
   const fill = fillWith(dashboard?.filters ?? [], values, i18n, todayIn(dashboard?.timezone));
 
   if (item.variant === 'link') {
     const words = { title: fill(item.title ?? ''), text: fill(item.text) };
-    return <LinkCard item={{ ...item, ...words }} />;
+    return <LinkCard item={{ ...item, ...words }} onLeave={leaves ? tellLink : undefined} />;
   }
 
   if (item.variant === 'image' && item.picture) {

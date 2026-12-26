@@ -64,6 +64,7 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
       onTheme: (msg) => useEmbedStore.getState().applyTheme(msg.theme),
       onToken: (msg) => useEmbedStore.getState().applyToken(msg.token),
       onFilters: (msg) => useEmbedStore.getState().applyHostFilters(msg.filters),
+      onHooks: (msg) => useEmbedStore.getState().applyHooks(msg.hooks),
     },
   });
 

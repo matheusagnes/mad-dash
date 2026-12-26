@@ -20,12 +20,22 @@ export interface Step {
  * answers with a page and with what there is to choose (TableMeta).
  */
 export interface Reading {
+  /** Another question for the model of the card, before any click. */
+  ask?: Ask;
   /** The clicks that lead from the card to what is on the screen. */
   path?: Step[];
   page?: number;
   size?: number;
   sort?: { column: string; dir: 'asc' | 'desc' };
   where?: Condition[];
+}
+
+/** What a visitor asks in place of what the card does, when their credential lets them. */
+export interface Ask {
+  metrics: string[];
+  by: Array<{ field: string; bucket?: string }>;
+  where?: Array<{ field: string; op: string; value?: string | number | boolean }>;
+  type: string;
 }
 
 /** Empty for a column that the database cannot compare, like a list. */
@@ -88,17 +98,24 @@ export function turned(reading: Reading, page: number): Reading {
 
 /** The same reading with other filters: the first page, of the card that nobody clicked on. */
 export function carried(reading: Reading): Reading {
-  return reading.path ? {} : turned(reading, 1);
+  return reading.path ? asking(reading) : turned(reading, 1);
 }
 
 /** What the card shows after one more click. The order and the page were of another table. */
 export function opened(reading: Reading, step: Step): Reading {
-  return { path: [...(reading.path ?? []), step] };
+  return { ...asking(reading), path: [...(reading.path ?? []), step] };
 }
 
 /** The card as it was after so many clicks. */
 export function backTo(reading: Reading, clicks: number): Reading {
-  return clicks > 0 ? { path: reading.path?.slice(0, clicks) } : {};
+  return clicks > 0
+    ? { ...asking(reading), path: reading.path?.slice(0, clicks) }
+    : asking(reading);
+}
+
+/** Only the question of the reader, without what they did with its answer. */
+function asking({ ask }: Reading): Reading {
+  return ask ? { ask } : {};
 }
 
 /** What the server is told of a reading. */
