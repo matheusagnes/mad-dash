@@ -2,15 +2,19 @@
 package dbtest
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"app/engine/lake"
 	"app/engine/sqlgen"
 	"app/engine/transport"
 )
@@ -40,6 +44,9 @@ var All = []Database{
 		Boolean: "boolean", Datetime: "DateTime64(6, 'UTC')", Moment: "DateTime64(6, 'UTC')", Tolerance: 1e-9},
 	{Name: "sqlserver", Engine: sqlgen.SQLServer, Variable: "MD_TEST_SQLSERVER",
 		Boolean: "bit", Datetime: "datetime2", Moment: "datetime2", Tolerance: 1e-5},
+	// The variable has the folder of an engine that is running, with its socket in engine.sock.
+	{Name: "lake", Engine: sqlgen.Lake, Variable: "MD_TEST_LAKE",
+		Boolean: "boolean", Datetime: "timestamp", Moment: "timestamptz", Tolerance: 1e-9},
 }
 
 // Source is how to reach it. The one of SQLite is an empty file.
@@ -57,6 +64,9 @@ func (d Database) Source(t *testing.T) transport.Source {
 	if text == "" {
 		t.Skip("needs " + d.Variable)
 	}
+	if d.Engine == sqlgen.Lake {
+		return transport.Source{Engine: d.Engine, Host: filepath.Join(text, "engine.sock"), Database: fmt.Sprintf("%026d", time.Now().UnixNano()), ReadOnly: true}
+	}
 	address, err := url.Parse(text)
 	if err != nil {
 		t.Fatal(err)
@@ -68,6 +78,99 @@ func (d Database) Source(t *testing.T) transport.Source {
 		Engine: d.Engine, Host: address.Hostname(), Port: port, Database: strings.Trim(address.Path, "/"),
 		Username: address.User.Username(), Password: password,
 		PlainText: address.Scheme == "http", AnyCertificate: d.Engine == sqlgen.SQLServer,
+	}
+}
+
+// Table makes one that is gone after the test. The columns are as in SQL, and each one says that
+// it takes null, which ClickHouse leaves out otherwise.
+func (d Database) Table(t *testing.T, pools *transport.Pools, source transport.Source, name, columns string, rows [][]any) {
+	t.Helper()
+	types := d.types(columns)
+	rows = slices.Clone(rows)
+	for i := range rows {
+		rows[i] = slices.Clone(rows[i])
+		for j, cell := range rows[i] {
+			if cell != nil && types[j] == "timestamptz" {
+				rows[i][j] = fmt.Sprint(cell, "+00") // whatever the zone of the session is
+			}
+		}
+	}
+	if d.Engine == sqlgen.Lake {
+		d.deliver(t, source, name, columns, rows)
+
+		return
+	}
+	run := func(ctx context.Context, query string, args ...any) {
+		query, args = d.Native(query, args)
+		if _, err := pools.Run(ctx, source, query, args...); err != nil {
+			t.Fatalf("%v\n%s\n%v", err, query, args)
+		}
+	}
+	t.Cleanup(func() {
+		if _, err := pools.Run(context.Background(), source, "DROP TABLE IF EXISTS "+name); err != nil {
+			t.Errorf("the table %s stays behind: %v", name, err)
+		}
+	})
+	run(t.Context(), "CREATE TABLE "+name+" ("+columns+")"+d.Storage)
+	marks := "(?" + strings.Repeat(", ?", len(rows[0])-1) + ")"
+	for part := range slices.Chunk(rows, 50) {
+		run(t.Context(), "INSERT INTO "+name+" VALUES "+marks+strings.Repeat(", "+marks, len(part)-1), slices.Concat(part...)...)
+	}
+}
+
+func (d Database) types(columns string) []string {
+	types := strings.Split(strings.TrimSuffix(columns, " null"), " null, ")
+	for i, column := range types {
+		_, types[i], _ = strings.Cut(column, " ")
+	}
+
+	return types
+}
+
+// deliver is for the lake, where no query can write.
+func (d Database) deliver(t *testing.T, source transport.Source, name, columns string, rows [][]any) {
+	t.Helper()
+	const run, part = "test", "part.json.gz"
+	root := filepath.Dir(source.Host)
+	client := lake.Dial(root, source.Host)
+	t.Cleanup(func() {
+		if err := client.Delete(source.Database); err != nil {
+			t.Errorf("the lake of %s stays behind: %v", name, err)
+		}
+	})
+	folder := client.Arrivals(source.Database, run+name)
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	delivery := &lake.Delivery{Run: run + name, Table: name, Mode: lake.ModeReplace, Files: []string{part}, Key: []string{}, Checks: []lake.Check{}}
+	names := strings.Split(columns, " null")
+	var kept []lake.Column
+	for i, native := range d.types(columns) {
+		kind, _ := lake.TypeOf(transport.Postgres, native)
+		column, _, _ := strings.Cut(strings.TrimPrefix(names[i], ", "), " ")
+		kept = append(kept, lake.Column{Name: column, Type: kind, Treatment: lake.Keep})
+		delivery.Columns = append(delivery.Columns, lake.Field{Name: column, Type: kind})
+	}
+	file, err := lake.Create(filepath.Join(folder, part), kept, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Discard()
+	for _, row := range rows {
+		for i, cell := range row {
+			if number, ok := cell.(int); ok {
+				row[i] = int64(number)
+			}
+		}
+		if err := file.Add(row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := file.Done(); err != nil {
+		t.Fatal(err)
+	}
+	if receipt, err := client.Deliver(t.Context(), source.Database, delivery); err != nil || !receipt.Published {
+		t.Fatalf("the table %s: %+v, %v", name, receipt, err)
 	}
 }
 

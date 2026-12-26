@@ -41,7 +41,7 @@ func serve(t *testing.T, answer http.HandlerFunc) *fake {
 
 func (f *fake) session(fields map[string]string) *Session {
 	return &Session{
-		HTTP: network.ClientFor(&network.Guard{}, 5*time.Second, 1<<20), Plain: network.ClientFor(&network.Guard{OnlyPrivate: true}, 5*time.Second, 1<<20), Fields: fields, FileBytes: 1 << 20,
+		HTTP: network.ClientFor(&network.Guard{}, 5*time.Second, 1<<20), Secrets: network.ClientForSecrets(&network.Guard{}, 5*time.Second, 1<<20), Fields: fields, FileBytes: 1 << 20,
 		Limits: intake.Limits{Rows: 1000, Columns: 50, Expanded: 1 << 20},
 		Sleep: func(_ context.Context, d time.Duration) error {
 			f.slept = append(f.slept, d)
@@ -177,8 +177,8 @@ func TestAKeyDoesNotGoInTheClear(t *testing.T) {
 	if _, err := (rest{}).Check(t.Context(), s); !Is(err, Refused) || err.(*Failure).Reason != "insecure" {
 		t.Error(err)
 	}
-	s.Fields["url"], s.Plain = f.URL, nil
-	if _, err := (rest{}).Check(t.Context(), s); !Is(err, Refused) || err.(*Failure).Reason != "insecure" {
+	s.Fields["url"], s.Secrets = f.URL, network.ClientForSecrets(&network.Guard{BlockPrivate: true}, 5*time.Second, 1<<20)
+	if _, err := (rest{}).Check(t.Context(), s); !Is(err, Refused) || err.(*Failure).Reason != "private" {
 		t.Error("the network is closed", err)
 	}
 	s.Fields = map[string]string{"url": f.URL}
@@ -576,6 +576,9 @@ func TestEveryConnectorSaysWhatItIs(t *testing.T) {
 			for _, column := range table.Columns {
 				if Title(column.Name, "en") == "" || Title(column.Name, "pt-BR") == "" || Title(column.Name, "es") == "" || SafeName(column.Name) != column.Name {
 					t.Errorf("%s.%s.%s has no title in words.go", spec.Name, table.Name, column.Name)
+				}
+				if number := column.Type == Integer || column.Type == Number; !column.Adds() && (!number || column.Money || Note(column.Name, "pt-BR") == "" || Note(column.Name, "es") == "") {
+					t.Errorf("%s.%s.%s says that it does not add up", spec.Name, table.Name, column.Name)
 				}
 			}
 			if Title(table.Name, "en") == "" {

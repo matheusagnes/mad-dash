@@ -23,7 +23,9 @@ export const searchApi = {
     const asked = new URLSearchParams({ limit: '100' });
     if (filters.q) asked.set('q', filters.q);
     if (filters.in) asked.set('in', filters.in);
-    if (filters.type) asked.set('types', filters.type);
+    // Nobody verifies a connection nor a collection.
+    const types = filters.type || (filters.verified ? 'dashboards,widgets,datasets' : '');
+    if (types) asked.set('types', types);
     if (filters.author) asked.set('author', filters.author);
     if (filters.from) asked.set('from', filters.from);
     if (filters.to) asked.set('to', filters.to);

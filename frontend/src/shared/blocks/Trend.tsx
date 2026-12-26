@@ -18,6 +18,7 @@
 // 28px sparkline keeps the embed bundle flat.
 
 import { useState, type CSSProperties } from 'react';
+import { BlockHead } from './BlockHead';
 import type { BlockEvent, TrendBlock } from './types';
 import { collapseEventMarkers, markerBudget } from './annotations';
 import { LookChip } from './Look';
@@ -96,11 +97,7 @@ export function Trend({ block }: { block: TrendBlock }) {
     <div className={'block-pad block' + (kpi ? ' block-kpi' : '')}>
       {/* The kpi variant draws its OWN head (title + ⓘ + pill), so the generic
           one would duplicate the title. */}
-      {title && !kpi && (
-        <div className="block-head">
-          <span className="block-title">{title}</span>
-        </div>
-      )}
+      {!kpi && <BlockHead title={title} />}
       <div
         // `trend-accented` (rather than sniffing the inline style in CSS) is
         // what lets an explicit accent beat the tone coloring of the spark.

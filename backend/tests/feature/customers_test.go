@@ -675,7 +675,7 @@ func TestEachRuleHoldsByItself(t *testing.T) {
 	}}); !strings.Contains(said, "something of another one") {
 		t.Errorf("a draft with something of two customers was shared: %s", said)
 	}
-	if closed, err := whose.Closed(tenant.WithOrganization(a.client.Context(), &a.ana.Organization), &shelf.ID, []string{loose}, nil); err != nil || !closed {
+	if closed, err := whose.Closed(tenant.WithOrganization(a.client.Context(), &a.ana.Organization), &shelf.ID, whose.Parts{Cards: []string{loose}}); err != nil || !closed {
 		t.Errorf("a card may leave with the connection of another customer: %v", err)
 	}
 

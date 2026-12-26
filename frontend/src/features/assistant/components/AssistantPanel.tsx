@@ -47,6 +47,7 @@ export function AssistantPanel() {
         <>
           <Face result={query.data} />
           <Instructions result={query.data} />
+          <Trusted result={query.data} />
           <Limits result={query.data} />
           <UsagePanel limits={query.data.settings.limits} />
           <Reading result={query.data} />
@@ -377,6 +378,27 @@ function Choice({
         onCheckedChange={onChange}
       />
     </div>
+  );
+}
+
+function Trusted({ result: { settings } }: { result: AssistantSettingsResult }) {
+  const { t } = useTranslation('assistant');
+  const { save, problem, isSaving } = useSave();
+
+  return (
+    <section className="flex flex-col gap-4">
+      <Heading title={t('organization.verified.title')} hint={t('organization.verified.hint')} />
+      <div className="rounded-lg border border-border p-4">
+        <Choice
+          label={t('organization.verified.only')}
+          hint={t('organization.verified.onlyHint')}
+          checked={settings.onlyVerified}
+          disabled={isSaving}
+          onChange={(onlyVerified) => void save({ onlyVerified })}
+        />
+        <Problem text={problem} />
+      </div>
+    </section>
   );
 }
 

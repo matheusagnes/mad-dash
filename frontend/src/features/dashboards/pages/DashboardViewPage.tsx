@@ -9,10 +9,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { errorText } from '@/lib/error-text';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useOpenCustomer } from '@/features/customers/open-customer';
+import { PresentDialog } from '@/features/studies/PresentDialog';
 import { SubscriptionsModal } from '@/features/notifications/components/SubscriptionsModal';
 import { useSessionStore } from '@/features/auth/session-store';
 import { useDashboardPdf } from '@/features/exports/useDashboardPdf';
@@ -70,6 +72,7 @@ export function DashboardViewPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [telling, setTelling] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [embedOpen, setEmbedOpen] = useState(false);
   const [subscriptionsOpen, setSubscriptionsOpen] = useState(false);
@@ -255,7 +258,7 @@ export function DashboardViewPage() {
     return (
       <div className="mx-auto max-w-2xl py-16 text-center">
         <p className="text-sm text-muted-foreground">
-          {query.error instanceof Error ? query.error.message : t('view.notFound')}
+          {errorText(query.error, t('view.notFound'))}
         </p>
         <Button variant="outline" className="mt-4" onClick={() => void query.refetch()}>
           {t('common:retry')}
@@ -318,6 +321,7 @@ export function DashboardViewPage() {
               onExportXlsx={() => void exportXlsx().catch(() => toast.error(t('exportFailed')))}
               onExportPdf={() => void pdf.start(filterValues)}
               onPresent={start}
+              onTell={canEdit && published && !demo ? () => setTelling(true) : undefined}
               onRefresh={() => void refresh()}
               refreshing={refreshing}
               pdfProgress={pdf.progress}
@@ -338,7 +342,6 @@ export function DashboardViewPage() {
           {!external && dashboard.customer && (
             <Badge variant="outline">{t('customers:of', { name: dashboard.customer.name })}</Badge>
           )}
-          <span>{t('view.resultTimesHint')}</span>
           {refreshing && <span role="status">{t('view.refreshing')}</span>}
         </div>
         {dashboard.description && (
@@ -381,6 +384,10 @@ export function DashboardViewPage() {
           filterDefs={defs}
           onClose={closeExpand}
         />
+      )}
+
+      {telling && (
+        <PresentDialog dashboard={ulid} filters={filterValues} onClose={() => setTelling(false)} />
       )}
 
       {/* Modals mount only while open — their queries fire on demand. */}

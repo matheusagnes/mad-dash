@@ -10,12 +10,14 @@ import {
   Maximize2,
   MoreHorizontal,
   Pencil,
+  Presentation,
   RefreshCw,
   Share2,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { PdfProgress } from '@/features/exports/useDashboardPdf';
+import { PHONE, useMediaQuery } from '@/lib/use-media-query';
 import { Button } from '@/shared/ui/button';
 import {
   DropdownMenu,
@@ -39,6 +41,8 @@ interface Props {
   onExportXlsx: () => void;
   onExportPdf: () => void;
   onPresent: () => void;
+  /** Asks the assistant for a presentation. Absent where there is no assistant. */
+  onTell?: () => void;
   onRefresh: () => void;
   refreshing: boolean;
   pdfProgress: PdfProgress | null;
@@ -58,12 +62,14 @@ export function ViewActions({
   onExportXlsx,
   onExportPdf,
   onPresent,
+  onTell,
   onRefresh,
   refreshing,
   pdfProgress,
   onCancelPdf,
 }: Props) {
   const { t } = useTranslation('dash');
+  const isPhone = useMediaQuery(PHONE);
   return (
     <>
       <Button
@@ -102,6 +108,17 @@ export function ViewActions({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {canEdit && isPhone && (
+            <>
+              <DropdownMenuItem asChild>
+                <Link to={`/dashboards/${dashboardUlid}/edit`}>
+                  <Pencil className="h-4 w-4" />
+                  {t('edit')}
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
           {canEdit && canDistribute && (
             <>
               <DropdownMenuLabel>{t('view.distribution')}</DropdownMenuLabel>
@@ -132,6 +149,12 @@ export function ViewActions({
               {hasVersions && <DropdownMenuSeparator />}
             </>
           )}
+          {onTell && (
+            <DropdownMenuItem onSelect={onTell}>
+              <Presentation className="h-4 w-4" />
+              {t('studies:presenting.button')}
+            </DropdownMenuItem>
+          )}
           {hasVersions && (
             <DropdownMenuItem asChild>
               <Link to={`/dashboards/${dashboardUlid}/versions`}>
@@ -142,7 +165,7 @@ export function ViewActions({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      {canEdit && (
+      {canEdit && !isPhone && (
         <Button asChild variant="ghost">
           <Link to={`/dashboards/${dashboardUlid}/edit`}>
             <Pencil className="h-4 w-4" aria-hidden />

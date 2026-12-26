@@ -411,7 +411,7 @@ func (c *Content) Broken(ctx context.Context) ([]Finding, error) {
 		if schema == nil {
 			continue // nobody knows what it has now
 		}
-		problems, err := moving.Broken(&sources[i], schema.Schema, reads[sources[i].ID])
+		problems, err := moving.Broken(ctx, &sources[i], schema.Schema, reads[sources[i].ID])
 		if err != nil {
 			return nil, err
 		}

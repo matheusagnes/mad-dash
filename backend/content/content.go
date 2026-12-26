@@ -102,7 +102,10 @@ func List[M any](r *web.Request, may *permissions.Permissions, kind models.Kind,
 		query = query.WhereIn("id", starred(r, kind).Select("subject_id"))
 	}
 	if kind.Verifiable() && data.Bool("verified") {
-		query = query.WhereNotNull("verified_at").WhereNull("verification_revoked_at")
+		query = Verified(query)
+	}
+	if kind == models.WidgetKind && data.Bool("verified") { // it has the badge of its model
+		query = OfVerified(r, query)
 	}
 	size := 25
 	if n := data.IntOrNil("perPage"); n != nil {
@@ -110,6 +113,16 @@ func List[M any](r *web.Request, may *permissions.Permissions, kind models.Kind,
 	}
 
 	return arrange(data, query).Paginate(r, r.Page(size))
+}
+
+// Verified are the ones that an administrator answers for.
+func Verified[M any](query *model.Builder[M]) *model.Builder[M] {
+	return query.WhereNotNull("verified_at").WhereNull("verification_revoked_at")
+}
+
+// OfVerified are the widgets of a model that is verified.
+func OfVerified[M any](ctx context.Context, query *model.Builder[M]) *model.Builder[M] {
+	return query.WhereIn("dataset_id", Verified(tenant.Query[models.Dataset](ctx)).Select("id"))
 }
 
 func starred(ctx context.Context, kind models.Kind) *db.Query {

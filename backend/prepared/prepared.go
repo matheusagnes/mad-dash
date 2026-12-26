@@ -122,6 +122,9 @@ func (m *Model) Copy(ctx context.Context) error {
 	})
 }
 
+var errOfTheLake = api.Fail(http.StatusUnprocessableEntity, api.LakeInvalid, "A model of the lake reads a copy already, and needs no other.",
+	map[string]string{"field": "mode"})
+
 // Configure chooses when the copy of a model is made, or that there is none, with nil.
 func Configure(ctx context.Context, dataset *models.Dataset, when *schedule.Schedule) error {
 	err := db.Transaction(ctx, func(ctx context.Context) error {
@@ -132,6 +135,15 @@ func Configure(ctx context.Context, dataset *models.Dataset, when *schedule.Sche
 		copied, err := row.Copy()
 		if err != nil {
 			return err
+		}
+		if when != nil {
+			count, err := tenant.Query[models.DataSource](ctx).WhereEq("id", row.DataSourceID).WhereEq("engine", models.LakeEngine).Count(ctx)
+			if err != nil {
+				return err
+			}
+			if count > 0 {
+				return errOfTheLake
+			}
 		}
 		if when == nil {
 			copied = models.Materialization{Mode: "off", Status: "idle"}
@@ -228,6 +240,9 @@ func (m *Model) make(ctx context.Context, table fingerprinted, problem error, ma
 		return api.Fail(http.StatusForbidden, api.AuthForbidden, "The rows of a protected data source are not copied.",
 			map[string]string{"reason": "row_scope_not_copied"})
 	}
+	if m.Source.Engine == models.LakeEngine {
+		return errOfTheLake
+	}
 	databases := services.From(ctx).Databases
 	defer databases.Sweep(ctx)
 
@@ -289,7 +304,7 @@ func (m *Model) unchanged(ctx context.Context, store func(context.Context) error
 			if err == nil {
 				now, err = rowaccess.Fingerprint(&source)
 			}
-			if before != now || source.RowSecurityEnabled {
+			if before != now || !source.HasCopies() {
 				err = errors.Join(errChanged, err)
 			}
 		}

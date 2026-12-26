@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"encoding/base64"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -195,6 +196,122 @@ func TestTheAimOfTheHouseIsNotOnTheCardOfACustomer(t *testing.T) {
 	theirs := a.as(a.pia).Get(address).AssertOK().Body
 	contains(t, theirs, "100") // the number of the month
 	a.silentAbout("the card", theirs, "310", "aim", "goal")
+}
+
+// TestACardIsOfEverybodyWhoseThingsItReads: a card of Kilo over a connection of the house, that reads a
+// question or a model which is of Zulu.
+func TestACardIsOfEverybodyWhoseThingsItReads(t *testing.T) {
+	a := openClientele(t, nil)
+	common := connect(t, a.client, a.ana, func(s *models.DataSource) { s.Name = "Everybody" })
+	(&told{t: t, source: common}).exec(`CREATE TABLE regions (name TEXT, boss TEXT); INSERT INTO regions VALUES ('south', 'Sofia'), ('north', 'Nina')`)
+	a.owner.PutJSON("/api/v1/datasources/"+common.ULID+"/access", map[string]any{
+		"restricted": true, "groupIds": []string{a.group(a.kilo, "people").ULID, a.group(a.kilo, "team").ULID}, "confirmShared": true,
+	}).AssertOK()
+	_, sold := modeled(t, a.client, a.ana, common, sales())
+	_, regions := modeled(t, a.client, a.ana, common, regionModel())
+	question := a.made(widgets, map[string]any{"name": "Quiet question", "kind": "model", "datasetUlid": sold.ULID, "spec": tableOf("region", "revenue")})
+	between := a.made(widgets, map[string]any{"name": "Between", "kind": "model", "dataSourceUlid": common.ULID, "spec": about(question)})
+	card := func(name string, more map[string]any) string {
+		t.Helper()
+		body := map[string]any{"name": name, "kind": "model", "collectionUlid": a.kilo.collection}
+		for key, value := range more {
+			body[key] = value
+		}
+
+		return a.made(widgets, body)
+	}
+	plain := card("Plain", map[string]any{"datasetUlid": sold.ULID, "spec": tableOf("region", "revenue")})
+	reads := card("Reads a question", map[string]any{"dataSourceUlid": common.ULID, "spec": about(question)})
+	deep := card("Reads one that reads it", map[string]any{"dataSourceUlid": common.ULID, "spec": about(between)})
+	joins := card("Joins a model", map[string]any{"datasetUlid": sold.ULID, "spec": joinedTo(map[string]any{"model": regions.ULID}, "called", "boss")})
+	place := func(kind, ulid string, collection any) {
+		t.Helper()
+		a.owner.PatchJSON("/api/v1/"+kind+"/"+ulid, map[string]any{"collectionUlid": collection}).AssertOK()
+	}
+
+	for name, one := range map[string]struct {
+		card, kind, of string
+		filter         string // the model of a filter
+	}{
+		"a question":                        {reads, "widgets", question, ""},
+		"a question under another one":      {deep, "widgets", question, ""},
+		"a model that is joined":            {joins, "datasets", regions.ULID, ""},
+		"its own model":                     {plain, "datasets", sold.ULID, ""},
+		"the options of one of its filters": {reads, "datasets", regions.ULID, regions.ULID},
+	} {
+		board := arranged(t, a.client, a.ana, "Mixed "+name, one.card)
+		changes := map[string]any{"collectionUlid": a.kilo.collection}
+		if one.filter != "" {
+			changes["filters"] = []any{map[string]any{"key": "where", "label": "Where", "type": "select", "optionsSource": map[string]any{"dataset": one.filter, "field": "called"}}}
+		}
+		a.owner.PatchJSON(board, changes).AssertOK()
+		a.owner.PostJSON(board+"/publish", nil).AssertOK()
+		var shared struct{ Data struct{ Token string } }
+		link := a.owner.PostJSON(board+"/public-link", nil).AssertStatus(http.StatusCreated).Body
+		if err := json.Unmarshal([]byte(link), &shared, json.MatchCaseInsensitiveNames(true)); err != nil {
+			t.Fatal(err)
+		}
+		visit := public + shared.Data.Token
+		pia, eva := a.as(a.pia), a.as(a.eva)
+
+		// What is of the house is there for whoever has the dashboard.
+		a.client.Get(visit).AssertOK()
+		contains(t, pia.Get(rendered(one.card, board)).AssertOK().Body, `"rows"`)
+
+		a.owner.PostJSON(board+"/subscriptions", map[string]any{"scheduleKind": "daily", "hour": 11, "recipients": []string{"board@example.com"}}).AssertStatus(http.StatusCreated)
+		if one.filter == "" {
+			a.owner.PostJSON(widgets+"/"+one.card+"/alerts", map[string]any{
+				"metricPath": "revenue", "operator": "gt", "threshold": 1, "aggregation": "sum", "recipients": []string{"board@example.com"},
+			}).AssertStatus(http.StatusCreated)
+		}
+		place(one.kind, one.of, a.zulu.collection)
+		a.client.Travel(61 * time.Second)
+		if answer := a.client.Get(visit); answer.Status != http.StatusNotFound {
+			t.Errorf("%s: the link answers %d", name, answer.Status)
+		}
+		if one.filter == "" {
+			answer := pia.Get(rendered(one.card, board))
+			if answer.Status == http.StatusOK {
+				t.Errorf("%s: a person of the customer still reads it", name)
+			}
+			a.silentAbout(name, answer.Body, "quiet", "zulu", one.of)
+		}
+		a.silentAbout(name+" to the team", eva.Get(board).AssertOK().Body, "zulu", "quiet")
+		refused(t, a.owner.PostJSON(board+"/public-link", nil), http.StatusUnprocessableEntity, "validation.failed")
+		refused(t, a.owner.PostJSON(board+"/embed-token", nil), http.StatusUnprocessableEntity, "validation.failed")
+		draft := connected(t, a.client, a.ana).ask("tools/call", map[string]any{"name": "share_dashboard", "arguments": map[string]any{"dashboardUlid": strings.TrimPrefix(board, dashboards+"/")}})
+		if !strings.Contains(draft, "something of another one") {
+			t.Errorf("%s: an agent shared it: %s", name, draft)
+		}
+		before := len(a.mails.Emails())
+		a.client.Travel(25 * time.Hour)
+		a.owner = sessionBy(t, a.client, &a.ana.User, models.ByPassword)
+		a.client.Command("mad-dash:send-subscriptions").AssertSuccessful()
+		a.client.Command("mad-dash:check-alerts").AssertSuccessful()
+		for _, email := range a.mails.Emails()[before:] {
+			if email.HasTo("board@example.com") {
+				t.Errorf("%s: %q left", name, email.Subject)
+			}
+		}
+
+		place(one.kind, one.of, nil)
+		a.owner.Delete(board).AssertNoContent()
+	}
+}
+
+// TestACardOfOnlyOneDashboardGoesWithIt: it has no collection of its own to choose.
+func TestACardOfOnlyOneDashboardGoesWithIt(t *testing.T) {
+	a := openClientele(t, nil)
+	board := arranged(t, a.client, a.ana, "Moving")
+	ulid := strings.TrimPrefix(board, dashboards+"/")
+	card := a.made(widgets, map[string]any{"name": "Quiet revenue", "kind": "model", "datasetUlid": a.kilo.dataset, "spec": tableOf("region", "revenue"), "dashboardUlid": ulid})
+	a.owner.PatchJSON(board, map[string]any{"layout": showing(card), "collectionUlid": a.kilo.collection}).AssertOK()
+	a.owner.PostJSON(board+"/publish", nil).AssertOK()
+	contains(t, a.as(a.pia).Get(rendered(card, board)).AssertOK().Body, "kilosouth")
+	refused(t, a.as(a.quin).Get(rendered(card, board)), http.StatusNotFound, "resource.not_found")
+	a.owner.PatchJSON(board, map[string]any{"collectionUlid": a.zulu.collection}).AssertOK()
+	refused(t, a.as(a.pia).Get(rendered(card, board)), http.StatusNotFound, "resource.not_found")
+	a.silentAbout("the card in the dashboard of another customer", a.as(a.quin).Get(rendered(card, board)).Body, "kilosouth")
 }
 
 // TestWhatHappenedToTheHouseIsNotOnTheChartOfACustomer is about the events that explain a chart.

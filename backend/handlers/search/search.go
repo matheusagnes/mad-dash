@@ -56,9 +56,8 @@ type asked struct {
 
 var (
 	types = []string{"dashboards", "widgets", "datasets", "datasources", "collections"}
-	// verifiable are the ones that somebody vouches for, and written the ones with SQL.
-	verifiable = []string{"dashboards", "datasets"}
-	written    = []string{"widgets", "datasets"}
+	// written are the ones with SQL.
+	written = []string{"widgets", "datasets"}
 )
 
 func read(r *web.Request) (*asked, error) {
@@ -137,10 +136,7 @@ func isDay(text string) bool {
 }
 
 func (a *asked) wants(kind string) bool {
-	switch {
-	case a.types != nil && !slices.Contains(a.types, kind):
-		return false
-	case a.verified && !slices.Contains(verifiable, kind):
+	if a.types != nil && !slices.Contains(a.types, kind) {
 		return false
 	}
 
@@ -200,8 +196,11 @@ func matching[M any](ctx context.Context, may *permissions.Permissions, a *asked
 	if a.to != nil {
 		query = query.Where("updated_at", "<", *a.to)
 	}
-	if a.verified {
-		query = query.WhereNotNull("verified_at").WhereNull("verification_revoked_at")
+	switch {
+	case a.verified && vouched:
+		query = content.Verified(query)
+	case a.verified: // a widget has the badge of its model
+		query = content.OfVerified(ctx, query)
 	}
 	if vouched {
 		query = query.OrderByRaw("CASE WHEN verified_at IS NOT NULL AND verification_revoked_at IS NULL THEN 0 ELSE 1 END")

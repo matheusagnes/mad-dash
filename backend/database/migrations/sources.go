@@ -97,6 +97,7 @@ func sourceTables(ctx context.Context) error {
 			table.String("display_name").Length(191).Nullable()
 			table.String("description").Length(1000).Nullable()
 			table.Boolean("is_hidden").Default(false)
+			table.Boolean("not_additive").Default(false)
 			table.String("semantic_type").Length(32).Nullable()
 			table.JSON("format_options").Nullable()
 			table.String("fk_table").Length(191).Nullable()

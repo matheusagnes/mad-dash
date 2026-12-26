@@ -31,6 +31,9 @@ export const policySpec = '**/policy.spec.ts';
 /** Needs a language model: run by playwright.assistant.config.ts. */
 export const assistantSpec = '**/assistant.spec.ts';
 
+/** Needs the engine of the lake: run by playwright.lake.config.ts. */
+export const lakeSpec = '**/lake.spec.ts';
+
 /**
  * E2E suite (`npm run test:e2e`) — runs against a LIVE stack:
  *
@@ -55,7 +58,7 @@ export const assistantSpec = '**/assistant.spec.ts';
  */
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: ['**/demo-sessions.spec.ts', assistantSpec, policySpec, ...isolatedSpecs],
+  testIgnore: ['**/demo-sessions.spec.ts', assistantSpec, policySpec, lakeSpec, ...isolatedSpecs],
   globalSetup: './e2e/global-setup.ts',
   timeout: 30_000,
   fullyParallel: true,

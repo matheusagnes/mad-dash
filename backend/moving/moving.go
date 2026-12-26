@@ -119,9 +119,9 @@ type Reads struct {
 
 // Broken are the ones of the models and cards that a connection with this schema cannot
 // answer. What is in the trash does not count.
-func Broken(source *models.DataSource, schema *transport.Schema, reads *Reads) ([]Problem, error) {
+func Broken(ctx context.Context, source *models.DataSource, schema *transport.Schema, reads *Reads) ([]Problem, error) {
 	w := &work{to: source, plan: &Plan{}, datasets: reads.Datasets, widgets: reads.Widgets, schema: schema, tables: columnsOf(schema)}
-	err := w.look()
+	err := w.look(ctx)
 
 	return w.plan.Problems, err
 }
@@ -173,7 +173,7 @@ func prepare(ctx context.Context, from, to *models.DataSource, schema *transport
 			w.plan.Dashboards++
 		}
 	}
-	if err := errors.Join(w.look(), w.compareCatalog(ctx), w.compareRules(ctx)); err != nil {
+	if err := errors.Join(w.look(ctx), w.compareCatalog(ctx), w.compareRules(ctx)); err != nil {
 		return nil, err
 	}
 
@@ -207,7 +207,7 @@ func ids[M any](rows []M, id func(*M) int64) []int64 {
 }
 
 // look finds what the other database cannot answer. What is in the trash does not count.
-func (w *work) look() error {
+func (w *work) look(ctx context.Context) error {
 	definitions := map[int64]*models.Dataset{}
 	for i := range w.datasets {
 		dataset := &w.datasets[i]
@@ -234,7 +234,7 @@ func (w *work) look() error {
 	}
 	for i := range w.widgets {
 		card := &w.widgets[i]
-		if err := w.lookAtTables(card); err != nil {
+		if err := w.lookAtTables(ctx, card); err != nil {
 			return err
 		}
 		if card.DeletedAt != nil {
@@ -265,7 +265,7 @@ func (w *work) look() error {
 }
 
 // lookAtTables finds the tables that the question of a card reads by itself, without a model.
-func (w *work) lookAtTables(card *models.Widget) error {
+func (w *work) lookAtTables(ctx context.Context, card *models.Widget) error {
 	spec, err := boards.Asked(card)
 	if err != nil {
 		if card.DeletedAt == nil && widget.Kind(card.Kind) != widget.SQL {
@@ -289,7 +289,7 @@ func (w *work) lookAtTables(card *models.Widget) error {
 		if card.DeletedAt != nil {
 			continue
 		}
-		dataset, _, err := boards.TableIn(w.schema, w.to, source.Table)
+		dataset, _, err := boards.TableIn(ctx, w.schema, w.to, source.Table)
 		if err != nil {
 			return err
 		}

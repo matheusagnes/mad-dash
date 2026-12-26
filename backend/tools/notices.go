@@ -47,6 +47,7 @@ var notices = []Tool{{
 		"whether it would tell somebody. Saves and sends nothing. ALWAYS call it before create_alert.",
 	Minimum:   models.Editor,
 	Arguments: append([]Argument{drawing}, waitsFor(false)...),
+	Counts:    true,
 	run: func(c *call) (any, error) {
 		found, err := c.send(c, request{
 			handler: notifications.PreviewAlert, limits: []web.Middleware{access.ThrottleRenders{}},

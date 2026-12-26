@@ -220,11 +220,14 @@ func allowAlert(ctx context.Context, alert *models.WidgetAlert) (*permit, *board
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	var sources []string
-	if card.Source != nil {
-		sources = []string{card.Source.ULID}
+	parts, err := boards.PartsOf(ctx, w.ULID)
+	if err != nil {
+		return nil, nil, nil, err
 	}
-	if closed, err := customers.Closed(ctx, w.CollectionID, nil, sources); err != nil {
+	if card.Source != nil {
+		parts.Sources = []string{card.Source.ULID}
+	}
+	if closed, err := customers.Closed(ctx, w.CollectionID, parts); err != nil {
 		return nil, nil, nil, err
 	} else if closed {
 		return nil, nil, nil, errDenied

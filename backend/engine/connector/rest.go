@@ -248,14 +248,8 @@ func (c rest) Read(ctx context.Context, s *Session, r *Request, row func([]any) 
 	mapper := &Mapper{Columns: r.Columns, Zone: r.Account.Zone()}
 	pages := 0
 	next, err := s.Each(ctx, call, plain(r.Account.Options["records"]), paging, r.Page, func(_ any, records []any) (bool, error) {
-		for _, record := range records {
-			cells, err := mapper.Row(record)
-			if err == nil {
-				err = row(cells)
-			}
-			if err != nil {
-				return false, err
-			}
+		if err := mapper.each(records, row); err != nil {
+			return false, err
 		}
 		pages++
 

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"go.laravel.com/date"
 	"go.laravel.com/web"
 
 	"app/api"
@@ -24,6 +25,13 @@ type state struct {
 	Bytes    *int64 `json:"bytes"`
 	MaxBytes int64  `json:"maxBytes"`
 	Shortest int    `json:"shortestMinutes"`
+	// SourceULID is the data source that has the copies, and nil before the first one, or for who
+	// does not see it.
+	SourceULID *string `json:"dataSourceUlid"`
+	// Temporary is for administrators: without room, a large query fails.
+	Temporary *lake.Room `json:"temporary"`
+	// Folder is whether this server may write where the engine reads. It is for them too.
+	Folder *bool `json:"folder"`
 }
 
 // Show tells whether there is a lake, and how full it is.
@@ -33,8 +41,21 @@ func Show(r *web.Request) *web.Response {
 	if engine == nil {
 		return api.OK(now)
 	}
-	now.Working = engine.Healthy(r) == nil
+	room, err := engine.Healthy(r)
+	now.Working = err == nil
+	home, err := lakes.Home(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	may, err := permissions.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if home != nil && may.See(models.DataSourceSubject, home.ID) {
+		now.SourceULID = &home.ULID
+	}
 	if tenant.Role(r).Includes(models.Admin) {
+		now.Temporary, now.Folder = room, new(engine.MayWrite())
 		used, err := engine.Size(tenant.Organization(r).ULID)
 		if err != nil {
 			return web.Fail(err)
@@ -174,7 +195,7 @@ func summaries(r *web.Request, tables []models.LakeTable) ([]models.LakeTableSum
 	}
 	shown := make([]models.LakeTableSummary, len(tables))
 	for i := range tables {
-		shown[i] = tables[i].Summary(sources[tables[i].DataSourceID], last[tables[i].ID])
+		shown[i] = tables[i].Summary(sources[tables[i].DataSourceID], last[tables[i].ID], date.Now(r))
 	}
 
 	return shown, nil

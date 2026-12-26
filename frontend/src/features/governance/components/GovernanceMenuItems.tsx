@@ -13,7 +13,7 @@
 import { BadgeCheck, Pin, PinOff, ShieldOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useCurrentRole } from '@/features/organizations/queries';
-import { ApiError } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
 import { DropdownMenuItem } from '@/shared/ui/dropdown-menu';
 import { toast } from '@/shared/ui/sonner';
 import { useSetPinned, useSetVerified } from '../queries';
@@ -43,7 +43,7 @@ export function GovernanceMenuItems({
   const verified = verification?.state === 'verified';
 
   const report = (error: unknown) =>
-    toast.error(error instanceof ApiError ? error.message : String(error));
+    toast.error(errorText(error));
 
   if (!canPin && !canVerify) return null;
 

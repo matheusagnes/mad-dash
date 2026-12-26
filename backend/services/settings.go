@@ -163,10 +163,18 @@ type AISettings struct {
 	Answer int           // MD_AI_MAX_OUTPUT_TOKENS, for each one
 	Turn   time.Duration // MD_AI_TURN_TIMEOUT
 
+	Studies  StudySettings
 	Visitors VisitorSettings
 
 	Digests       bool          // MD_AI_DIGEST_ENABLED, for a model to write about what moved
 	DigestTimeout time.Duration // MD_AI_DIGEST_TIMEOUT
+}
+
+// StudySettings are for each research or presentation, which works by itself.
+type StudySettings struct {
+	Queries int           // MD_AI_STUDY_MAX_QUERIES, charts that it asks the databases for
+	Tokens  int64         // MD_AI_STUDY_MAX_TOKENS
+	Time    time.Duration // MD_AI_STUDY_TIMEOUT
 }
 
 // VisitorSettings are for the questions of people without an account, which the
@@ -461,6 +469,11 @@ func settings(env *config.Env) Settings {
 			Tokens:   int64(env.Int("MD_AI_MAX_TOKENS", 1_000_000)),
 			Answer:   env.Int("MD_AI_MAX_OUTPUT_TOKENS", 16_384),
 			Turn:     seconds(env, "MD_AI_TURN_TIMEOUT", 600),
+			Studies: StudySettings{
+				Queries: max(1, env.Int("MD_AI_STUDY_MAX_QUERIES", 40)),
+				Tokens:  int64(max(1, env.Int("MD_AI_STUDY_MAX_TOKENS", 600_000))),
+				Time:    min(seconds(env, "MD_AI_STUDY_TIMEOUT", 600), StudyJob-time.Minute),
+			},
 			Visitors: VisitorSettings{
 				Steps:         max(1, env.Int("MD_AI_EMBED_MAX_STEPS", 6)),
 				Timeout:       seconds(env, "MD_AI_EMBED_TIMEOUT", 45),
@@ -568,6 +581,7 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 		Own:                own(database),
 		Copies:             kept(env, "copies"),
 		Lake:               lakeRoot(env),
+		LakeSocket:         env.String("MD_LAKE_SOCKET"),
 		CopyRows:           max(copyRows(env), rollupRows(env)),
 		Export:             min(seconds(env, "MD_EXPORT_TIMEOUT_S", 540), ExportJob-30*time.Second),
 	}
@@ -606,6 +620,9 @@ type ChartSettings struct {
 	Path   string // MD_CHARTS_PATH, empty for the one beside the studio
 	Limits chart.Limits
 }
+
+// StudyJob is how long the queue gives to a study.
+const StudyJob = 30 * time.Minute
 
 // ExportJob is how long making a file may take. The query of one stops before.
 const ExportJob = 10 * time.Minute
@@ -654,6 +671,7 @@ func connectorSettings(env *config.Env) ConnectorSettings {
 	return ConnectorSettings{
 		Apps: map[string]*connector.App{
 			"google": app("MD_CONNECTOR_GOOGLE_CLIENT_ID", "MD_CONNECTOR_GOOGLE_CLIENT_SECRET"),
+			"meta":   app("MD_CONNECTOR_META_CLIENT_ID", "MD_CONNECTOR_META_CLIENT_SECRET"),
 		},
 		AtOnce: max(1, env.Int("MD_CONNECTORS_AT_ONCE", 3)),
 		Space:  int64(max(1, env.Int("MD_CONNECTORS_MAX_MB", 2048))) << 20,
