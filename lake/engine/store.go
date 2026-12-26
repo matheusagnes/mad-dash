@@ -139,7 +139,8 @@ func (s *Store) claim(ctx context.Context, conn *sql.Conn) error {
 const ofTheSystem = "/etc/ssl/certs/ca-certificates.crt"
 
 func (s *Store) settings() []string {
-	settings := []string{"SET allow_persistent_secrets = false", "LOAD httpfs", "SET enable_server_cert_verification = true"}
+	// Without GLOBAL they are only of the connection that says it, and a reader has several.
+	settings := []string{"SET allow_persistent_secrets = false", "LOAD httpfs", "SET GLOBAL enable_server_cert_verification = true"}
 	if s.Plain {
 		return settings
 	}
@@ -149,7 +150,7 @@ func (s *Store) settings() []string {
 	}
 
 	// DuckDB reads them again after it was closed to the rest of the disk.
-	return append(settings, "SET ca_cert_file = "+quoted(certificates), "SET allowed_paths = ["+quoted(certificates)+"]")
+	return append(settings, "SET GLOBAL ca_cert_file = "+quoted(certificates), "SET allowed_paths = ["+quoted(certificates)+"]")
 }
 
 // trust gives DuckDB the key, for one place.

@@ -185,8 +185,8 @@ No layer is enough alone. The tests try each one without the others.
 5. **The container**: no network but for the bucket, if there is one, no root, and a disk that it cannot write.
 
 The guard is needed because inside the allowed folder the locks still let a query write a file,
-attach a database, read the tables of the catalog, and go back to a version of a table with the
-rows that were deleted since. The views are needed because a list of forbidden names is not
+attach a database, read the tables of the catalog, go back to a version of a table with the
+rows that were deleted since, and add the key of another bucket, which it may not open. The views are needed because a list of forbidden names is not
 enough: `USING`, `NATURAL JOIN` and the `GROUP BY` of a `PIVOT` reach a column without
 mentioning it as one, and a `NATURAL JOIN` can even compute its name.
 
