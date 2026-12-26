@@ -97,7 +97,7 @@ func AutoMap(t widget.Type, columns []Column) *widget.Map {
 func Shows(columns []Column, spec Spec) []string {
 	m := spec.Map
 	if m == nil {
-		m = AutoMap(spec.Type, drawn(dated(columns), spec.Style.Goals))
+		m = AutoMap(spec.Type, drawn(dated(columns), &spec.Style))
 	}
 	var names []string
 	add := func(more ...string) {
@@ -214,10 +214,10 @@ func grouped(t widget.Type, columns []Column) *widget.Map {
 	return m
 }
 
-// drawn are the columns without the ones that are only goals of the others.
-func drawn(columns []Column, goals []widget.GoalLine) []Column {
+// drawn are the columns without the ones that are only goals of the others, or only in the tooltip.
+func drawn(columns []Column, style *widget.Style) []Column {
 	return slices.DeleteFunc(slices.Clone(columns), func(c Column) bool {
-		return slices.ContainsFunc(goals, func(goal widget.GoalLine) bool { return goal.Col == c.Name })
+		return slices.Contains(style.Tooltip, c.Name) || slices.ContainsFunc(style.Goals, func(goal widget.GoalLine) bool { return goal.Col == c.Name })
 	})
 }
 

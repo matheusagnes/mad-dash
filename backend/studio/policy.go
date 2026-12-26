@@ -17,7 +17,9 @@ func policyOf(r *http.Request, name string) (string, error) {
 	const own = "'self'"
 	scripts, styles, frames, connections := own, own+" 'unsafe-inline'", ownPage(r, framed), own
 	ancestors := own
-	pictures := strings.Join(append([]string{own, "data:", "blob:"}, services.From(r.Context()).Settings.Sites...), " ")
+	sites := services.From(r.Context()).Settings.Sites
+	pictures := strings.Join(append([]string{own, "data:", "blob:"}, sites...), " ")
+	frames = strings.Join(append([]string{frames}, sites...), " ")
 	if name == home {
 		frames += " " + ownPage(r, embedded) // the studio shows how it looks in another site
 		// Whoever signs in may have to answer a captcha, which is of another company.
@@ -39,6 +41,7 @@ func policyOf(r *http.Request, name string) (string, error) {
 		"script-src " + scripts,
 		"style-src " + styles,
 		"img-src " + pictures,
+		"media-src 'self' blob:", // the videos of the posts
 		"font-src 'self'",
 		"connect-src " + connections,
 		"worker-src 'self'",

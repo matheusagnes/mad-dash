@@ -47,6 +47,8 @@ this page does not connect to customer databases or trigger alert/report deliver
 | Connections | Recorded `offline` or `error` status | No successful `online`/`ok` check in the last 24 hours, missing/future timestamp or unknown status |
 | Local updates | Table materialization in `error`, or its successful run older than the model's configured `max_age_s` | Missing/future run, unknown/malformed state or no successful result |
 | Copies of the lake | The last copy failed, a check is holding it, or it is more than 30 minutes late | Nothing was copied yet; a copy that is going on is shown separately as running |
+| Generated tables | The last time failed | Never made yet; one that is being made is shown separately as running |
+| Tests of the models | The number is not what somebody expects, or could not be read | Nobody looked yet |
 | Alerts and reports | Latest attempt `failed`, `partial`, `skipped` or `unavailable`; `started` older than 15 minutes or with an invalid timestamp; an expected repeat is more than 30 minutes overdue | No recognized latest result, invalid success timestamp or invalid report schedule; a recent `started` attempt is shown separately as running |
 
 Only active resources are counted. Local updates count table materializations;
@@ -174,7 +176,7 @@ administrator gives it.
 - `PUT /api/v1/organizations/members/{userUlid}/operational-monitoring` accepts
   `{ "enabled": true }` or `false` within the administrator's authorized scope.
 - `GET /api/v1/organizations/current/operational-diagnostics` requires a `category`
-  of `connections`, `localUpdates`, `alerts` or `reports`. Optional `state` is
+  of `connections`, `localUpdates`, `lake`, `transforms`, `tests`, `alerts` or `reports`. Optional `state` is
   `attention` (default), `unverified`, `running`, `recorded_ok` or `all`;
   `search` and `page` filter/paginate the visible resources. Metadata names the
   current organization and counts only visible matches. It uses the ordinary

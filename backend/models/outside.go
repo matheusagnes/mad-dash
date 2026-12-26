@@ -52,13 +52,15 @@ type PublicLink struct {
 
 	ID             int64  `json:"-"`
 	OrganizationID int64  `json:"-"`
-	DashboardID    int64  `json:"-"`
+	DashboardID    *int64 `json:"-"`
+	TimelineID     *int64 `json:"-"` // what it opens when it is not a dashboard
 	Token          string `json:"-"` // stored as it is, because the studio shows it again
 	Enabled        bool   `json:"-"`
 	AIEnabled      bool   `json:"-" db:"ai_enabled"`
 	// DownloadsEnabled lets the page make files of what it shows.
 	DownloadsEnabled bool    `json:"-"`
 	GoalsShown       bool    `json:"-"`                  // the ones of the organization, in its charts
+	NumbersShown     bool    `json:"-"`                  // the ones of the events, in a timeline
 	WidgetULID       *string `json:"-" db:"widget_ulid"` // the only card that it opens, or nil for all
 	Password         *string `json:"-"`                  // hashed
 	// LastDay is the last one in which it works, in the time zone of the organization.

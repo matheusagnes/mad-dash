@@ -35,7 +35,7 @@ func Document(service string, tables map[string]string, language, currency strin
 	if from == nil || !Has(service) {
 		return nil, nil
 	}
-	described, err := from.Tables(&connector.Account{Options: map[string]any{}})
+	described, err := connector.Tables(from, &connector.Account{Options: map[string]any{}})
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +51,7 @@ func Document(service string, tables map[string]string, language, currency strin
 
 	var cards []kit.Card
 	var layout dashboard.Layout
-	for _, one := range recipes[service] {
+	for _, one := range slices.Concat(recipes[service], health) {
 		at := slices.IndexFunc(described, func(t connector.Table) bool { return t.Name == one.table })
 		if at < 0 || tables[one.table] == "" {
 			continue
@@ -76,9 +76,9 @@ func Document(service string, tables map[string]string, language, currency strin
 			Key: id, Name: name, Source: source, Model: new(keyOf(one.table)), Kind: string(widget.Model), Spec: written,
 		})
 		cards = append(cards, kit.Card{Name: name, Width: one.width, Height: one.height})
-		layout.Items = append(layout.Items, dashboard.Item{Card: &dashboard.Card{Widget: id, Bindings: map[string]dashboard.Binding{
+		layout.Items = append(layout.Items, dashboard.Item{Card: &dashboard.Card{Source: dashboard.Source{Widget: id, Bindings: map[string]dashboard.Binding{
 			accountFilter: {Target: dashboard.ToField, Field: account},
-		}}})
+		}}}})
 	}
 	if len(cards) == 0 {
 		return nil, nil
@@ -213,12 +213,18 @@ func (w *writer) card(t *table, of *card) (string, *widget.Spec) {
 			{Field: of.day(), Op: ">=", Param: periodFilter + "_from"}, {Field: of.day(), Op: "<=", Param: periodFilter + "_to"},
 		},
 	}
+	if of.current {
+		question.Filters = []model.Filter{}
+	}
 	if of.only != "" {
 		question.Filters = append(question.Filters, model.Filter{Field: of.only, Op: "=", Value: true})
 	}
 	spec := &widget.Spec{
 		Kind: widget.Model, Query: question, Map: &widget.Map{}, Display: widget.Display{Type: of.as},
 		Params: []widget.Param{{Name: periodFilter, Label: w.say(periodWord), Type: model.DateRange, Default: period}},
+	}
+	if of.current {
+		spec.Params = []widget.Param{}
 	}
 	for _, field := range of.by {
 		dimension := sqlgen.Dimension{Field: field}
@@ -277,6 +283,9 @@ func (w *writer) named(t *table, of *card) string {
 func (w *writer) about(t *table, of *card) string {
 	if of.as == widget.KPIs {
 		return w.say(summaryWord) + ": " + strings.ToLower(t.metrics[of.numbers[0]].Label)
+	}
+	if of.current {
+		return connector.Title(of.table, w.language)
 	}
 	by := strings.ToLower(t.labels[of.by[len(of.by)-1]])
 	if of.by[0] == day && of.as != widget.Table || len(of.by) == 1 && of.by[0] == day {

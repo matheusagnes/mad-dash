@@ -70,6 +70,10 @@ func listings(t *testing.T, prefix string) []question {
 			quoted = `"Total Pago"`
 		}
 
+		if engine == sqlgen.Sybase { // which has no WITH
+			return "SELECT id, status, total AS " + quoted + " FROM (SELECT id, status, total FROM " + prefix + "orders WHERE id > ?) z ORDER BY id DESC -- the end"
+		}
+
 		return "WITH z AS (SELECT id, status, total FROM " + prefix + "orders WHERE id > ?) SELECT id, status, total AS " + quoted + " FROM z ORDER BY id DESC; -- the end"
 	}
 	for _, c := range []struct {
@@ -81,7 +85,7 @@ func listings(t *testing.T, prefix string) []question {
 		{"\n5 | null | 20\n6 | [a-z] | 50", sqlgen.Listing{Where: where(2, ">=", int64(20)), Sort: []sqlgen.Sort{{Column: 0}}}},
 		{"\n2", sqlgen.Listing{Where: where(2, ">=", int64(20)), Totals: []sqlgen.Total{}}},
 	} {
-		questions = append(questions, question{name: "listing of a statement " + c.want, want: c.want, ordered: true, build: func(engine string) (*sqlgen.Query, error) {
+		questions = append(questions, question{name: "listing of a statement " + c.want, want: c.want, ordered: true, skip: map[string]string{sqlgen.Druid: "it sorts such rows only by the time"}, build: func(engine string) (*sqlgen.Query, error) {
 			sql, args, err := sqlgen.List(statement(engine), []any{int64(1)}, columns, engine, sqlgen.Options{MaxRows: 1000, Listing: &c.listing})
 			shown := []sqlgen.Column{{Type: model.Number}, {Type: model.String}, {Type: model.Number}}
 			if c.listing.Totals != nil {

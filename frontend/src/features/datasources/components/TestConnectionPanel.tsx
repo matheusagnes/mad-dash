@@ -91,7 +91,7 @@ export function TestConnectionPanel({ ulid }: { ulid: string }) {
             className={cn(
               'rounded-md px-3 py-2 text-sm font-medium',
               result.ok
-                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
                 : 'bg-red-500/10 text-red-600 dark:text-red-400',
             )}
           >

@@ -1,10 +1,13 @@
 // Uses the existing cell cache and API path. Download writers stay in the
 // embed entry; the shared reader/public entry does not import them.
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ResultFullscreen } from '@/shared/layout/ResultFullscreen';
 import { downloadCsv } from '@/shared/export/csv';
 import { exportFileName } from '@/shared/export/filename';
 import { downloadXlsx } from '@/shared/export/xlsx';
+import { useCard } from '../lib/card';
+import { widgetItems } from '../lib/layout';
 import { useTableReader } from '../lib/reader';
 import { useEmbedStore } from '../store';
 import { EIcon } from './icons';
@@ -21,7 +24,12 @@ function sheetName(name: string): string {
 
 export function EmbedFullscreen({ widgetUlid }: { widgetUlid: string }) {
   const { t } = useTranslation('embed');
-  const cell = useEmbedStore((s) => s.cells[widgetUlid]);
+  const layout = useEmbedStore((s) => s.dashboard?.layout);
+  const item = useMemo(
+    () => widgetItems(layout).find(({ widget }) => widget === widgetUlid),
+    [layout, widgetUlid],
+  );
+  const cell = useCard(widgetUlid, item?.with);
   const dashboardName = useEmbedStore((s) => s.dashboard?.name ?? '');
   const renderCell = useEmbedStore((s) => s.renderCell);
   const close = useEmbedStore((s) => s.closeFullscreen);
@@ -36,8 +44,12 @@ export function EmbedFullscreen({ widgetUlid }: { widgetUlid: string }) {
       key={widgetUlid}
       namespace="embed"
       result={cell}
+      style={item?.style}
       dashboardName={dashboardName}
-      refresh={() => void renderCell(widgetUlid)}
+      refresh={() => {
+        void renderCell(widgetUlid);
+        for (const { widget } of item?.with ?? []) void renderCell(widget);
+      }}
       close={close}
       table={table}
       onFilter={applyFilters}

@@ -233,7 +233,7 @@ func Follow(r *web.Request) *web.Response {
 	if data.Has("enabled") {
 		row.Enabled = data.Bool("enabled")
 	}
-	if err := follow(data, &row); err != nil {
+	if err := timetableOf(&row).follow(data); err != nil {
 		return web.Fail(err)
 	}
 	if row.CustomerID, err = openCustomer(r, board); err != nil {

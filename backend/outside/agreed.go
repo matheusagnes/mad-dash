@@ -128,7 +128,11 @@ func (j TellClosed) Handle(ctx context.Context) error {
 			return missing(err)
 		}
 
-		return tellClosed[models.PublicLink](ctx, link.ID, link.OrganizationID, link.DashboardID, link.CreatedBy)
+		if link.TimelineID != nil {
+			return tellClosedTimeline(ctx, &link)
+		}
+
+		return tellClosed[models.PublicLink](ctx, link.ID, link.OrganizationID, *link.DashboardID, link.CreatedBy)
 	}
 	token, err := tenant.Unscoped[models.EmbedToken](
 		"a job only knows the id, and works in the organization of the row").WhereEq("id", j.TokenID).First(ctx)
@@ -144,13 +148,31 @@ func tellClosed[M any](ctx context.Context, id, organizationID, dashboardID int6
 	if err != nil {
 		return missing(err)
 	}
+
+	return tellOnce[M](tenant.WithOrganization(ctx, organization), id, saved, board.Name, "/dashboards/"+board.ULID)
+}
+
+func tellClosedTimeline(ctx context.Context, link *models.PublicLink) error {
+	organization, err := home(ctx, "id", link.OrganizationID)
+	if err != nil {
+		return missing(err)
+	}
 	ctx = tenant.WithOrganization(ctx, organization)
+	t, err := timelineOf(ctx, *link.TimelineID)
+	if err != nil {
+		return missing(err)
+	}
+
+	return tellOnce[models.PublicLink](ctx, link.ID, link.CreatedBy, t.Name, "/timelines")
+}
+
+func tellOnce[M any](ctx context.Context, id int64, saved *int64, name, path string) error {
 	first, err := tenant.Query[M](ctx).WhereEq("id", id).WhereNull("stopped_at").Update(ctx, db.Values{"stopped_at": date.Now(ctx)})
 	if err != nil || first == 0 {
 		return err
 	}
 
-	return deliveries.TellStopped(ctx, notify.LinkClosed, saved, board.Name, "/dashboards/"+board.ULID)
+	return deliveries.TellStopped(ctx, notify.LinkClosed, saved, name, path)
 }
 
 func missing(err error) error {

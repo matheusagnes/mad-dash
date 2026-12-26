@@ -187,3 +187,30 @@ describe('TextCell — inline editing', () => {
     expect(onRemove).toHaveBeenCalledWith('n1');
   });
 });
+
+describe('TextCell — a card with quotes', () => {
+  const quotes = card({ variant: 'live', title: 'Hoje', text: '', live: { quotes: ['usd'] } });
+
+  it('is asked for by its id where only the ones of the dashboard may be read', async () => {
+    const loadLive = vi.fn().mockResolvedValue({
+      block: { type: 'kpis', items: [{ label: 'Dólar', value: '5,20' }] },
+      source: { name: 'Banco Central', url: 'https://example.com', license: 'ODbL' },
+      checkedAt: null,
+    });
+    renderWithProviders(<TextCell item={quotes} editMode={false} loadLive={loadLive} />);
+    expect(await screen.findByText('Banco Central')).toBeInTheDocument();
+    expect(loadLive).toHaveBeenCalledWith('n1', 'pt-BR');
+  });
+
+  it('is not changed in the page of another system, only taken out', () => {
+    const load = () => new Promise<never>(() => {});
+    const { unmount } = renderWithProviders(
+      <TextCell item={quotes} editMode loadLive={load} isInside />,
+    );
+    expect(screen.queryByLabelText('Editar texto')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(i18n.t('dash:text.remove'))).toBeInTheDocument();
+    unmount();
+    renderWithProviders(<TextCell item={quotes} editMode loadLive={load} />);
+    expect(screen.getByLabelText('Editar texto')).toBeInTheDocument();
+  });
+});

@@ -71,7 +71,7 @@ type ExportSummary struct {
 	Rows          int     `json:"rows"`
 	Total         *int    `json:"total"`
 	Bytes         int64   `json:"bytes"`
-	Truncated     bool    `json:"truncated"` // the table has more rows than a file may
+	Truncated     bool    `json:"truncated"` // a table has more rows than the file
 	Error         *string `json:"error"`
 	ExpiresAt     *string `json:"expiresAt"`
 	CreatedAt     *string `json:"createdAt"`

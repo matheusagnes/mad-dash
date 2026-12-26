@@ -31,6 +31,8 @@ export interface Goal {
   by: string | null;
   byLabel?: string;
   dataset: { ulid: string; name: string };
+  /** Where the end of each month and year is written. Left out for who does not see it. */
+  timeline?: { ulid: string; name: string };
   canEdit: boolean;
   updatedAt: string | null;
 }
@@ -49,7 +51,10 @@ export interface PartNow {
   state: GoalState;
 }
 
-export type NewGoal = Pick<Goal, 'name' | 'metric' | 'field' | 'kind' | 'by'> & { dataset: string };
+export type NewGoal = Pick<Goal, 'name' | 'metric' | 'field' | 'kind' | 'by'> & {
+  dataset: string;
+  timeline?: string | null;
+};
 
 /** What a spreadsheet has. Nothing of it is saved. */
 export interface ReadGoals {

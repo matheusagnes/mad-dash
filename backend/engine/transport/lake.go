@@ -33,8 +33,9 @@ func openLake(source Source, settings Settings) (engine, error) {
 	return &lake{newClient(settings), "http://lake/lakes/" + source.Database + "/query", settings.Statement, settings.Answer, source.Hidden}, nil
 }
 
-// lakeRows is how many a query gives when nobody says.
-const lakeRows = 10_000_000
+// lakeRows is for a query whose limit is in the statement: the engine would say that there are more
+// rows than this only in the last line, where nobody looks.
+const lakeRows = math.MaxInt32
 
 func (l *lake) run(ctx context.Context, query string, args []any, rows int, to *sink) (*Result, error) {
 	if rows <= 0 {

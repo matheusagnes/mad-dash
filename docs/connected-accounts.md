@@ -8,7 +8,7 @@ use those tables like any others. This is about services; for databases, see
 | Service | How it connects | What a person chooses |
 |---|---|---|
 | API (JSON) | an address, with or without a key | where the list is, the columns, the pages |
-| CSV and XLSX at an address | an address, with or without a key | the sheet and the columns |
+| CSV, XLSX, ODS and XLS at an address | [an address](#a-spreadsheet-at-an-address) of `https`, `http`, `sftp`, `ftps` or `ftp`, with or without a key | the sheet and the columns |
 | Meta Ads | signing in to Facebook, only to read | the ad accounts, and how purchases and leads are counted |
 | Instagram | signing in to Facebook, only to read | the professional profiles of the pages of the person |
 | Facebook | signing in to Facebook, only to read | the pages |
@@ -60,6 +60,26 @@ person who installs mad-dash can also do it for every organization, with
 testing only takes the people that it lists, and its access ends after seven days;
 `spreadsheets.readonly` needs the verification of Google when people of other companies sign in.
 
+## Use a Google spreadsheet as a table
+
+One sheet of a spreadsheet becomes one table, which is read again on a schedule:
+
+1. In **Connected accounts → Connect an account**, choose *Google Sheets* and sign in. The permission is only to read.
+2. Paste the address of the spreadsheet, as the browser shows it. It has to be one that the person who
+   signed in can open. When the titles are not in the first row, say which one has them.
+3. Choose the sheet in the list, and check what each column is: its title, its type, and whether it is
+   personal. Dates, money and percentages come from the format of the cells.
+4. Give the table a name, and say where to keep it and how often to read it, from every hour to once a day.
+
+From then on it is a table like any other, for models, cards, filters, alerts and the assistant. Each time,
+all of its rows take the place of the ones from before. Empty rows are left out, and so is a cell with an error of
+a formula, such as `#DIV/0!`. A column that somebody adds to the sheet is told on the screen, and is only read
+when it is chosen there. One that disappears stays without values, and is told too.
+
+For another sheet of the same spreadsheet, connect it again with the same connection. For a file that is sent
+once and not read again, see [spreadsheets](spreadsheet-imports.md). To keep the rows of a card *in* a
+spreadsheet, see [tables in a spreadsheet or in BigQuery](sending-tables.md).
+
 ## Who may do what
 
 - Only a person connects. A key of the API or a token of an agent cannot. A key may ask somebody
@@ -99,7 +119,38 @@ When a service asks to wait, the reading goes on later by itself. When it refuse
 credential, the account shows **Needs to reconnect**, who connected it and the administrators
 get one email, and the rows that were read stay.
 
+When a reading of the schedule fails for any other reason, who connected the account and the administrators get
+one email too, and another one only if it stops again after it worked.
+
 An account that is removed takes its rows with it.
+
+## A spreadsheet at an address
+
+The connector **CSV, XLSX, ODS, XLS** reads a file from time to time, as the [spreadsheets that people send](spreadsheet-imports.md)
+are read, with the same limits of size, rows and columns. A file has two minutes to come.
+
+| Address | How to sign in | The path |
+|---|---|---|
+| `https://`, `http://` | open, or with a key, as in an API | as in a browser |
+| `sftp://` | a user with a password or with a private key | from the root of the server; `/~/` is the folder of the user |
+| `ftps://` | open, or a user with a password | from the folder of the user; two bars (`ftps://server//data`) are for the root |
+| `ftp://` | open. With a password, only inside of the network of the installation, when that is allowed | as in `ftps://` |
+
+`ftps://` begins without encryption and asks for it before the password (`AUTH TLS`), or is encrypted from the start at
+port 990. The certificate has to be valid. FTP only works in passive mode, and always with the server of the address, whatever
+other one it names.
+
+**The key of an SFTP server is kept the first time**, and is in the field of the connection. When the server shows another
+one, nothing is sent to it, the reading stops and the account shows **Needs to reconnect**. Whoever knows that the server
+changed erases the field, and the new key is kept. A new address of another server does that by itself. A private key cannot have a password of its own.
+
+**A file that did not change is not read again.** The server says it by the `ETag`, or by the date and the size, and when it
+says nothing the content is compared. The history of the account shows those readings with a note.
+
+**What a file loses waits for a person.** A column that is gone, a value that does not fit in the type of its column and a
+file without rows stop the reading, and the table stays as it was. **Check the columns**, in the account, shows the ones that
+the file has now: saving them is the confirmation, and only then the old column goes away. A file that should be empty is read with
+**Read a period again**. New columns are only listed, and stop nothing.
 
 ## A dashboard for each service
 
@@ -158,6 +209,44 @@ assistant of a public dashboard has the ones of its data sources.
 - **TikTok Ads** shows the accounts that the person marked while signing in. To add another one, connect again.
 - The days of a page and of a profile begin at midnight in Los Angeles, as at Meta. The ones of an ad account
   are in its own time zone.
+
+## The health of an ad account
+
+Each ad account has a score from 0 to 100, made again after each reading. Fixed rules give it, and no language
+model takes part: the same numbers always give the same score. **Connected accounts → Health** shows it with what each
+rule found, the numbers behind it, the days that they are of, what to do, and which rules could not look and why.
+
+| Rule | When it finds something | Severity |
+|---|---|---|
+| No ad is running | the account spent in the last 28 days, and nothing in the last 3 | high |
+| The network counts no result | there is spend, a campaign that is after results, and none in 56 days | medium |
+| The results stopped arriving | none in 7 days, at least 10 in the 21 before, and at least half of the usual spend | high |
+| A campaign spends and brings no result | it spent what 3 results of the account cost | high |
+| Each result costs more than before | 30% more than in the 28 days before, with 10 results in each period | medium, and high from 60% on |
+| The results of a campaign cost twice the ones of the account | with at least 5 results and 10% of the spend | medium |
+| Each click costs more than before | 40% more, with 100 clicks in each period, only in an account without results | medium |
+| Fewer people click on a campaign | 30% fewer clicks per impression than in the 14 days before, with 5,000 impressions in each period and 10% of the spend | low |
+| The results are worth less than the spend | with at least 10 results in 28 days | medium |
+| The account spends much more than usual | 50% more in 7 days than in a week of the 3 before | low |
+
+The score begins at 100. High takes 25 points away, medium 12 and low 5, up to 30 for each rule. **Too little to judge
+is no score**, and not a zero: it takes 14 days read, with ads in the last 28. Only days whose numbers are whole count.
+
+- **A result** is a conversion. When the network counted none in the period, it is a lead or a purchase. Messages and calls that
+  the network does not count as one of these are not seen.
+- **A campaign that is only after being seen**, by the objective that the network gives, is not judged by its results. Google, Microsoft, Kwai and Spotify give no
+  objective, so all of their campaigns are.
+- **X Ads** has no results, so only the rules about spend and clicks look at it.
+- The score is in the tables too: `health` has the one of each day, and `health_findings` what is wrong now, in the
+  language of the organization. Dashboards, PDFs, embeds, links, subscriptions, alerts and models use them like
+  any others, and the dashboard of the service has both. Scores of two days or accounts are never added up.
+- **Health** is for who may edit the content and see the account. `GET /api/v1/connectors/accounts/{account}/health` gives the same, and `check_ad_account` gives
+  it to the assistant and to [agents](mcp.md), which explain it and never give the score.
+
+- **What it finds may be mended from there**, in the accounts whose ads an administrator let people
+  [change](ad-changes.md): the button opens a proposal, and a person confirms it.
+
+Local Services has no totals by day, so it has no score.
 
 ## Shops and sales
 
@@ -228,8 +317,8 @@ What a service says about an error is never repeated: only its code is. To
 change the address of a connection to another server, the key is asked again.
 
 Addresses of the internal network are refused, also after a redirect and when a name changes
-to one. `MD_CONNECTORS_PRIVATE_NETWORKS=true` allows them. A key is only sent through `https`,
-except to an internal address that was allowed.
+to one. `MD_CONNECTORS_PRIVATE_NETWORKS=true` allows them. A key or a password is only sent through `https`,
+SFTP or FTPS, except to an internal address that was allowed.
 
 Google Ads and Local Services, Microsoft Ads, Spotify Ads, the pages of LinkedIn, Google Business Profile, RD Station and Cardápio Web have no
 permission only to read: the one that they give also lets things be changed there. mad-dash only reads. The

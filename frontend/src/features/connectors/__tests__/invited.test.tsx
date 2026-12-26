@@ -65,7 +65,7 @@ function show(at: string) {
 function leave(link?: string) {
   const { location } = window;
   vi.stubGlobal('location', { ...location, search: '?state=s1&code=c1', assign: () => {} });
-  goTo('https://service.example/login?state=s1', link);
+  goTo('https://service.example/login?state=s1', { link });
 }
 afterEach(() => vi.unstubAllGlobals());
 

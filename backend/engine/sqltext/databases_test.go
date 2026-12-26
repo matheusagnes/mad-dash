@@ -27,7 +27,7 @@ func databases(t *testing.T) map[string]transport.Source {
 	for name, engine := range map[string]string{
 		"postgres": transport.Postgres, "mysql": transport.MySQL, "mariadb": transport.MySQL,
 		"clickhouse": transport.ClickHouse, "sqlserver": transport.SQLServer,
-		"redshift": transport.Redshift, "trino": transport.Trino, "spark": transport.Spark,
+		"redshift": transport.Redshift, "trino": transport.Trino, "spark": transport.Spark, "vertica": transport.Vertica, "sybase": transport.Sybase,
 		"oracle": transport.Oracle, "oracle23": transport.Oracle, "firebird25": transport.Firebird, "firebird": transport.Firebird, "firebird5": transport.Firebird,
 	} {
 		address, err := url.Parse(os.Getenv("MD_TEST_" + strings.ToUpper(name)))
@@ -51,8 +51,9 @@ func databases(t *testing.T) map[string]transport.Source {
 
 func TestALimitedStatementGivesTheSameFirstRows(t *testing.T) {
 	const limit = 3
-	const many = "sqlite postgres redshift trino spark mysql mariadb clickhouse sqlserver"
-	const all = many + " oracle oracle23 firebird25 firebird firebird5"
+	const many = "sqlite postgres redshift trino spark vertica mysql mariadb clickhouse sqlserver"
+	const modern = many + " oracle oracle23 firebird25 firebird firebird5"
+	const all = modern + " sybase" // which has no WITH
 	// In the table, a is 1 to 12, b repeats every 5 and is in no order, and c every 3.
 	statements := []struct{ databases, sql string }{
 		{all, "SELECT a, b FROM T ORDER BY b DESC, a"},
@@ -63,24 +64,24 @@ func TestALimitedStatementGivesTheSameFirstRows(t *testing.T) {
 		{all, "SELECT DISTINCT b FROM T ORDER BY b DESC"},
 		{all, "SELECT c, count(*) AS n, sum(b) AS s FROM T GROUP BY c ORDER BY s DESC, c"},
 		{all, "SELECT b, count(*) AS n FROM T GROUP BY b HAVING count(*) > 1 ORDER BY b DESC"},
-		{many + " firebird25 firebird firebird5", "SELECT x.a, y.a, x.b FROM T x JOIN T y ON x.a = y.a ORDER BY x.b DESC, x.a"},
-		{all, "WITH z AS (SELECT a, b FROM T WHERE a > 2) SELECT b, a FROM z ORDER BY b DESC, a"},
+		{many + " firebird25 firebird firebird5 sybase", "SELECT x.a, y.a, x.b FROM T x JOIN T y ON x.a = y.a ORDER BY x.b DESC, x.a"},
+		{modern, "WITH z AS (SELECT a, b FROM T WHERE a > 2) SELECT b, a FROM z ORDER BY b DESC, a"},
 		{all, "SELECT a, b FROM (SELECT a, b FROM T) z ORDER BY b DESC, a -- LIMIT 1"},
 		{many + " oracle oracle23 firebird firebird5", "SELECT a, sum(b) OVER (ORDER BY a) AS s FROM T ORDER BY s DESC, a"},
-		{many, "SELECT 1 AS a UNION ALL SELECT 1"}, // the two in any order
+		{many + " sybase", "SELECT 1 AS a UNION ALL SELECT 1"}, // the two in any order
 		{"oracle23", "SELECT a, b FROM T ORDER BY b DESC, a FETCH FIRST 10 ROWS ONLY"},
 		{"firebird25 firebird firebird5", "SELECT FIRST 10 a, b FROM T ORDER BY b DESC, a"},
 		{"firebird25 firebird firebird5", "SELECT FIRST 10 SKIP 2 a, b FROM T ORDER BY b DESC, a"},
 		{"firebird25 firebird firebird5", "SELECT a, b FROM T ORDER BY b DESC, a ROWS 2 TO 9"},
 		{"firebird firebird5", "SELECT a, b FROM T ORDER BY b DESC, a OFFSET 1 ROWS FETCH NEXT 10 ROWS ONLY"},
 		{"firebird25 firebird firebird5", "SELECT a, count(*) FROM T GROUP BY a ORDER BY a DESC"},
-		{"sqlite postgres redshift trino spark mysql mariadb sqlserver oracle oracle23", "SELECT a FROM T WHERE a < 5 UNION SELECT a + 20 FROM T ORDER BY a DESC"},
+		{"sqlite postgres redshift trino spark vertica mysql mariadb sqlserver sybase oracle oracle23", "SELECT a FROM T WHERE a < 5 UNION SELECT a + 20 FROM T ORDER BY a DESC"},
 		{"clickhouse", "SELECT a FROM (SELECT a FROM T WHERE a < 5 UNION ALL SELECT a + 20 FROM T) ORDER BY a DESC"},
 		{"sqlite postgres trino spark mysql mariadb", "SELECT a, sum(b) OVER w AS s FROM T WINDOW w AS (ORDER BY a) ORDER BY s DESC, a"},
 
-		{"sqlite postgres redshift trino spark mysql mariadb clickhouse", "SELECT a, b FROM T ORDER BY b DESC, a LIMIT 2"},
-		{"sqlite postgres redshift trino spark mysql mariadb clickhouse", "SELECT a, b FROM T ORDER BY b DESC, a LIMIT 10"},
-		{"sqlite postgres spark mysql mariadb clickhouse", "SELECT a, b FROM T ORDER BY b DESC, a LIMIT 10 OFFSET 2"},
+		{"sqlite postgres redshift trino spark vertica mysql mariadb clickhouse", "SELECT a, b FROM T ORDER BY b DESC, a LIMIT 2"},
+		{"sqlite postgres redshift trino spark vertica mysql mariadb clickhouse", "SELECT a, b FROM T ORDER BY b DESC, a LIMIT 10"},
+		{"sqlite postgres spark vertica mysql mariadb clickhouse", "SELECT a, b FROM T ORDER BY b DESC, a LIMIT 10 OFFSET 2"},
 		{"sqlite postgres spark mysql mariadb clickhouse", "SELECT x.a, y.a FROM T x JOIN T y ON x.a = y.a ORDER BY x.b DESC, x.a LIMIT 10"},
 		{"sqlite mysql mariadb clickhouse", "SELECT a, b FROM T ORDER BY b DESC, a LIMIT 2, 10"},
 		{"postgres clickhouse", "SELECT a, b FROM T ORDER BY b DESC, a OFFSET 2"},
@@ -124,7 +125,7 @@ func TestALimitedStatementGivesTheSameFirstRows(t *testing.T) {
 			for a := 1; a <= 12; a++ {
 				rows = append(rows, "("+strconv.Itoa(a)+","+strconv.Itoa(a*7%5)+","+strconv.Itoa(a%3)+")")
 			}
-			if source.Engine == transport.Oracle || source.Engine == transport.Firebird {
+			if slices.Contains([]string{transport.Oracle, transport.Firebird, transport.Vertica, transport.Sybase}, source.Engine) {
 				for _, row := range rows {
 					run("INSERT INTO " + table + " VALUES " + row)
 				}
@@ -145,7 +146,7 @@ func TestALimitedStatementGivesTheSameFirstRows(t *testing.T) {
 					t.Fatal(err)
 				}
 				bare := sql
-				if source.Engine == transport.Oracle {
+				if source.Engine == transport.Oracle || source.Engine == transport.Sybase {
 					if bare, err = sqltext.TrimSemicolon(sql, source.Engine); err != nil {
 						t.Fatal(err)
 					}

@@ -2,6 +2,7 @@ package widget
 
 import (
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -197,13 +198,37 @@ func (s Style) About(columns []string) Style {
 	s.ComboRoles, s.Align = only(s.ComboRoles, isOther), only(s.Align, isOther)
 	s.Conditions = slices.DeleteFunc(slices.Clone(s.Conditions), func(c Condition) bool { return isOther(c.Col) || isOther(c.ValueCol) })
 	s.Goals = slices.DeleteFunc(slices.Clone(s.Goals), func(g GoalLine) bool { return isOther(g.Col) || isOther(g.Of) })
+	if slices.ContainsFunc(s.Zones, func(z Zone) bool { return isOther(z.Col) }) {
+		s.Zones = nil // the next band would begin where this one did
+	}
 	s.Totals = slices.DeleteFunc(slices.Clone(s.Totals), isOther)
 	s.Grid = s.Grid.Of(columns)
+	s.Tooltip = slices.DeleteFunc(slices.Clone(s.Tooltip), isOther)
+	if slices.ContainsFunc(TemplateColumns(s.Template), isOther) {
+		s.Template = ""
+	}
 	if isOther(s.GroupBy) {
 		s.GroupBy = ""
 	}
 
 	return s
+}
+
+var mark = regexp.MustCompile(`\{\{\s*([^{}]+?)\s*\}\}`)
+
+// Place is the mark of a template for the place of the row, from 1.
+const Place = "#"
+
+// TemplateColumns are the columns that a template has marks for, each one once.
+func TemplateColumns(template string) []string {
+	var names []string
+	for _, found := range mark.FindAllStringSubmatch(template, -1) {
+		if name := found[1]; name != Place && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+
+	return names
 }
 
 func only[V any](of map[string]V, isOther func(name string) bool) map[string]V {

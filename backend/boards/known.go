@@ -205,17 +205,11 @@ func (d *Document) Veil(ctx context.Context) (bool, error) {
 
 		return bindings, nil
 	}
-	d.Layout.Items = slices.Clone(d.Layout.Items)
-	for i := range d.Layout.Items {
-		item := &d.Layout.Items[i]
-		if item.Card == nil {
-			continue
-		}
-		placed := *item.Card
-		if placed.Bindings, err = known(placed.Widget, placed.Bindings); err != nil {
+	d.Layout = d.Layout.Own()
+	for _, source := range d.Layout.Sources() {
+		if source.Bindings, err = known(source.Widget, source.Bindings); err != nil {
 			return false, err
 		}
-		item.Card = &placed
 	}
 	d.Layout.Figures = slices.Clone(d.Layout.Figures)
 	for i := range d.Layout.Figures {
@@ -292,10 +286,8 @@ func (s *snapshot) blank() error {
 			bindings[key] = binding
 		}
 	}
-	for i := range layout.Items {
-		if card := layout.Items[i].Card; card != nil {
-			nameless(card.Bindings)
-		}
+	for _, source := range layout.Sources() {
+		nameless(source.Bindings)
 	}
 	for _, figure := range layout.Figures {
 		nameless(figure.Bindings)

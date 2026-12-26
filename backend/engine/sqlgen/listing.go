@@ -93,6 +93,9 @@ func (w *writer) list(query *Query, rows selection, order []sorting, first int) 
 	if rows.limit = first; first > 0 {
 		rows.order = w.sorted(order)
 	}
+	if err := w.inside(rows); err != nil {
+		return err
+	}
 	columns := make([]Listed, len(query.Columns))
 	var ties []sorting
 	for i, column := range query.Columns {

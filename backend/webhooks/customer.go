@@ -19,6 +19,14 @@ func customerOf(ctx context.Context, subject Subject) (*thing, error) {
 		collection, err = collectionOf[models.Dashboard](ctx, subject.ULID)
 	case "widget":
 		collection, err = collectionOf[models.Widget](ctx, subject.ULID)
+	case "post":
+		post, err := tenant.Query[models.Post](ctx).WhereEq("ulid", subject.ULID).First(ctx)
+		if err != nil || post.CustomerID == nil {
+			return nil, ignoreMissing(err)
+		}
+
+		return named(ctx, *post.CustomerID)
+
 	case "account":
 		source, err := tenant.WithTrash[models.DataSource](ctx).
 			WhereIn("id", tenant.Query[models.ConnectorAccount](ctx).WhereEq("ulid", subject.ULID).Select("data_source_id")).First(ctx)

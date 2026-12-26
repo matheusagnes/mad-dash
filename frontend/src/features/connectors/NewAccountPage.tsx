@@ -99,7 +99,10 @@ export function NewAccountPage() {
       )}
 
       {services.data && connections.data && !service && (
-        <ServicePicker services={services.data} onPick={(one) => go({ service: one.name })} />
+        <ServicePicker
+          services={services.data.filter((one) => !one.takes)}
+          onPick={(one) => go({ service: one.name })}
+        />
       )}
 
       {service && connections.data && !connection && (

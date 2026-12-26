@@ -12,6 +12,7 @@ import (
 
 	"app/api"
 	"app/boards"
+	"app/doors"
 	enginemodel "app/engine/model"
 	"app/engine/ordered"
 	"app/engine/widget"
@@ -229,11 +230,11 @@ func (i *inspection) readPublished(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	today, err := outside.Day(ctx)
+	today, err := doors.Day(ctx)
 	if err != nil {
 		return err
 	}
-	links, err := db.Table("public_links").WhereEq("organization_id", organization).WhereEq("enabled", true).WhereNull("revoked_at").
+	links, err := db.Table("public_links").WhereEq("organization_id", organization).WhereNotNull("dashboard_id").WhereEq("enabled", true).WhereNull("revoked_at").
 		WhereRaw(outside.Lasting, today).Pluck[int64](ctx, "dashboard_id")
 	if err != nil {
 		return err

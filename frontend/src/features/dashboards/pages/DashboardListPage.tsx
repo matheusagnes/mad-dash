@@ -359,7 +359,17 @@ export function DashboardListPage() {
                 </span>
                 <div className="min-w-0 flex-1">
                   {/* Room for the badge / star / ⋯ cluster pinned top-right. */}
-                  <h2 className="truncate pr-24 text-sm font-semibold leading-tight">{d.name}</h2>
+                  <h2
+                    className={cn(
+                      'truncate text-sm font-semibold leading-tight',
+                      '[@media(hover:none)]:line-clamp-2 [@media(hover:none)]:whitespace-normal',
+                      d.verification
+                        ? 'pr-36 [@media(hover:none)]:pr-44'
+                        : 'pr-16 [@media(hover:none)]:pr-24',
+                    )}
+                  >
+                    {d.name}
+                  </h2>
                   <p className="mt-0.5 line-clamp-2 min-h-4 text-xs text-muted-foreground">
                     {d.description ?? ''}
                   </p>

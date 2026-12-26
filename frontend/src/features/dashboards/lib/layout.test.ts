@@ -4,6 +4,7 @@ import {
   appendTextItem,
   appendWidget,
   fromGridLayout,
+  isOfStudio,
   itemKey,
   itemsForTab,
   materializeTabs,
@@ -205,4 +206,27 @@ describe('materializeTabs', () => {
     const withTabs = doc(items, [{ id: 't1', title: 'One' }]);
     expect(materializeTabs(withTabs, 'Aba 1')).toBe(withTabs);
   });
+});
+
+it('says which cards the page of another system does not write', () => {
+  const variants = [
+    'text',
+    'heading',
+    'callout',
+    'link',
+    'image',
+    'page',
+    'sheet',
+    'live',
+    'action',
+    'records',
+  ];
+  expect(variants.filter((variant) => isOfStudio({ variant } as TextItem))).toEqual([
+    'image',
+    'page',
+    'sheet',
+    'live',
+    'action',
+    'records',
+  ]);
 });

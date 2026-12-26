@@ -558,6 +558,16 @@ are sent: behind the pace, about to pass a limit, over it, missed or below the m
 nobody could be told of, because the delivery failed, is tried again in the next check. Without a
 goal in the period, the check is unavailable (`goal_unavailable`).
 
+### When a number is below its goal
+
+Choose **part of the goal** in Aggregation (`"aggregation": "of_goal"`): 100 is all of the goal, so *less than
+100* is below it and *less than 80* is far from it. The goal is the one that the card has when the alert
+looks, wherever it comes from: typed, of a column, of the organization or of [another
+card](charts.md#goals-and-trend-lines). It works over a scorecard, a trend, a gauge and a progress bar, whose end is
+their goal; for `value` of many bars it is the one that is the farthest from its own. A table has the same
+number in its column **%**. When whoever made the alert does not see the other card any more, the check is
+unavailable (`goal_unavailable`).
+
 ### Test a condition before saving
 
 Opening an alert form discovers numeric metrics and date columns from the **saved
@@ -800,7 +810,7 @@ administrative process before rolling back. It never silently changes their mean
       "threshold": 1000,
       "value": 1234.5,
       "display": "1,234.5",             // in the language of the organization, as every text here
-      "aggregation": "max",             // first | max | min | sum | percent_change | age_hours | rows | goal
+      "aggregation": "max",             // first | max | min | sum | percent_change | age_hours | rows | goal | of_goal
       "text": "1,234.5 > 1,000"
     },
     "filters": { "regiao": "sul" },     // only when the subscription has values of its own
@@ -941,10 +951,15 @@ in the list of files; the one of a visitor for an hour. Visitors who ask for the
 time get the same file. One link or token has at most ten in the making, and one network, or one
 token, asks for at most six in a minute.
 
-The language is the one of the page, `pt-BR`, `en` or `es`.
+The language is the one of the page, `pt-BR`, `en`, `es` or `fr`.
+
+Members and API keys may ask for `"format":"xlsx"` too: a workbook with a sheet for each card, and
+one before them that says the filters in effect. It has the rows that the cards draw, up to
+`MD_RENDER_ROWS`, and `truncated` tells when a card has more. It needs neither Typst nor the compiled frontend.
+Visitors only have the PDF.
 
 ```text
-POST /api/v1/dashboards/{dashboard}/exports        {"locale":"pt-BR","filters":{"country":"BR"}}
+POST /api/v1/dashboards/{dashboard}/exports        {"format":"pdf","locale":"pt-BR","filters":{"country":"BR"}}
 GET  /api/v1/exports/{export}                      {"status":"running","rows":4,"total":9,…}
 GET  /api/v1/exports/{export}/file
 

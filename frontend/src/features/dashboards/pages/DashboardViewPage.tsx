@@ -53,6 +53,7 @@ import { ViewActions } from '../components/ViewActions';
 import { TabBar } from '../components/TabBar';
 import { useEditorStore } from '../editor-store';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
+import { useLiveCards } from '../hooks/useLiveCards';
 import { usePictures } from '../hooks/usePictures';
 import { useHasCustomers } from '@/features/customers/queries';
 import { useChooseTemplate } from '@/features/templates/queries';
@@ -64,7 +65,7 @@ import { dashboardsApi } from '../api';
 import { ApiError } from '@/lib/http';
 import { parseDrillLanding } from '../lib/drill';
 import { xlsxSheetName } from '../lib/export';
-import { itemKey, normalizeDoc, widgetItems } from '../lib/layout';
+import { itemKey, normalizeDoc, sourcesOf, widgetItems } from '../lib/layout';
 import {
   effectiveFilterDefs,
   paramsForWidget,
@@ -73,7 +74,8 @@ import {
 } from '../lib/params';
 import { readingOf } from '../lib/reader';
 import { useDashboard, widgetKeys } from '../queries';
-import type { LayoutItem, WidgetRenderResult } from '../types';
+import type { Source } from '@/shared/layout/sources';
+import type { LayoutBinding, WidgetRenderResult } from '../types';
 
 export function DashboardViewPage() {
   const { role } = useCurrentRole();
@@ -173,6 +175,7 @@ export function DashboardViewPage() {
   const hasCustomers = useHasCustomers();
   const choose = useChooseTemplate(ulid);
   const loadPicture = usePictures(ulid);
+  const loadLive = useLiveCards(ulid);
   useDashboardLook(dashboard?.look);
 
   // Auto-refresh: re-run every render query of THIS dashboard. Paused while
@@ -257,7 +260,7 @@ export function DashboardViewPage() {
    * What a cell shows, or undefined while it has not loaded. Of a table that
    * is seen by pages it gets the other rows too, in the order of the reader.
    */
-  const loaded = async (item: LayoutItem) => {
+  const loaded = async (item: Source<LayoutBinding>) => {
     const params = paramsForWidget(defs, filterValues, item);
     const filters = dashboardFiltersForWidget(defs, filterValues, item);
     const key = renderParamsKey(params, filters);
@@ -285,10 +288,14 @@ export function DashboardViewPage() {
     const sheets: XlsxSheet[] = [];
     // Every tab's cells, not only the visible one — an export of "the
     // dashboard" that silently omitted the other tabs would be a lie.
-    const answers = await Promise.all(allWidgetItems.map(loaded));
-    for (const [i, item] of allWidgetItems.entries()) {
+    const sources = sourcesOf(doc);
+    const hidden = new Set(
+      allWidgetItems.filter((item) => item.style?.hideEmpty).map(({ widget }) => widget),
+    );
+    const answers = await Promise.all(sources.map(loaded));
+    for (const [i, { widget }] of sources.entries()) {
       const data = answers[i];
-      if (!data || (item.style?.hideEmpty && hasNoRows(data.meta))) continue;
+      if (!data || (hidden.has(widget) && hasNoRows(data.meta))) continue;
       const rows = blockToRows(data.block);
       if (!rows) continue;
       sheets.push({
@@ -484,6 +491,7 @@ export function DashboardViewPage() {
           shown={inBar(defs, doc.items)}
           manual={doc.manualFilters}
           place={doc.filterBar}
+          scenarios={doc.scenarios}
         />
         <div className="mb-2">
           <DrillBreadcrumbs />
@@ -494,6 +502,7 @@ export function DashboardViewPage() {
 
       <Canvas
         loadPicture={loadPicture}
+        loadLive={loadLive}
         gap={gapOf(dashboard.look)}
         dashUlid={ulid}
         doc={doc}
