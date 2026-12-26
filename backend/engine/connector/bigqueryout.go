@@ -216,11 +216,11 @@ func (bigQueryOut) send(ctx context.Context, s *Session, to string, rows *Rows) 
 
 		return err
 	})
-	if err != nil {
-		return nil, err
+	if err == nil {
+		err = put(part.Len(), true)
 	}
 
-	return job, put(part.Len(), true)
+	return job, err
 }
 
 // loaded is a value as a load job reads it.
