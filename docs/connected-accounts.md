@@ -18,7 +18,7 @@ use those tables like any others. This is about services; for databases, see
 | Hotmart, Kiwify, Eduzz | keys that the person makes there | the account of the keys |
 | Shopify, WooCommerce | keys that the person makes in the store | the store |
 | Nuvemshop, Olist ERP | signing in there, only to read | the store or the company |
-| RD Station CRM, RD Station Marketing | signing in there | the account |
+| RD Station CRM, RD Station Marketing | signing in there. Their permissions also let things be changed (see [below](#credentials-and-network)) | the account |
 | Pipedrive, HubSpot CRM, Kommo, GoHighLevel | a token that the person makes there, only to read | the account of the token |
 | Mailchimp, E-goi, Klaviyo, HubSpot Marketing | a key or a token that the person makes there | the account of the key |
 | ActiveCampaign | the address of its API and a key | the account of the key |
@@ -182,7 +182,7 @@ Addresses of the internal network are refused, also after a redirect and when a 
 to one. `MD_CONNECTORS_PRIVATE_NETWORKS=true` allows them. A key is only sent through `https`,
 except to an internal address that was allowed.
 
-Google Ads has no permission only to read: the one that it gives also lets campaigns be changed. mad-dash only reads. The
+Google Ads and RD Station have no permission only to read: the one that they give also lets things be changed there. mad-dash only reads. The
 screen says so and asks the person to confirm before the login, and a request that is not in the closed list of the
 service (`Asks` in its file of `backend/engine/connector`, by method and address) is refused before it leaves the server.
 
