@@ -53,7 +53,7 @@ func TestWhatTheColumnsOfSomeRowsAre(t *testing.T) {
 	if got, want := types(first), []Type{Date, Moment, Integer, Number, Text, Text, Text, Text}; !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
-	if first[4].Name != "nome" || first[5].Name != "nome_2" || first[7].Name != "c_2a" || first[1].Label != "Hora" {
+	if first[4].Name != "nome" || first[5].Name != "nome_2" || first[7].Name != "c_2" || first[1].Label != "Hora" {
 		t.Errorf("%+v", first)
 	}
 	// A day without rows, or with only whole numbers, does not change what the columns are.

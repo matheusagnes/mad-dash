@@ -174,7 +174,7 @@ func TestTheRowsOfACardAreKeptAtBigQuery(t *testing.T) {
 
 	// The connection stays while something is sent through it.
 	refused(t, eva.Delete("/api/v1/connectors/connections/"+w.connection), http.StatusConflict, "connector.in_use")
-	contains(t, w.client.WithToken(w.ana.Token).Get("/api/v1/monitoring/deliveries").AssertOK().Body, `"kind":"outlet"`)
+	contains(t, w.client.WithToken(w.ana.Token).Get(center + "deliveries").AssertOK().Body, `"kind":"outlet"`)
 }
 
 func TestSendingARowNow(t *testing.T) {
@@ -260,7 +260,7 @@ func TestWhoMaySendTheRowsOfACard(t *testing.T) {
 	if status := eva.PostJSON(widgets+"/"+w.widget+"/outlets", w.asked(nil)).Status; status != http.StatusUnprocessableEntity {
 		t.Errorf("a chart may be sent: %d", status)
 	}
-	refused(t, eva.PostJSON("/api/v1/connectors/accounts", map[string]any{"connection": w.connection, "accounts": []string{"1"}, "hours": 24}), http.StatusUnprocessableEntity, "connector.not_source")
+	refused(t, eva.PostJSON("/api/v1/connectors/accounts", map[string]any{"connection": w.connection, "accounts": []any{map[string]any{"reference": "1"}}, "hours": 24}), http.StatusUnprocessableEntity, "connector.not_source")
 }
 
 // The rows leave the organization from then on, so the trail says who decided it.
