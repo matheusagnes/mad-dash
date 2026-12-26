@@ -42,28 +42,34 @@ export function EmbedTokenList({ tokens, revoke, badges }: Props) {
       {data && data.length > 0 && (
         <ul className="divide-y rounded-md border">
           {data.map((token) => (
-            <li key={token.jti} className="flex items-center gap-2 px-2 py-1.5 text-xs">
+            <li
+              key={token.jti}
+              className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-1.5 text-xs"
+            >
               <span className="font-mono text-muted-foreground">{token.jti.slice(0, 10)}…</span>
-              {token.subject && <span className="truncate">{token.subject}</span>}
+              {token.subject && <span className="max-w-48 truncate">{token.subject}</span>}
               {token.customer && <TokenBadge>{token.customer.name}</TokenBadge>}
               {badges?.(token)}
-              <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">
-                {t('embedModal.expires', { date: fmtDate(token.expiresAt) })}
+              <span className="ml-auto flex shrink-0 items-center gap-2">
+                <span className="text-[10px] text-muted-foreground">
+                  {t('embedModal.expires', { date: fmtDate(token.expiresAt) })}
+                </span>
+                <button
+                  type="button"
+                  aria-label={t('embedModal.revoke', { jti: token.jti })}
+                  className="grid h-6 w-6 shrink-0 place-items-center rounded text-muted-foreground hover:bg-secondary hover:text-destructive"
+                  disabled={revoke.isPending}
+                  onClick={() =>
+                    revoke.mutate(token.jti, {
+                      onSuccess: () => toast.success(t('embedModal.revoked')),
+                      onError: (error) =>
+                        toast.error(errorText(error, t('embedModal.revokeError'))),
+                    })
+                  }
+                >
+                  <ShieldOff className="h-3.5 w-3.5" />
+                </button>
               </span>
-              <button
-                type="button"
-                aria-label={t('embedModal.revoke', { jti: token.jti })}
-                className="grid h-6 w-6 shrink-0 place-items-center rounded text-muted-foreground hover:bg-secondary hover:text-destructive"
-                disabled={revoke.isPending}
-                onClick={() =>
-                  revoke.mutate(token.jti, {
-                    onSuccess: () => toast.success(t('embedModal.revoked')),
-                    onError: (error) => toast.error(errorText(error, t('embedModal.revokeError'))),
-                  })
-                }
-              >
-                <ShieldOff className="h-3.5 w-3.5" />
-              </button>
             </li>
           ))}
         </ul>

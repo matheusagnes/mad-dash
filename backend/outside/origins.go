@@ -72,13 +72,13 @@ func Known(ctx context.Context, origin string) (bool, error) {
 		return false, nil
 	}
 	const names, sites = "CAST(allowed_origins AS TEXT) LIKE ?", "embed_origins_json LIKE ?"
-	this, any := `%"`+origin+`"%`, `%"*"%`
-	known, err := db.Table("dashboard_shares").WhereEq("mode", models.EmbedShare).WhereRaw(names+" OR "+names, this, any).Exists(ctx)
+	this, every := `%"`+origin+`"%`, `%"*"%`
+	known, err := db.Table("dashboard_shares").WhereEq("mode", models.EmbedShare).WhereRaw(names+" OR "+names, this, every).Exists(ctx)
 	if err != nil || known {
 		return known, err
 	}
 
-	return tenant.Unscoped[models.Timeline]("the site is not told which one").WhereRaw(sites+" OR "+sites, this, any).Exists(ctx)
+	return tenant.Unscoped[models.Timeline]("the site is not told which one").WhereRaw(sites+" OR "+sites, this, every).Exists(ctx)
 }
 
 // Hosts are the sites whose pages may show the ones for visitors: the ones of the installation,
