@@ -12,6 +12,7 @@
 // and no dashboard ulid (the page addresses everything by token).
 import type { Formats } from '@/shared/formats';
 import type { TableMeta } from '@/shared/table/reading';
+import type { Scenario, Source, Spot } from '@/shared/layout/sources';
 import type { CardStyle } from '@/shared/blocks/card-style';
 import type { Block } from '@/shared/blocks/types';
 import type { Place } from '@/shared/filters/places';
@@ -43,6 +44,8 @@ export interface PublicLayoutItem extends PublicGeometry {
   bindings?: Record<string, PublicLayoutBinding>;
   /** Per-placement presentation override (shared/blocks/card-style). */
   style?: CardStyle;
+  /** Other widgets in the same chart. */
+  with?: Array<Source<PublicLayoutBinding>>;
 }
 
 /** A markdown note / heading / callout card. Carries no widget, renders locally. */
@@ -50,9 +53,11 @@ export interface PublicTextItem extends PublicGeometry {
   kind: 'text';
   id: string;
   text: string;
-  variant: 'text' | 'heading' | 'callout' | 'link' | 'image';
+  variant: 'text' | 'heading' | 'callout' | 'link' | 'image' | 'page';
   /** image only: the file, asked for with the dashboard. */
   picture?: string;
+  /** Numbers over the picture. */
+  spots?: Array<Spot<PublicLayoutBinding>>;
   /** callout only. Absent in snapshots frozen before callout cards existed. */
   tone?: 'info' | 'pos' | 'warn' | 'neg';
   title?: string;
@@ -79,6 +84,7 @@ export interface PublicLayoutDoc {
   width?: 'fixed';
   /** Where the filters are, when not in a bar over the cards. */
   filterBar?: 'side' | 'floating';
+  scenarios?: Scenario[];
 }
 
 /**

@@ -449,8 +449,19 @@ func (w *work) layout(home string, data input.Data, now *board) (*dashboard.Layo
 	}
 	items, _ := input.NewData(whole).Get("items")
 	list, _ := items.([]any)
+	shows := slices.Clone(list) // and the ones that are in the chart of another
 	for _, one := range list {
+		others, _ := input.NewData(one).Get("with")
+		for _, other := range ordered.Entries(others) {
+			shows = append(shows, other)
+		}
+	}
+	count := 0
+	for _, one := range shows {
 		slug := input.NewData(one).String("widget")
+		if slug != "" {
+			count++
+		}
 		if slug != "" && w.cards.stored[slug] == nil && !w.has(Cards, slug) {
 			return nil, unknown("card", slug)
 		}
@@ -467,7 +478,7 @@ func (w *work) layout(home string, data input.Data, now *board) (*dashboard.Layo
 	if err != nil {
 		return nil, err
 	}
-	if len(layout.Items) != len(list) {
+	if len(layout.Items) != len(list) || len(layout.Widgets()) < count {
 		return nil, lost("layout")
 	}
 	if now == nil {
@@ -492,6 +503,9 @@ func (w *work) layout(home string, data input.Data, now *board) (*dashboard.Layo
 		if !slices.ContainsFunc(layout.Tabs, func(tab dashboard.Tab) bool { return tab.ID == item.TabID }) {
 			item.TabID = ""
 		}
+		note, used := *item.Note, layout.Widgets()
+		note.Spots = slices.DeleteFunc(slices.Clone(note.Spots), func(spot dashboard.Spot) bool { return slices.Contains(used, spot.Widget) })
+		item.Note = &note
 		layout.Items = append(layout.Items, item)
 	}
 

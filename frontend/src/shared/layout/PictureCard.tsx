@@ -1,5 +1,5 @@
 /** A picture in a dashboard, for the studio, an embed and a public link. */
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface Props {
@@ -12,12 +12,14 @@ interface Props {
   url?: string;
   /** Another dashboard, in the studio. */
   inside?: { href: string; open: () => void };
+  /** Numbers over the picture, which then is not a link. */
+  children?: ReactNode;
 }
 
 const HTTPS = /^https:\/\//i;
 
-export function PictureCard({ picture, text, load, url, inside }: Props) {
-  const { t } = useTranslation('filters');
+/** The address of a picture here: undefined while it comes, and null when it did not. */
+function usePicture(picture: string, load: Props['load']): string | null | undefined {
   const [shown, setShown] = useState<{ picture: string; address: string | null }>();
 
   useEffect(() => {
@@ -37,19 +39,46 @@ export function PictureCard({ picture, text, load, url, inside }: Props) {
     };
   }, [picture, load]);
 
-  const now = shown?.picture === picture ? shown : undefined;
-  if (now === undefined) {
+  return shown?.picture === picture ? shown.address : undefined;
+}
+
+/** A picture in the middle of a text. */
+export function PictureInText({ picture, text, load }: Pick<Props, 'picture' | 'text' | 'load'>) {
+  const { t } = useTranslation('filters');
+  const address = usePicture(picture, load);
+  if (address === undefined) return <p role="status">{t('pictureLoading')}</p>;
+  if (address === null) return <p>{text === '' ? t('pictureFailed') : text}</p>;
+  return <img className="note-picture" src={address} alt={text} />;
+}
+
+/** The picture with what goes over it, which follows it when the card changes size. */
+function Spotted({ image, children }: { image: ReactNode; children: ReactNode }) {
+  return (
+    <div className="picc picc-spotted">
+      <div className="picc-frame">
+        {image}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function PictureCard({ picture, text, load, url, inside, children }: Props) {
+  const { t } = useTranslation('filters');
+  const address = usePicture(picture, load);
+  if (address === undefined) {
     return <div className="picc picc-empty" role="status" aria-label={t('pictureLoading')} />;
   }
-  if (now.address === null) {
+  if (address === null) {
     return (
       <div className="picc picc-empty">
         <span>{text === '' ? t('pictureFailed') : text}</span>
       </div>
     );
   }
-  const image = <img src={now.address} alt={text} draggable={false} />;
+  const image = <img src={address} alt={text} draggable={false} />;
   const href = inside?.href ?? (url && HTTPS.test(url) ? url : undefined);
+  if (children) return <Spotted image={image}>{children}</Spotted>;
   if (href === undefined) return <div className="picc">{image}</div>;
   const onClick = (event: MouseEvent) => {
     if (!inside || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

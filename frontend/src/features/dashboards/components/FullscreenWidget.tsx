@@ -26,6 +26,8 @@ import { exportFileName } from '@/shared/export/filename';
 import { downloadChartPng } from '@/shared/export/png';
 import { downloadXlsx } from '@/shared/export/xlsx';
 import { blockToRows } from '@/shared/blocks/blockToRows';
+import { applyCardStyle } from '@/shared/blocks/card-style';
+import { together } from '@/shared/layout/sources';
 import { columnFormats, readRows } from '@/shared/blocks/read-rows';
 import { isEChartable } from '@/shared/blocks/echarts/options';
 import { PointedBlock } from '@/shared/points/PointedBlock';
@@ -42,6 +44,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { useEditorStore } from '../editor-store';
 import { useOpenInExplorer } from '../lib/explorer';
+import { answered, useAnswers } from '../lib/card';
 import { useDashboardWidget } from '../lib/reader';
 import { paramsForWidget, dashboardFiltersForWidget, renderParamsKey } from '../lib/params';
 import { xlsxSheetName } from '../lib/export';
@@ -55,6 +58,8 @@ interface Props {
   filterDefs: DashboardFilterDef[];
   onClose: () => void;
 }
+
+const NONE: NonNullable<LayoutItem['with']> = [];
 
 export function FullscreenWidget({
   dashUlid,
@@ -88,8 +93,10 @@ export function FullscreenWidget({
     paramsKey: renderParamsKey(params, dashboardFilters),
   });
   const openInExplorer = useOpenInExplorer({ ...asked, reading: table.reading });
-  const title = query.data?.widget.name || t('widget.expand');
-  const block = query.data?.block ?? null;
+  const others = useAnswers(item.with ?? NONE, dashUlid, filterDefs);
+  const result = item.with?.length ? together(answered(query.data), others.answers) : query.data;
+  const title = item.style?.title || query.data?.widget.name || t('widget.expand');
+  const block = result?.block ?? null;
   const data = block ? blockToRows(block) : null;
   const read = tab === 'data' && block ? readRows(block) : null;
   const canRead = query.data !== undefined && !query.isError;
@@ -99,7 +106,8 @@ export function FullscreenWidget({
   // The rows of the other pages are on the server, which makes the file of all of them.
   const canExportAll = mayDownload && !!query.data?.meta.table && !demo;
   const canExportShown = mayDownload && !!data && !(canExportAll && isPart(query.data?.meta.table));
-  const canExportPng = mayDownload && block !== null && isEChartable(block);
+  const shown = block && applyCardStyle(block, item.style);
+  const canExportPng = mayDownload && shown !== null && isEChartable(shown);
 
   const save = (format: 'csv' | 'xlsx' | 'png', make: () => void | Promise<unknown>) =>
     void download({ format, widget: item.widget, dashboard: dashUlid }, make, t('exportFailed'));
@@ -310,7 +318,8 @@ export function FullscreenWidget({
                 {canRead && block && (
                   <PointedBlock
                     block={block}
-                    meta={query.data?.meta}
+                    shown={shown ?? block}
+                    meta={result?.meta}
                     table={table}
                     drill={null}
                     filters={filterDefs}

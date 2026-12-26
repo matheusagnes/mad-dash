@@ -6,8 +6,10 @@
 //   legacy  `[{widget, x, y, w, h}, …]` — published before tabs existed;
 //   current `{tabs: [{id, title}], items: [...]}`.
 // `tabs: []` means one implicit tab and no tab bar.
+import { type Source, sourcesIn } from '@/shared/layout/sources';
 import type {
   EmbedAnyItem,
+  EmbedLayoutBinding,
   EmbedLayoutDoc,
   EmbedLayoutItem,
   EmbedLayoutSource,
@@ -39,10 +41,18 @@ export function normalizeDoc(layout: EmbedLayoutSource | null | undefined): Embe
     ...(layout.manualFilters === true ? { manualFilters: true } : {}),
     ...(layout.width === 'fixed' ? { width: 'fixed' } : {}),
     ...(layout.filterBar ? { filterBar: layout.filterBar } : {}),
+    ...(layout.scenarios ? { scenarios: layout.scenarios } : {}),
   };
 }
 
-/** Widget items across every tab (render targets, param resolution). */
+/** Every widget that is drawn somewhere, each one with its own bindings. */
+export function sourcesOf(
+  layout: EmbedLayoutSource | null | undefined,
+): Array<Source<EmbedLayoutBinding>> {
+  return sourcesIn(normalizeDoc(layout).items);
+}
+
+/** The cards across every tab. */
 export function widgetItems(layout: EmbedLayoutSource | null | undefined): EmbedLayoutItem[] {
   return normalizeDoc(layout).items.filter(isWidgetItem);
 }

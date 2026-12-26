@@ -3,12 +3,17 @@ import { useTranslation } from 'react-i18next';
 import { Callout } from '@/shared/blocks/Callout';
 import { fillAddress, fillWith, inCard } from '@/shared/filters/filters';
 import { LinkCard } from '@/shared/layout/LinkCard';
+import { PageCard } from '@/shared/layout/PageCard';
 import { PictureCard } from '@/shared/layout/PictureCard';
+import { Spots } from '@/shared/layout/Spots';
 import { Markdown } from '@/shared/notes/Markdown';
 import { todayIn } from '@/shared/period/period';
+import { useAnswers } from '../lib/card';
 import { usePublicStore } from '../store';
 import type { PublicTextItem } from '../types';
 import { PublicCardFilters } from './PublicFilterBar';
+
+const NONE: NonNullable<PublicTextItem['spots']> = [];
 
 export function PublicTextCell({ item }: { item: PublicTextItem }) {
   const { i18n } = useTranslation();
@@ -16,6 +21,8 @@ export function PublicTextCell({ item }: { item: PublicTextItem }) {
   const loadPicture = usePublicStore((s) => s.picture);
   const values = usePublicStore((s) => s.filterValues);
   const defs = dashboard?.filters ?? [];
+  const spots = item.spots ?? NONE;
+  const answers = useAnswers(spots);
   const fill = fillWith(defs, values, i18n, todayIn(dashboard?.timezone));
   const url = item.url && fillAddress(item.url, defs, values);
   const filters = inCard(defs, item.id).length > 0 && <PublicCardFilters at={item.id} />;
@@ -25,6 +32,10 @@ export function PublicTextCell({ item }: { item: PublicTextItem }) {
     return <LinkCard item={{ ...item, ...words, url }} />;
   }
 
+  if (item.variant === 'page') {
+    return <PageCard title={fill(item.title ?? '')} url={url} closed={item.closed} />;
+  }
+
   if (item.variant === 'image' && item.picture) {
     return (
       <PictureCard
@@ -32,7 +43,9 @@ export function PublicTextCell({ item }: { item: PublicTextItem }) {
         text={fill(item.text)}
         load={loadPicture}
         url={url}
-      />
+      >
+        {spots.length > 0 && <Spots spots={spots} answers={answers} />}
+      </PictureCard>
     );
   }
 
@@ -47,7 +60,7 @@ export function PublicTextCell({ item }: { item: PublicTextItem }) {
             text: '',
           }}
         >
-          <Markdown text={item.text} fill={fill} />
+          <Markdown text={item.text} fill={fill} load={loadPicture} />
           {filters}
         </Callout>
       </div>
@@ -57,7 +70,7 @@ export function PublicTextCell({ item }: { item: PublicTextItem }) {
   return (
     <div className={'ecell etext' + (item.variant === 'heading' ? ' etext-heading' : '')}>
       <div className="etext-body">
-        <Markdown text={item.text} fill={fill} />
+        <Markdown text={item.text} fill={fill} load={loadPicture} />
       </div>
       {filters}
     </div>

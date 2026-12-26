@@ -101,12 +101,15 @@ func TestEachAddressGetsItsPage(t *testing.T) {
 	}
 }
 
-func TestPicturesComeFromTheAllowedSitesOnly(t *testing.T) {
+func TestPicturesAndPagesComeFromTheAllowedSitesOnly(t *testing.T) {
 	_, server := built(t)
 	for _, path := range []string{"/", "/embed.html", "/p/a-token"} {
 		response, _ := get(t, server, path)
 		if policy := response.Header.Get("Content-Security-Policy"); !strings.Contains(policy, "; img-src 'self' data: blob: https://cdn.example.com; ") {
 			t.Errorf("%s: %s", path, policy)
+		}
+		if _, frames, _ := strings.Cut(response.Header.Get("Content-Security-Policy"), "frame-src "); !strings.HasPrefix(frames, "'self' https://cdn.example.com") {
+			t.Errorf("%s: frames of %s", path, frames)
 		}
 	}
 }

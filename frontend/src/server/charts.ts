@@ -12,6 +12,7 @@ import { setBlockLocale } from '@/shared/blocks/format';
 import { type Formats, setFormats } from '@/shared/formats';
 import { applyCardStyle, type CardStyle } from '@/shared/blocks/card-style';
 import { chartPieces, describe, notices, type Piece, type Room } from './card';
+import { together } from '@/shared/layout/sources';
 import type { OutlineFile } from '@/shared/blocks/brazil-map';
 import type { Block } from '@/shared/blocks/types';
 import { createIntl } from './intl';
@@ -34,6 +35,9 @@ interface Asked {
   theme: Record<string, string>;
   maxPoints: number;
   room: Room;
+  /** Of the widget, and of the others that go in the same chart. One that failed has no block. */
+  name?: string;
+  others?: Array<{ name: string; block: Block | null }> | null;
   /** Of the municipalities of a state. */
   outlines?: OutlineFile | null;
 }
@@ -72,12 +76,22 @@ echarts.setPlatformAPI({
   })) as never,
 });
 
+function joined({ block, name = '', others }: Asked): Block {
+  if (!others?.length) return block;
+  const answers = others.map((one) => ({
+    name: one.name,
+    block: one.block ?? undefined,
+    status: one.block ? 'ready' : 'error',
+  }));
+  return together({ name, block }, answers)?.block ?? block;
+}
+
 function draw(asked: Asked): Drawn {
   const { width, height, locale, theme, maxPoints } = asked;
   setBlockLocale(locale);
   setFormats(asked.formats);
   setThemeVariables(theme);
-  const block = applyCardStyle(asked.block, asked.style);
+  const block = applyCardStyle(joined(asked), asked.style);
   if (!isEChartable(block)) return whole(block, describe(block, asked.room, asked.outlines));
   const markers = collapseEventMarkers(block.events ?? [], markerBudget(width));
   const option = blockToOption(block, markers);

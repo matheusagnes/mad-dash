@@ -21,6 +21,7 @@ import { cn } from '@/lib/cn';
 import { Callout } from '@/shared/blocks/Callout';
 import type { Fill } from '@/shared/filters/filters';
 import { LinkCard } from '@/shared/layout/LinkCard';
+import { PageCard } from '@/shared/layout/PageCard';
 import { PictureCard } from '@/shared/layout/PictureCard';
 import { Markdown } from '@/shared/notes/Markdown';
 import { Button } from '@/shared/ui/button';
@@ -45,6 +46,8 @@ interface Props {
   fill?: Fill;
   /** The address of a link or a picture, with the values of the filters. */
   url?: string;
+  /** The numbers over a picture. */
+  over?: ReactNode;
   /** The filters that the author put in this card. */
   filters?: ReactNode;
   /** The filters that a text may show. */
@@ -61,6 +64,7 @@ export function TextCell({
   loadPicture,
   fill = (text) => text,
   url = item.url,
+  over,
   filters,
   filterDefs = [],
 }: Props) {
@@ -76,7 +80,7 @@ export function TextCell({
   const isEditing = editing && editMode;
 
   const open = () => {
-    if (item.variant === 'link' || item.variant === 'image') {
+    if (['link', 'image', 'page'].includes(item.variant)) {
       onLinkEdit?.(item);
       return;
     }
@@ -110,7 +114,7 @@ export function TextCell({
   const body = empty ? (
     <p className="text-sm italic text-muted-foreground">{t('text.emptyHint')}</p>
   ) : (
-    <Markdown text={item.text} fill={fill} classes={markdownClasses} />
+    <Markdown text={item.text} fill={fill} classes={markdownClasses} load={loadPicture} />
   );
 
   const prose = (
@@ -162,7 +166,15 @@ export function TextCell({
         load={loadPicture}
         url={url}
         inside={item.dashboard ? { href, open: () => void navigate(href) } : undefined}
-      />
+      >
+        {over}
+      </PictureCard>
+    </div>
+  );
+
+  const page = (
+    <div className="h-full" inert={editMode || onArrange !== undefined}>
+      <PageCard title={fill(item.title ?? '')} url={url} closed={item.closed} />
     </div>
   );
 
@@ -187,7 +199,12 @@ export function TextCell({
             aria-label={t('text.previewLabel')}
           >
             <div className="space-y-2 break-words text-sm">
-              <Markdown text={value} fill={fill} classes={markdownClasses} />
+              <Markdown
+                text={value}
+                fill={fill}
+                classes={markdownClasses}
+                load={loadPicture}
+              />
             </div>
           </div>
         </div>
@@ -326,7 +343,7 @@ export function TextCell({
           !editMode && bare && 'pt-1',
           // Beside the cards that it names, and not beside the ones before.
           item.variant === 'heading' && 'flex flex-col justify-end pb-0',
-          !editMode && (item.variant === 'link' || item.variant === 'image') && 'p-0',
+          !editMode && ['link', 'image', 'page'].includes(item.variant) && 'p-0',
         )}
       >
         {item.variant === 'callout'
@@ -335,9 +352,11 @@ export function TextCell({
             ? link
             : item.variant === 'image'
               ? picture
-              : prose}
+              : item.variant === 'page'
+                ? page
+                : prose}
       </div>
-      {item.variant !== 'link' && item.variant !== 'image' && filters}
+      {!['link', 'image', 'page'].includes(item.variant) && filters}
     </div>
   );
 }

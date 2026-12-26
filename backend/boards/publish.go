@@ -204,13 +204,10 @@ func freeze(ctx context.Context, board *models.Dashboard) ([]byte, error) {
 	}
 
 	var issues []Issue
-	for _, item := range document.Layout.Items {
-		if item.Card == nil {
-			continue
-		}
-		w := widgets[item.Card.Widget]
+	for _, source := range document.Layout.Sources() {
+		w := widgets[source.Widget]
 		if w == nil {
-			issues = append(issues, unknownWidget(item.Card.Widget))
+			issues = append(issues, unknownWidget(source.Widget))
 
 			continue
 		}
@@ -218,7 +215,7 @@ func freeze(ctx context.Context, board *models.Dashboard) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		wrong, err := problems(ctx, document.Filters, item.Card.Bindings, card)
+		wrong, err := problems(ctx, document.Filters, source.Bindings, card)
 		if err != nil {
 			return nil, err
 		}

@@ -284,6 +284,17 @@ func (b *Board) held(bindings map[string]Binding, w Widget, access Access) (map[
 	return defaults, nil
 }
 
+// MayChange tells whether somebody may choose the value of a filter.
+func (b *Board) MayChange(key string, access Access) bool {
+	filter := find(b.Filters, key)
+	if filter == nil {
+		return false
+	}
+	_, isLocked := access.Locked[key]
+
+	return !isLocked && b.may(access, filter, destination{})
+}
+
 // Holds tells whether a lock with a name would hold anything in some card. One that does not
 // protects nothing, and whoever wrote it thinks that it does.
 func (b *Board) Holds(name string, widgets map[string]Widget) bool {

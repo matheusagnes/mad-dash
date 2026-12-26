@@ -48,11 +48,13 @@ import type {
   DashboardFilterDef,
   DashboardTab,
   LayoutDoc,
+  LayoutItem,
   TextItem,
 } from '../types';
 import { CardFilterControls } from './CardFilterControls';
 import { EmptyWatch } from './EmptyWatch';
 import { TextCell } from './TextCell';
+import { LiveSpots } from './LiveSpots';
 import { WidgetCell } from './WidgetCell';
 
 const authoredCompactor = { ...noCompactor, preventCollision: true };
@@ -85,6 +87,7 @@ interface Props {
   /** Opens the dialog of a card that is a link or a picture. */
   onLinkEdit?: (item: TextItem) => void;
   onArrange?: (item: AnyLayoutItem) => void;
+  onCombine?: (item: LayoutItem) => void;
 }
 
 export function Canvas({
@@ -105,6 +108,7 @@ export function Canvas({
   loadPicture,
   gap = GRID_GAP,
   onArrange,
+  onCombine,
 }: Props) {
   const { t, i18n } = useTranslation('dash');
   const zone = useCurrentOrganization().data?.timezone;
@@ -173,6 +177,16 @@ export function Canvas({
         fill={fill}
         url={item.url && fillAddress(item.url, filterDefs, filterValues)}
         filters={<CardFilterControls dashUlid={dashUlid} defs={filterDefs} at={item.id} />}
+        over={
+          item.spots?.length ? (
+            <LiveSpots
+              spots={item.spots}
+              dashUlid={dashUlid}
+              defs={filterDefs}
+              mode={editMode ? 'draft' : undefined}
+            />
+          ) : undefined
+        }
         filterDefs={filterDefs}
         onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
       />
@@ -185,6 +199,7 @@ export function Canvas({
         onExpand={onExpand}
         onRemove={onRemove}
         onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
+        onCombine={onCombine}
       />
     );
 

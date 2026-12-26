@@ -126,6 +126,20 @@
     if it.isOrdered { enum(..items) } else { list(..items) }
   } else if it.kind == "heading" {
     block(text(size: (13pt, 11.5pt, 10pt, 9pt, 8pt, 8pt).at(it.level - 1), weight: "bold", runs(it.runs)))
+  } else if it.kind == "table" {
+    let row(cells, head) = cells.enumerate().map(((i, one)) => table.cell(
+      align: (left: left, right: right, center: center).at(it.align.at(i, default: "left")),
+      if head { strong(runs(one)) } else { runs(one) },
+    ))
+    table(
+      columns: it.head.len(), inset: (x: 4pt, y: 3pt), stroke: (x, y) => (bottom: hairline),
+      table.header(..row(it.head, true)), ..it.rows.map(one => row(one, false)).flatten(),
+    )
+  } else if it.kind == "code" {
+    block(width: 100%, inset: 5pt, radius: 2pt, fill: luma(245), raw(it.text, block: true))
+  } else if it.kind == "picture" {
+    let file = "picture-" + it.picture
+    if board.pictures != none and file in board.pictures { image(read(file, encoding: none), width: calc.min(1, board.pictures.at(file)) * 100%, alt: if it.text != "" { it.text }) } else { text(fill: faded, it.text) }
   } else if it.kind == "quote" {
     block(inset: (left: 6pt), stroke: (left: 1.5pt + luma(200)), text(fill: faded, runs(it.runs)))
   } else { par(runs(it.runs)) }
@@ -167,7 +181,23 @@
 
 // A picture of the author, as large as on the screen.
 #let photo(it) = layout(size => {
-  let shown = image(read(it.file, encoding: none), width: calc.min(it.width * board.scale * 1pt, size.width), alt: if it.title != "" { it.title })
+  let picture = image(read(it.file, encoding: none), width: calc.min(it.width * board.scale * 1pt, size.width), alt: if it.title != "" { it.title })
+  let spots = it.at("spots", default: none)
+  let shown = if spots == none { picture } else {
+    let drawn = measure(picture)
+    box(width: drawn.width, height: drawn.height, {
+      picture
+      for spot in spots {
+        let tag = box(fill: rgb(spot.fill), radius: 2pt, inset: (x: 3pt, y: 2pt), align(center, {
+          set par(spacing: 2pt)
+          if spot.label != "" { text(fill: rgb(spot.ink), size: 5.5pt, spot.label); parbreak() }
+          text(fill: rgb(spot.ink), size: spot.size * board.scale * 1pt, weight: "bold", spot.text)
+        }))
+        let own = measure(tag)
+        place(top + left, dx: spot.x * drawn.width - own.width / 2, dy: spot.y * drawn.height - own.height / 2, tag)
+      }
+    })
+  }
   align(center, if it.url != "" { link(it.url, shown) } else { shown })
 })
 

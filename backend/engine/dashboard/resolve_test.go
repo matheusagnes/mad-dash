@@ -30,7 +30,7 @@ type bindings = map[string]dashboard.Binding
 func board(filters []dashboard.Filter, cards ...bindings) *dashboard.Board {
 	b := &dashboard.Board{Filters: filters}
 	for i, bindings := range cards {
-		b.Layout.Items = append(b.Layout.Items, dashboard.Item{Card: &dashboard.Card{Widget: []string{first, second}[i], Bindings: bindings}})
+		b.Layout.Items = append(b.Layout.Items, dashboard.Item{Card: &dashboard.Card{Source: dashboard.Source{Widget: []string{first, second}[i], Bindings: bindings}}})
 	}
 
 	return b

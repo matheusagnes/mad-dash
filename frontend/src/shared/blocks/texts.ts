@@ -59,6 +59,10 @@ const pt = {
   outlier: 'Valor extremo',
   tones: { pos: 'Bom', warn: 'Atenção', neg: 'Ruim', neutral: 'Neutro' } as Record<Tone, string>,
   notices: {
+    not_together: (n: number) =>
+      n === 1
+        ? '1 análise não pôde ser desenhada neste gráfico'
+        : `${n} análises não puderam ser desenhadas neste gráfico`,
     unknown_state: (n: number) =>
       n === 1
         ? '1 linha não é um estado do Brasil e ficou fora'
@@ -190,6 +194,10 @@ const en: Texts = {
   outlier: 'Extreme value',
   tones: { pos: 'Good', warn: 'Attention', neg: 'Bad', neutral: 'Neutral' },
   notices: {
+    not_together: (n) =>
+      n === 1
+        ? '1 analysis could not be drawn in this chart'
+        : `${n} analyses could not be drawn in this chart`,
     unknown_state: (n) =>
       n === 1
         ? '1 row is not a state of Brazil and was left out'
@@ -319,6 +327,10 @@ const es: Texts = {
   outlier: 'Valor extremo',
   tones: { pos: 'Bueno', warn: 'Atención', neg: 'Malo', neutral: 'Neutro' },
   notices: {
+    not_together: (n) =>
+      n === 1
+        ? '1 análisis no se pudo dibujar en este gráfico'
+        : `${n} análisis no se pudieron dibujar en este gráfico`,
     unknown_state: (n) =>
       n === 1
         ? '1 fila no es un estado de Brasil y quedó fuera'
@@ -448,6 +460,10 @@ const fr: Texts = {
   outlier: 'Valeur extrême',
   tones: { pos: 'Bon', warn: 'Attention', neg: 'Mauvais', neutral: 'Neutre' },
   notices: {
+    not_together: (n) =>
+      n === 1
+        ? '1 analyse n’a pas pu être dessinée dans ce graphique'
+        : `${n} analyses n’ont pas pu être dessinées dans ce graphique`,
     unknown_state: (n) =>
       n === 1
         ? '1 ligne n’est pas un État du Brésil et a été écartée'

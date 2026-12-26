@@ -24,6 +24,7 @@ const ICONS: Record<DashboardChange['type'], LucideIcon> = {
   widget_removed: Trash2,
   widget_moved: Move,
   widget_resized: Maximize2,
+  widget_changed: Pencil,
   text_added: Type,
   text_removed: Trash2,
   text_changed: Pencil,
@@ -33,6 +34,7 @@ const ICONS: Record<DashboardChange['type'], LucideIcon> = {
   filter_added: Filter,
   filter_removed: FilterX,
   filter_changed: ArrowRightLeft,
+  scenarios_changed: Pencil,
 };
 
 interface Props {
@@ -55,6 +57,7 @@ export function ChangeList({ changes, names }: Props) {
       case 'widget_removed':
       case 'widget_moved':
       case 'widget_resized':
+      case 'widget_changed':
         return t(`changes.${change.type}`, { name: nameOf(change.widget) });
       case 'text_added':
       case 'text_removed':
@@ -75,6 +78,8 @@ export function ChangeList({ changes, names }: Props) {
         return change.widget
           ? t('changes.filter_changed_widget', { key: change.key, name: nameOf(change.widget) })
           : t('changes.filter_changed', { key: change.key });
+      case 'scenarios_changed':
+        return t('changes.scenarios_changed');
       default:
         return t(`changes.${change.type}`, { key: change.key });
     }

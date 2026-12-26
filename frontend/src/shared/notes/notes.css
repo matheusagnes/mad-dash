@@ -1,0 +1,35 @@
+/* What a text of a dashboard has that needs more than letters, in the studio, an embed and a
+ * public page. */
+.note-code {
+  margin: 6px 0;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: 12px/1.5 var(--font-mono, monospace);
+  white-space: pre;
+}
+.note-table {
+  margin: 6px 0;
+  overflow-x: auto;
+}
+.note-table table {
+  border-collapse: collapse;
+  font-size: 0.92em;
+}
+.note-table th,
+.note-table td {
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.note-table th {
+  font-weight: 600;
+}
+.note-picture {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 6px 0;
+  border-radius: 6px;
+}

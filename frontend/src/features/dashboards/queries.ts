@@ -3,7 +3,13 @@
 // embed the RESOLVED params for that widget, so applying a dashboard filter
 // only refetches the widgets whose resolved params actually changed.
 import { type Reading, readingKey } from '@/shared/table/reading';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { isWidgetItem, normalizeDoc } from './lib/layout';
 import { type CopyPayload, dashboardsApi, type DashboardUpdatePayload } from './api';
@@ -351,7 +357,7 @@ export function useOwnWidgets(dashboard: string, search: string, enabled: boolea
  * implements per-filter refetch targeting. `mode` must match the document the
  * caller is drawing ('draft' in the editor) — see dashboardsApi.render.
  */
-export function useWidgetRender(
+export const widgetRender = (
   widgetUlid: string,
   params: Record<string, string>,
   paramsKey: string,
@@ -359,10 +365,12 @@ export function useWidgetRender(
   mode?: 'draft',
   filters: Record<string, string> = {},
   reading?: Reading,
-) {
-  return useQuery({
+) =>
+  queryOptions({
     queryKey: widgetKeys.render(widgetUlid, paramsKey, dashUlid, mode, reading),
     queryFn: () => dashboardsApi.render(widgetUlid, params, dashUlid, mode, filters, reading),
     placeholderData: keepPreviousData,
   });
-}
+
+export const useWidgetRender = (...asked: Parameters<typeof widgetRender>) =>
+  useQuery(widgetRender(...asked));

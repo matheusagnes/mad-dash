@@ -11,10 +11,13 @@
  * applyCardStyle enforces — so the panel never offers a knob that does nothing.
  */
 import { Palette } from 'lucide-react';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ColorField } from '@/features/widgets/components/prefs/ColorField';
 import type { Block } from '@/shared/blocks/types';
-import type { CardStyle } from '@/shared/blocks/card-style';
+import { appliesTo, type CardStyle } from '@/shared/blocks/card-style';
+import { recastsOf } from '@/shared/blocks/recast';
+import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
@@ -24,11 +27,21 @@ interface Props {
   style: CardStyle | undefined;
   /** The block currently rendered in the cell — decides which knobs apply. */
   blockType: Block['type'] | undefined;
+  /** Of the widget, which is over the card when it has no title of its own. */
+  name?: string;
   onChange: (patch: Partial<CardStyle>) => void;
 }
 
-export function CardStylePopover({ style, blockType, onChange }: Props) {
+const FLAGS = ['showValues', 'stacked', 'horizontal', 'panels'] as const;
+const SELECT =
+  'h-8 w-full rounded-md border border-input bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
+export function CardStylePopover({ style, blockType, name, onChange }: Props) {
   const { t } = useTranslation('dash');
+  const id = useId();
+  const recasts = recastsOf(blockType);
+  // The rest is offered for the chart that is drawn, and not for the one of the widget.
+  const drawn = style?.type && recasts.includes(style.type) ? style.type : blockType;
   const isTrend = blockType === 'trend';
   const isKpis = blockType === 'kpis';
 
@@ -44,8 +57,82 @@ export function CardStylePopover({ style, blockType, onChange }: Props) {
           <Palette className="h-3 w-3" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="flex w-64 flex-col gap-3">
+      <PopoverContent align="end" className="flex max-h-[70vh] w-64 flex-col gap-3 overflow-y-auto">
         <p className="text-xs font-semibold">{t('cardStyle.title')}</p>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${id}-title`}>{t('cardStyle.name')}</Label>
+          <Input
+            id={`${id}-title`}
+            className="h-8 text-xs"
+            value={style?.title ?? ''}
+            placeholder={name}
+            maxLength={120}
+            onChange={(event) => onChange({ title: event.target.value || undefined })}
+          />
+        </div>
+
+        {recasts.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${id}-type`}>{t('cardStyle.type')}</Label>
+            <select
+              id={`${id}-type`}
+              className={SELECT}
+              value={style?.type ?? ''}
+              onChange={(event) =>
+                onChange({ type: (event.target.value || undefined) as CardStyle['type'] })
+              }
+            >
+              <option value="">{t('cardStyle.asIs')}</option>
+              {recasts.map((type) => (
+                <option key={type} value={type}>
+                  {t(`cardStyle.types.${type}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {appliesTo('legend', drawn) && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${id}-legend`}>{t('cardStyle.legend')}</Label>
+            <select
+              id={`${id}-legend`}
+              className={SELECT}
+              value={style?.legend ?? ''}
+              onChange={(event) =>
+                onChange({ legend: (event.target.value || undefined) as CardStyle['legend'] })
+              }
+            >
+              <option value="">{t('cardStyle.asIs')}</option>
+              {(['auto', 'bottom', 'right', 'off'] as const).map((place) => (
+                <option key={place} value={place}>
+                  {t(`cardStyle.legends.${place}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {FLAGS.filter((flag) => appliesTo(flag, drawn)).map((flag) => (
+          <div key={flag} className="flex items-center justify-between gap-2">
+            <Label htmlFor={`${id}-${flag}`}>{t(`cardStyle.${flag}`)}</Label>
+            <select
+              id={`${id}-${flag}`}
+              className={`${SELECT} !w-auto`}
+              value={style?.[flag] === undefined ? '' : String(style[flag])}
+              onChange={(event) =>
+                onChange({
+                  [flag]: event.target.value === '' ? undefined : event.target.value === 'true',
+                })
+              }
+            >
+              <option value="">{t('cardStyle.asIs')}</option>
+              <option value="true">{t('cardStyle.yes')}</option>
+              <option value="false">{t('cardStyle.no')}</option>
+            </select>
+          </div>
+        ))}
 
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor="cs-hide-title">{t('cardStyle.hideTitle')}</Label>

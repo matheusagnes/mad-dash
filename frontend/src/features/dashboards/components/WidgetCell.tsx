@@ -14,6 +14,7 @@ import {
   Compass,
   GripVertical,
   Image as ImageIcon,
+  Layers2,
   Maximize2,
   MoreVertical,
   Pencil,
@@ -33,6 +34,8 @@ import { errorText } from '@/lib/error-text';
 import { ApiError, errorKey } from '@/lib/http';
 import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
 import { applyCardStyle } from '@/shared/blocks/card-style';
+import { isCombinable } from '@/shared/blocks/recast';
+import { together } from '@/shared/layout/sources';
 import { isEChartable } from '@/shared/blocks/echarts/options';
 import { exportFileName } from '@/shared/export/filename';
 import { downloadChartPng } from '@/shared/export/png';
@@ -57,6 +60,7 @@ import { eventDateAt, temporalAxisOf } from '@/features/timelines/lib/mark-event
 import { useEditorStore } from '../editor-store';
 import { CardFilterControls } from './CardFilterControls';
 import { CardStylePopover } from './CardStylePopover';
+import { answered, useAnswers } from '../lib/card';
 import { drillMetaOf, performNavigation } from '../lib/drill';
 import {
   activeFilterKeysForWidget,
@@ -239,7 +243,11 @@ interface Props {
   onExpand?: (widgetUlid: string) => void;
   onRemove?: (widgetUlid: string) => void;
   onArrange?: () => void;
+  /** Opens what chooses the other analyses of the card. */
+  onCombine?: (item: LayoutItem) => void;
 }
+
+const NONE: NonNullable<LayoutItem['with']> = [];
 
 export function WidgetCell({
   item,
@@ -249,6 +257,7 @@ export function WidgetCell({
   onExpand,
   onRemove,
   onArrange,
+  onCombine,
 }: Props) {
   const [dataDetailsOpen, setDataDetailsOpen] = useState(false);
   const { t, i18n } = useTranslation('dash');
@@ -270,20 +279,25 @@ export function WidgetCell({
   // is drawn and then 404s ("not part of the published dashboard version").
   // View mode sends no mode: there the server resolves the document and the
   // render from the same source (published when published, draft otherwise).
+  const mode = editMode ? 'draft' : undefined;
   const { query, table, retry } = useDashboardWidget({
     widget: item.widget,
     params,
     paramsKey: renderParamsKey(params, dashboardFilters),
     dashUlid,
-    mode: editMode ? 'draft' : undefined,
+    mode,
     filters: dashboardFilters,
   });
+  const others = useAnswers(item.with ?? NONE, dashUlid, filterDefs, mode);
+  const isAlone = !item.with?.length;
+  // A point of a chart with many questions is of none of them, so nobody clicks on it.
+  const result = isAlone ? query.data : together(answered(query.data), others.answers);
 
   // Drill wiring (view mode only — edit mode clicks belong to the grid).
   // meta.drill comes from the server; a click resolves against the CURRENT
   // dashboard's filter keys (v1 security: only existing keys are applied).
-  const drill = editMode ? null : drillMetaOf(query.data?.meta);
-  const block = query.data?.block;
+  const drill = editMode ? null : drillMetaOf(result?.meta);
+  const block = result?.block;
 
   // "Sem dados" vs "os filtros excluíram tudo". `rowCount` is already in the
   // render meta — no new server signal was invented for this — and an absent
@@ -307,7 +321,7 @@ export function WidgetCell({
   // offers that too, or does only that when the numbers open nothing. The date comes from the
   // bucket LABEL the server drew — the studio never re-derives one.
   const [markAt, setMarkAt] = useState<string | null>(null);
-  const temporalLabels = editMode || table.reading.path ? null : temporalAxisOf(block);
+  const temporalLabels = editMode || !isAlone || table.reading.path ? null : temporalAxisOf(block);
   const markEvent = (target: Target) =>
     temporalLabels && target.kind === 'item'
       ? [
@@ -319,7 +333,7 @@ export function WidgetCell({
       : [];
 
   const menu = useRef<(() => void) | null>(null);
-  const points = editMode ? null : pointsOf(query.data?.meta);
+  const points = editMode ? null : pointsOf(result?.meta);
   const [xray, setXray] = useState<Point | null>(null);
   const openInExplorer = useOpenInExplorer({
     widget: item.widget,
@@ -393,6 +407,16 @@ export function WidgetCell({
                 },
               ]
             : []),
+          ...(onCombine && isCombinable(block?.type)
+            ? [
+                {
+                  key: 'together',
+                  label: t('together.title'),
+                  icon: <Layers2 aria-hidden className="h-3 w-3" />,
+                  onSelect: () => onCombine(item),
+                },
+              ]
+            : []),
           {
             key: 'remove',
             label: t('widget.remove'),
@@ -417,7 +441,10 @@ export function WidgetCell({
                 className={cn('h-3 w-3', query.isFetching && 'animate-spin')}
               />
             ),
-            onSelect: () => void query.refetch(),
+            onSelect: () => {
+              void query.refetch();
+              others.refetch();
+            },
           },
           // Ad-hoc exploration seeded with THIS widget's spec — the natural
           // next move after "why is that number like that?".
@@ -502,6 +529,7 @@ export function WidgetCell({
             <CardStylePopover
               style={item.style}
               blockType={block?.type}
+              name={query.data?.widget?.name}
               onChange={(patch) => updateWidgetStyle(item.widget, patch)}
             />
           ) : undefined
@@ -530,7 +558,9 @@ export function WidgetCell({
               aria-hidden="true"
             />
           )}
-          <span className="truncate text-xs font-semibold">{query.data?.widget?.name ?? ''}</span>
+          <span className="truncate text-xs font-semibold">
+            {item.style?.title ?? query.data?.widget?.name ?? ''}
+          </span>
           {query.data?.meta.truncated === true && (
             <span className="shrink-0 rounded-full bg-secondary px-1.5 py-px text-[10px] font-medium text-muted-foreground">
               {t('widget.truncated')}
@@ -607,9 +637,9 @@ export function WidgetCell({
         <MarkEventLauncher at={markAt} onClose={() => setMarkAt(null)} />
         {query.data && shown && !query.isError && emptyReason === null && !editMode && (
           <PointedBlock
-            block={query.data.block}
+            block={block ?? query.data.block}
             shown={shown}
-            meta={query.data.meta}
+            meta={result?.meta ?? query.data.meta}
             table={table}
             drill={drill}
             filters={filterDefs}

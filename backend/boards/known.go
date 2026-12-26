@@ -180,13 +180,12 @@ func (d *Document) Veil(ctx context.Context) (bool, error) {
 	}
 
 	veiled := false
-	d.Layout.Items = slices.Clone(d.Layout.Items)
-	for i := range d.Layout.Items {
-		item := &d.Layout.Items[i]
-		if item.Card == nil || len(item.Bindings) == 0 {
+	d.Layout = d.Layout.Own()
+	for _, source := range d.Layout.Sources() {
+		if len(source.Bindings) == 0 {
 			continue
 		}
-		card, err := d.Card(ctx, item.Widget)
+		card, err := d.Card(ctx, source.Widget)
 		if err != nil {
 			continue // it draws nothing either
 		}
@@ -197,15 +196,13 @@ func (d *Document) Veil(ctx context.Context) (bool, error) {
 		if hidden == nil {
 			continue
 		}
-		placed := *item.Card
-		placed.Bindings = maps.Clone(placed.Bindings)
-		for key, binding := range placed.Bindings {
+		source.Bindings = maps.Clone(source.Bindings)
+		for key, binding := range source.Bindings {
 			if binding.Field != "" && hidden(binding.Field) {
 				binding.Field, veiled = "", true
-				placed.Bindings[key] = binding
+				source.Bindings[key] = binding
 			}
 		}
-		item.Card = &placed
 	}
 
 	d.Filters = slices.Clone(d.Filters)
@@ -269,12 +266,10 @@ func (s *snapshot) blank() error {
 	if err != nil {
 		return err
 	}
-	for i := range layout.Items {
-		if card := layout.Items[i].Card; card != nil {
-			for key, binding := range card.Bindings {
-				binding.Field = ""
-				card.Bindings[key] = binding
-			}
+	for _, source := range layout.Sources() {
+		for key, binding := range source.Bindings {
+			binding.Field = ""
+			source.Bindings[key] = binding
 		}
 	}
 	filters, err := filtersOf(string(s.Filters))

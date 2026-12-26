@@ -291,3 +291,23 @@
     min-height: 44px;
   }
 }
+
+.mdf-scenario {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.mdf-scenario select {
+  max-width: 220px;
+  font-weight: 400;
+}
+.mdf-stack .mdf-scenario {
+  flex-direction: column;
+  align-items: stretch;
+}
+.mdf-stack .mdf-scenario select {
+  max-width: none;
+}

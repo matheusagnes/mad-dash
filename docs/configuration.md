@@ -50,7 +50,7 @@ variable that the server reads is in no document, or the other way around.
 | `MD_EMBED_PREVIOUS_SECRET` | — | dual-key rotation window: old tokens keep verifying against this while they drain |
 | `MD_EMBED_TTL` | `600` | default token lifetime (seconds) |
 | `MD_EMBED_MAX_TTL` | `86400` | hard cap on requested lifetimes |
-| `MD_ALLOWED_SITES` | *(empty)* | comma-separated sites whose pictures may be shown in the [cells of a table](tables.md#links-and-pictures-in-a-cell), such as `cdn.example.com`, or `*.example.com` for all of its own. Only `https`. Without them the cell has a link |
+| `MD_ALLOWED_SITES` | *(empty)* | comma-separated sites whose pictures may be shown in the [cells of a table](tables.md#links-and-pictures-in-a-cell), such as `cdn.example.com`, or `*.example.com` for all of its own. Only `https`. Without them the cell has a link. The same sites may be [pages inside of a dashboard](dashboard-cards.md#a-page-of-another-site), so list only the ones you trust |
 | `MD_POSTAL_CODES` | *(empty)* | a CSV file with a postal code of Brazil, a latitude and a longitude in each line, for [points on a map](charts.md#points-on-a-map). Without it a map with postal codes says that there is no table of them |
 | `MD_EMBED_ALLOWED_ORIGINS` | *(empty)* | comma-separated [sites that may show](embedding.md#3-allow-your-site) the dashboards without a list of their own; literal `*` allows any |
 

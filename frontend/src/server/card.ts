@@ -3,6 +3,8 @@
  * pieces, which the template of the server knows how to draw (backend/engine/paper). The
  * numbers, the names, the colors and the notices come from the same code as on the screen.
  */
+import type { Paragraph, Run } from '@/shared/notes/read';
+import { rankingLines } from '@/shared/blocks/ranking';
 import { categoryColor } from '@/shared/blocks/category-color';
 import {
   type Drawing,
@@ -118,6 +120,23 @@ function chip(look: Look | undefined): Words[] {
   return [
     { text: `${SIGNS[look.tone]} ${meaning}`, color, bold: true, fill: mix(color, WHITE, 0.14) },
   ];
+}
+
+const runsText = (runs: Run[]) => runs.map(({ text }) => text).join('');
+
+/** What a text says, without its styles. */
+function plainText(paragraphs: Paragraph[]): string {
+  return paragraphs
+    .flatMap((it): string[] => {
+      if (it.kind === 'rule') return [];
+      if (it.kind === 'code' || it.kind === 'picture') return [it.text];
+      if (it.kind === 'list') return it.items.map(runsText);
+      if (it.kind === 'table') {
+        return [it.head, ...it.rows].map((row) => row.map(runsText).join(' · '));
+      }
+      return [runsText(it.runs)];
+    })
+    .join('\n');
 }
 
 const muted = (text: string): Words => ({ text, color: faded() });
@@ -618,6 +637,9 @@ function drawn(block: Block, room: Room, outlines?: OutlineFile | null): Piece[]
         }),
       );
     case 'list': {
+      if (block.template) {
+        return pairs(rankingLines(block).map((lines): Cell[] => [{ text: plainText(lines) }]));
+      }
       const right = rightTexts(block);
       return pairs(
         block.items.map((it, i): Cell[] => [

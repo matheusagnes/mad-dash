@@ -42,7 +42,9 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { toast } from '@/shared/ui/sonner';
 import { useEditorStore } from '../editor-store';
-import { isWidgetItem } from '../lib/layout';
+import { sourcesIn } from '@/shared/layout/sources';
+import { changeSource, isWidgetItem } from '../lib/layout';
+import { keptScenarios, ScenarioEditor } from './ScenarioEditor';
 import { defaultValueOf } from '../lib/params';
 import { useUpdateDashboard, useWidgetsOf } from '../queries';
 import type {
@@ -222,8 +224,9 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
         : { ...item },
     ),
   );
-  /** Only widget items get a binding row. */
-  const matrixItems = useMemo(() => workingLayout.filter(isWidgetItem), [workingLayout]);
+  /** Every widget has a row, also the ones that share a card or are over a picture. */
+  const matrixItems = useMemo(() => sourcesIn(workingLayout), [workingLayout]);
+  const [scenarios, setScenarios] = useState(doc.scenarios ?? []);
   const [selectedKey, setSelectedKey] = useState<string | null>(dashboard.filters[0]?.key ?? null);
   const [optionDraft, setOptionDraft] = useState('');
   const [isManual, setIsManual] = useState(doc.manualFilters === true);
@@ -463,12 +466,11 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
 
   const setBinding = (widgetUlid: string, key: string, binding: LayoutBinding | null) => {
     setWorkingLayout((items) =>
-      items.map((item) => {
-        if (!isWidgetItem(item) || item.widget !== widgetUlid) return item;
-        const bindings = { ...(item.bindings ?? {}) };
+      changeSource(items, widgetUlid, (source) => {
+        const bindings = { ...source.bindings };
         if (binding === null) delete bindings[key];
         else bindings[key] = binding;
-        return { ...item, bindings: Object.keys(bindings).length > 0 ? bindings : undefined };
+        return { ...source, bindings: Object.keys(bindings).length > 0 ? bindings : undefined };
       }),
     );
   };
@@ -489,9 +491,11 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
 
   const save = () => {
     commitAndThen(({ defs: nextDefs, layout: nextLayout }) => {
-      const shown: Pick<LayoutDoc, 'manualFilters' | 'filterBar'> = {
+      const kept = keptScenarios(scenarios, nextDefs);
+      const shown: Pick<LayoutDoc, 'manualFilters' | 'filterBar' | 'scenarios'> = {
         ...(isManual ? { manualFilters: true } : {}),
         ...(bar === 'top' ? {} : { filterBar: bar }),
+        ...(kept.length > 0 ? { scenarios: kept } : {}),
       };
       updateMutation.mutate(
         // The WHOLE document: tabs and text cards ride along untouched, so
@@ -540,7 +544,7 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
     if (isWidgetItem(item)) {
       return { at: item.widget, name: widgetsByUlid.get(item.widget)?.name ?? '' };
     }
-    if (item.variant === 'link' || item.variant === 'image') return [];
+    if (['link', 'image', 'page'].includes(item.variant)) return [];
     const words = plainNote(item.title ?? item.text);
     return { at: item.id, name: t('gfm.note', { text: words }) };
   });
@@ -1010,6 +1014,10 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
                 onCheckedChange={setIsManual}
               />
             </div>
+          )}
+
+          {defs.length > 0 && (
+            <ScenarioEditor value={scenarios} defs={defs} onChange={setScenarios} />
           )}
 
           {/* binding matrix */}

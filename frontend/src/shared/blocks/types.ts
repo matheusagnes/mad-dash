@@ -209,12 +209,22 @@ export interface BlockMeta {
   /** The same for the names of the series, up to their " · ". */
   seriesFormat?: BlockFormat;
   notices?: Notice[];
+  /** Columns that are only in the tooltip, with a number for each label. */
+  extras?: Extra[];
+}
+
+export interface Extra {
+  name: string;
+  values: Array<number | null>;
+  format?: BlockFormat;
 }
 
 /** How a chart is written. */
 export interface Shown {
   legend?: LegendPlace;
   showValues?: boolean;
+  /** Each series in its own chart. */
+  panels?: boolean;
 }
 
 /** And what it is read against. */
@@ -383,6 +393,8 @@ export interface ListItem {
   sub?: string;
   right?: string;
   badge?: BadgeItem;
+  /** Of the fields of the template, in their order. */
+  values?: Array<string | number | boolean | null>;
 }
 export interface ListBlock extends BlockMeta {
   type: 'list';
@@ -390,6 +402,9 @@ export interface ListBlock extends BlockMeta {
   items: ListItem[];
   /** Of the numbers on the right. */
   format?: BlockFormat;
+  /** How each item is written, in Markdown, with {{column}} for a field and {{#}} for its place. */
+  template?: string;
+  fields?: Array<{ key: string; format?: BlockFormat }>;
 }
 
 export interface BadgesBlock {

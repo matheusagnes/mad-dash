@@ -25,3 +25,51 @@ a.picc:focus-visible {
   font: 12px/1.4 var(--font-sans);
   text-align: center;
 }
+
+/* As large as the picture itself, so that a place over it stays where it was put. */
+.picc-spotted {
+  container-type: size;
+}
+.picc-frame {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  line-height: 0;
+}
+.picc-spotted img {
+  max-width: 100cqw;
+  max-height: 100cqh;
+}
+.picc-spot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  max-width: 60%;
+  padding: 3px 7px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: color-mix(in srgb, #ffffff 88%, transparent);
+  color: #1b1f2a;
+  font: 700 15px/1.2 var(--font-sans);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.picc-spot small {
+  display: block;
+  font-size: 10px;
+  font-weight: 500;
+}
+.picc-spot-small {
+  font-size: 11px;
+}
+.picc-spot-large {
+  font-size: 22px;
+}
+.picc-spot-dark {
+  background: color-mix(in srgb, #1b1f2a 88%, transparent);
+  color: #ffffff;
+}
+.picc-spot-accent {
+  background: var(--c-1);
+  color: #ffffff;
+}
