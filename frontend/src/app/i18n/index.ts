@@ -46,6 +46,8 @@ void i18n
       'auth',
       'demo',
       'connections',
+      // The accounts of other services that are read on a schedule.
+      'connectors',
       'models',
       'builder',
       // Ad-hoc exploration ("perguntar sem salvar") — the /explore surface.

@@ -19,6 +19,7 @@ import {
   Network,
   PanelLeft,
   PanelLeftClose,
+  Plug,
   Settings,
   Trash2,
 } from 'lucide-react';
@@ -49,11 +50,12 @@ const DATA_ITEMS: NavigationItem[] = [
   { to: '/browse', labelKey: 'browse:nav', icon: Database },
   { to: '/models', labelKey: 'common:nav.models', icon: Boxes },
   { to: '/connections', labelKey: 'common:nav.connections', icon: Cable },
+  { to: '/connectors', labelKey: 'connectors:nav', icon: Plug },
   { to: '/glossary', labelKey: 'glossary:nav', icon: BookA },
   { to: '/linhagem', labelKey: 'lineage:nav', icon: Network },
 ];
 /** A visitor of the demonstration cannot write in them, and there is nothing to read. */
-const CLOSED_IN_DEMO = new Set(['/connections', '/glossary']);
+const CLOSED_IN_DEMO = new Set(['/connections', '/connectors', '/glossary']);
 const MORE_ITEMS: NavigationItem[] = [
   { to: '/linhas-do-tempo', labelKey: 'timelines:nav', icon: CalendarClock },
   { to: '/lixeira', labelKey: 'trash:nav', icon: Trash2 },
