@@ -2,9 +2,10 @@
  * <MadDashDashboard /> — a dashboard, or one card, of mad-dash in an iframe. EmbedHost does the
  * talking.
  */
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useContext, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { EmbedHost, embedUrl, type HostOptions, type MadDashError } from './host';
 import type { MadDashClick, MadDashFilters, MadDashHooks, MadDashTheme } from './protocol';
+import { standIn } from './stand-in';
 import type { MadDashTokenProvider } from './token';
 
 export type { MadDashError };
@@ -80,7 +81,13 @@ export interface MadDashDashboardProps {
   sandbox?: string;
 }
 
-export function MadDashDashboard({
+export function MadDashDashboard(props: MadDashDashboardProps) {
+  // Only the tests of a page have one.
+  const StandIn = useContext(standIn());
+  return StandIn ? <StandIn {...props} /> : <Frame {...props} />;
+}
+
+function Frame({
   autoResize = true,
   minHeight = 480,
   className,

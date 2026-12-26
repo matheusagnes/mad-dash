@@ -147,7 +147,11 @@ export interface EmbedFilter {
 export interface EmbedNavigate {
   v: typeof PROTOCOL_VERSION;
   type: 'embed:navigate';
-  target: { dashboard?: string; url?: string; params?: Record<string, unknown> };
+  target: {
+    dashboard?: string;
+    url?: string;
+    params?: Record<string, unknown>;
+  };
 }
 
 /** A point that somebody clicked on. */
@@ -167,13 +171,7 @@ export interface EmbedClick extends MadDashClick {
 }
 
 export type InboundMessage =
-  | EmbedReady
-  | EmbedLoaded
-  | EmbedResize
-  | EmbedError
-  | EmbedFilter
-  | EmbedNavigate
-  | EmbedClick;
+  EmbedReady | EmbedLoaded | EmbedResize | EmbedError | EmbedFilter | EmbedNavigate | EmbedClick;
 
 /**
  * The error code the embed store emits when a render comes back 401. It is

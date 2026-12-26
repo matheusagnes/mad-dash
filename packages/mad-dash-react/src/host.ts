@@ -131,7 +131,10 @@ export class EmbedHost {
       const gone = Object.keys(before.filters ?? {}).map((key) => [key, null]);
       this.post({
         type: 'host:filters',
-        filters: { ...(Object.fromEntries(gone) as MadDashFilters), ...options.filters },
+        filters: {
+          ...(Object.fromEntries(gone) as MadDashFilters),
+          ...options.filters,
+        },
       });
     }
     if (typeof options.token === 'string' && before.token !== options.token) void this.rotate();
@@ -147,7 +150,10 @@ export class EmbedHost {
   private await(): void {
     this.forget();
     if (!originOf(this.options.baseUrl)) {
-      this.report('sdk.invalid_base_url', `baseUrl is not an absolute URL: ${this.options.baseUrl}`);
+      this.report(
+        'sdk.invalid_base_url',
+        `baseUrl is not an absolute URL: ${this.options.baseUrl}`,
+      );
       return;
     }
     this.answer = setTimeout(
@@ -179,7 +185,8 @@ export class EmbedHost {
     clearTimeout(this.refresh);
     const { token: provider, dashboard, params } = this.options;
     try {
-      const made = typeof provider === 'function' ? await provider({ dashboard, params }) : provider;
+      const made =
+        typeof provider === 'function' ? await provider({ dashboard, params }) : provider;
       if (asked !== this.asked) return false;
       if (!made || (typeof made !== 'string' && !made.token)) {
         throw new Error('Token provider returned no token');
@@ -193,7 +200,10 @@ export class EmbedHost {
       return true;
     } catch (error) {
       if (asked === this.asked) {
-        this.report(code, error instanceof Error ? error.message : 'Failed to obtain an embed token');
+        this.report(
+          code,
+          error instanceof Error ? error.message : 'Failed to obtain an embed token',
+        );
       }
       return false;
     }
@@ -264,7 +274,12 @@ export class EmbedHost {
         break;
       case 'embed:click': {
         const { card, label, values, metric } = message;
-        this.options.onClick?.({ card, label, values, ...(metric ? { metric } : {}) });
+        this.options.onClick?.({
+          card,
+          label,
+          values,
+          ...(metric ? { metric } : {}),
+        });
         break;
       }
     }

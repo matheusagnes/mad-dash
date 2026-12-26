@@ -2747,6 +2747,7 @@
       "metadata": "Metadata",
       "content-as-code": "Content as code",
       "embed": "Embed in your product",
+      "translations": "Translations",
       "api-keys": "API keys",
       "webhooks": "Webhooks",
       "mcp": "AI agents (MCP)",
@@ -4762,7 +4763,18 @@
       "downloads": "Viewers may download",
       "downloadsHint": "Spreadsheet and CSV of what is on the screen. When off, the buttons are gone and the API refuses.",
       "noDownloads": "no downloads",
-      "readsOthers": "The locked values do not filter the other sources that these cards join or read: {{cards}}. Check that no row of another customer shows, or join by the customer too."
+      "readsOthers": "The locked values do not filter the other sources that these cards join or read: {{cards}}. Check that no row of another customer shows, or join by the customer too.",
+      "can": {
+        "title": "What else the page may do",
+        "drill": "Look into any point",
+        "drillHint": "A click opens the records, other groups and the comparison with the rest, also where the author did not allow it. Only in cards whose rows the locked values choose.",
+        "explore": "Ask something else",
+        "exploreHint": "The viewer chooses other numbers, groups and conditions of the same model. Only in cards whose rows the locked values choose.",
+        "hooks": "Tell the page of clicks and links",
+        "hooksHint": "Your page hears each click, opens the links and chooses what a card without data shows.",
+        "translations": "Show the translations",
+        "translationsHint": "Texts come in the language of the page, as written in Settings › Translations."
+      }
     },
     "drill": {
       "trail": "Drill-down trail",
@@ -7456,6 +7468,7 @@
       "theme_created": "Created a theme",
       "theme_changed": "Changed a theme",
       "theme_deleted": "Deleted a theme",
+      "translations_changed": "Changed the translations of the content",
       "lake_table_added": "Began to copy a table to the lake",
       "lake_table_changed": "Changed what is copied to the lake",
       "lake_table_removed": "Stopped copying a table to the lake",
@@ -9225,5 +9238,26 @@
       "more_other": "{{count}} more accounts",
       "nothing": "No service has this name."
     }
+  },
+  "translations": {
+    "title": "Translations of the content",
+    "hint": "What the names of dashboards, cards, filters and values are in another language, in the dashboards that a page embeds. The token has to allow it. In the studio, in public links and in PDFs the text stays as it was written.",
+    "failed": "Could not read the translations.",
+    "language": "Language code",
+    "open": "Open language",
+    "fromDashboard": "Bring the texts of a dashboard",
+    "chooseDashboard": "Choose a dashboard",
+    "bring": "Bring texts",
+    "empty": "No texts in this language yet. Bring the ones of a dashboard or write one below.",
+    "translationOf": "Translation of {{text}}",
+    "remove": "Remove {{text}}",
+    "newText": "Text as it is in the dashboard, or a value of the data",
+    "add": "Add",
+    "fromSheet": "Paste from a spreadsheet",
+    "sheetHint": "Two columns: the original text and its translation.",
+    "saved": "Translations saved.",
+    "notSaved": "Could not save the translations.",
+    "missing_one": "{{count}} text without a translation will not be saved, and shows as it was written.",
+    "missing_other": "{{count}} texts without a translation will not be saved, and show as they were written."
   }
 }
