@@ -459,6 +459,7 @@ mad-dash/
 | [charts](docs/charts.md) | what each chart needs, colors by rule, goals, trend lines, axes, formats and the colors of the organization |
 | [analysis-editor](docs/analysis-editor.md) | focused editors, saved-analysis reading, data freshness and role-aware actions |
 | [dashboard-filters](docs/dashboard-filters.md) | field/SQL parameter bindings, defaults, published versions and external filter scope |
+| [clicking on a number](docs/clicks.md) | records, other groups, levels and what a visitor may open |
 | [accessibility](docs/accessibility.md) | keyboard navigation, default contrast checks, audit coverage and outstanding findings |
 | [session-isolation](docs/session-isolation.md) | separate browser sessions, draft/cache cleanup and late-response handling |
 | [accounts](docs/accounts.md) | sessions, passwords, wrong attempts, who may enter an organization and the sign-in history |

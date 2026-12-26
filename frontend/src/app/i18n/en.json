@@ -6026,7 +6026,8 @@
       "card": "card",
       "password": "password",
       "until": "until",
-      "changed": "changed"
+      "changed": "changed",
+      "records": "records opened"
     },
     "values": {
       "viewer": "viewer",

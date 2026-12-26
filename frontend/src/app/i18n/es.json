@@ -6026,7 +6026,8 @@
       "card": "tarjeta",
       "password": "contraseña",
       "until": "hasta",
-      "changed": "cambió"
+      "changed": "cambió",
+      "records": "registros abiertos"
     },
     "values": {
       "viewer": "lector",

@@ -6026,7 +6026,8 @@
       "card": "cartão",
       "password": "senha",
       "until": "até",
-      "changed": "mudou"
+      "changed": "mudou",
+      "records": "registros abertos"
     },
     "values": {
       "viewer": "leitor",

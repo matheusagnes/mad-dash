@@ -16,7 +16,7 @@ The result occupies the main area. A task inspector groups configuration into:
 - **Visual:** title, unit, number formatting and compact display first. Expand
   **More visualization options** for the existing chart-specific controls, colors,
   legends and row limit.
-- **Interactions:** drill actions and, for SQL analyses, named query parameters.
+- **Interactions:** [what a click opens](clicks.md) and, for SQL analyses, named query parameters.
 
 Switching inspector tabs retains edits in the builder store. Save, undo/redo and
 the unsaved-navigation confirmation retain their existing behavior. **Changes
