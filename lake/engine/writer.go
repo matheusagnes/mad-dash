@@ -1,0 +1,760 @@
+package engine
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/duckdb/duckdb-go/v2"
+)
+
+// ErrChanged is when the rows that came do not fit in the table that is published.
+var ErrChanged = errors.New("the columns do not fit in the published table")
+
+// Lake is the folder of one organization. The published tables are in Published, which is all
+// that a reader is given, and what is on the way in Arrivals.
+type Lake struct{ Folder string }
+
+func (l Lake) Published() string { return filepath.Join(l.Folder, "published") }
+
+// Arrivals is where whoever makes a delivery leaves its files before asking for it.
+func (l Lake) Arrivals(run string) string { return filepath.Join(l.Folder, "arrivals", run) }
+
+// Mode is what a delivery does with the rows that are already there.
+type Mode string
+
+const (
+	Replace Mode = "replace" // the table is now these rows
+	Append  Mode = "append"  // these come after them
+	Update  Mode = "update"  // these take the place of the ones with the same key
+	Window  Mode = "window"  // these take the place of the ones of a period
+	Keep    Mode = "keep"    // these are the keys that still exist: the others go away
+)
+
+// Delivery is some rows for one table. Either all of them are published, or nothing changes.
+type Delivery struct {
+	// Run names the delivery. It is written once, however many times it is asked for.
+	Run     string  `json:"run"`
+	Table   string  `json:"table"`
+	Mode    Mode    `json:"mode"`
+	Columns []Field `json:"columns"`
+	// Files are in the folder of arrivals of the run. Each line of them is a row, as a JSON object
+	// with the names of the columns, and they are compressed with gzip. A number that has to be
+	// exact, a date and a time are texts. A column that a row does not have is null. The case of
+	// the names counts.
+	Files []string `json:"files"`
+	Key   []string `json:"key"`
+	// Newest is the column that says which of two rows with the same key is the current one. A
+	// row never takes the place of a newer one. Without it, the last one of the files is.
+	Newest string `json:"newest"`
+	// Period is for Window: the rows with From <= Column < To. All that come have to be in it.
+	Period *Period `json:"period"`
+	Checks []Check `json:"checks"`
+	// Anyway publishes what a check has held.
+	Anyway bool `json:"anyway"`
+}
+
+// Field is a column. A new one is added to the table, and is empty in the rows from before.
+type Field struct {
+	Name string `json:"name"`
+	Type string `json:"type"`
+}
+
+type Period struct {
+	Column string `json:"column"`
+	From   string `json:"from"`
+	To     string `json:"to"`
+}
+
+// Check is something that has to be true of the table after a delivery.
+type Check struct {
+	ID   string `json:"id"`
+	Kind string `json:"kind"` // unique, filled, rows or drop
+	// Columns are for unique, which looks at them together, and for filled.
+	Columns []string `json:"columns"`
+	// Limit is the fewest rows that the table may have, or for drop how many percent of them it
+	// may lose.
+	Limit int64 `json:"limit"`
+	// Holds is whether a failure keeps the version from before. Otherwise it is only told.
+	Holds bool `json:"holds"`
+}
+
+type Checked struct {
+	ID string `json:"id"`
+	OK bool   `json:"ok"`
+	// Found is how many rows are wrong, or how many there are.
+	Found int64 `json:"found"`
+}
+
+// Receipt is what became of a delivery.
+type Receipt struct {
+	Published bool `json:"published"` // or held by a check
+	// Repeated is whether it had been written before, and this is the receipt of then.
+	Repeated bool      `json:"repeated"`
+	Rows     int64     `json:"rows"`    // in the table
+	Arrived  int64     `json:"arrived"` // in the files
+	Older    int64     `json:"older"`   // of those, how many had a newer one with the same key
+	Removed  int64     `json:"removed"`
+	Bytes    int64     `json:"bytes"`
+	Checks   []Checked `json:"checks"`
+}
+
+// Writer is who changes the tables of a lake. There is one at a time.
+type Writer struct {
+	lake Lake
+	db   *sql.DB
+	conn *sql.Conn
+	lock *os.File
+}
+
+// OpenWriter waits for the other writer to finish.
+func OpenWriter(ctx context.Context, lake Lake, o Options) (*Writer, error) {
+	if err := os.MkdirAll(filepath.Join(lake.Published(), "files"), 0o750); err != nil {
+		return nil, err
+	}
+	lock, err := os.OpenFile(filepath.Join(lake.Folder, "writer.lock"), os.O_CREATE|os.O_RDWR, 0o640)
+	if err != nil {
+		return nil, err
+	}
+	w := &Writer{lake: lake, lock: lock}
+	if err := w.open(ctx, o); err != nil {
+		w.Close()
+
+		return nil, err
+	}
+
+	return w, nil
+}
+
+func (w *Writer) open(ctx context.Context, o Options) error {
+	for {
+		// The system lets go of it when the process dies, however it dies.
+		err := syscall.Flock(int(w.lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, syscall.EWOULDBLOCK) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ErrBusy
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+	connector, err := duckdb.NewConnector("", nil)
+	if err != nil {
+		return err
+	}
+	w.db = sql.OpenDB(connector)
+	if w.conn, err = w.db.Conn(ctx); err != nil {
+		return err
+	}
+	catalog := filepath.Join(w.lake.Published(), "catalog.sqlite")
+
+	return w.run(ctx, slices.Concat(limits(o), []string{
+		// Without the log of SQLite, nobody can write while a query reads.
+		"ATTACH " + quoted(catalog) + " AS catalog (TYPE sqlite, JOURNAL_MODE 'WAL')",
+		"CREATE TABLE IF NOT EXISTS catalog.mad_dash (format INTEGER)",
+		"DETACH catalog",
+		attach(w.lake.Published(), "DATA_INLINING_ROW_LIMIT 0"),
+		"SET allowed_directories = [" + quoted(w.lake.Folder+"/") + "]",
+		"SET enable_external_access = false",
+		"SET lock_configuration = true",
+		// A third of the disk, and about as fast to read.
+		"CALL lake.set_option('parquet_compression', 'zstd')",
+		// Beside the published tables, and not among them.
+		"CREATE SCHEMA IF NOT EXISTS lake.mad",
+		"CREATE TABLE IF NOT EXISTS lake.mad.deliveries (run VARCHAR, receipt VARCHAR, delivered_at TIMESTAMP, published VARCHAR)",
+	})...)
+}
+
+func (w *Writer) Close() error {
+	var err error
+	if w.conn != nil {
+		err = w.conn.Close()
+	}
+	if w.db != nil {
+		err = errors.Join(err, w.db.Close())
+	}
+
+	return errors.Join(err, w.lock.Close())
+}
+
+func (w *Writer) run(ctx context.Context, statements ...string) error {
+	return run(ctx, w.conn, statements...)
+}
+
+var (
+	safeRun   = regexp.MustCompile(`^[0-9A-Za-z_-]{1,64}$`)
+	safeFile  = regexp.MustCompile(`^[0-9A-Za-z_-]{1,64}\.json\.gz$`)
+	safeTable = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,62}$`)
+	safeType  = regexp.MustCompile(`^(BOOLEAN|INTEGER|BIGINT|DOUBLE|VARCHAR|DATE|TIME|TIMESTAMP|TIMESTAMP WITH TIME ZONE|DECIMAL\([0-9]{1,2},[0-9]{1,2}\))$`)
+	moment    = regexp.MustCompile(`^[0-9][0-9TZ:.+ -]{0,40}$`)
+)
+
+func (d *Delivery) check() error {
+	if !safeRun.MatchString(d.Run) || !safeTable.MatchString(d.Table) {
+		return refuse("The run %q or the table %q has a name that is not allowed.", d.Run, d.Table)
+	}
+	for _, file := range d.Files {
+		if !safeFile.MatchString(file) {
+			return refuse("The file %q has a name that is not allowed.", file)
+		}
+	}
+	names := map[string]bool{}
+	for _, column := range d.Columns {
+		if column.Name == "" || names[fold(column.Name)] || !safeType.MatchString(column.Type) {
+			return refuse("The column %q, of type %q, is not allowed.", column.Name, column.Type)
+		}
+		names[fold(column.Name)] = true
+	}
+	wanted := slices.Clone(d.Key)
+	if d.Newest != "" {
+		wanted = append(wanted, d.Newest)
+	}
+	if d.Mode == Window {
+		if d.Period == nil || !moment.MatchString(d.Period.From) || !moment.MatchString(d.Period.To) {
+			return refuse("A delivery of a period says which one.")
+		}
+		wanted = append(wanted, d.Period.Column)
+	}
+	for _, name := range wanted {
+		if !names[fold(name)] {
+			return refuse("The delivery has no column %q.", name)
+		}
+	}
+	switch d.Mode {
+	case Replace, Append, Window:
+	case Update, Keep:
+		if len(d.Key) == 0 {
+			return refuse("To %s, a delivery needs a key.", d.Mode)
+		}
+	default:
+		return refuse("There is no way to deliver called %q.", d.Mode)
+	}
+
+	return nil
+}
+
+// Deliver publishes the rows of a delivery, in one transaction.
+func (w *Writer) Deliver(ctx context.Context, d *Delivery) (*Receipt, error) {
+	if err := d.check(); err != nil {
+		return nil, err
+	}
+	receipt, err := w.receipt(ctx, d.Run)
+	if err != nil {
+		return nil, err
+	}
+	if receipt == nil {
+		if receipt, err = w.publish(ctx, d); err != nil || !receipt.Published {
+			return receipt, err
+		}
+	}
+
+	// Only now: a process that died before this finds them again.
+	if err := os.RemoveAll(w.lake.Arrivals(d.Run)); err != nil {
+		return nil, err
+	}
+	// The size is only known after the transaction.
+	receipt.Bytes, err = count(ctx, w.conn, "SELECT coalesce(sum(file_size_bytes + delete_file_size_bytes), 0)::BIGINT FROM ducklake_table_info('lake') WHERE table_name = "+quoted(d.Table))
+
+	return receipt, err
+}
+
+func (w *Writer) receipt(ctx context.Context, name string) (*Receipt, error) {
+	var text string
+	err := w.conn.QueryRowContext(ctx, "SELECT receipt FROM lake.mad.deliveries WHERE run = $1", name).Scan(&text)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	receipt := new(Receipt)
+	if err := json.Unmarshal([]byte(text), receipt); err != nil {
+		return nil, err
+	}
+	receipt.Repeated = true
+
+	return receipt, nil
+}
+
+func (w *Writer) publish(ctx context.Context, d *Delivery) (*Receipt, error) {
+	tx, err := w.conn.BeginTx(context.WithoutCancel(ctx), nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	target := &target{tx: tx, Delivery: d, name: "lake.main." + identifier(d.Table), arrivals: w.lake.Arrivals(d.Run)}
+	receipt, err := target.write(ctx)
+	if err != nil {
+		return nil, err
+	}
+	receipt.Published = true
+	for i, check := range d.Checks {
+		if check.Holds && !receipt.Checks[i].OK && !d.Anyway {
+			receipt.Published = false
+		}
+	}
+	if !receipt.Published {
+		return receipt, nil
+	}
+	text, err := json.Marshal(receipt)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, "INSERT INTO lake.mad.deliveries VALUES ($1, $2, now()::TIMESTAMP, $3)", d.Run, string(text), d.Table); err != nil {
+		return nil, err
+	}
+
+	return receipt, tx.Commit()
+}
+
+// target is the table of a delivery, inside its transaction.
+type target struct {
+	*Delivery
+	tx       *sql.Tx
+	name     string
+	arrivals string
+}
+
+func (t *target) write(ctx context.Context) (*Receipt, error) {
+	receipt := &Receipt{}
+	before, err := t.columns(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var had int64
+	if len(before) > 0 {
+		if had, err = t.count(ctx, "SELECT count(*) FROM "+t.name); err != nil {
+			return nil, err
+		}
+	}
+	if receipt.Arrived, err = t.count(ctx, "SELECT count(*) FROM "+t.files()); err != nil {
+		return nil, err
+	}
+	if receipt.Older, err = t.repeated(ctx, receipt.Arrived); err != nil {
+		return nil, err
+	}
+
+	switch {
+	case t.Mode == Keep && len(before) == 0:
+		return nil, refuse("There is no published table %q.", t.Table)
+	case t.Mode == Keep:
+		// No key at all is a table that could not be read, more often than one that is empty.
+		if receipt.Arrived == 0 {
+			return nil, refuse("The delivery has no keys.")
+		}
+		err = t.exec(ctx, "DELETE FROM "+t.name+" AS old WHERE NOT EXISTS (SELECT 1 FROM "+t.files()+" AS new WHERE "+t.sameKey()+")")
+	case t.Mode == Replace || len(before) == 0:
+		err = t.create(ctx)
+	default:
+		err = t.widen(ctx, before)
+	}
+	if err != nil {
+		return nil, err
+	}
+	rows := t.files()
+	if receipt.Older > 0 {
+		rows = t.newest()
+	}
+	switch t.Mode {
+	case Window:
+		column := identifier(t.Period.Column)
+		in := fmt.Sprintf("(%s >= %s AND %[1]s < %[3]s)", column, quoted(t.Period.From), quoted(t.Period.To))
+		// The next delivery of this period would not find it, and there would be two of it.
+		outside, err := t.count(ctx, "SELECT count(*) FROM "+t.files()+" WHERE "+in+" IS NOT TRUE")
+		if err != nil {
+			return nil, err
+		}
+		if outside > 0 {
+			return nil, refuse("%d rows are not in the period.", outside)
+		}
+		if err := t.exec(ctx, "DELETE FROM "+t.name+" WHERE "+in); err != nil {
+			return nil, err
+		}
+		fallthrough
+	case Replace, Append:
+		err = t.exec(ctx, "INSERT INTO "+t.name+" ("+t.list("")+") SELECT "+t.list("")+" FROM "+rows)
+	case Update:
+		err = t.merge(ctx, rows)
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	if receipt.Rows, err = t.count(ctx, "SELECT count(*) FROM "+t.name); err != nil {
+		return nil, err
+	}
+	receipt.Removed = max(0, had-receipt.Rows)
+	for _, check := range t.Checks {
+		one, err := t.verify(ctx, check, had, receipt.Rows)
+		if err != nil {
+			return nil, err
+		}
+		receipt.Checks = append(receipt.Checks, one)
+	}
+
+	return receipt, nil
+}
+
+func (t *target) exec(ctx context.Context, statement string) error {
+	_, err := t.tx.ExecContext(ctx, statement)
+
+	return err
+}
+
+func (t *target) count(ctx context.Context, statement string) (int64, error) {
+	return count(ctx, t.tx, statement)
+}
+
+// columns are the ones of the published table, by their folded names.
+func (t *target) columns(ctx context.Context) (map[string]Field, error) {
+	rows, err := t.tx.QueryContext(ctx, `SELECT column_name, data_type FROM duckdb_columns()
+		WHERE database_name = 'lake' AND schema_name = 'main' AND table_name = $1`, t.Table)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	columns := map[string]Field{}
+	for rows.Next() {
+		var one Field
+		if err := rows.Scan(&one.Name, &one.Type); err != nil {
+			return nil, err
+		}
+		columns[fold(one.Name)] = one
+	}
+
+	return columns, rows.Err()
+}
+
+func (t *target) create(ctx context.Context) error {
+	columns := make([]string, len(t.Columns))
+	for i, column := range t.Columns {
+		columns[i] = identifier(column.Name) + " " + column.Type
+	}
+
+	return t.exec(ctx, "CREATE OR REPLACE TABLE "+t.name+" ("+strings.Join(columns, ", ")+")")
+}
+
+// widen makes room for the columns of the delivery. The ones that it does not have stay.
+// What comes is then read with the types of the table.
+func (t *target) widen(ctx context.Context, columns map[string]Field) error {
+	t.Columns = slices.Clone(t.Columns)
+	for i, column := range t.Columns {
+		have, ok := columns[fold(column.Name)]
+		if !ok {
+			if err := t.exec(ctx, "ALTER TABLE "+t.name+" ADD COLUMN "+identifier(column.Name)+" "+column.Type); err != nil {
+				return err
+			}
+
+			continue
+		}
+		wide, ok := wider(have.Type, column.Type)
+		if !ok {
+			return fmt.Errorf("%w: %s was %s and is now %s", ErrChanged, column.Name, have.Type, column.Type)
+		}
+		if wide != have.Type {
+			if err := t.exec(ctx, "ALTER TABLE "+t.name+" ALTER COLUMN "+identifier(column.Name)+" SET DATA TYPE "+wide); err != nil {
+				return fmt.Errorf("%w: %w", ErrChanged, err)
+			}
+		}
+		t.Columns[i].Type = wide
+	}
+
+	return nil
+}
+
+// files is what arrived, with the types of the delivery.
+func (t *target) files() string {
+	columns, types := make([]string, len(t.Columns)), make([]string, len(t.Columns))
+	for i, column := range t.Columns {
+		columns[i] = "CAST(NULL AS " + column.Type + ") AS " + identifier(column.Name)
+		types[i] = quoted(column.Name) + ": " + quoted(column.Type)
+	}
+	if len(t.Files) == 0 {
+		return "(SELECT " + strings.Join(columns, ", ") + " LIMIT 0)"
+	}
+	paths := make([]string, len(t.Files))
+	for i, file := range t.Files {
+		paths[i] = quoted(filepath.Join(t.arrivals, file))
+	}
+
+	return "read_json([" + strings.Join(paths, ", ") + "], format = 'newline_delimited', auto_detect = false, columns = {" + strings.Join(types, ", ") + "})"
+}
+
+// newest is files with one row for each key.
+func (t *target) newest() string {
+	order := `" came" DESC`
+	if t.Newest != "" {
+		order = "new." + identifier(t.Newest) + " DESC NULLS LAST, " + order
+	}
+
+	return `(SELECT new.* EXCLUDE (" came") FROM (SELECT *, row_number() OVER () AS " came" FROM ` + t.files() + ") AS new" +
+		" QUALIFY row_number() OVER (PARTITION BY " + identifiers("new.", t.Key) + " ORDER BY " + order + ") = 1)"
+}
+
+// repeated is how many rows have a key that another one has too.
+func (t *target) repeated(ctx context.Context, arrived int64) (int64, error) {
+	if len(t.Key) == 0 {
+		return 0, nil
+	}
+	missing := make([]string, len(t.Key))
+	for i, name := range t.Key {
+		missing[i] = identifier(name) + " IS NULL"
+	}
+	empty, err := t.count(ctx, "SELECT count(*) FROM "+t.files()+" WHERE "+strings.Join(missing, " OR "))
+	if err != nil {
+		return 0, err
+	}
+	if empty > 0 {
+		return 0, refuse("%d rows have no value in the key.", empty)
+	}
+	different, err := t.count(ctx, "SELECT count(*) FROM (SELECT DISTINCT "+identifiers("", t.Key)+" FROM "+t.files()+")")
+
+	return arrived - different, err
+}
+
+func (t *target) merge(ctx context.Context, rows string) error {
+	var changed, set []string
+	for _, column := range t.Columns {
+		name := identifier(column.Name)
+		if slices.ContainsFunc(t.Key, func(key string) bool { return fold(key) == fold(column.Name) }) {
+			continue
+		}
+		changed = append(changed, "old."+name+" IS DISTINCT FROM new."+name)
+		set = append(set, name+" = new."+name)
+	}
+	statement := "MERGE INTO " + t.name + " AS old USING " + rows + " AS new ON " + t.sameKey()
+	if len(set) > 0 {
+		// The same rows come again all the time, and writing them again would only take space.
+		when := "(" + strings.Join(changed, " OR ") + ")"
+		if t.Newest != "" {
+			name := identifier(t.Newest)
+			when += " AND (old." + name + " IS NULL OR new." + name + " >= old." + name + ")"
+		}
+		statement += " WHEN MATCHED AND " + when + " THEN UPDATE SET " + strings.Join(set, ", ")
+	}
+
+	return t.exec(ctx, statement+" WHEN NOT MATCHED THEN INSERT ("+t.list("")+") VALUES ("+t.list("new.")+")")
+}
+
+func (t *target) list(of string) string {
+	names := make([]string, len(t.Columns))
+	for i, column := range t.Columns {
+		names[i] = of + identifier(column.Name)
+	}
+
+	return strings.Join(names, ", ")
+}
+
+func (t *target) sameKey() string {
+	same := make([]string, len(t.Key))
+	for i, name := range t.Key {
+		same[i] = "old." + identifier(name) + " = new." + identifier(name)
+	}
+
+	return strings.Join(same, " AND ")
+}
+
+func identifiers(of string, names []string) string {
+	list := make([]string, len(names))
+	for i, name := range names {
+		list[i] = of + identifier(name)
+	}
+
+	return strings.Join(list, ", ")
+}
+
+func (t *target) verify(ctx context.Context, check Check, had, has int64) (Checked, error) {
+	done := Checked{ID: check.ID}
+	var err error
+	switch check.Kind {
+	case "unique":
+		done.Found, err = t.count(ctx, "SELECT count(*) - (SELECT count(*) FROM (SELECT DISTINCT "+identifiers("", check.Columns)+" FROM "+t.name+")) FROM "+t.name)
+		done.OK = done.Found == 0
+	case "filled":
+		empty := make([]string, len(check.Columns))
+		for i, name := range check.Columns {
+			empty[i] = identifier(name) + " IS NULL"
+		}
+		done.Found, err = t.count(ctx, "SELECT count(*) FROM "+t.name+" WHERE "+strings.Join(empty, " OR "))
+		done.OK = done.Found == 0
+	case "rows":
+		done.Found, done.OK = has, has >= check.Limit
+	case "drop":
+		done.Found = max(0, had-has)
+		done.OK = done.Found*100 <= had*check.Limit
+	default:
+		return done, refuse("There is no check called %q.", check.Kind)
+	}
+
+	return done, err
+}
+
+func count(ctx context.Context, db database, statement string) (int64, error) {
+	var count int64
+	err := db.QueryRowContext(ctx, statement).Scan(&count)
+
+	return count, err
+}
+
+// wider is the type that has the values of both, when the one of the table can become it.
+func wider(have, comes string) (string, bool) {
+	if have == comes {
+		return have, true
+	}
+	switch {
+	case have == "BIGINT" && comes == "INTEGER", have == "TIMESTAMP" && comes == "DATE", have == "VARCHAR",
+		have == "DOUBLE" && (comes == "INTEGER" || comes == "BIGINT" || strings.HasPrefix(comes, "DECIMAL")):
+		return have, true
+	case have == "INTEGER" && (comes == "BIGINT" || comes == "DOUBLE"), have == "DATE" && comes == "TIMESTAMP":
+		return comes, true
+	}
+	var a, b, c, d int
+	if _, err := fmt.Sscanf(have, "DECIMAL(%d,%d)", &a, &b); err != nil {
+		return "", false
+	}
+	switch comes {
+	case "INTEGER":
+		c = 10
+	case "BIGINT":
+		c = 19
+	default:
+		if _, err := fmt.Sscanf(comes, "DECIMAL(%d,%d)", &c, &d); err != nil {
+			return "", false
+		}
+	}
+	digits, scale := max(a-b, c-d), max(b, d)
+
+	return fmt.Sprintf("DECIMAL(%d,%d)", digits+scale, scale), digits+scale <= 38
+}
+
+// Drop takes a table out of the lake. Its files go away with the old versions.
+func (w *Writer) Drop(ctx context.Context, table string) error {
+	if !safeTable.MatchString(table) {
+		return refuse("There is no published table %q.", table)
+	}
+
+	return w.run(ctx, "DROP TABLE IF EXISTS lake.main."+identifier(table))
+}
+
+// Tidying is how long things are kept.
+type Tidying struct {
+	// Versions is how far back a table can be seen as it was.
+	Versions time.Duration `json:"versions"`
+	// Grace is for the queries that are still reading a version that went away.
+	Grace time.Duration `json:"grace"`
+	// Arrivals is how long the files of a delivery wait for somebody to ask for it, or to let it
+	// through a check. Without it they stay.
+	Arrivals time.Duration `json:"arrivals"`
+	// Tables are the ones that somebody still has. The others go away, but for the ones that got
+	// something in the last day: they may be newer than this list. Without it none does.
+	Tables []string `json:"tables"`
+}
+
+// Tidy joins small files, and deletes the ones that no version needs. The rest of the lake
+// stays the same for who reads it.
+func (w *Writer) Tidy(ctx context.Context, keep Tidying) error {
+	if keep.Tables != nil {
+		if len(keep.Tables) == 0 {
+			return refuse("An empty list would drop every table. There is an order for that.")
+		}
+		tables, err := w.tables(ctx, "NOT IN (SELECT published FROM lake.mad.deliveries WHERE delivered_at > now()::TIMESTAMP - INTERVAL 1 DAY)")
+		if err != nil {
+			return err
+		}
+		tables = slices.DeleteFunc(tables, func(table string) bool { return slices.Contains(keep.Tables, table) })
+		if err := w.drop(ctx, tables); err != nil {
+			return err
+		}
+	}
+	if keep.Arrivals > 0 {
+		if err := w.lake.forget(time.Now().Add(-keep.Arrivals)); err != nil {
+			return err
+		}
+	}
+	ago := func(d time.Duration) string { return fmt.Sprintf("now() - INTERVAL '%d seconds'", int64(d.Seconds())) }
+
+	return w.run(ctx,
+		"DELETE FROM lake.mad.deliveries WHERE delivered_at < now()::TIMESTAMP - INTERVAL 90 DAY",
+		"CALL ducklake_rewrite_data_files('lake', delete_threshold => 0.25)",
+		"CALL ducklake_merge_adjacent_files('lake')",
+		"CALL ducklake_expire_snapshots('lake', older_than => "+ago(keep.Versions)+")",
+		"CALL ducklake_cleanup_old_files('lake', older_than => "+ago(keep.Grace)+")",
+		// What a process left behind when it died in the middle of writing.
+		"CALL ducklake_delete_orphaned_files('lake', older_than => "+ago(max(keep.Grace, time.Hour))+")",
+	)
+}
+
+// Clear takes every table out of the lake.
+func (w *Writer) Clear(ctx context.Context) error {
+	tables, err := w.tables(ctx, "IS NOT NULL")
+	if err != nil {
+		return err
+	}
+
+	return w.drop(ctx, tables)
+}
+
+func (w *Writer) drop(ctx context.Context, tables []string) error {
+	for _, table := range tables {
+		if err := w.Drop(ctx, table); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// forget deletes the deliveries that nothing was added to since then.
+func (l Lake) forget(since time.Time) error {
+	folder := l.Arrivals("")
+	runs, err := os.ReadDir(folder)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	for _, run := range runs {
+		info, err := run.Info()
+		if errors.Is(err, os.ErrNotExist) || err == nil && info.ModTime().After(since) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if err := os.RemoveAll(filepath.Join(folder, run.Name())); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// tables are the ones that are published and which.
+func (w *Writer) tables(ctx context.Context, which string) ([]string, error) {
+	rows, err := w.conn.QueryContext(ctx, "SELECT table_name FROM duckdb_tables() WHERE database_name = 'lake' AND schema_name = 'main' AND table_name "+which)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var tables []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		tables = append(tables, name)
+	}
+
+	return tables, rows.Err()
+}
