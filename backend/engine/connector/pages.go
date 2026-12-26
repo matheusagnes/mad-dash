@@ -83,13 +83,13 @@ func (s *Session) Each(ctx context.Context, call *Call, records string, paging P
 		if next == "" {
 			return "", nil
 		}
+		if !goOn {
+			return next, nil
+		}
 		if before[next] || page == mostPages {
 			return "", fail(Unexpected, "pages")
 		}
 		before[next] = true
-		if !goOn {
-			return next, nil
-		}
 		at = next
 	}
 }

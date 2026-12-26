@@ -211,8 +211,8 @@ func sameCurrency(ctx context.Context, source *models.DataSource, service connec
 
 func want(ctx context.Context, service connector.Connector, connection *models.ConnectorConnection, chosen []Chosen) ([]wanted, error) {
 	var listed []connector.Account
+	var err error
 	if !isExplorer(service) {
-		var err error
 		if listed, err = Available(ctx, connection); err != nil {
 			return nil, err
 		}
