@@ -212,9 +212,8 @@ func TestWhatClosesALinkToPosts(t *testing.T) {
 	n.as(n.eva).Delete(postLinks + "/" + link.ULID).AssertStatus(http.StatusNoContent)
 	refused(t, n.visit(link), http.StatusNotFound, "resource.not_found")
 	refused(t, n.answer(link, made.ULID, map[string]any{"kind": "comment", "name": "Zoe", "text": "Hi"}), http.StatusNotFound, "resource.not_found")
-	if n.audited(models.PostLinkClosed) != 1 {
-		t.Error("the trail does not say that it was closed")
-	}
+	n.trail(models.PostLinkChanged, 3)
+	n.trail(models.PostLinkClosed, 1)
 	refused(t, n.client.WithToken("").Get(reviews+strings.Repeat("a", 64)), http.StatusNotFound, "resource.not_found")
 }
 
