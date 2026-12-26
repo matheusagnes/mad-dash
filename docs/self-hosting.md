@@ -35,6 +35,7 @@ own computer, `http://localhost:8080`. Then choose one:
 | Backup | [stop it and copy the volume](#one-container) | [with a rehearsal of the restoration](recovery.md) |
 
 ```bash
+export MD_VERSION="$(git describe --tags --always)"      # what /api/v1/health says
 docker compose --env-file docker/.env.prod -f docker/compose.small.yml up -d --build
 curl -fsS http://localhost:8080/api/v1/ready      # {"data":{"status":"ok"}}
 ```
@@ -272,7 +273,7 @@ kubectl get secret mad-dash-secrets -o yaml > /secure/backups/mad-dash-secrets.y
 1. **Make a backup.** With PostgreSQL, rehearse the new version over it first:
    `deploy/recovery.py drill … --candidate-image` applies its migrations to a copy.
 2. **Update.** The database is migrated before the new version serves.
-   - Compose: `git pull`, and the same `up -d --build`.
+   - Compose: `git pull`, and the same two commands of the installation.
    - One server: `git pull && sudo ./deploy/install.sh`
    - Kubernetes: `helm upgrade mad-dash deploy/helm/mad-dash --reuse-values --set image.tag=NEW`.
      A pod whose migration fails does not start, and the old ones go on serving.
