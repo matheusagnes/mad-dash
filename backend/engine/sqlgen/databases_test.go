@@ -213,6 +213,11 @@ func ask(t *testing.T, d dbtest.Database, prefix string, questions []question) [
 				if q.close {
 					tolerance = 1e-6
 				}
+				if len(result.Columns) != len(query.Columns) {
+					t.Errorf("%s has %d columns, want %d\n%s", q.name, len(result.Columns), len(query.Columns), query.SQL)
+
+					continue
+				}
 				answers[i] = answer(query.Columns, result.Rows, q.ordered)
 				if q.want != "" && !same(answers[i], q.want, tolerance) {
 					t.Errorf("%s\ngot  %s\nwant %s\n%s\n%v", q.name, answers[i], q.want, query.SQL, query.Args)
@@ -941,7 +946,7 @@ func otherQuestions(t *testing.T, prefix string) []question {
 
 			return described(query, err, model.Number, model.String)
 		}},
-		question{name: "preview", want: "\n1 | BR\n2 | PT\n3 | null", build: func(engine string) (*sqlgen.Query, error) {
+		question{name: "preview", want: "\n1 | BR\n2 | PT\n3 | null", skip: map[string]string{sqlgen.MongoDB: "each document has a key too"}, build: func(engine string) (*sqlgen.Query, error) {
 			query, err := sqlgen.Preview(sqlgen.EveryRow, prefix+"customers", engine, 5)
 
 			return described(query, err, model.Number, model.String)
