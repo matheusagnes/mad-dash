@@ -38,8 +38,8 @@ type Model struct {
 	veiledSegments []string
 	// step is what it reads in place of a table or a SELECT: the answer to another question.
 	step *step
-	// whole is a SELECT that is asked as the answer of a step is: with nothing chosen, all of it.
-	whole bool
+	// entire is a SELECT that is asked as the answer of a step is: with nothing chosen, all of it.
+	entire bool
 	// sources are what the joins of a question can name.
 	sources map[Source]*Model
 	// params are the values for its SELECT, when they are not the ones of the question.
@@ -234,7 +234,7 @@ func (m *Model) with(fields []model.Field, metrics []model.Metric) (*Model, erro
 			more.parents[table], more.order = m.parents[table], append(more.order, table)
 		}
 	}
-	more.veiled, more.veiledSegments, more.step, more.whole = m.veiled, m.veiledSegments, m.step, m.whole
+	more.veiled, more.veiledSegments, more.step, more.entire = m.veiled, m.veiledSegments, m.step, m.entire
 	more.sources, more.params, more.traits = m.sources, m.params, m.traits
 
 	return more, nil
@@ -247,7 +247,7 @@ func PrepareRows(definition model.Definition) (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	m.whole, m.traits = true, traits{}.clone()
+	m.entire, m.traits = true, traits{}.clone()
 	for _, field := range definition.Fields {
 		if field.Type == model.Number {
 			m.traits.numbers = append(m.traits.numbers, field.Name)

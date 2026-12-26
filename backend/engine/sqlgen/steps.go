@@ -105,7 +105,7 @@ func (m *Model) Written(question Question) (*Model, Question, error) {
 			return nil, Question{}, err
 		}
 	}
-	if m.step == nil && !m.whole || len(question.Dimensions) > 0 || len(question.Metrics) > 0 {
+	if m.step == nil && !m.entire || len(question.Dimensions) > 0 || len(question.Metrics) > 0 {
 		return m, question, nil
 	}
 	if len(question.Calculations) > 0 {
