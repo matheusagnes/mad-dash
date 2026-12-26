@@ -425,7 +425,7 @@ func startOver(ctx context.Context, table *models.LakeTable, before time.Time) e
 				return err
 			}
 
-			return add(ctx, table, runs[i].RequestedBy, runs[i].Kind)
+			return addRun(ctx, table, &models.LakeRun{Kind: runs[i].Kind, RequestedBy: runs[i].RequestedBy, Account: runs[i].Account, ArrivalID: runs[i].ArrivalID})
 		})
 		if err != nil {
 			return err

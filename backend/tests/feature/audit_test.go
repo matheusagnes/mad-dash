@@ -51,7 +51,7 @@ var elsewhere = append([]models.AuditAction{
 	models.WritingChanged, models.WriteTargetChanged, models.RowsWritten, models.ProcedureCalled, models.WritingUndone,
 	models.OutletCreated, models.OutletChanged, models.OutletDeleted,
 	models.LakeAdded, models.LakeEdited, models.LakeRemoved, models.LakeLetIn, models.LakeTurnedAway, models.LakePersonGone,
-	models.LakePlanned, models.LakePlanLetIn, models.LakePlanDropped,
+	models.LakePlanned, models.LakePlanLetIn, models.LakePlanDropped, models.UploadDeleted,
 	models.TransformAdded, models.TransformEdited, models.TransformRemoved,
 	models.PostConfirmed, models.PostCancelled, models.PostWentOut, models.PostDidNot, models.PostInDoubt, models.PostResolved, models.PostReviewed,
 	models.PostLoginChanged, models.PostProfileChange, models.PostLinkOpened, models.PostLinkChanged, models.PostLinkClosed,
@@ -557,10 +557,14 @@ var (
 	POST /api/v1/dashboards/{ulid}/publish POST /api/v1/dashboards/{ulid}/versions/{version}/rollback PUT /api/v1/dashboards/{ulid}/share
 	POST /api/v1/dashboards/{ulid}/public-link DELETE /api/v1/dashboards/{ulid}/public-link
 	POST /api/v1/timelines/{ulid}/links/public DELETE /api/v1/timelines/{ulid}/links/public
+	PUT /api/v1/timelines/{ulid}/embed/sites POST /api/v1/timelines/{ulid}/embed/token
 	POST /api/v1/posts/logins/finish DELETE /api/v1/posts/logins/{login} PUT /api/v1/posts/apps/{app} DELETE /api/v1/posts/apps/{app}
 	POST /api/v1/posts/profiles PATCH /api/v1/posts/profiles/{profile} DELETE /api/v1/posts/profiles/{profile}
 	POST /api/v1/posts/links PATCH /api/v1/posts/links/{link} DELETE /api/v1/posts/links/{link}
 	POST /api/v1/posts/{post}/confirm POST /api/v1/posts/{post}/cancel POST /api/v1/posts/{post}/notes POST /api/v1/posts/{post}/places/{place}/resolve
+	POST /api/v1/campaigns/accounts PATCH /api/v1/campaigns/accounts/{account} DELETE /api/v1/campaigns/accounts/{account}
+	POST /api/v1/campaigns/changes POST /api/v1/campaigns/boosts DELETE /api/v1/campaigns/changes/{change}
+	POST /api/v1/campaigns/changes/{change}/confirm POST /api/v1/campaigns/changes/{change}/resolve
 	POST /api/v1/dashboards/{ulid}/embed-token DELETE /api/v1/embed-tokens/{jti} POST /api/v1/dashboards/{ulid}/integration-preview`)
 	unrecorded = []string{
 		"/api/v1/auth/logout", "/api/v1/auth/saml/{connection}/logout", "/api/v1/auth/passkey/question", "/api/v1/auth/password/forgot", "/api/v1/me/", "/api/v1/demo/", "/api/v1/onboarding/",
@@ -575,6 +579,8 @@ var (
 		"/api/v1/transforms/{ulid}/runs", "/api/v1/transform-schedules/{ulid}/runs",
 		// An administrator sees in which columns somebody is, and what is erased is recorded.
 		"/api/v1/lake/people/search",
+		// They only ask the network how the ads are now.
+		"/api/v1/campaigns/changes/{change}/refresh", "/api/v1/campaigns/changes/{change}/look",
 		// The content.
 		"/api/v1/templates/{ulid}/plan", "/api/v1/browse/", "/api/v1/cache/", "/api/v1/collections", "/api/v1/connectors", "/api/v1/dashboards", "/api/v1/datasets", "/api/v1/datasources",
 		"/api/v1/exports/", "/api/v1/formulas/", "/api/v1/glossary", "/api/v1/goals", "/api/v1/letterheads", "/api/v1/regions", "/api/v1/governance/", "/api/v1/metadata/", "/api/v1/notification-channels", "/api/v1/semantic-code/", "/api/v1/content-code/", "/api/v1/sheets/", "/api/v1/posts",

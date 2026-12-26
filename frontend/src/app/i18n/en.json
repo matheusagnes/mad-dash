@@ -2801,6 +2801,27 @@
         "customer": "This connection is of a single customer.",
         "uploads": "The spreadsheets of everybody are in one file, and cannot be separated by customer here."
       }
+    },
+    "sent": {
+      "title": "Uploaded spreadsheets",
+      "subtitle": "The tables that came from spreadsheets, and what uses each one.",
+      "empty": "No spreadsheets yet",
+      "emptyHint": "Upload a spreadsheet and it becomes a table that you can query.",
+      "rows_one": "{{rows}} row",
+      "rows_other": "{{rows}} rows",
+      "last": "{{file}}, on {{date}}",
+      "usedBy": "Used by:",
+      "unused": "Nothing uses this table.",
+      "copy": "Copy in the lake",
+      "more_one": "and {{count}} more",
+      "more_other": "and {{count}} more",
+      "hidden_one": "{{count}} that you may not see",
+      "hidden_other": "{{count}} that you may not see",
+      "remove": "Delete",
+      "ask": "Delete the table {{table}}?",
+      "askHint": "Its data and the history of its uploads are erased for good. This cannot be undone.",
+      "stops": "These will stop working:",
+      "removed": "Table {{table}} deleted."
     }
   },
   "settings": {
@@ -3015,7 +3036,8 @@
         "names": {
           "pt-BR": "Portuguese (Brazil)",
           "en": "English",
-          "es": "Spanish"
+          "es": "Spanish",
+          "fr": "French"
         }
       },
       "palette": {
@@ -4947,16 +4969,14 @@
       "title": "Delete dashboard?",
       "description": "Published versions and embeds will stop working."
     },
-    "exportEmpty": "No loaded analyses to export.",
     "exportFailed": "The export failed. Try again.",
-    "pdf": {
-      "button": "Export PDF",
-      "waiting": "PDF in the queue…",
-      "progress": "Building PDF… {{done}} of {{total}} cards",
+    "file": {
+      "waiting": "{{kind}} in the queue…",
+      "progress": "Building {{kind}}… {{done}} of {{total}} cards",
       "cancel": "Cancel",
       "cancelled": "Export cancelled.",
-      "done": "PDF ready.",
-      "failed": "Could not build the PDF."
+      "done": "{{kind}} ready.",
+      "failed": "Could not build the {{kind}} file."
     },
     "list": {
       "searchPlaceholder": "Search dashboards…",
@@ -4983,8 +5003,9 @@
       "refreshing": "Refreshing results…",
       "refreshHint": "Reload results using the connection’s cache and refresh settings.",
       "distribution": "Delivery and integration",
-      "downloads": "Download loaded results",
+      "downloads": "Download the dashboard",
       "exportXlsx": "Export Excel",
+      "exportPdf": "Export PDF",
       "layoutPublished": "Layout published on {{date}}",
       "publicationHint": "This date describes the dashboard layout, not when the source data changed.",
       "filtersNotKept": "The filters could not be kept for your next visit.",
@@ -5391,7 +5412,10 @@
       "writes": "Whoever opens it can write in",
       "writesHint": "The visitor writes in the real database, inside of the values locked above.",
       "writesUnavailable": "This token cannot write there. Check that it can be embedded and that each locked value has a field in the card.",
-      "writesEverywhere": "Nothing is locked: whoever opens this can write in every row of the table. Lock a value above to keep them to their own rows."
+      "writesEverywhere": "Nothing is locked: whoever opens this can write in every row of the table. Lock a value above to keep them to their own rows.",
+      "tokensFailed": "Could not load the tokens.",
+      "revokeError": "Could not revoke the token.",
+      "withNumbers": "with numbers"
     },
     "drill": {
       "trail": "Drill-down trail",
@@ -5740,7 +5764,8 @@
     "uploads": {
       "disabled": "CSV upload is disabled on this server.",
       "too_large": "The file exceeds the row or column limit.",
-      "table_exists": "A table with that name already exists. Pick another name or replace the table."
+      "table_exists": "A table with that name already exists. Pick another name or replace the table.",
+      "table_in_use": "Something uses this table and would stop working. See what it is before you delete it."
     },
     "plan": {
       "upgrade_required": "This feature requires a higher plan."
@@ -6354,6 +6379,10 @@
         "revoke_timeline_link": {
           "running": "Revoking the link of the timeline…",
           "done": "Link of the timeline revoked"
+        },
+        "create_timeline_embed_token": {
+          "running": "Creating the token of the timeline…",
+          "done": "Token of the timeline created"
         },
         "create_embed_token": {
           "running": "Creating embed token…",
@@ -7268,9 +7297,14 @@
     },
     "share": {
       "title": "Share “{{name}}”",
-      "description": "An address that shows the events of this timeline without signing in.",
+      "description": "Show the events of this timeline to people without a login: by an address, or inside another site.",
       "nobodyHint": "Only the events without numbers of a customer.",
-      "customerHint": "The general events and the ones with numbers of this customer."
+      "customerHint": "The general events and the ones with numbers of this customer.",
+      "link": "Public link",
+      "embed": "Embed",
+      "sitesHint": "Sites that may show this timeline. It applies at once. Without any, the list of the installation applies.",
+      "sitesFailed": "Could not load the allowed sites.",
+      "sitesError": "Could not save the sites. Use only the address, without a page: https://app.example.com"
     },
     "dashboard": {
       "button": "Events",
@@ -8867,6 +8901,7 @@
       "lake_plan_proposed": "Proposed a plan to copy to the lake",
       "lake_plan_approved": "Approved a plan to copy to the lake",
       "lake_plan_refused": "Refused a plan to copy to the lake",
+      "uploaded_table_deleted": "Deleted a table that came from a spreadsheet",
       "post_confirmed": "Confirmed a post",
       "post_cancelled": "Cancelled a post",
       "post_published": "Post went out",
@@ -10357,7 +10392,9 @@
       "short": {
         "whole": "whole table",
         "changed": "only what changed",
-        "keys": "check of what was deleted"
+        "keys": "check of what was deleted",
+        "account": "one connected account",
+        "left": "rows taken out"
       }
     },
     "pace": {

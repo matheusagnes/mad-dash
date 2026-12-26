@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/api"
@@ -27,6 +28,7 @@ import (
 	"app/permissions"
 	"app/services"
 	"app/tenant"
+	"app/timelines"
 )
 
 // PublicLink is what the studio shows of one, to a dashboard or to a timeline.
@@ -350,9 +352,7 @@ func StoreToken(r *web.Request) *web.Response {
 	if theme != nil {
 		terms.ThemeID = &theme.ID
 	}
-	if ttl := data.IntOrNil("ttl"); ttl != nil {
-		terms.TTL = time.Duration(min(*ttl, int64(services.From(r).Settings.Embed.MaxTTL/time.Second))) * time.Second
-	}
+	terms.TTL = LifeOf(r, data)
 	token, err := outside.Issue(r, document, terms)
 	if err != nil {
 		return web.Fail(err)
@@ -373,14 +373,25 @@ func StoreToken(r *web.Request) *web.Response {
 	}{token, "/docs/embedding.md", others})
 }
 
-// IndexTokens are the ones that work, of the dashboards that the member may know of. The
-// tokens themselves are not stored, so they are not here.
+// LifeOf is how long a token was asked to last, or zero for the usual.
+func LifeOf(ctx context.Context, data input.Data) time.Duration {
+	ttl := data.IntOrNil("ttl")
+	if ttl == nil {
+		return 0
+	}
+
+	return time.Duration(min(*ttl, int64(services.From(ctx).Settings.Embed.MaxTTL/time.Second))) * time.Second
+}
+
+// IndexTokens are the ones that work, of the dashboards and the timelines that the member may know
+// of. The tokens themselves are not stored, so they are not here.
 func IndexTokens(r *web.Request) *web.Response {
 	may, err := permissions.Of(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	data, _, err := read(r, input.F("perPage", "sometimes|integer|between:1,100"))
+	data, _, err := read(r, input.F("perPage", "sometimes|integer|between:1,100"),
+		input.F("dash", "sometimes|nullable|string|max:26"), input.F("timeline", "sometimes|nullable|string|max:26")) // only the ones of it
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -388,9 +399,22 @@ func IndexTokens(r *web.Request) *web.Response {
 	if n := data.IntOrNil("perPage"); n != nil {
 		size = int(*n)
 	}
-	page, err := customers.Known(r, tenant.Query[models.EmbedToken](r).With("dashboard", "version")).
-		WhereIn("dashboard_id", content.Query[models.Dashboard](r, may).Select("id")).
-		WhereNull("revoked_at").Where("expires_at", ">", date.Now(r)).OrderByDesc("id").Paginate(r, r.Page(size))
+	ofBoards, ofTimelines := content.Query[models.Dashboard](r, may), timelines.Query(r, may)
+	found := customers.Known(r, tenant.Query[models.EmbedToken](r).With("dashboard", "timeline", "version"))
+	switch board, timeline := data.String("dash"), data.String("timeline"); {
+	case board != "":
+		found = found.WhereIn("dashboard_id", ofBoards.WhereEq("ulid", board).Select("id"))
+	case timeline != "":
+		found = found.WhereIn("timeline_id", ofTimelines.WhereEq("ulid", timeline).Select("id"))
+	default:
+		found = found.WhereGroup(func(q *model.Builder[models.EmbedToken]) *model.Builder[models.EmbedToken] {
+			return q.WhereIn("dashboard_id", ofBoards.Select("id")).
+				OrWhereGroup(func(q *model.Builder[models.EmbedToken]) *model.Builder[models.EmbedToken] {
+					return q.WhereIn("timeline_id", ofTimelines.Select("id"))
+				})
+		})
+	}
+	page, err := found.WhereNull("revoked_at").Where("expires_at", ">", date.Now(r)).OrderByDesc("id").Paginate(r, r.Page(size))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -401,7 +425,8 @@ func IndexTokens(r *web.Request) *web.Response {
 	}
 	type token struct {
 		JTI        string          `json:"jti"`
-		Dashboard  named           `json:"dashboard"`
+		Dashboard  *named          `json:"dashboard"` // nil for a token of a timeline
+		Timeline   *named          `json:"timeline,omitzero"`
 		Customer   *customers.Name `json:"customer,omitzero"`
 		Widget     *string         `json:"widget"`  // the only card that it opens
 		Version    *int64          `json:"version"` // nil follows what is published
@@ -411,6 +436,7 @@ func IndexTokens(r *web.Request) *web.Response {
 		AI         bool            `json:"ai"`
 		Downloads  bool            `json:"downloads"`
 		Goals      bool            `json:"goals"`
+		Numbers    *bool           `json:"numbers,omitzero"` // of the events of a timeline
 		Can        []string        `json:"can"`
 		ExpiresAt  *string         `json:"expiresAt"`
 		LastUsedAt *string         `json:"lastUsedAt"`
@@ -427,9 +453,14 @@ func IndexTokens(r *web.Request) *web.Response {
 	shown := []token{}
 	for _, row := range page.Items() {
 		one := token{
-			JTI: row.JTI, Dashboard: named{row.Dashboard.ULID, row.Dashboard.Name}, Widget: row.WidgetULID, Subject: row.Subject,
+			JTI: row.JTI, Widget: row.WidgetULID, Subject: row.Subject,
 			Params: jsontext.Value(row.Params), Allow: jsontext.Value(row.Allow), AI: row.AIEnabled, Downloads: row.DownloadsEnabled, Goals: row.GoalsShown, Can: []string{},
 			ExpiresAt: api.Time(&row.ExpiresAt), LastUsedAt: api.Time(row.LastUsedAt), CreatedAt: api.Time(&row.CreatedAt),
+		}
+		if row.Timeline != nil {
+			one.Timeline, one.Numbers = &named{row.Timeline.ULID, row.Timeline.Name}, &row.NumbersShown
+		} else {
+			one.Dashboard = &named{row.Dashboard.ULID, row.Dashboard.Name}
 		}
 		if row.Can != nil {
 			one.Can = row.Can.V
@@ -456,19 +487,11 @@ func DestroyToken(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	// It would work again if the dashboard came back from the trash.
-	board, err := tenant.WithTrash[models.Dashboard](r).WhereEq("id", token.DashboardID).First(r)
+	of, err := mayRevoke(r, may, &token)
 	if err != nil {
 		return web.Fail(err)
 	}
-	place := permissions.Place{Collection: board.CollectionID}
-	if !may.SeeContent(place) {
-		return web.Fail(api.NotFound())
-	}
-	if err := may.MustEditContent(place); err != nil {
-		return web.Fail(err)
-	}
-	err = audit.Change(r, models.TokenRevoked, audit.OfDashboard(&board), audit.Details{"token": token.JTI}, func(ctx context.Context) error {
+	err = audit.Change(r, models.TokenRevoked, of, audit.Details{"token": token.JTI}, func(ctx context.Context) error {
 		_, err := tenant.Query[models.EmbedToken](ctx).WhereEq("id", token.ID).WhereNull("revoked_at").
 			Update(ctx, db.Values{"revoked_at": date.Now(ctx)})
 
@@ -479,6 +502,32 @@ func DestroyToken(r *web.Request) *web.Response {
 	}
 
 	return web.NoContent()
+}
+
+// mayRevoke is what a token opens, for who may change it. One in the trash counts, because the
+// token would work again when it came back.
+func mayRevoke(ctx context.Context, may *permissions.Permissions, token *models.EmbedToken) (audit.Subject, error) {
+	if token.TimelineID != nil {
+		t, err := tenant.WithTrash[models.Timeline](ctx).WhereEq("id", *token.TimelineID).With("dashboard").With("dataset").First(ctx)
+		if err == nil && !timelines.Sees(may, &t) {
+			err = api.NotFound()
+		}
+		if err == nil {
+			err = timelines.MustEdit(may, &t)
+		}
+
+		return audit.OfTimeline(&t), err
+	}
+	board, err := tenant.WithTrash[models.Dashboard](ctx).WhereEq("id", *token.DashboardID).First(ctx)
+	if err != nil {
+		return audit.Subject{}, err
+	}
+	place := permissions.Place{Collection: board.CollectionID}
+	if !may.SeeContent(place) {
+		return audit.Subject{}, api.NotFound()
+	}
+
+	return audit.OfDashboard(&board), may.MustEditContent(place)
 }
 
 // integration is which cards take each parameter that a customer can be told apart by. It

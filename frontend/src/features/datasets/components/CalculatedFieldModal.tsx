@@ -14,6 +14,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
+  DialogForm,
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
@@ -134,102 +135,102 @@ export function CalculatedFieldModal({
           <DialogDescription>{t('calc.description')}</DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="calc-name">{t('fields.name')}</Label>
-              <Input
-                id="calc-name"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                className="font-mono"
-              />
-              {errors.name && (
-                <p role="alert" className="text-xs text-destructive">
-                  {errors.name}
-                </p>
-              )}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="calc-label">{t('fields.label')}</Label>
-              <Input
-                id="calc-label"
-                value={label}
-                onChange={(event) => setLabel(event.target.value)}
-              />
-              {errors.label && (
-                <p role="alert" className="text-xs text-destructive">
-                  {errors.label}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <DescriptionField id="calc-description" value={description} onChange={setDescription} />
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="calc-type">{t('fields.type')}</Label>
-            <NativeSelect
-              id="calc-type"
-              value={type}
-              onChange={(event) => {
-                setType(event.target.value as FieldType);
-                setTyped(true);
-              }}
-            >
-              {FIELD_TYPES.map((option) => (
-                <option key={option} value={option}>
-                  {t(`types.${option}`)}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <FormulaEditor
-              label={t('fields.expression')}
-              kind="field"
-              names={names}
-              value={expression}
-              onChange={setExpression}
-              onChecked={(checked) => {
-                if (checked?.type && !typed) setType(checked.type);
-              }}
-              placeholder={t('calc.expressionPlaceholder')}
-            />
-            <p className="text-xs text-muted-foreground">{t('calc.expressionHint')}</p>
-            {(errors.expression || issueVisible) && (
-              <div
-                role="alert"
-                className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive"
-              >
-                {errors.expression ??
-                  (serverIssue && (
-                    <>
-                      {serverIssue.line !== undefined && (
-                        <span className="font-mono">
-                          {t('calc.issueAt', {
-                            line: serverIssue.line,
-                            col: serverIssue.col ?? 1,
-                          })}{' '}
-                        </span>
-                      )}
-                      {serverIssue.message}
-                    </>
-                  ))}
+        <DialogForm onSubmit={submit}>
+          <div className="flex flex-col gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="calc-name">{t('fields.name')}</Label>
+                <Input
+                  id="calc-name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  className="font-mono"
+                />
+                {errors.name && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {errors.name}
+                  </p>
+                )}
               </div>
-            )}
-          </div>
-        </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="calc-label">{t('fields.label')}</Label>
+                <Input
+                  id="calc-label"
+                  value={label}
+                  onChange={(event) => setLabel(event.target.value)}
+                />
+                {errors.label && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {errors.label}
+                  </p>
+                )}
+              </div>
+            </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t('common:cancel')}
-          </Button>
-          <Button onClick={submit}>
-            {initial ? t('calc.submitSave') : t('calc.submitCreate')}
-          </Button>
-        </DialogFooter>
+            <DescriptionField id="calc-description" value={description} onChange={setDescription} />
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="calc-type">{t('fields.type')}</Label>
+              <NativeSelect
+                id="calc-type"
+                value={type}
+                onChange={(event) => {
+                  setType(event.target.value as FieldType);
+                  setTyped(true);
+                }}
+              >
+                {FIELD_TYPES.map((option) => (
+                  <option key={option} value={option}>
+                    {t(`types.${option}`)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <FormulaEditor
+                label={t('fields.expression')}
+                kind="field"
+                names={names}
+                value={expression}
+                onChange={setExpression}
+                onChecked={(checked) => {
+                  if (checked?.type && !typed) setType(checked.type);
+                }}
+                placeholder={t('calc.expressionPlaceholder')}
+              />
+              <p className="text-xs text-muted-foreground">{t('calc.expressionHint')}</p>
+              {(errors.expression || issueVisible) && (
+                <div
+                  role="alert"
+                  className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+                >
+                  {errors.expression ??
+                    (serverIssue && (
+                      <>
+                        {serverIssue.line !== undefined && (
+                          <span className="font-mono">
+                            {t('calc.issueAt', {
+                              line: serverIssue.line,
+                              col: serverIssue.col ?? 1,
+                            })}{' '}
+                          </span>
+                        )}
+                        {serverIssue.message}
+                      </>
+                    ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              {t('common:cancel')}
+            </Button>
+            <Button type="submit">{initial ? t('calc.submitSave') : t('calc.submitCreate')}</Button>
+          </DialogFooter>
+        </DialogForm>
       </DialogContent>
     </Dialog>
   );

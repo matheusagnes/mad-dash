@@ -26,6 +26,8 @@ export interface HostSession {
   apiBase?: string;
   /** ULID of the dashboard this embed renders. */
   dashboardUlid?: string;
+  /** ULID of the timeline that it renders, in place of a dashboard. */
+  timelineUlid?: string;
   /** Short, rotatable embed JWT used as Bearer. Memory only. */
   token?: string;
   /** Seconds until the token expires (host refreshes via host:token, ttl-60s). */
@@ -82,7 +84,7 @@ export type InboundMessage =
 
 /* ── iframe → host (outbound) ────────────────────────────── */
 export type EmbedReady = Envelope & { type: 'embed:ready'; capabilities: string[] };
-/** The dashboard, or the card, is on the screen. Each card may still be loading. */
+/** The dashboard, the card or the timeline is on the screen. Each card may still be loading. */
 export type EmbedLoaded = Envelope & { type: 'embed:loaded'; name: string };
 export type EmbedResize = Envelope & { type: 'embed:resize'; height: number; width?: number };
 /** Drill-down to another dashboard is delegated to the host (the iframe never

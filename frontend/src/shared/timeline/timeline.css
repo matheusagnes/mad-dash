@@ -1,0 +1,54 @@
+.event-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.event-list__item {
+  position: relative;
+  padding: 0 0 22px;
+  padding-inline-start: 24px;
+  overflow-wrap: anywhere;
+}
+/* The line that goes from each event to the next one. */
+.event-list__item:not(:last-child)::before {
+  position: absolute;
+  top: 12px;
+  bottom: -4px;
+  inset-inline-start: 5px;
+  width: 1px;
+  background: var(--line);
+  content: '';
+}
+.event-list__dot {
+  position: absolute;
+  top: 4px;
+  inset-inline-start: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--c-1);
+}
+.event-list__at {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.event-list__title {
+  margin: 1px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.event-list__number,
+.event-list__text {
+  margin: 3px 0 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.event-list__text {
+  white-space: pre-line;
+}
+.event-list__note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}

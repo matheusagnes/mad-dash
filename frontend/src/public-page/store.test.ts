@@ -280,6 +280,16 @@ it('reads a table by pages, and starts again when the filters change', async () 
   await vi.waitFor(() => expect(usePublicStore.getState().cells.w1.status).toBe('ready'));
   expect(usePublicStore.getState().cells.w1.reading).toEqual({ sort });
 
+  const asking = { ...api, askPdf: vi.fn().mockRejectedValue(new Error('busy')) };
+  install(asking);
+  const { signal } = new AbortController();
+  await expect(usePublicStore.getState().pdf('en', () => {}, signal)).rejects.toThrow('busy');
+  expect(asking.askPdf).toHaveBeenCalledWith(
+    { filters: { region: 'sul' }, sorts: { w1: sort } },
+    'en',
+  );
+  install(api);
+
   // What was refused is not asked again.
   api.renderWidget.mockRejectedValueOnce(new PublicApiError(422, 'dataset.unknown_field', 'No'));
   usePublicStore.getState().readTable('w1', { sort: { column: 'b', dir: 'asc' } });

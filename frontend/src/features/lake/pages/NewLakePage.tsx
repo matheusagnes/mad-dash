@@ -68,7 +68,8 @@ export function NewLakePage() {
   if (lake.isError) return <ErrorBox error={lake.error} retry={lake.refetch} />;
   if (!lake.data.enabled || !lake.data.working) {
     return (
-      <div className="mx-auto w-full max-w-3xl">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+        <h1 className="text-xl font-semibold text-foreground">{t('new.title')}</h1>
         <WhatIsMissing state={lake.data} isAdmin={isAdmin} />
       </div>
     );

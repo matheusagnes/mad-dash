@@ -154,6 +154,7 @@ func TestAReaderOnlyWritesWhatIsTheirs(t *testing.T) {
 			return
 		}
 		request, _ := http.NewRequest(method, address, nil)
+		client.Travel(6 * time.Second) // some take only ten in a minute
 		if answer := leo.Do(request); answer.Status != http.StatusForbidden || !strings.Contains(answer.Body, `"auth.forbidden"`) {
 			t.Errorf("%s answers %d to a reader: %.200s", name, answer.Status, answer.Body)
 		}

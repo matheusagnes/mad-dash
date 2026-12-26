@@ -55,6 +55,7 @@ it.each([
     ]);
     expect(JSON.parse(fetched.mock.calls[0][1].body)).toEqual({
       filters: { region: 'sul' },
+      sorts: {},
       locale: 'pt-BR',
     });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

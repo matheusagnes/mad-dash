@@ -2801,6 +2801,27 @@
         "customer": "Esta conexión es de un solo cliente.",
         "uploads": "Las hojas de todos están en un solo archivo, y no se pueden separar por cliente aquí."
       }
+    },
+    "sent": {
+      "title": "Hojas de cálculo enviadas",
+      "subtitle": "Las tablas que vinieron de hojas de cálculo, y qué usa cada una.",
+      "empty": "Aún no hay hojas de cálculo",
+      "emptyHint": "Envía una hoja de cálculo y se convierte en una tabla para consultar.",
+      "rows_one": "{{rows}} fila",
+      "rows_other": "{{rows}} filas",
+      "last": "{{file}}, el {{date}}",
+      "usedBy": "La usan:",
+      "unused": "Nada usa esta tabla.",
+      "copy": "Copia en el lake",
+      "more_one": "y {{count}} más",
+      "more_other": "y {{count}} más",
+      "hidden_one": "{{count}} que no puedes ver",
+      "hidden_other": "{{count}} que no puedes ver",
+      "remove": "Eliminar",
+      "ask": "¿Eliminar la tabla {{table}}?",
+      "askHint": "Sus datos y el historial de envíos se borran para siempre. No se puede deshacer.",
+      "stops": "Dejará de funcionar:",
+      "removed": "Tabla {{table}} eliminada."
     }
   },
   "settings": {
@@ -3015,7 +3036,8 @@
         "names": {
           "pt-BR": "Portugués (Brasil)",
           "en": "Inglés",
-          "es": "Español"
+          "es": "Español",
+          "fr": "Francés"
         }
       },
       "palette": {
@@ -4947,16 +4969,14 @@
       "title": "¿Eliminar dashboard?",
       "description": "Las versiones publicadas y las incrustaciones dejarán de funcionar."
     },
-    "exportEmpty": "No hay análisis cargados para exportar.",
     "exportFailed": "La exportación falló. Inténtalo de nuevo.",
-    "pdf": {
-      "button": "Exportar PDF",
-      "waiting": "PDF en la cola…",
-      "progress": "Generando PDF… {{done}} de {{total}} tarjetas",
+    "file": {
+      "waiting": "{{kind}} en la cola…",
+      "progress": "Generando {{kind}}… {{done}} de {{total}} tarjetas",
       "cancel": "Cancelar",
       "cancelled": "Exportación cancelada.",
-      "done": "PDF generado.",
-      "failed": "No se pudo generar el PDF."
+      "done": "{{kind}} generado.",
+      "failed": "No se pudo generar el {{kind}}."
     },
     "list": {
       "searchPlaceholder": "Buscar dashboards…",
@@ -4983,8 +5003,9 @@
       "refreshing": "Actualizando resultados…",
       "refreshHint": "Recarga los resultados siguiendo la configuración de caché y actualización de la conexión.",
       "distribution": "Envíos e integración",
-      "downloads": "Descargar resultados cargados",
+      "downloads": "Descargar el panel",
       "exportXlsx": "Exportar Excel",
+      "exportPdf": "Exportar PDF",
       "layoutPublished": "Diseño publicado el {{date}}",
       "publicationHint": "Esta fecha se refiere al diseño del dashboard, no a cambios en los datos de origen.",
       "filtersNotKept": "No se pudieron guardar los filtros para la próxima visita.",
@@ -5391,7 +5412,10 @@
       "writes": "Quien lo abre puede escribir en",
       "writesHint": "El visitante escribe en la base real, dentro de los valores fijados arriba.",
       "writesUnavailable": "Este token no puede escribir ahí. Revisa que se pueda incrustar y que cada valor fijado tenga un campo en la tarjeta.",
-      "writesEverywhere": "No hay ningún valor fijado: quien lo abra puede escribir en cualquier fila de la tabla. Fija un valor arriba para limitarlo a sus filas."
+      "writesEverywhere": "No hay ningún valor fijado: quien lo abra puede escribir en cualquier fila de la tabla. Fija un valor arriba para limitarlo a sus filas.",
+      "tokensFailed": "No se pudieron cargar los tokens.",
+      "revokeError": "No se pudo revocar el token.",
+      "withNumbers": "con números"
     },
     "drill": {
       "trail": "Ruta de drill-down",
@@ -5740,7 +5764,8 @@
     "uploads": {
       "disabled": "La subida de CSV está desactivada en este servidor.",
       "too_large": "El archivo excede el límite de filas o de columnas.",
-      "table_exists": "Ya existe una tabla con ese nombre. Elige otro nombre o reemplaza la tabla."
+      "table_exists": "Ya existe una tabla con ese nombre. Elige otro nombre o reemplaza la tabla.",
+      "table_in_use": "Algo usa esta tabla y dejaría de funcionar. Mira qué es antes de eliminarla."
     },
     "plan": {
       "upgrade_required": "Esta función requiere un plan superior."
@@ -6354,6 +6379,10 @@
         "revoke_timeline_link": {
           "running": "Revocando el enlace de la línea de tiempo…",
           "done": "Enlace de la línea de tiempo revocado"
+        },
+        "create_timeline_embed_token": {
+          "running": "Creando el token de la línea de tiempo…",
+          "done": "Token de la línea de tiempo creado"
         },
         "create_embed_token": {
           "running": "Creando token de inserción…",
@@ -7268,9 +7297,14 @@
     },
     "share": {
       "title": "Compartir “{{name}}”",
-      "description": "Una dirección que muestra los eventos de esta línea de tiempo sin iniciar sesión.",
+      "description": "Muestra los eventos de esta línea de tiempo a quien no tiene acceso: con una dirección o dentro de otro sitio.",
       "nobodyHint": "Solo los eventos sin números de un cliente.",
-      "customerHint": "Los eventos generales y los que tienen números de este cliente."
+      "customerHint": "Los eventos generales y los que tienen números de este cliente.",
+      "link": "Enlace público",
+      "embed": "Incrustar",
+      "sitesHint": "Sitios que pueden mostrar esta línea de tiempo. Vale de inmediato. Sin ninguno, vale la lista de la instalación.",
+      "sitesFailed": "No se pudieron cargar los sitios permitidos.",
+      "sitesError": "No se pudieron guardar los sitios. Usa solo la dirección, sin página: https://app.ejemplo.com"
     },
     "dashboard": {
       "button": "Eventos",
@@ -8867,6 +8901,7 @@
       "lake_plan_proposed": "Propuso un plan de copia al lake",
       "lake_plan_approved": "Aprobó un plan de copia al lake",
       "lake_plan_refused": "Rechazó un plan de copia al lake",
+      "uploaded_table_deleted": "Eliminó una tabla que vino de una hoja de cálculo",
       "post_confirmed": "Confirmó una publicación",
       "post_cancelled": "Canceló una publicación",
       "post_published": "La publicación salió",
@@ -10357,7 +10392,9 @@
       "short": {
         "whole": "tabla entera",
         "changed": "solo lo que cambió",
-        "keys": "revisión de lo que se borró"
+        "keys": "revisión de lo que se borró",
+        "account": "una cuenta conectada",
+        "left": "filas retiradas"
       }
     },
     "pace": {

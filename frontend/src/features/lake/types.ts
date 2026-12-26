@@ -82,7 +82,7 @@ export type RunStatus =
 
 export interface LakeRun {
   ulid: string;
-  kind: Mode | 'keys';
+  kind: Mode | 'keys' | 'account' | 'left';
   status: RunStatus;
   scheduled: boolean;
   rowsRead: number;

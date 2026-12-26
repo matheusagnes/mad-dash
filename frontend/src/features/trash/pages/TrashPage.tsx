@@ -17,7 +17,7 @@
  * (`impact[].key`), never from the API's own prose — so the reader sees their
  * own language.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
   BookA,
@@ -114,6 +114,7 @@ export function TrashPage() {
   const [search, setSearch] = useState('');
   const [searchInput, setSearchInput] = useState('');
   const [page, setPage] = useState(1);
+  const purgeButton = useRef<HTMLButtonElement>(null);
   const [applySearch] = useState(() =>
     debounce((value: string) => {
       setSearch(value);
@@ -415,6 +416,12 @@ export function TrashPage() {
               value={confirmation}
               autoComplete="off"
               onChange={(event) => setConfirmation(event.target.value)}
+              onKeyDown={(event) => {
+                // It only goes to the button: one more, on it, is what deletes.
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                purgeButton.current?.focus();
+              }}
             />
           </label>
 
@@ -429,6 +436,7 @@ export function TrashPage() {
               {tCommon('cancel')}
             </Button>
             <Button
+              ref={purgeButton}
               variant="destructive"
               disabled={
                 purge.isPending ||

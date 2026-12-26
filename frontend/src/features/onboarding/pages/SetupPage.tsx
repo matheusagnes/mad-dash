@@ -223,7 +223,7 @@ export function SetupPage() {
       >
         <div className="flex flex-wrap gap-2">
           <Button
-            className="h-auto min-h-10 whitespace-normal text-left"
+            className="h-auto min-h-9 whitespace-normal text-left"
             onClick={() => setUploadOpen(true)}
           >
             <FileSpreadsheet className="h-4 w-4" /> {t('steps.connect.csv')}

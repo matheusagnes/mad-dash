@@ -25,7 +25,7 @@ var All = []any{
 	deliveries.CheckAlert{}, deliveries.SendSubscription{}, boards.WarmDashboard{}, exports.Write{}, studies.Work{},
 	schemas.Sync{}, metrics.Beat{}, passwords.SendLink{}, webhooks.Deliver{}, outside.TellClosed{}, comments.Tell{}, slack.Answer{}, posting.Publish{},
 	adchanges.Apply{}, datatests.Check{},
-	deliveries.SendOutlet{},
+	deliveries.SendOutlet{}, deliveries.MarkGoal{},
 }
 
 // Workflows are what goes on for hours, in many short jobs.

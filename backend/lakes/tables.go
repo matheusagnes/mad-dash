@@ -68,7 +68,7 @@ func Look(ctx context.Context, source *models.DataSource, name string) (*Offer, 
 	if err != nil {
 		return nil, err
 	}
-	offer := &Offer{Table: name, Rows: table.RowCount, Columns: []lake.Column{}, Left: []string{}, Key: []string{}, Marks: []string{}, Notes: map[string][]Note{}}
+	offer := &Offer{Table: name, Rows: table.RowCount, Columns: []lake.Column{}, Left: []string{}, Key: []string{}, KeyChoices: []string{}, Marks: []string{}, Notes: map[string][]Note{}}
 	for _, field := range table.Columns {
 		kind, ok := lake.TypeOf(source.Engine, field.Type)
 		if !ok {

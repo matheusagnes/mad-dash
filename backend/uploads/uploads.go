@@ -292,12 +292,17 @@ func (s *Store) Apply(ctx context.Context, may *permissions.Permissions, i *Impo
 	if err != nil {
 		return nil, nil, err
 	}
-	if _, err := s.Databases.Schema(ctx, source, true); err != nil {
-		// The table is there all the same, and is found the next time somebody looks.
-		slog.WarnContext(ctx, "The tables that were uploaded cannot be listed.", "error", err)
-	}
+	s.readAgain(ctx, source)
 
 	return source, record, nil
+}
+
+// readAgain lists the tables of the connection. When it cannot, they are found the next time somebody
+// looks.
+func (s *Store) readAgain(ctx context.Context, source *models.DataSource) {
+	if _, err := s.Databases.Schema(ctx, source, true); err != nil {
+		slog.WarnContext(ctx, "The tables that were uploaded cannot be listed.", "error", err)
+	}
 }
 
 // connect gives the connection to the file, that is made with the first table. The file is

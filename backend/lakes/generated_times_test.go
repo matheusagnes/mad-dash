@@ -17,6 +17,7 @@ import (
 	"app/engine/lake"
 	"app/mails"
 	"app/models"
+	"app/rowaccess"
 	"app/tenant"
 	"app/transforms"
 )
@@ -234,12 +235,8 @@ func TestAnAdministratorOpensATableForWhatItHasNow(t *testing.T) {
 	s := open(t, nil)
 	s.make(nil)
 	sales := s.generate(map[string]any{"sql": "SELECT count(*) AS n FROM orders"})
-	at, query := made+"/"+sales.ULID, "/api/v1/datasources/"+s.home().ULID+"/query"
-	reads := func(table string) bool {
-		t.Helper()
-
-		return s.as(s.eva).PostJSON(query, map[string]any{"sql": "SELECT * FROM " + table}).Status == http.StatusOK
-	}
+	at := made + "/" + sales.ULID
+	reads := func(table string) bool { return s.reads(s.eva, table) }
 	decide := func(open bool) {
 		t.Helper()
 		s.as(s.ana).PutJSON(at+"/opening", map[string]any{"open": open}).AssertOK()
@@ -284,6 +281,15 @@ func TestAnAdministratorOpensATableForWhatItHasNow(t *testing.T) {
 		t.Fatal("it was opened")
 	}
 	if err := model.Update(s.client.Context(), &s.source, db.Values{"row_security_enabled": true}); err != nil {
+		t.Fatal(err)
+	}
+	// The first rule closes the connections that nobody reviewed, and this is not about that.
+	home := s.home()
+	reviewed, err := rowaccess.Fingerprint(&home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(s.client.Context(), &home, db.Values{"row_security_connection_hash": reviewed}); err != nil {
 		t.Fatal(err)
 	}
 	if one := s.generated(sales); reads("sales") || one.Opening == nil || one.Opening.Whole {
