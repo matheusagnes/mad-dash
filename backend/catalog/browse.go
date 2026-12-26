@@ -2,6 +2,8 @@ package catalog
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -9,6 +11,8 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/api"
+	"app/engine/sqlgen"
 	"app/models"
 	"app/permissions"
 	"app/rowaccess"
@@ -33,6 +37,25 @@ func Summaries(ctx context.Context, sources ...models.DataSource) (map[int64]Kno
 	found := map[int64]Known{}
 	for _, schema := range schemas {
 		found[schema.DataSourceID] = Known{At: schema.IntrospectedAt}
+	}
+	shown, err := rowaccess.Known(ctx, sources...)
+	if err != nil {
+		return nil, err
+	}
+	for i := range sources {
+		if shown[sources[i].ID] == sqlgen.EveryRow {
+			continue
+		}
+		some, err := Search(ctx, map[int64]*sqlgen.RowScope{sources[i].ID: shown[sources[i].ID]}, "")
+		if err != nil {
+			return nil, err
+		}
+		tables, err := some.Count(ctx)
+		if err != nil {
+			return nil, err
+		}
+		found[sources[i].ID] = Known{int(tables), found[sources[i].ID].At}
+		ids = slices.DeleteFunc(ids, func(id int64) bool { return id == sources[i].ID })
 	}
 	counts, err := visible(ctx, tenant.Query[models.BrowseTable](ctx)).WhereIn("data_source_id", ids).
 		GroupBy("data_source_id").Select("data_source_id").SelectRaw("COUNT(*) AS tables").
@@ -62,17 +85,96 @@ func visible(ctx context.Context, tables *model.Builder[models.BrowseTable]) *mo
 const shortestTerm = 2
 
 // Search finds tables by their names and the ones of their columns. The best matches come
-// first. A term that is too short gives them all.
-func Search(ctx context.Context, sources []int64, term string) *model.Builder[models.BrowseTable] {
-	query := visible(ctx, tenant.Query[models.BrowseTable](ctx)).WhereIn("data_source_id", sources)
-	if term = strings.ToLower(strings.TrimSpace(term)); utf8.RuneCountInString(term) >= shortestTerm {
-		query = query.WhereContains("search_text", term).OrderByRaw(`CASE
+// first. A term that is too short gives them all. Shown is what the member may know of each
+// source: a word that only a hidden column has finds nothing.
+func Search(ctx context.Context, shown map[int64]*sqlgen.RowScope, term string) (*model.Builder[models.BrowseTable], error) {
+	term = strings.ToLower(strings.TrimSpace(term))
+	searches := utf8.RuneCountInString(term) >= shortestTerm
+	var open, limited, found []int64
+	for id, scope := range shown {
+		if scope == sqlgen.EveryRow {
+			open = append(open, id)
+		} else {
+			limited = append(limited, id)
+		}
+	}
+	if len(limited) > 0 {
+		tables, err := tenant.Query[models.BrowseTable](ctx).WhereIn("data_source_id", limited).Get(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for i := range tables {
+			scope := shown[tables[i].DataSourceID]
+			if !scope.Shows(tables[i].TableTitle) {
+				continue
+			}
+			if err := Narrow(&tables[i], scope); err != nil {
+				return nil, err
+			}
+			if !searches || strings.Contains(tables[i].SearchText, term) {
+				found = append(found, tables[i].ID)
+			}
+		}
+	}
+	query := visible(ctx, tenant.Query[models.BrowseTable](ctx)).
+		WhereGroup(func(q *model.Builder[models.BrowseTable]) *model.Builder[models.BrowseTable] {
+			q = q.WhereIn("data_source_id", open)
+			if searches {
+				q = q.WhereContains("search_text", term)
+			}
+
+			return q.OrWhere("id", "in", found)
+		})
+	if searches {
+		query = query.OrderByRaw(`CASE
 			WHEN substr(lower(table_name), 1, ?) = ? THEN 0
 			WHEN replace(lower(table_name), ?, '') <> lower(table_name) THEN 1
 			ELSE 2 END`, utf8.RuneCountInString(term), term, term)
 	}
 
-	return query.OrderBy("table_name").OrderBy("id")
+	return query.OrderBy("table_name").OrderBy("id"), nil
+}
+
+// Narrow leaves in a table the columns that somebody may know of.
+func Narrow(table *models.BrowseTable, scope *sqlgen.RowScope) error {
+	if scope == sqlgen.EveryRow {
+		return nil
+	}
+	if err := table.Keep(func(column string) bool { return scope.ShowsColumn(table.TableTitle, column) }); err != nil {
+		return err
+	}
+	columns, err := table.Columns()
+	names := []string{table.TableTitle}
+	for _, column := range columns {
+		names = append(names, column.Name)
+	}
+	table.SearchText = strings.ToLower(strings.Join(names, " "))
+
+	return err
+}
+
+// Narrow leaves what was said of the tables and columns that somebody may know of.
+func (m *Metadata) Narrow(scope *sqlgen.RowScope) {
+	if scope == sqlgen.EveryRow {
+		return
+	}
+	maps.DeleteFunc(m.Tables, func(name string, _ *models.TableMetadata) bool { return !scope.Shows(name) })
+	for name, table := range m.Tables {
+		if table.LabelColumn != nil && !scope.ShowsColumn(name, *table.LabelColumn) {
+			table.LabelColumn = nil
+		}
+	}
+	maps.DeleteFunc(m.Columns, func(name string, _ map[string]*models.ColumnMetadata) bool { return !scope.Shows(name) })
+	for table, columns := range m.Columns {
+		maps.DeleteFunc(columns, func(name string, _ *models.ColumnMetadata) bool { return !scope.ShowsColumn(table, name) })
+		for _, column := range columns {
+			for _, to := range []*string{column.FKKeyColumn, column.FKLabelColumn} {
+				if column.FKTable != nil && (!scope.Shows(*column.FKTable) || to != nil && !scope.ShowsColumn(*column.FKTable, *to)) {
+					column.FKTable, column.FKKeyColumn, column.FKLabelColumn = nil, nil, nil
+				}
+			}
+		}
+	}
 }
 
 // Matching gives the first columns of the table that a search found, by the names they are
@@ -115,10 +217,21 @@ func Find(ctx context.Context, may *permissions.Permissions, source, name string
 	if uncounted[in.ID] {
 		table.RowEstimate = nil
 	}
+	shown, err := rowaccess.Known(ctx, in)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if !shown[in.ID].Shows(name) {
+		return nil, nil, nil, api.NotFound()
+	}
+	if err := Narrow(&table, shown[in.ID]); err != nil {
+		return nil, nil, nil, err
+	}
 	known, err := Of(ctx, in.ID)
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	known[in.ID].Narrow(shown[in.ID])
 
 	return &in, &table, known[in.ID], nil
 }

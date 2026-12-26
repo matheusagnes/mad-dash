@@ -25,6 +25,7 @@ import (
 	"app/engine/widget"
 	"app/models"
 	"app/prepared"
+	"app/rowaccess"
 	"app/semantic"
 	"app/services"
 	"app/sources"
@@ -220,6 +221,9 @@ func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
 		return d.sql(ctx)
 	}
 
+	if err = d.veil(ctx); err != nil {
+		return nil, err
+	}
 	d.options.Now = date.Now(ctx)
 	if d.options.Params, err = sqlgen.ResolveParams(d.Model, d.applied.Params, d.today); err != nil {
 		return nil, err
@@ -234,6 +238,24 @@ func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
 	}
 
 	return d.model(ctx)
+}
+
+// veil leaves in the model of the card what the person may know of. Whoever is still writing
+// a card chooses its names, and hears of the others as if they did not exist.
+func (d *drawer) veil(ctx context.Context) error {
+	rows, err := rowaccess.Scope(ctx, d.Source)
+	if err != nil {
+		return err
+	}
+	card := *d.Card
+	if d.Widget.ID == 0 {
+		card.Model, err = d.Model.For(rows)
+	} else {
+		card.Model, err = d.Model.Under(rows)
+	}
+	d.Card = &card
+
+	return err
 }
 
 // reach is what the filters of a dashboard can touch in the card.

@@ -24,6 +24,18 @@ func (m *Model) For(rows *RowScope) (*Model, error) {
 	return Prepare(definition)
 }
 
+// Under is For, but asking for what is hidden says that a permission is missing. It is for
+// a question that somebody else wrote and saved: whoever reads it did not choose the names.
+func (m *Model) Under(rows *RowScope) (*Model, error) {
+	known, err := m.For(rows)
+	if err != nil || known == m {
+		return known, err
+	}
+	known.veiled = m.Hidden(rows)
+
+	return known, nil
+}
+
 // Hidden are the names of the fields and metrics that read a column hidden from a person.
 func (m *Model) Hidden(rows *RowScope) []string {
 	if rows.every {
@@ -96,4 +108,14 @@ func (m *Model) hides(rows *RowScope, name string, uses func(string) bool) bool 
 
 	return metric.Field != "" && uses(metric.Field) ||
 		slices.ContainsFunc(metric.Filter, func(f model.Filter) bool { return uses(f.Field) })
+}
+
+// Shows tells whether a person may know of a table, written as name or schema.name.
+func (s *RowScope) Shows(table string) bool { return s.Visible(split(table)) }
+
+// ShowsColumn tells the same of one of its columns.
+func (s *RowScope) ShowsColumn(table, column string) bool {
+	schema, name := split(table)
+
+	return !s.Hides(schema, name, column)
 }

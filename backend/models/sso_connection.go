@@ -59,6 +59,8 @@ type AttributeMap struct {
 	Email  string `json:"email,omitzero"`
 	Name   string `json:"name,omitzero"`
 	Groups string `json:"groups,omitzero"`
+	// Others are the ones that the rules about rows use, by the name that they have here.
+	Others map[string]string `json:"others,omitzero"`
 }
 
 // Assignable are the roles a provider can give.

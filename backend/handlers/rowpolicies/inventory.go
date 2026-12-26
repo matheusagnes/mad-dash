@@ -21,12 +21,11 @@ import (
 )
 
 type inventory struct {
-	Enforced            bool          `json:"enforced"`
-	ActivationAvailable bool          `json:"activationAvailable"`
-	GeneratedAt         *string       `json:"generatedAt"`
-	Connections         []*connection `json:"connections"`
-	Issues              []issue       `json:"publicationIssues"`
-	Unavailable         int           `json:"unavailableDestinations"` // of dashboards in the trash
+	Enforced    bool          `json:"enforced"`
+	GeneratedAt *string       `json:"generatedAt"`
+	Connections []*connection `json:"connections"`
+	Issues      []issue       `json:"publicationIssues"`
+	Unavailable int           `json:"unavailableDestinations"` // of dashboards in the trash
 }
 
 type connection struct {
@@ -35,6 +34,7 @@ type connection struct {
 	Engine             string        `json:"engine"`
 	ResourceRestricted bool          `json:"resourceRestricted"`
 	Review             string        `json:"review"` // unreviewed, stale, unrestricted, restricted
+	Seal               string        `json:"seal"`   // of the settings it has now, to decide about them
 	ManagedStorage     bool          `json:"managedStorage"`
 	Models             []reader      `json:"models"`
 	Analyses           []analysis    `json:"analyses"`
@@ -128,8 +128,12 @@ func (i *inspection) readContent(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		seal, err := sealOf(ctx, source)
+		if err != nil {
+			return err
+		}
 		c := &connection{
-			ULID: source.ULID, Name: source.Name, Engine: source.Engine, ResourceRestricted: source.Restricted,
+			Seal: seal, ULID: source.ULID, Name: source.Name, Engine: source.Engine, ResourceRestricted: source.Restricted,
 			ManagedStorage: rowaccess.HoldsUploads(ctx, source), Models: []reader{}, Analyses: []analysis{}, Publications: []publication{},
 		}
 		switch {

@@ -79,6 +79,10 @@ func (w *writer) field(name string) (operand, error) {
 }
 
 func (w *writer) unknownField(message, name string, candidates []string) error {
+	if slices.Contains(w.model.veiled, name) {
+		return errHidden()
+	}
+
 	return failure.New(failure.UnknownField, fmt.Sprintf(message, name),
 		failure.Details("field", name, "suggestion", model.Suggest(name, candidates)))
 }

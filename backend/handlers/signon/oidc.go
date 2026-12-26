@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/attributes"
 	"app/captcha"
 	"app/handlers/accounts"
 	"app/handlers/invitations"
@@ -156,6 +157,9 @@ func Callback(r *web.Request) *web.Response {
 	token, err := db.TransactionValue(r, func(ctx context.Context) (string, error) {
 		user, err := account(ctx, identity, true)
 		if err != nil {
+			return "", err
+		}
+		if err := attributes.SetEverywhere(ctx, user.ID, models.OIDC, identity.Attributes); err != nil {
 			return "", err
 		}
 

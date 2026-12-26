@@ -47,6 +47,8 @@ type UserResource struct {
 	Groups      []Reference `json:"groups"`
 	Roles       []role      `json:"roles"`
 	Meta        *Meta       `json:"meta,omitzero"`
+
+	Extensions map[string]map[string]any `json:",inline"`
 }
 
 type fullNames struct {
@@ -93,6 +95,23 @@ func (b Base) User(id string, user User, roleName string, groups []Reference, cr
 		Emails: []workEmail{{user.Email, "work", true}}, Active: user.Active,
 		Groups: groups, Roles: []role{{roleName, true, "organization"}},
 	}
+	for name, values := range user.Attributes {
+		schema := ownSchema
+		if known := enterprise[name]; known != "" {
+			schema, name = enterpriseSchema, known
+		}
+		if resource.Extensions == nil {
+			resource.Extensions = map[string]map[string]any{}
+		}
+		if resource.Extensions[schema] == nil {
+			resource.Extensions[schema] = map[string]any{}
+			resource.Schemas = append(resource.Schemas, schema)
+		}
+		if resource.Extensions[schema][name] = values; len(values) == 1 {
+			resource.Extensions[schema][name] = values[0]
+		}
+	}
+	slices.Sort(resource.Schemas[1:])
 	resource.Meta = meta("User", b.location("Users", id), version(resource), created, modified)
 
 	return resource
@@ -124,7 +143,7 @@ func meta(kind, location, version string, created, modified time.Time) *Meta {
 // version changes with what the resource says, and with nothing else.
 func version(resource any) string {
 	// None of the types above can fail.
-	content, _ := json.Marshal(resource)
+	content, _ := json.Marshal(resource, json.Deterministic(true))
 	sum := sha256.Sum256(content)
 
 	return `W/"` + hex.EncodeToString(sum[:16]) + `"`

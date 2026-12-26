@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/attributes"
 	"app/models"
 	"app/passkeys"
 	"app/tenant"
@@ -193,6 +194,10 @@ func Deactivate(ctx context.Context, m *models.Membership) error {
 		if _, err := db.Table(table).WhereEq("organization_id", m.OrganizationID).WhereEq("user_id", m.UserID).Delete(ctx); err != nil {
 			return err
 		}
+	}
+
+	if err := attributes.Set(ctx, m.UserID, models.Local, nil); err != nil {
+		return err
 	}
 
 	// Their sessions stop working in this organization on the next request. The ones they

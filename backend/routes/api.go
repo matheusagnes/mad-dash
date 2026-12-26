@@ -136,6 +136,7 @@ func connections(route *routing.Router) {
 		rows.Post("/review", rowpolicies.Review).Name("review")
 		rows.Post("/preview", rowpolicies.Preview).Name("preview")
 		rows.Put("/", rowpolicies.Update).Name("update")
+		rows.Middleware(access.Person{}).Put("/protection", rowpolicies.Protect).Name("protection")
 
 		editor.Get("/{ulid}/access", grants.ShowDataSource).Name("access.show")
 		editor.Put("/{ulid}/access", grants.UpdateDataSource).Name("access.update")
@@ -454,6 +455,10 @@ func inside(route *routing.Router) {
 		people.Delete("/members/{userUlid}/sessions/{id}", members.DestroySession).Name("members.sessions.destroy")
 		people.Get("/members/{userUlid}/second-factor", members.ShowFactor).Name("members.second-factor.show")
 		people.Delete("/members/{userUlid}/second-factor", members.ResetFactor).Name("members.second-factor.reset")
+		people.Get("/members/{userUlid}/attributes", members.ShowAttributes).Name("members.attributes.show")
+		people.Put("/members/{userUlid}/attributes", members.UpdateAttributes).Name("members.attributes.update")
+		people.Get("/current/attributes", members.IndexAttributes).Name("attributes")
+		people.Delete("/current/row-security", rowpolicies.Unprotect).Name("row-security.destroy")
 		people.Get("/current/sign-in-rules", organizations.ShowSignInRules).Name("sign-in-rules.show")
 		people.Put("/current/sign-in-rules", organizations.UpdateSignInRules).Name("sign-in-rules.update")
 		people.Get("/current/sign-ins", members.IndexSignIns).Name("sign-ins")

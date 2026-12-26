@@ -66,6 +66,9 @@ func accessTables(ctx context.Context) error {
 			table.String("table_name").Length(64)
 			table.String("mode").Length(16)
 			table.String("column_name").Length(64).Nullable()
+			table.Text("column_type").Nullable()
+			table.String("attribute_name").Length(64).Nullable()
+			table.JSON("known_columns").Nullable()
 			table.Timestamps()
 
 			table.Unique("data_source_id", "schema_name", "table_name")
@@ -79,6 +82,7 @@ func accessTables(ctx context.Context) error {
 			table.BigInteger("user_id").Nullable()
 			table.BigInteger("access_group_id").Nullable()
 			table.JSON("allowed_values")
+			table.Boolean("every_row").Default(false)
 			table.Timestamps()
 
 			table.Unique("row_rule_id", "user_id")
@@ -86,6 +90,39 @@ func accessTables(ctx context.Context) error {
 			table.Foreign("organization_id", "row_rule_id").References("data_source_row_rules", "organization_id", "id").CascadeOnDelete()
 			table.Foreign("organization_id", "user_id").References("organization_user", "organization_id", "user_id").CascadeOnDelete()
 			table.Foreign("organization_id", "access_group_id").References("access_groups", "organization_id", "id").CascadeOnDelete()
+		}},
+		table{"data_source_hidden_columns", func(table *schema.Blueprint) {
+			table.ID()
+			table.BigInteger("organization_id")
+			table.BigInteger("row_rule_id")
+			table.String("column_name").Length(64)
+			table.Boolean("everyone")
+			table.Timestamps()
+
+			table.Unique("row_rule_id", "column_name")
+			table.Unique("organization_id", "id")
+			table.Foreign("organization_id", "row_rule_id").References("data_source_row_rules", "organization_id", "id").CascadeOnDelete()
+		}},
+		table{"data_source_hidden_column_groups", func(table *schema.Blueprint) {
+			table.BigInteger("organization_id")
+			table.BigInteger("hidden_column_id")
+			table.BigInteger("access_group_id")
+
+			table.Primary("hidden_column_id", "access_group_id")
+			table.Index("organization_id", "access_group_id")
+			table.Foreign("organization_id", "hidden_column_id").References("data_source_hidden_columns", "organization_id", "id").CascadeOnDelete()
+			table.Foreign("organization_id", "access_group_id").References("access_groups", "organization_id", "id").CascadeOnDelete()
+		}},
+		table{"member_attributes", func(table *schema.Blueprint) {
+			table.ID()
+			table.BigInteger("organization_id")
+			table.BigInteger("user_id")
+			table.String("source").Length(16)
+			table.JSON("attribute_values")
+			table.Timestamps()
+
+			table.Unique("organization_id", "user_id", "source")
+			table.Foreign("organization_id", "user_id").References("organization_user", "organization_id", "user_id").CascadeOnDelete()
 		}},
 	)
 }

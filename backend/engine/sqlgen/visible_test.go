@@ -72,6 +72,31 @@ func TestAHiddenColumnTakesAllThatIsMadeOfIt(t *testing.T) {
 	}
 }
 
+func TestAQuestionThatSomebodyElseSaved(t *testing.T) {
+	m, err := withTotal(t).Under(without(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, question := range []Question{
+		{Dimensions: []Dimension{{Field: "total"}}},
+		{Metrics: []string{"revenue"}},
+		{Metrics: []string{"orders"}, Filters: []model.Filter{{Field: "size", Op: "=", Value: "big"}}},
+		{Metrics: []string{"orders"}, OrderBy: []Order{{Ref: "revenue"}}},
+	} {
+		_, err := Build(m, question, MySQL, Options{Rows: without(t), MaxRows: 10})
+		refused, ok := err.(*failure.Error)
+		if !ok || refused.Code != failure.Forbidden || strings.Contains(refused.Message, "revenue") {
+			t.Errorf("%+v: %v", question, err)
+		}
+	}
+	_, err = Build(m, Question{Metrics: []string{"revenu"}}, MySQL, Options{Rows: without(t), MaxRows: 10})
+	if refused, ok := err.(*failure.Error); !ok || refused.Code != failure.UnknownField {
+		t.Errorf("a name that never was: %v", err)
+	} else if suggestion, _ := refused.Details.Get("suggestion"); suggestion == "revenue" {
+		t.Error("suggests what is hidden")
+	}
+}
+
 func TestAModelWithoutWhatIsHidden(t *testing.T) {
 	m, err := withTotal(t).For(without(t))
 	if err != nil {

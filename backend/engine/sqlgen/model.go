@@ -31,6 +31,7 @@ type Model struct {
 	primary    string
 	parents    map[string]edge // the join that brings each table but the primary
 	order      []string        // tables but the primary, each after its parent
+	veiled     []string        // names that are hidden from who asks, and in none of the maps
 }
 
 // edge is a join seen from the table nearer to the primary one.
@@ -263,6 +264,9 @@ func constant(node expr.Node) (float64, bool) {
 
 // UnknownMetric is the error for a name that is not of a metric.
 func (m *Model) UnknownMetric(name string) error {
+	if slices.Contains(m.veiled, name) {
+		return errHidden()
+	}
 	if m.fields[name] != nil {
 		return failure.New(failure.UnknownField,
 			fmt.Sprintf("'%s' is a field; use it as a dimension or define a metric over it.", name),

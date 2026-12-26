@@ -2,9 +2,12 @@ package scim
 
 import (
 	"cmp"
+	"errors"
+	"maps"
 	"slices"
 	"strings"
 
+	"app/attributes"
 	"app/input"
 )
 
@@ -15,6 +18,71 @@ type User struct {
 	Name       string
 	ExternalID *string
 	Active     bool
+	// Attributes come in the schemas that extend the one of a person.
+	Attributes attributes.Values
+}
+
+// Extensions of the profile whose attributes are kept. The first one is of this product and
+// takes any name. The other is of the protocol, and what the big providers fill by default.
+const (
+	ownSchema        = "urn:ietf:params:scim:schemas:extension:maddash:2.0:User"
+	enterpriseSchema = "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"
+)
+
+// enterprise has the attributes of that schema that say something about the person.
+var enterprise = map[string]string{
+	"employeenumber": "employeeNumber", "costcenter": "costCenter",
+	"organization": "organization", "division": "division", "department": "department",
+}
+
+// attributeIn is the attribute that a path or the name of an object ends in, if it is of one
+// of the extensions: empty for the whole of one.
+func attributeIn(path string) (schema, name string, ok bool) {
+	for _, schema := range []string{ownSchema, enterpriseSchema} {
+		if rest, ok := strings.CutPrefix(strings.ToLower(path), strings.ToLower(schema)); ok && (rest == "" || rest[0] == ':') {
+			return schema, strings.TrimPrefix(rest, ":"), true
+		}
+	}
+
+	return "", "", false
+}
+
+// extend changes the attributes of one extension: one of them, or the ones in an object.
+func (u *User) extend(schema, name string, value any) error {
+	if name == "" {
+		object, ok := value.(Object)
+		if !ok && value != nil {
+			return InvalidValue("`%s` must be an object.", schema)
+		}
+		if value == nil {
+			maps.DeleteFunc(u.Attributes, func(name string, _ []string) bool { return (enterprise[name] != "") == (schema == enterpriseSchema) })
+		}
+		for name, value := range object {
+			if err := u.extend(schema, name, value); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	}
+	if schema == enterpriseSchema && enterprise[name] == "" {
+		return nil
+	}
+	if !attributes.IsName(name) {
+		return InvalidValue("`%s` cannot be the name of an attribute.", name)
+	}
+	if u.Attributes == nil {
+		u.Attributes = attributes.Values{}
+	}
+	delete(u.Attributes, name)
+	if values := attributes.Text(value); len(values) > 0 {
+		u.Attributes[name] = values
+	}
+	if len(u.Attributes) > attributes.Most {
+		return InvalidValue("A user can have at most %d attributes.", attributes.Most)
+	}
+
+	return nil
 }
 
 // Replace takes a whole profile. Without `active` the person stays as they are: a new
@@ -48,10 +116,19 @@ func (u *User) Replace(body Object) error {
 		}
 	}
 	if active, sent := body["active"]; sent {
-		u.Active, err = truth("active", active)
+		if u.Active, err = truth("active", active); err != nil {
+			return err
+		}
+	}
+	for _, schema := range []string{ownSchema, enterpriseSchema} {
+		if sent, ok := body[strings.ToLower(schema)]; ok {
+			if err := errors.Join(u.extend(schema, "", nil), u.extend(schema, "", sent)); err != nil {
+				return err
+			}
+		}
 	}
 
-	return err
+	return nil
 }
 
 // Patch changes only what the request names.
@@ -97,6 +174,10 @@ func (u *User) Patch(body Object) error {
 			given, family, err = nameParts(step.value, given, family)
 		case "roles", "groups":
 			err = Mutability("`%s` is read-only — it is derived from group membership.", step.path)
+		case extension:
+			if schema, name, ok := attributeIn(step.sent); ok {
+				err = u.extend(schema, name, step.value)
+			}
 		default:
 			if !step.ignored() {
 				err = step.unsupported()

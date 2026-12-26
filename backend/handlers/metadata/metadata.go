@@ -12,6 +12,7 @@ import (
 	"app/input"
 	"app/models"
 	"app/permissions"
+	"app/rowaccess"
 	"app/tenant"
 )
 
@@ -318,6 +319,13 @@ func read(r *web.Request, fields ...input.Field) (*models.DataSource, input.Data
 
 func of(r *web.Request, source *models.DataSource) (*catalog.Metadata, error) {
 	known, err := catalog.Of(r, source.ID)
+	if err != nil {
+		return nil, err
+	}
+	shown, err := rowaccess.Known(r, *source)
+	if err == nil {
+		known[source.ID].Narrow(shown[source.ID])
+	}
 
 	return known[source.ID], err
 }

@@ -6,12 +6,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"io/fs"
+	"net/http"
 	"path/filepath"
 	"regexp"
 
 	"go.laravel.com/db"
 
-	"app/engine/ordered"
+	"app/api"
 	"app/engine/sqlgen"
 	"app/models"
 	"app/tenant"
@@ -32,45 +33,23 @@ func Scope(ctx context.Context, source *models.DataSource) (*sqlgen.RowScope, er
 		return nil, err
 	}
 
-	user := tenant.UserID(ctx)
-	rows, err := db.Select[struct {
-		ID                          int64
-		SchemaName, TableName, Mode string
-		ColumnName, AllowedValues   *string
-	}](ctx, `SELECT r.id, r.schema_name, r.table_name, r.mode, r.column_name, g.allowed_values
-		FROM data_source_row_rules r LEFT JOIN data_source_row_grants g
-			ON g.organization_id = r.organization_id AND g.row_rule_id = r.id AND (g.user_id = ? OR g.access_group_id IN (
-				SELECT access_group_id FROM access_group_members WHERE organization_id = r.organization_id AND user_id = ?))
-		WHERE r.organization_id = ? AND r.data_source_id = ? ORDER BY r.id, g.id`,
-		user, user, tenant.Organization(ctx).ID, source.ID)
+	who, err := reader(ctx)
 	if err != nil {
 		return nil, err
 	}
-
+	rules, err := Rules(ctx, source, who)
+	if err != nil {
+		return nil, err
+	}
 	var tables []sqlgen.TableRows
-	last := int64(0)
-	for _, row := range rows {
-		if _, ok := imported[row.TableName]; imported != nil && (!ok || row.SchemaName != "" && row.SchemaName != "main") {
+	for i := range rules {
+		rule := &rules[i]
+		if _, ok := imported[rule.Name]; imported != nil && (!ok || rule.Schema != nil && *rule.Schema != "main") {
 			continue
 		}
-		if row.ID != last {
-			last = row.ID
-			table := sqlgen.TableRows{Schema: row.SchemaName, Name: row.TableName, All: row.Mode == "all"}
-			if row.ColumnName != nil {
-				table.Column = *row.ColumnName
-			}
-			tables = append(tables, table)
+		if rows, any := rule.For(who, source.Engine); any {
+			tables = append(tables, rows)
 		}
-		if row.AllowedValues == nil {
-			continue
-		}
-		decoded, err := ordered.Decode([]byte(*row.AllowedValues))
-		values, ok := decoded.([]any)
-		if err != nil || !ok {
-			return nil, Refused("row_scope_invalid_policy")
-		}
-		table := &tables[len(tables)-1]
-		table.Values = Union(table.Values, values)
 	}
 	scope, err := sqlgen.NewRowScope(tables)
 	if err != nil {
@@ -79,6 +58,24 @@ func Scope(ctx context.Context, source *models.DataSource) (*sqlgen.RowScope, er
 	}
 
 	return scope, nil
+}
+
+// Known is what the member may know of each source, by id. Of one that they cannot read it
+// is nothing.
+func Known(ctx context.Context, sources ...models.DataSource) (map[int64]*sqlgen.RowScope, error) {
+	known := map[int64]*sqlgen.RowScope{}
+	for i := range sources {
+		scope, err := Scope(ctx, &sources[i])
+		if refused, ok := errors.AsType[*api.Error](err); ok && refused.Status == http.StatusForbidden {
+			scope, err = sqlgen.NewRowScope(nil)
+		}
+		if err != nil {
+			return nil, err
+		}
+		known[sources[i].ID] = scope
+	}
+
+	return known, nil
 }
 
 // The names an import may give to a table, and the ones that SQLite and the copies of the
