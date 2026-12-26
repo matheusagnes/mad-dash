@@ -117,7 +117,8 @@ them out of its sums and averages. Whoever writes a metric over one is not stopp
 
 When a service asks to wait, the reading goes on later by itself. When it refuses the
 credential, the account shows **Needs to reconnect**, who connected it and the administrators
-get one email, and the rows that were read stay.
+get one email, and the rows that were read stay. When somebody connects it again, its accounts are read
+at once.
 
 When a reading of the schedule fails for any other reason, who connected the account and the administrators get
 one email too, and another one only if it stops again after it worked.

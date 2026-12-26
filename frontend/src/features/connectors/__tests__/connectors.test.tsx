@@ -208,6 +208,33 @@ it('says how each account is, in words, and shows what a service sends as text',
   expect(screen.getByRole('button', { name: 'Atualizar Folha agora' })).toBeDisabled();
 });
 
+it('says that a connection stopped as soon as a reading finds it out', async () => {
+  let asked = 0;
+  given('admin', [account({ tables: [table({ lastRun: run({ status: 'reading' }) })] })]);
+  server.use(
+    http.get(`${base}/accounts`, () =>
+      HttpResponse.json({
+        data: [
+          account({
+            tables: [table({ lastRun: run({ status: asked++ === 0 ? 'reading' : 'failed' }) })],
+            connection: { ulid: 'C1', name: 'Loja', status: asked === 1 ? 'active' : 'reconnect' },
+          }),
+        ],
+      }),
+    ),
+    http.get(`${base}/connections`, () =>
+      HttpResponse.json({
+        data: [{ ...connection, status: asked < 2 ? 'active' : 'reconnect' }],
+      }),
+    ),
+  );
+  renderWithProviders(<AccountsPage />);
+  const row = within(await screen.findByRole('region', { name: 'Conexões' }));
+  expect(await row.findByText('Loja')).toBeInTheDocument();
+  expect(row.queryByText('Precisa reconectar')).toBeNull();
+  expect(await row.findByText('Precisa reconectar', {}, { timeout: 10_000 })).toBeInTheDocument();
+}, 15_000);
+
 it('makes the ready dashboard once there are rows, and opens the one that there is', async () => {
   const user = userEvent.setup();
   given('editor', [
@@ -513,6 +540,23 @@ it('tells an editor to ask, and shows an administrator how to register', async (
     'https://bi.example/connectors/callback',
   );
   expect(dialog.getAllByRole('listitem')).toHaveLength(6);
+});
+
+it('asks somebody to try again when the service is out, since nothing was saved to try alone', async () => {
+  given('admin', []);
+  server.use(
+    http.post(`${base}/connections`, () =>
+      HttpResponse.json(
+        { error: { code: 'connector.unavailable', message: 'x' } },
+        { status: 422 },
+      ),
+    ),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<NewAccountPage />, { route: '/connectors/new?service=rest' });
+  await user.type(await screen.findByRole('textbox', { name: /Endereço/ }), 'https://a.example');
+  await user.click(screen.getByRole('button', { name: 'Conectar' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Tente de novo daqui a pouco.');
 });
 
 it('takes the code out of the address, sends it once and says why it failed', async () => {

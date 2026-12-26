@@ -294,7 +294,17 @@ export function TargetDialog({ source, kind, target, taken, onClose }: Props) {
                   className={selectCls}
                   value=""
                   onChange={(event) =>
-                    setFields([...fields, draftOf({ name: event.target.value, change: 'always' })])
+                    setFields([
+                      ...fields,
+                      draftOf({
+                        name: event.target.value,
+                        change: 'always',
+                        // A new row without it fails, unless the database fills it in: a person
+                        // who knows that takes the mark away.
+                        required: !table.columns.find(({ name }) => name === event.target.value)
+                          ?.allowNull,
+                      }),
+                    ])
                   }
                 >
                   <option value="">{t('target.addField')}</option>

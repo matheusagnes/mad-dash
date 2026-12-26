@@ -19,6 +19,7 @@ import { useNavigate } from 'react-router';
 import { SUPPORTED_LOCALES, type Locale } from '@/app/i18n';
 import { useUiStore, type ThemePreference } from '@/app/ui-store';
 import { leave } from '@/features/auth/leave';
+import { useOwnLanguage } from '@/features/account/use-own-language';
 import { useSessionStore } from '@/features/auth/session-store';
 import { CustomerSwitcher } from '@/features/customers/CustomerSwitcher';
 import { useCurrentRole } from '@/features/organizations/queries';
@@ -69,6 +70,7 @@ export function Topbar() {
   const toggleAssistant = useUiStore((state) => state.toggleAssistant);
   const setMobileNavOpen = useUiStore((state) => state.setMobileNavOpen);
   const user = useSessionStore((state) => state.user);
+  useOwnLanguage();
 
   // The palette is mounted once, here: the topbar is the only chrome that
   // renders on every studio screen.
