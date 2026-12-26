@@ -95,7 +95,7 @@ func (d *database) sell(t *testing.T, rows int) {
 			(ARRAY['SP', 'RJ', 'MG', 'RS', 'PR', 'SC', 'BA'])[1 + n %% 7], 'City ' || n * 31 %% 800,
 			1 + n %% 9, (n * 6151 %% 90000) / 100.0, (n %% 700) / 100.0, (n %% 3000) / 100.0, (n * 6151 %% 90000) * (1 + n %% 9) / 100.0, (n * 6151 %% 60000) / 100.0,
 			(n %% 10007) / 7.0, n %% 11 = 0, CASE WHEN n %% 4 = 0 THEN 'Deliver after ' || n %% 12 || ' and call before' END, md5(n::text),
-			TIMESTAMP '2023-01-01' + n * INTERVAL '1 day' * 1000 / %d, TIMESTAMP '2023-01-02' + n * INTERVAL '1 day' * 1000 / %[2]d
+			TIMESTAMP '2023-01-01' + n * 86400000 / %d * INTERVAL '1 second', TIMESTAMP '2023-01-02' + n * 86400000 / %[2]d * INTERVAL '1 second'
 			FROM generate_series(%d::bigint, %d::bigint) AS n`, buyers, rows, from+1, min(from+some, rows)))
 	}
 	d.run(t, "ANALYZE lake_volume", "ANALYZE lake_buyers")
