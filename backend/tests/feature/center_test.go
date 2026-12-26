@@ -365,7 +365,7 @@ func TestAReportToAnotherCustomerGoesOutside(t *testing.T) {
 
 		return 0
 	}
-	report := map[string]any{"frequency": "daily", "hour": 9, "format": "pdf", "recipients": []string{"pia@one.example.com"}}
+	report := map[string]any{"scheduleKind": "daily", "hour": 9, "recipients": []string{"pia@one.example.com"}}
 	made := a.made(a.kilo.board+"/subscriptions", report)
 	if count := strangers(); count != 0 {
 		t.Errorf("what is of her customer goes outside: %d", count)

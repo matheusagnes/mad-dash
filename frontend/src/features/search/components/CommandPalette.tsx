@@ -32,7 +32,7 @@ import {
 import { Dialog, DialogContent, DialogTitle } from '@/shared/ui/dialog';
 import { GROUP_ICONS, hrefFor, subtitleFor } from '../hits';
 import { useGlobalSearch } from '../queries';
-import { SEARCH_GROUPS, SEARCH_MIN_LENGTH } from '../types';
+import { SEARCH_GROUPS, SEARCH_MIN_LENGTH, type SearchGroup } from '../types';
 
 /**
  * Destinations that are not objects. They are matched locally (there is
