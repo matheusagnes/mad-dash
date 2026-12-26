@@ -96,7 +96,8 @@ jobs:
           PART: ${{ matrix.part }}
           RACE: ${{ !github.event.pull_request.draft && '-race' || '' }}
         run: |
-          mine=$(go test $RACE -list . ./tests/feature | grep '^Test' | awk -v n="${PART#sqlite }" 'NR % 3 == n - 1' | paste -sd'|' -)
+          listed=$(go test $RACE -list . ./tests/feature) || { echo "$listed"; exit 1; } # what does not compile
+          mine=$(echo "$listed" | grep '^Test' | awk -v n="${PART#sqlite }" 'NR % 3 == n - 1' | paste -sd'|' -)
           test -n "$mine"
           go test -timeout 20m $RACE -run "^($mine)\$" ./tests/feature
       - name: How long charts and pages take
