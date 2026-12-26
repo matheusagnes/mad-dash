@@ -211,7 +211,18 @@ var SameMoment = db.Raw("updated_at")
 // Lock makes changes that would not be right together wait for each other, until the
 // transaction ends. It is for the ones that look at many rows of the organization.
 func Lock(ctx context.Context) error {
-	_, err := model.Query[models.Organization]().WhereEq("id", Organization(ctx).ID).LockForUpdate().First(ctx)
+	return Hold(ctx, "organizations", Organization(ctx).ID)
+}
+
+// Hold keeps others from changing a row until the transaction ends. What only points at it is
+// stored meanwhile: with LockForUpdate, whoever changed a card and then keeps its version
+// would wait for the holder of the organization, who may be waiting for the card.
+func Hold(ctx context.Context, table string, id int64) error {
+	query := "SELECT id FROM " + table + " WHERE id = ?"
+	if db.From(ctx).Dialect() == db.Postgres {
+		query += " FOR NO KEY UPDATE"
+	}
+	_, err := db.SelectOne[struct{ ID int64 }](ctx, query, id)
 
 	return err
 }
