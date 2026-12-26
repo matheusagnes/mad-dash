@@ -193,23 +193,23 @@ type GoalLine struct {
 	Of    string   `json:"of,omitzero"` // the number it is for, where there are many
 }
 
-// Scale is how far apart two numbers are on an axis. Without one, twice the number is twice as far.
-type Scale string
+// AxisScale is how far apart two numbers are. Without one, twice the number is twice as far.
+type AxisScale string
 
 const (
-	Logarithm Scale = "log"
-	Power     Scale = "power" // the square root, which also takes zero and negatives
+	Logarithm AxisScale = "log"
+	Power     AxisScale = "power" // the square root, which also takes zero and negatives
 )
 
 // Axes are how the numbers of a chart are measured.
 type Axes struct {
-	X     string   `json:"x,omitzero"` // titles
-	Y     string   `json:"y,omitzero"`
-	Min   *float64 `json:"min,omitzero"`
-	Max   *float64 `json:"max,omitzero"`
-	Zero  *bool    `json:"zero,omitzero"` // false to begin near the least number
-	Scale Scale    `json:"scale,omitzero"`
-	Ticks int      `json:"ticks,omitzero"` // about how many marks
+	X     string    `json:"x,omitzero"` // titles
+	Y     string    `json:"y,omitzero"`
+	Min   *float64  `json:"min,omitzero"`
+	Max   *float64  `json:"max,omitzero"`
+	Zero  *bool     `json:"zero,omitzero"` // false to begin near the least number
+	Scale AxisScale `json:"scale,omitzero"`
+	Ticks int       `json:"ticks,omitzero"` // about how many marks
 }
 
 // ReaderNotes tell the reader of a dashboard what a number means.
