@@ -2624,6 +2624,21 @@
         ],
         "type": "object"
       },
+      "Charge": {
+        "properties": {
+          "bytes": {
+            "type": "integer"
+          },
+          "most": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bytes",
+          "most"
+        ],
+        "type": "object"
+      },
       "Check": {
         "properties": {
           "code": {
@@ -7217,6 +7232,16 @@
           "name": {
             "type": "string"
           },
+          "readAs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadAs"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "references": {
             "anyOf": [
               {
@@ -9703,6 +9728,9 @@
           "back": {
             "type": "boolean"
           },
+          "charged": {
+            "type": "integer"
+          },
           "createdAt": {
             "type": [
               "string",
@@ -9777,6 +9805,7 @@
         },
         "required": [
           "back",
+          "charged",
           "createdAt",
           "error",
           "finishedAt",
@@ -9946,12 +9975,16 @@
               }
             ]
           },
+          "maxBytes": {
+            "type": "integer"
+          },
           "rowsPerSecond": {
             "type": "integer"
           }
         },
         "required": [
           "hours",
+          "maxBytes",
           "rowsPerSecond"
         ],
         "type": "object"
@@ -10563,6 +10596,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/FormatOptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "found": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadAs"
               },
               {
                 "type": "null"
@@ -12246,6 +12289,16 @@
       },
       "Offer": {
         "properties": {
+          "charge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Charge"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "columns": {
             "items": {
               "$ref": "#/components/schemas/LakeColumn"
@@ -12253,6 +12306,12 @@
             "type": "array"
           },
           "key": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "keyChoices": {
             "items": {
               "type": "string"
             },
@@ -12290,8 +12349,10 @@
           }
         },
         "required": [
+          "charge",
           "columns",
           "key",
+          "keyChoices",
           "left",
           "marks",
           "notes",
@@ -16557,6 +16618,9 @@
             },
             "type": "array"
           },
+          "merges": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -17289,6 +17353,93 @@
         ],
         "type": "object"
       },
+      "TransformPlanSummary": {
+        "properties": {
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransformWish"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changes": {
+            "type": "boolean"
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decidedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decidedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "proposedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "seal": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "transformUlid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "wish": {
+            "$ref": "#/components/schemas/TransformWish"
+          }
+        },
+        "required": [
+          "before",
+          "changes",
+          "columns",
+          "createdAt",
+          "decidedAt",
+          "decidedBy",
+          "expiresAt",
+          "proposedBy",
+          "seal",
+          "status",
+          "transformUlid",
+          "ulid",
+          "wish"
+        ],
+        "type": "object"
+      },
       "TransformRound": {
         "properties": {
           "at": {
@@ -17570,6 +17721,9 @@
               "null"
             ]
           },
+          "ruled": {
+            "type": "boolean"
+          },
           "sql": {
             "type": [
               "string",
@@ -17613,10 +17767,90 @@
           "question",
           "reads",
           "rows",
+          "ruled",
           "sql",
           "tags",
           "ulid",
           "updatedAt"
+        ],
+        "type": "object"
+      },
+      "TransformWish": {
+        "properties": {
+          "changedColumn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/LakeCheck"
+            },
+            "type": "array"
+          },
+          "datasetUlid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "label": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "overlap": {
+            "type": "integer"
+          },
+          "question": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sql": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "changedColumn",
+          "checks",
+          "datasetUlid",
+          "description",
+          "key",
+          "label",
+          "mode",
+          "name",
+          "overlap",
+          "question",
+          "sql",
+          "tags"
         ],
         "type": "object"
       },
@@ -29802,6 +30036,216 @@
         "x-scope": "sources:read"
       }
     },
+    "/api/v1/datasources/test": {
+      "post": {
+        "description": "Try tells whether what was typed enters a database, before anything is stored.",
+        "operationId": "datasourcesTry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "credentials": {
+                    "maxLength": 65535,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "customerUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "database": {
+                    "maxLength": 255,
+                    "type": "string"
+                  },
+                  "engine": {
+                    "enum": [
+                      "mysql",
+                      "pgsql",
+                      "sqlite",
+                      "sqlsrv",
+                      "clickhouse",
+                      "bigquery",
+                      "snowflake",
+                      "oracle",
+                      "firebird",
+                      "redshift",
+                      "trino",
+                      "athena",
+                      "databricks",
+                      "spark",
+                      "mongodb",
+                      "motherduck",
+                      "druid",
+                      "vertica",
+                      "sybase"
+                    ],
+                    "type": "string"
+                  },
+                  "host": {
+                    "maxLength": 255,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mode": {
+                    "enum": [
+                      "direct",
+                      "ssh"
+                    ],
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 255,
+                    "type": "string"
+                  },
+                  "options": {},
+                  "password": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "port": {
+                    "maximum": 65535,
+                    "minimum": 1,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "readOnly": {
+                    "type": "boolean"
+                  },
+                  "sshHost": {
+                    "maxLength": 255,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sshPassword": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sshPort": {
+                    "maximum": 65535,
+                    "minimum": 1,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "sshPrivateKey": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sshUseKey": {
+                    "type": "boolean"
+                  },
+                  "sshUser": {
+                    "maxLength": 255,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sync": {},
+                  "tables": {
+                    "properties": {
+                      "except": {
+                        "items": {
+                          "maxLength": 191,
+                          "type": "string"
+                        },
+                        "maxItems": 200,
+                        "type": "array"
+                      },
+                      "only": {
+                        "items": {
+                          "maxLength": 191,
+                          "type": "string"
+                        },
+                        "maxItems": 200,
+                        "type": "array"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "username": {
+                    "maxLength": 255,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "engine",
+                  "database"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Report"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Datasources, try",
+        "tags": [
+          "datasources"
+        ],
+        "x-role": "editor",
+        "x-scope": "sources:write"
+      }
+    },
     "/api/v1/datasources/{ulid}": {
       "delete": {
         "description": "Destroy moves a source to the trash. Who had access does not get it back with the source.",
@@ -34037,6 +34481,10 @@
                       "null"
                     ]
                   },
+                  "maxBytes": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
                   "rowsPerSecond": {
                     "maximum": 1000000,
                     "minimum": 0,
@@ -34289,6 +34737,17 @@
                   "dataSourceUlid": {
                     "type": [
                       "string",
+                      "null"
+                    ]
+                  },
+                  "key": {
+                    "items": {
+                      "maxLength": 191,
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "type": [
+                      "array",
                       "null"
                     ]
                   },
@@ -34649,6 +35108,17 @@
                   "dataSourceUlid": {
                     "type": "string"
                   },
+                  "key": {
+                    "items": {
+                      "maxLength": 191,
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
                   "label": {
                     "maxLength": 120,
                     "type": "string"
@@ -34946,6 +35416,17 @@
                     "maxItems": 500,
                     "type": "array"
                   },
+                  "key": {
+                    "items": {
+                      "maxLength": 191,
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
                   "label": {
                     "maxLength": 120,
                     "type": "string"
@@ -35164,12 +35645,18 @@
           {
             "in": "query",
             "name": "from",
-            "schema": {}
+            "schema": {
+              "maxLength": 10,
+              "type": "string"
+            }
           },
           {
             "in": "query",
             "name": "to",
-            "schema": {}
+            "schema": {
+              "maxLength": 10,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -35311,8 +35798,14 @@
                         "maxLength": 191,
                         "type": "string"
                       },
-                      "from": {},
-                      "to": {}
+                      "from": {
+                        "maxLength": 10,
+                        "type": "string"
+                      },
+                      "to": {
+                        "maxLength": 10,
+                        "type": "string"
+                      }
                     },
                     "type": [
                       "object",
@@ -45390,6 +45883,377 @@
         "x-scope": "sharing:write"
       }
     },
+    "/api/v1/transform-plans": {
+      "get": {
+        "description": "Plans are the ones of the tables that the member could make.",
+        "operationId": "transformPlansIndex",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/TransformPlanSummary"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: transform plans",
+        "tags": [
+          "transform-plans"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:read"
+      },
+      "post": {
+        "description": "Propose keeps a plan to make a table, or to change one. Only a person approves it.",
+        "operationId": "transformPlansStore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "changedColumn": {
+                    "maxLength": 191,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "checks": {
+                    "items": {
+                      "properties": {
+                        "columns": {
+                          "items": {
+                            "maxLength": 191,
+                            "type": "string"
+                          },
+                          "maxItems": 20,
+                          "type": "array"
+                        },
+                        "holds": {
+                          "type": "boolean"
+                        },
+                        "kind": {
+                          "enum": [
+                            "unique",
+                            "filled",
+                            "rows",
+                            "drop"
+                          ],
+                          "type": "string"
+                        },
+                        "limit": {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "dataSourceUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "description": {
+                    "maxLength": 2000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "flow": {},
+                  "key": {
+                    "items": {
+                      "maxLength": 191,
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "label": {
+                    "maxLength": 120,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mode": {
+                    "enum": [
+                      "whole",
+                      "changed",
+                      null
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "maxLength": 63,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "overlap": {
+                    "maximum": 1000000000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "sql": {
+                    "maxLength": 65535,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "items": {
+                      "maxLength": 40,
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "transformUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformPlanSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformPlanSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: transform plans",
+        "tags": [
+          "transform-plans"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:write"
+      }
+    },
+    "/api/v1/transform-plans/{ulid}": {
+      "get": {
+        "operationId": "transformPlansShow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformPlanSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformPlanSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Read: transform plans",
+        "tags": [
+          "transform-plans"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:read"
+      }
+    },
+    "/api/v1/transform-plans/{ulid}/refuse": {
+      "post": {
+        "operationId": "transformPlansRefuse",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformPlanSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformPlanSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Transform plans, refuse",
+        "tags": [
+          "transform-plans"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:write"
+      }
+    },
     "/api/v1/transform-schedules": {
       "get": {
         "description": "Schedules are when the tables are made by themselves.",
@@ -46027,7 +46891,139 @@
           "transforms"
         ],
         "x-role": "admin",
-        "x-scope": "organization:write"
+        "x-scope": "organization:read"
+      }
+    },
+    "/api/v1/transforms/flow/counts": {
+      "post": {
+        "description": "Counts tells how many rows go in and out of a block. It reads all of them.",
+        "operationId": "transformsFlowCounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "block": {
+                    "maxLength": 63,
+                    "type": "string"
+                  },
+                  "dataSourceUlid": {
+                    "maxLength": 26,
+                    "type": "string"
+                  },
+                  "flow": {}
+                },
+                "required": [
+                  "dataSourceUlid",
+                  "flow",
+                  "block"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {}
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Transforms, flow, counts",
+        "tags": [
+          "transforms"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:read"
+      }
+    },
+    "/api/v1/transforms/flow/preview": {
+      "post": {
+        "description": "Preview shows the first rows of a block, to who may make tables of all that is in the lake.",
+        "operationId": "transformsFlowPreview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "block": {
+                    "maxLength": 63,
+                    "type": "string"
+                  },
+                  "dataSourceUlid": {
+                    "maxLength": 26,
+                    "type": "string"
+                  },
+                  "flow": {}
+                },
+                "required": [
+                  "dataSourceUlid",
+                  "flow",
+                  "block"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {}
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Transforms, flow, preview",
+        "tags": [
+          "transforms"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:read"
       }
     },
     "/api/v1/transforms/flow/sql": {
@@ -46085,7 +47081,7 @@
           "transforms"
         ],
         "x-role": "admin",
-        "x-scope": "organization:write"
+        "x-scope": "organization:read"
       }
     },
     "/api/v1/transforms/from-model": {

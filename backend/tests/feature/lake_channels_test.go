@@ -101,7 +101,8 @@ func inLines(file *sql.DB, query string, args []any, hide []transport.Hidden) ([
 		}
 		defer conn.ExecContext(context.Background(), "DROP VIEW temp."+hidden.Table)
 	}
-	rows, err := conn.QueryContext(context.Background(), query, args...)
+	// What SQLite calls like looks at no capitals.
+	rows, err := conn.QueryContext(context.Background(), strings.ReplaceAll(query, " ilike ", " like "), args...)
 	if err != nil {
 		return nil, err
 	}

@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/engine/lake"
+	"app/lakes"
 	"app/models"
 	"app/rowaccess"
 	"app/services"
