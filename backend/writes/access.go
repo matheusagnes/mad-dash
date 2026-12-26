@@ -139,6 +139,12 @@ func enter(ctx context.Context, target *models.WriteTarget) (*Access, error) {
 	if err != nil {
 		return nil, err
 	}
+	if role, err := rowaccess.Role(ctx, &source); err != nil {
+		return nil, err
+	} else if role != "" {
+		// The login that writes is another one, and reads what their role may not.
+		return nil, rowaccess.Refused("row_scope_role_writes")
+	}
 	access := &Access{Target: target, Source: &source}
 	if access.rows, err = rowaccess.Scope(ctx, &source); err != nil {
 		return nil, err

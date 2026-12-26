@@ -116,7 +116,7 @@ func (c Copy) open(ctx context.Context) (*job, error) {
 		return nil, ignoreMissing(err)
 	}
 	found := &job{ctx: ctx, run: &run, table: &table, engine: services.From(ctx).Lake}
-	source, err := tenant.Query[models.DataSource](ctx).WhereEq("id", run.DataSourceID).WhereEq("row_security_enabled", false).First(ctx)
+	source, err := tenant.Query[models.DataSource](ctx).WhereEq("id", run.DataSourceID).First(ctx)
 	if err == nil {
 		found.source = &source
 	}
@@ -154,10 +154,20 @@ func (c Copy) read(ctx context.Context) (next, error) {
 // workflow to try again.
 func (j *job) fail(err error) error {
 	if reason, ok := errors.AsType[problem](err); ok {
-		return end(j.ctx, j.run, models.LakeFailed, db.Values{"error": string(reason)})
+		if err := end(j.ctx, j.run, models.LakeFailed, db.Values{"error": string(reason)}); err != nil {
+			return err
+		}
+		if err := j.stopped(string(reason)); err != nil {
+			slog.ErrorContext(j.ctx, "Nobody was told that a copy to the lake stopped.", "run", j.run.ULID, "error", err)
+		}
+
+		return nil
 	}
 	if j.ctx.Err() != nil {
 		return err
+	}
+	if errors.Is(err, transport.ErrExpired) {
+		return j.expired()
 	}
 	// The person sees why it is taking long.
 	if _, saveErr := j.running().Update(j.ctx, db.Values{"error": codeOf(err)}); saveErr != nil {
@@ -197,11 +207,23 @@ func (j *job) read() (next, error) {
 	if progress.Ready {
 		return publish, nil // a person let it through
 	}
-	if j.source == nil {
-		return nothing, problem(api.LakeNoSource)
-	}
 	if j.engine == nil {
 		return nothing, problem(api.LakeEngineOff)
+	}
+	if empty, err := j.emptied(); err != nil {
+		return nothing, err
+	} else if empty {
+		return j.publishEmpty()
+	}
+	if j.run.Kind == models.LakeBack {
+		if err := j.fits(); err != nil {
+			return nothing, err
+		}
+
+		return j.publishEmpty()
+	}
+	if j.source == nil {
+		return nothing, problem(api.LakeNoSource)
 	}
 	if !progress.Planned {
 		if err := j.plan(progress); err != nil {
@@ -260,30 +282,59 @@ func (j *job) pause(until time.Time) error {
 	return StartWaiting(j.ctx)
 }
 
-// plan decides what to read, and until where.
-func (j *job) plan(progress *models.LakeProgress) error {
+func (j *job) fits() error {
 	used, err := j.engine.Size(tenant.Organization(j.ctx).ULID)
 	if err != nil {
 		return err
 	}
-	if used >= services.From(j.ctx).Settings.Lake.Space {
+	if used >= services.From(j.ctx).Settings.Lake.Space && j.run.Kind != models.LakeForget {
 		return problem(api.LakeNoSpace)
 	}
-	now, err := j.described()
+
+	return nil
+}
+
+// plan decides what to read, and until where.
+func (j *job) plan(progress *models.LakeProgress) error {
+	if err := j.fits(); err != nil {
+		return err
+	}
+	now, err := j.described(structureAge)
 	if err != nil {
 		return err
+	}
+	if j.mustDecide() {
+		return problem(api.LakeTypesChanged)
 	}
 	*progress = models.LakeProgress{Planned: true, Print: hider(j.ctx).Prints()[0], Columns: slices.Clone(j.table.Columns.V)}
 	for i := range progress.Columns {
 		column := &progress.Columns[i]
-		if field := now[column.Name]; field != nil {
+		if field := now[column.Source()]; field != nil {
 			if kind, ok := lake.TypeOf(j.source.Engine, field.Type); ok {
 				column.Native, column.Type = field.Type, kind
 			}
 		}
 	}
+	if err := j.reads(progress); err != nil {
+		return err
+	}
 	if j.run.Kind == models.LakeKeys {
 		progress.Range.KeysOnly = true
+		progress.Range.Dated = lake.KeyIsFree(j.source.Engine) && j.table.ChangedColumn != nil
+
+		return nil
+	}
+	if j.run.Account != nil {
+		progress.Range.Only = &lake.Owner{Column: AccountColumn, Value: *j.run.Account}
+
+		return nil
+	}
+	if j.run.Period != nil {
+		within := j.run.Period.V
+		if column := columnOf(j.table, within.Column); column == nil || now[column.Source()] == nil {
+			return problem(api.LakeSourceChanged)
+		}
+		progress.Range.Within = &within
 
 		return nil
 	}
@@ -348,10 +399,18 @@ func (j *job) latest() (*lake.Mark, error) {
 	return found, err
 }
 
+// structureAge is how old what is remembered of a source may be when a copy begins. Without a limit
+// nobody would hear of a new column, because nothing fails.
+const structureAge = 24 * time.Hour
+
+func sourceGone(err error) bool {
+	return errors.Is(err, problem(api.LakeSourceChanged)) || errors.Is(err, problem(api.LakeTableGone))
+}
+
 // described are the columns that the table has now. The run ends when what it needs is gone.
-func (j *job) described() (map[string]*transport.Field, error) {
-	columns, err := j.columns(math.MaxInt64)
-	if errors.Is(err, problem(api.LakeSourceChanged)) {
+func (j *job) described(oldest time.Duration) (map[string]*transport.Field, error) {
+	columns, err := j.columns(oldest)
+	if sourceGone(err) {
 		// What is remembered may be from before it came back.
 		return j.columns(0)
 	}
@@ -372,7 +431,7 @@ func (j *job) look(failure error) {
 func (j *job) columns(oldest time.Duration) (map[string]*transport.Field, error) {
 	table, err := described(j.ctx, j.source, j.table.SourceTable, oldest)
 	if refused, ok := errors.AsType[*api.Error](err); ok && refused.Code == api.LakeInvalid {
-		return nil, problem(api.LakeSourceChanged)
+		return nil, problem(api.LakeTableGone)
 	}
 	if err != nil {
 		return nil, err
@@ -380,6 +439,9 @@ func (j *job) columns(oldest time.Duration) (map[string]*transport.Field, error)
 	columns := map[string]*transport.Field{}
 	for i := range table.Columns {
 		columns[table.Columns[i].Name] = &table.Columns[i]
+	}
+	if err := j.notice(columns); err != nil {
+		return nil, err
 	}
 	for _, name := range j.needed() {
 		if columns[name] == nil {
@@ -390,17 +452,21 @@ func (j *job) columns(oldest time.Duration) (map[string]*transport.Field, error)
 	return columns, nil
 }
 
+// needed are the columns that there is no copy without, by their names in the source. One that is
+// not there any more would be empty in the lake, and nobody chose that.
 func (j *job) needed() []string {
-	needed := slices.Clone(j.table.Key.V)
-	if j.table.ChangedColumn != nil {
-		needed = append(needed, *j.table.ChangedColumn)
+	var names []string
+	for _, column := range j.table.Columns.V {
+		if j.table.Needs(column.Name) || column.Treatment != lake.LeaveOut && !column.Gone && !j.takesAway() {
+			names = append(names, column.Source())
+		}
 	}
 
-	return needed
+	return names
 }
 
 func (j *job) reading(columns []lake.Column) *lake.Table {
-	table := &lake.Table{Engine: j.source.Engine, Name: j.table.SourceTable, Columns: columns, Key: j.table.Key.V}
+	table := &lake.Table{Engine: j.source.Engine, Name: j.table.SourceTable, Columns: columns, Key: j.table.Key.V, Reading: j.run.Progress.V.Reading}
 	if j.table.ChangedColumn != nil {
 		table.Changed = *j.table.ChangedColumn
 	}
@@ -412,12 +478,12 @@ func (j *job) reading(columns []lake.Column) *lake.Table {
 func (j *job) part(progress *models.LakeProgress) (next, error) {
 	limits := services.From(j.ctx).Settings.Lake
 	home := tenant.Organization(j.ctx).ULID
-	now, err := j.described()
+	now, err := j.described(math.MaxInt64)
 	if err != nil {
 		return nothing, err
 	}
-	// A column that went away stays in the lake, and is empty in the rows that come from now on.
-	there := slices.DeleteFunc(slices.Clone(progress.Columns), func(column lake.Column) bool { return now[column.Name] == nil })
+	// The ones that are not there are empty in the rows that come from now on, as somebody chose.
+	there := slices.DeleteFunc(slices.Clone(progress.Columns), func(column lake.Column) bool { return now[column.Source()] == nil })
 	table := j.reading(there)
 	pace, err := Of(j.ctx, j.source.ID)
 	if err != nil {
@@ -442,8 +508,11 @@ func (j *job) part(progress *models.LakeProgress) (next, error) {
 
 	started := time.Now()
 	read := j.pages
-	if progress.Missing > 0 {
+	switch {
+	case progress.Missing > 0:
 		read = j.missing
+	case transport.Keeps(j.source.Engine):
+		read = j.kept
 	}
 	at, done, err := read(table, *progress, file, &lake.Pace{PerSecond: int(pace.RowsPerSecond)})
 	if err != nil {
@@ -469,7 +538,7 @@ func (j *job) part(progress *models.LakeProgress) (next, error) {
 	}
 	if used, err := j.engine.Size(home); err != nil {
 		return nothing, err
-	} else if used > limits.Space {
+	} else if used > limits.Space && j.run.Kind != models.LakeForget {
 		return nothing, problem(api.LakeNoSpace)
 	}
 	progress.Ready = done
@@ -502,7 +571,9 @@ func (j *job) pages(table *lake.Table, at models.LakeProgress, file *lake.File, 
 		count := 0
 		var last []lake.Mark
 		err := databases.Extract(j.ctx, j.source, query, args, func(row []any) error {
-			count++
+			if count++; count > limit+keylessRows {
+				return problem(api.LakeTooAlike)
+			}
 			var ok bool
 			if last, ok = table.MarksOf(at.Range, row); !ok {
 				return problem(api.LakeNoKey)
@@ -535,7 +606,10 @@ func (j *job) pages(table *lake.Table, at models.LakeProgress, file *lake.File, 
 	}
 }
 
-const missingRows = 500 // by one query, which says the key of each one
+const (
+	missingRows = 500  // by one query, which says the key of each one
+	mostValues  = 2000 // SQL Server takes no more than 2100 parameters
+)
 
 // missing brings the rows of the keys that the lake did not have.
 func (j *job) missing(table *lake.Table, at models.LakeProgress, file *lake.File, pace *lake.Pace) (_ models.LakeProgress, done bool, err error) {
@@ -549,7 +623,7 @@ func (j *job) missing(table *lake.Table, at models.LakeProgress, file *lake.File
 	}
 	databases, partRows := services.From(j.ctx).Databases, services.From(j.ctx).Settings.Lake.PartRows
 	for started := time.Now(); ; {
-		some, err := keys.Next(min(missingRows, partRows))
+		some, err := keys.Next(min(missingRows, partRows, mostValues/len(table.Key)))
 		if err != nil || len(some) == 0 {
 			return at, true, err
 		}
@@ -615,6 +689,10 @@ func (j *job) publish() (next, error) {
 			return nothing, problem(api.LakeTypesChanged)
 		case lake.Memory:
 			return nothing, problem(api.LakeEngineMemory)
+		case lake.Repeated:
+			return nothing, problem(api.LakeKeyRepeated)
+		case lake.Gone:
+			return nothing, problem(api.LakeVersionGone)
 		}
 
 		return nothing, problem(api.LakeEngineFailed)
@@ -629,13 +707,17 @@ func (j *job) publish() (next, error) {
 	if !receipt.Published {
 		return nothing, end(j.ctx, j.run, models.LakeHeld, db.Values{"receipt": stored, "error": nil})
 	}
-	if receipt.Missing > 0 && progress.Missing == 0 && !j.coded() {
+	if receipt.Missing > 0 && progress.Missing == 0 && !j.coded() && !j.keeps() {
 		return readMore, j.fetch(receipt.Missing)
 	}
 
-	now := date.Now(j.ctx)
+	if j.run.Kind == models.LakeBack {
+		return nothing, j.wentBack(receipt)
+	}
+
+	now, isPart := date.Now(j.ctx), j.run.Account != nil || j.run.Period != nil
 	values := db.Values{"rows": receipt.Rows, "bytes": receipt.Bytes, "published_at": now}
-	if j.run.Kind == models.LakeWhole {
+	if delivery.Mode == lake.ModeReplace && !isPart {
 		values["coded_with"] = nil
 		if hasCodes(j.table) {
 			values["coded_with"] = progress.Print
@@ -643,15 +725,23 @@ func (j *job) publish() (next, error) {
 	}
 	if j.run.Kind != models.LakeKeys {
 		values["fields"] = db.NewJSON(j.fields(delivery))
+	}
+	if j.run.Kind != models.LakeKeys && !isPart {
 		values["mark"] = nil
 		if progress.Until != nil {
 			values["mark"] = db.NewJSON(*progress.Until)
 		}
 	}
-	if j.run.Kind != models.LakeChanged {
+	if j.run.Kind != models.LakeChanged && !isPart {
 		values["keys_checked_at"] = now
 	}
-	if j.table.ForgetPast {
+	if j.run.Kind == models.LakeWhole {
+		values["kept"] = nil
+	}
+	if !j.takesAway() {
+		values["told"] = nil
+	}
+	if j.table.ForgetPast || j.run.Kind == models.LakeForget {
 		made, err := retire(j.ctx, j.engine, []int64{j.table.DataSourceID}, nil)
 		if err != nil {
 			return nothing, err
@@ -659,10 +749,14 @@ func (j *job) publish() (next, error) {
 		if err := j.engine.Tidy(j.ctx, home, lake.Tidying{Grace: int64(grace)}); err != nil {
 			return nothing, err
 		}
+		if err := pastGone(j.ctx); err != nil {
+			return nothing, err
+		}
 		if err := remake(j.ctx, made); err != nil {
 			return nothing, err
 		}
-		values["forget_past"] = false
+		// The other accounts may still have what the table must forget.
+		values["forget_past"], values["past_run_id"] = j.table.ForgetPast && isPart, j.run.ID-1
 	}
 	if err := model.Update(j.ctx, j.table, values); err != nil {
 		return nothing, err
@@ -671,7 +765,7 @@ func (j *job) publish() (next, error) {
 	if err := forgetHeld(j.ctx, j.table); err != nil {
 		return nothing, err
 	}
-	if err := end(j.ctx, j.run, models.LakePublished, db.Values{"receipt": stored, "error": nil}); err != nil {
+	if err := end(j.ctx, j.run, models.LakePublished, db.Values{"receipt": stored, "fields": j.table.Fields, "error": nil}); err != nil {
 		return nothing, err
 	}
 	tell(j.ctx)
@@ -687,12 +781,15 @@ func (j *job) publish() (next, error) {
 
 // fields are the columns of the table after a delivery. Only a whole one takes any away.
 func (j *job) fields(delivery *lake.Delivery) []lake.Field {
-	if delivery.Mode == lake.ModeReplace || j.table.Fields == nil {
+	if delivery.Mode == lake.ModeReplace && len(delivery.Of) == 0 || j.table.Fields == nil {
 		return delivery.Columns
 	}
 	fields := slices.Clone(j.table.Fields.V)
 	for _, field := range delivery.Columns {
 		if i := slices.IndexFunc(fields, func(had lake.Field) bool { return had.Name == field.Name }); i >= 0 {
+			if fields[i].From != field.From || fields[i].As != field.As {
+				field.From = "" // the rows that stay came from somewhere else
+			}
 			fields[i] = field
 		} else {
 			fields = append(fields, field)
@@ -720,7 +817,7 @@ func (j *job) fetch(missing int64) error {
 }
 
 func field(column lake.Column) lake.Field {
-	field := lake.Field{Name: column.Name, Type: column.Stored()}
+	field := lake.Field{Name: column.Name, Type: column.Stored(), From: column.Source(), As: column.Treatment}
 	if column.Treatment == lake.Keep {
 		field.Open = column.Personal
 	}
@@ -729,11 +826,18 @@ func field(column lake.Column) lake.Field {
 }
 
 func (j *job) delivery(progress *models.LakeProgress) *lake.Delivery {
+	if j.run.Version != nil {
+		return &lake.Delivery{Run: j.name(), Table: j.table.Name, Mode: lake.ModeBack, Version: j.run.Version.V.Run}
+	}
 	delivery := &lake.Delivery{
 		Run: j.name(), Table: j.table.Name, Mode: lake.ModeReplace, Files: progress.Files, Key: j.table.Key.V,
-		Checks: j.table.Checks.V, Anyway: j.run.Anyway,
+		Checks: j.table.Checks.V, Anyway: j.run.Anyway, Strict: progress.Strict,
 	}
-	for _, column := range (&lake.Table{Columns: progress.Columns, Key: j.table.Key.V}).Copied(progress.Range) {
+	of := &lake.Table{Columns: progress.Columns, Key: j.table.Key.V}
+	if j.table.ChangedColumn != nil {
+		of.Changed = *j.table.ChangedColumn
+	}
+	for _, column := range of.Copied(progress.Range) {
 		delivery.Columns = append(delivery.Columns, field(column))
 	}
 	switch j.run.Kind {
@@ -745,7 +849,15 @@ func (j *job) delivery(progress *models.LakeProgress) *lake.Delivery {
 			delivery.Mode, delivery.Missing = lake.ModeUpdate, ""
 		}
 	}
-	if j.table.ChangedColumn != nil && delivery.Mode != lake.ModeKeep {
+	if j.run.Period != nil {
+		delivery.Mode, delivery.Period = lake.ModeWindow, &j.run.Period.V
+	}
+	if j.run.Account != nil {
+		delivery.Of = map[string]string{AccountColumn: *j.run.Account}
+	}
+	// Nobody would want to keep them because there are many.
+	delivery.Anyway = delivery.Anyway || j.run.Kind == models.LakeForget
+	if j.table.ChangedColumn != nil && (delivery.Mode != lake.ModeKeep || progress.Range.Dated) {
 		delivery.Newest = *j.table.ChangedColumn
 	}
 

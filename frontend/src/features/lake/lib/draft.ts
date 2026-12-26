@@ -17,6 +17,8 @@ export interface Draft {
   columns: LakeColumn[];
   left: string[];
   key: string[];
+  keyChoices: string[];
+  charge: Offer['charge'];
   marks: string[];
   notes: Offer['notes'];
   mode: Mode;
@@ -44,6 +46,8 @@ export function draftOf(offer: Offer): Draft {
     columns: offer.columns,
     left: offer.left,
     key: offer.key,
+    keyChoices: offer.keyChoices,
+    charge: offer.charge,
     marks: offer.marks,
     notes: offer.notes,
     mode: offer.key.length > 0 && changed ? 'changed' : 'whole',
@@ -56,18 +60,53 @@ export function draftOf(offer: Offer): Draft {
   };
 }
 
-/** The choice of before, over what the table has today. A new column stays out until it is chosen. */
-export function draftFrom(table: LakeTable, offer: Offer): Draft {
+/** What the origin has, by the names that the columns have in the lake. */
+function inLake(table: LakeTable, offer: Offer): Offer {
+  const names = new Map(
+    table.columns.flatMap(({ name, from }) => (from ? [[from, name] as const] : [])),
+  );
+  const joined = new Set(names.values());
+  // Another column that got the old name since has no place in the lake.
+  const free = (name: string) => names.has(name) || !joined.has(name);
+  const named = (name: string) => names.get(name) ?? name;
+  return {
+    ...offer,
+    columns: offer.columns
+      .filter((column) => free(column.name))
+      .map((column) => ({ ...column, name: named(column.name) })),
+    key: offer.key.filter(free).map(named),
+    keyChoices: offer.keyChoices.filter(free).map(named),
+    marks: offer.marks.filter(free).map(named),
+    notes: Object.fromEntries(
+      Object.entries(offer.notes)
+        .filter(([name]) => free(name))
+        .map(([name, notes]) => [named(name), notes]),
+    ),
+  };
+}
+
+/** The choice of before, over what the table has today. A new column stays out until it is chosen,
+ * and one that is not at the origin any more stays until somebody takes it out. */
+export function draftFrom(table: LakeTable, at: Offer): Draft {
+  const offer = inLake(table, at);
   const before = new Map(table.columns.map((column) => [column.name, column]));
+  const there = new Set(offer.columns.map((column) => column.name));
+  const gone = table.columns
+    .filter((column) => column.treatment !== 'leave_out' && !there.has(column.name))
+    .map((column) => ({ ...column, gone: true }));
   return {
     ...draftOf(offer),
     label: table.label,
-    columns: offer.columns.map((column) => {
-      const chosen = before.get(column.name);
-      return chosen
-        ? { ...column, personal: chosen.personal, treatment: chosen.treatment }
-        : { ...column, treatment: 'leave_out' };
-    }),
+    key: offer.keyChoices.length > 0 ? table.key : offer.key,
+    columns: [
+      ...offer.columns.map((column): LakeColumn => {
+        const chosen = before.get(column.name);
+        return chosen
+          ? { ...column, personal: chosen.personal, treatment: chosen.treatment }
+          : { ...column, treatment: 'leave_out' };
+      }),
+      ...gone,
+    ],
     mode: table.mode,
     changedColumn: table.changedColumn ?? offer.marks[0] ?? '',
     filled: table.checks
@@ -156,6 +195,7 @@ export function wishOf(draft: Draft, schedule: Rhythm | null): Wish {
     })),
     mode: changedColumn ? 'changed' : 'whole',
     changedColumn,
+    key: draft.keyChoices.length > 0 ? key : null,
     checks,
     schedule,
   };

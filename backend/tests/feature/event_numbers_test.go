@@ -181,7 +181,6 @@ func TestAGoalSaysInATimelineHowItEnded(t *testing.T) {
 	contains(t, mark(), `"title":"Goal missed: Team goal (`)
 }
 
-// firstOf makes the answer of a list look like the one of its first item.
 // firstOf gives the first one of a list as an answer of its own.
 func firstOf(t *testing.T, body string) string {
 	t.Helper()

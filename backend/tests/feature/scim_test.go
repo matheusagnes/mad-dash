@@ -206,6 +206,21 @@ func TestAnAccountInNoOrganizationComesBackWithoutItsPassword(t *testing.T) {
 	}
 }
 
+func TestWhoADirectoryBringsReadsTheLanguageOfTheOrganization(t *testing.T) {
+	client := tests.New(t, nil)
+	owner := tests.Join(t, client, "owner@acme.test", models.Owner, nil)
+	acme := directoryOf(t, client, owner)
+	acme.create("ana@acme.test", "")
+	client.WithToken(owner.Token).PatchJSON("/api/v1/organizations/current", map[string]any{"locale": "pt-BR"}).AssertOK()
+	acme.create("bia@acme.test", "")
+	for email, want := range map[string]string{"ana@acme.test": "en", "bia@acme.test": "pt-BR"} {
+		user, err := model.Query[models.User]().WhereEq("email", email).First(client.Context())
+		if err != nil || user.Locale != want {
+			t.Errorf("%s reads %q: %v", email, user.Locale, err)
+		}
+	}
+}
+
 func TestADirectoryCannotLeaveAnOrganizationWithoutOwners(t *testing.T) {
 	client := tests.New(t, nil)
 	ana := tests.Join(t, client, "ana@acme.test", models.Owner, nil)

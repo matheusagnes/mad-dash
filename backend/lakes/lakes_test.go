@@ -45,6 +45,7 @@ type engine struct {
 	tables   map[string][]map[string]any // by organization/table
 	columns  map[string][]lake.Field     // of the last delivery of each one
 	receipts map[string]*lake.Receipt
+	past     map[string]version // by organization/table/run
 	got      []lake.Delivery
 	tidied   []lake.Tidying
 	cleared  int
@@ -54,6 +55,14 @@ type engine struct {
 	refuse []lake.Failure
 	// during is what happens while the next delivery is on its way.
 	during func()
+
+	questions int
+	broken    string // what a question that fails has in its text
+}
+
+type version struct {
+	rows    []map[string]any
+	columns []lake.Field
 }
 
 func start(t *testing.T) (*engine, map[string]string) {
@@ -64,7 +73,7 @@ func start(t *testing.T) (*engine, map[string]string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(folder) })
-	e := &engine{root: filepath.Join(folder, "root"), tables: map[string][]map[string]any{}, columns: map[string][]lake.Field{}, receipts: map[string]*lake.Receipt{}}
+	e := &engine{root: filepath.Join(folder, "root"), tables: map[string][]map[string]any{}, columns: map[string][]lake.Field{}, receipts: map[string]*lake.Receipt{}, past: map[string]version{}}
 	listener, err := net.Listen("unix", filepath.Join(folder, "s"))
 	if err != nil {
 		t.Fatal(err)
@@ -107,6 +116,9 @@ func (e *engine) order(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case order.Tidy != nil:
 		e.tidied = append(e.tidied, *order.Tidy)
+		if order.Tidy.Versions == 0 {
+			clear(e.past)
+		}
 	case order.Clear:
 		e.cleared++
 	case order.Look != nil:
@@ -119,8 +131,24 @@ func (e *engine) order(w http.ResponseWriter, r *http.Request) {
 	case len(e.refuse) > 0:
 		w.WriteHeader(http.StatusUnprocessableEntity)
 		answer, e.refuse = e.refuse[0], e.refuse[1:]
+	case order.Deliver.Mode == lake.ModeBack:
+		if version, ok := e.past[home+"/"+order.Deliver.Table+"/"+order.Deliver.Version]; ok {
+			at := home + "/" + order.Deliver.Table
+			e.got = append(e.got, *order.Deliver)
+			e.tables[at], e.columns[at] = version.rows, version.columns
+			e.past[at+"/"+order.Deliver.Run] = version
+			answer = &lake.Receipt{Published: true, Rows: int64(len(version.rows)), Bytes: 10}
+		} else {
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			answer = lake.Failure{Code: lake.Gone, Message: "it is gone"}
+		}
 	default:
-		answer = e.deliver(home, order.Deliver)
+		if receipt := e.deliver(home, order.Deliver); receipt != nil {
+			answer = receipt
+		} else {
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			answer = lake.Failure{Code: lake.Repeated}
+		}
 	}
 	json.MarshalWrite(w, answer)
 }
@@ -186,23 +214,50 @@ func (e *engine) deliver(home string, d *lake.Delivery) *lake.Receipt {
 
 		return text
 	}
+	if d.Strict {
+		seen := map[string]bool{}
+		for _, row := range arrived {
+			if seen[keyOf(row)] || slices.ContainsFunc(d.Key, func(name string) bool { return row[name] == nil }) {
+				return nil
+			}
+			seen[keyOf(row)] = true
+		}
+	}
 	at := home + "/" + d.Table
 	had, now := e.tables[at], arrived
-	if d.Mode == lake.ModeUpdate || d.Mode == lake.ModeKeep {
+	if d.Mode == lake.ModeReplace && len(d.Of) > 0 {
+		now = append(slices.DeleteFunc(slices.Clone(had), func(row map[string]any) bool {
+			for name, value := range d.Of {
+				if row[name] != value {
+					return false
+				}
+			}
+
+			return true
+		}), arrived...)
+	}
+	if d.Mode == lake.ModeWindow {
+		had = slices.DeleteFunc(slices.Clone(had), func(row map[string]any) bool {
+			at := fmt.Sprint(row[d.Period.Column])
+
+			return at >= d.Period.From && at < d.Period.To
+		})
+	}
+	if d.Mode == lake.ModeUpdate || d.Mode == lake.ModeKeep || d.Mode == lake.ModeWindow {
 		come := map[string]map[string]any{}
 		for _, row := range arrived {
 			come[keyOf(row)] = row
 		}
 		now = nil
 		for _, row := range had {
-			if latest, ok := come[keyOf(row)]; ok && d.Mode == lake.ModeUpdate {
+			if latest, ok := come[keyOf(row)]; ok && d.Mode != lake.ModeKeep {
 				now = append(now, latest)
 				delete(come, keyOf(row))
 			} else if ok == (d.Mode == lake.ModeKeep) {
 				now = append(now, row)
 			}
 		}
-		if d.Mode == lake.ModeUpdate {
+		if d.Mode != lake.ModeKeep {
 			now = slices.AppendSeq(now, maps.Values(come))
 		}
 	}
@@ -232,6 +287,7 @@ func (e *engine) deliver(home string, d *lake.Delivery) *lake.Receipt {
 	}
 	if receipt.Published {
 		e.tables[at], e.columns[at], e.receipts[d.Run] = now, d.Columns, receipt
+		e.past[at+"/"+d.Run] = version{now, d.Columns}
 		os.RemoveAll(folder)
 	}
 
@@ -241,9 +297,12 @@ func (e *engine) deliver(home string, d *lake.Delivery) *lake.Receipt {
 // has are the values of a column of a published table, in order.
 // missing leaves the keys that are not in the table, as the real one does.
 func (e *engine) missing(home string, d *lake.Delivery, had, arrived []map[string]any, keyOf func(map[string]any) string) (count int64) {
-	there := map[string]bool{}
+	there, newest := map[string]bool{}, ""
 	for _, row := range had {
 		there[keyOf(row)] = true
+		if at, ok := row[d.Newest].(string); ok {
+			newest = max(newest, at)
+		}
 	}
 	folder := filepath.Join(e.root, home, "arrivals", d.Missing)
 	if err := os.MkdirAll(folder, 0o700); err != nil {
@@ -257,7 +316,7 @@ func (e *engine) missing(home string, d *lake.Delivery, had, arrived []map[strin
 	lines := gzip.NewWriter(file)
 	defer lines.Close()
 	for _, row := range arrived {
-		if there[keyOf(row)] {
+		if at, ok := row[d.Newest].(string); there[keyOf(row)] || ok && at > newest {
 			continue
 		}
 		count++
@@ -314,7 +373,7 @@ func open(t *testing.T, variables map[string]string) *shop {
 	t.Helper()
 	e, settings := start(t)
 	settings["MD_SQLITE_ROOT"] = filepath.Dir(t.TempDir())
-	settings["MD_SESSION_IDLE_MINUTES"] = "100000" // some tests take weeks
+	settings["MD_SESSION_IDLE_MINUTES"], settings["MD_SESSION_MAX_HOURS"] = "100000", "2000" // some tests take weeks
 	maps.Copy(settings, variables)
 	client := tests.New(t, settings)
 	client.TravelTo(time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC))
@@ -689,24 +748,22 @@ func TestAPartThatFailsIsReadAgain(t *testing.T) {
 	s.is(table, "reading query.failed")
 	s.client.Travel(time.Minute)
 	s.wake()
-	s.is(table, "failed lake.source_changed")
+	s.is(table, "failed lake.table_gone")
 	if files := s.engine.files(); len(files) != 0 {
 		t.Errorf("there are files left: %v", files)
 	}
 
 	s.exec(s.source, "ALTER TABLE away RENAME TO orders")
 	table = s.copy(table, nil)
-	// The column is empty from here on, and whoever reads the table does not notice.
+	// Half of the rows would have the column, and half of them would not.
 	s.exec(s.source, "ALTER TABLE orders DROP COLUMN total")
 	s.wake()
 	s.client.Travel(time.Minute)
 	s.wake()
-	s.is(table, "published")
-	delivery := s.engine.got[len(s.engine.got)-1]
-	if !slices.ContainsFunc(delivery.Columns, func(field lake.Field) bool { return field.Name == "total" }) {
-		t.Errorf("the column went away: %+v", delivery.Columns)
+	s.is(table, "failed lake.source_changed")
+	if len(s.engine.got) != 0 {
+		t.Errorf("it was published: %+v", s.engine.got)
 	}
-	s.has("id", "1 2 3")
 }
 
 func TestTheDateOfChangeGoesAway(t *testing.T) {
@@ -953,9 +1010,19 @@ func TestWhoMayCopy(t *testing.T) {
 		"slower": func(c *laraveltest.Client) *webtest.Response {
 			return c.PutJSON("/api/v1/lake/datasources/"+s.source.ULID+"/pace", map[string]any{"rowsPerSecond": 5})
 		},
-		"store":   func(c *laraveltest.Client) *webtest.Response { return c.PostJSON(tables, s.wish(nil)) },
-		"show":    func(c *laraveltest.Client) *webtest.Response { return c.Get(at) },
-		"update":  func(c *laraveltest.Client) *webtest.Response { return c.PutJSON(at, s.wish(nil)) },
+		"store":  func(c *laraveltest.Client) *webtest.Response { return c.PostJSON(tables, s.wish(nil)) },
+		"show":   func(c *laraveltest.Client) *webtest.Response { return c.Get(at) },
+		"update": func(c *laraveltest.Client) *webtest.Response { return c.PutJSON(at, s.wish(nil)) },
+		"settle": func(c *laraveltest.Client) *webtest.Response {
+			return c.PostJSON(at+"/changes", map[string]any{"column": "total", "decision": "remove"})
+		},
+		"back": func(c *laraveltest.Client) *webtest.Response { return c.PostJSON(at+"/runs/"+run+"/back", nil) },
+		"period": func(c *laraveltest.Client) *webtest.Response {
+			return c.Get(at + "/period?column=updated_at&from=2026-01-01&to=2026-01-02")
+		},
+		"again": func(c *laraveltest.Client) *webtest.Response {
+			return c.PostJSON(at+"/runs", map[string]any{"period": map[string]any{"column": "updated_at", "from": "2026-01-01", "to": "2026-01-02"}})
+		},
 		"runs":    func(c *laraveltest.Client) *webtest.Response { return c.Get(at + "/runs") },
 		"start":   func(c *laraveltest.Client) *webtest.Response { return c.PostJSON(at+"/runs", nil) },
 		"cancel":  func(c *laraveltest.Client) *webtest.Response { return c.PostJSON(at+"/runs/"+run+"/cancel", nil) },
@@ -987,15 +1054,17 @@ func TestWhoMayCopy(t *testing.T) {
 	s.as(s.eva).PostJSON(at+"/runs", nil).AssertStatus(http.StatusNotFound)
 }
 
-func TestASourceWithRulesForItsRowsIsNotCopied(t *testing.T) {
+// A copy has every row, so it is made by who reads all of them.
+func TestASourceWithRulesForItsRowsIsCopiedByAnAdministrator(t *testing.T) {
 	s := open(t, nil)
 	table := s.make(nil)
 	if err := model.Update(s.client.Context(), &s.source, db.Values{"row_security_enabled": true}); err != nil {
 		t.Fatal(err)
 	}
-	s.as(s.ana).PostJSON(tables, s.wish(nil)).AssertStatus(http.StatusForbidden)
-	s.as(s.ana).PostJSON(tables+"/"+table.ULID+"/runs", nil).AssertStatus(http.StatusForbidden)
+	s.as(s.eva).PostJSON(tables, s.wish(nil)).AssertStatus(http.StatusForbidden)
+	s.as(s.eva).PostJSON(tables+"/"+table.ULID+"/runs", nil).AssertStatus(http.StatusNotFound)
 	s.as(s.eva).Get(tables + "/" + table.ULID).AssertStatus(http.StatusNotFound)
+	s.is(s.copy(table, nil), "published")
 	// The schedule does not ask who it is, and finds out in the run.
 	if _, err := model.Query[models.LakeTable]().WhereEq("ulid", table.ULID).Update(s.client.Context(), db.Values{"next_at": time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)}); err != nil {
 		t.Fatal(err)
@@ -1003,8 +1072,8 @@ func TestASourceWithRulesForItsRowsIsNotCopied(t *testing.T) {
 	if err := lakes.Tick(s.client.Context()); err != nil {
 		t.Fatal(err)
 	}
-	s.is(table, "failed lake.no_source")
-	if len(s.engine.got) != 1 {
+	s.is(table, "published")
+	if len(s.engine.got) != 3 {
 		t.Errorf("%d deliveries", len(s.engine.got))
 	}
 }

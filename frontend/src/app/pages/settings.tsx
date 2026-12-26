@@ -12,6 +12,7 @@ import { ApiKeysPanel } from '@/features/api-keys/ApiKeysPanel';
 import { AssistantPanel } from '@/features/assistant/components/AssistantPanel';
 import { AuditPanel } from '@/features/audit/AuditPanel';
 import { SignInsPanel } from '@/features/account/SignInsPanel';
+import { OwnCodePanel } from '@/features/owncode/OwnCodePanel';
 import { SignInRulesPanel } from '@/features/second-factor/SignInRulesPanel';
 import { McpPanel } from '@/features/mcp/components/McpPanel';
 import { ReferralsPanel } from '@/features/referrals/ReferralsPanel';
@@ -25,6 +26,7 @@ import { GroupsPanel } from '@/features/access/components/GroupsPanel';
 import { ContentAsCodePanel } from '@/features/content-code/ContentAsCodePanel';
 import { DataAccessInventoryPanel } from '@/features/access/components/DataAccessInventoryPanel';
 import { useDescribedSources } from '@/features/metadata/access';
+import { PythonPanel } from '@/features/transforms/components/PythonPanel';
 import { MembersPanel } from '@/features/organization/components/MembersPanel';
 import { InvitationsPanel } from '@/features/organization/components/InvitationsPanel';
 import { CachePolicyPanel } from '@/features/settings/components/CachePolicyPanel';
@@ -114,6 +116,8 @@ const GROUPS: { id: string; pages: Page[] }[] = [
           <>
             <SecurityCenterPanel />
             <SignInRulesPanel />
+            <OwnCodePanel />
+            <PythonPanel />
             <SignInsPanel team />
           </>
         ),

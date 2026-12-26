@@ -13,6 +13,7 @@ import { setBlockLocale } from '@/shared/blocks/format';
 import { PdfButton } from '@/shared/export/PdfButton';
 import { readAddress } from '@/shared/filters/address';
 import { useHostBridge } from '@/shared/bridge/useHostBridge';
+import { EventList } from '@/shared/timeline/EventList';
 import { useHostLinks } from './lib/host-links';
 import { embedI18n, resolveLocale } from './i18n';
 import { normalizeDoc } from './lib/layout';
@@ -43,6 +44,8 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
   const { t } = useTranslation('embed');
   const status = useEmbedStore((s) => s.status);
   const dashboard = useEmbedStore((s) => s.dashboard);
+  const timeline = useEmbedStore((s) => s.timeline);
+  const isTimeline = useEmbedStore((s) => s.timelineUlid !== '');
   const fullscreenId = useEmbedStore((s) => s.fullscreenId);
   const error = useEmbedStore((s) => s.error);
   const pdf = useEmbedStore((s) => s.pdf);
@@ -59,14 +62,14 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
 
   useHostLinks();
   const bridge = useHostBridge({
-    capabilities: ['dashboard', 'filters', 'fullscreen', 'xlsx'],
+    capabilities: ['dashboard', 'filters', 'fullscreen', 'xlsx', 'timeline'],
     handlers: {
       onInit: (msg, origin) => {
         const s = useEmbedStore.getState();
         // Our own pages need no permission to show it.
         s.applyInit(msg, origin === window.location.origin ? undefined : origin);
         setFirstTab(typeof msg.tab === 'string' ? msg.tab : '');
-        void s.loadDashboard();
+        void s.load();
       },
       onTheme: (msg) => useEmbedStore.getState().applyTheme(msg.theme),
       onToken: (msg) => useEmbedStore.getState().applyToken(msg.token),
@@ -91,7 +94,7 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
   // i18next instance), so it is pushed alongside. Unlike the UI copy, the
   // FULL tag goes to Intl: 'es-MX' should format numbers as es-MX even though
   // its strings come from the 'es' bundle.
-  const effectiveLocale = locale ?? dashboard?.locale ?? null;
+  const effectiveLocale = locale ?? dashboard?.locale ?? timeline?.locale ?? null;
   useEffect(() => {
     if (!effectiveLocale) return;
     void embedI18n.changeLanguage(resolveLocale(effectiveLocale));
@@ -156,15 +159,24 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
     );
   }
 
+  if (status === 'ready' && timeline) {
+    return (
+      <div className="embed-app" tabIndex={-1}>
+        {dev && <div className="embed-dev">{t('dev.banner')}</div>}
+        <EventList timeline={timeline} />
+      </div>
+    );
+  }
+
   if (status === 'error' || !dashboard) {
     return (
       <div className="embed-state" role="alert">
         <h2 className="embed-state__title">{t('error')}</h2>
-        <p className="embed-state__desc">{t('filters:boardFailed')}</p>
+        {!isTimeline && <p className="embed-state__desc">{t('filters:boardFailed')}</p>}
         <button
           type="button"
           className="embed-btn"
-          onClick={() => void useEmbedStore.getState().loadDashboard()}
+          onClick={() => void useEmbedStore.getState().load()}
         >
           {t('retry')}
         </button>

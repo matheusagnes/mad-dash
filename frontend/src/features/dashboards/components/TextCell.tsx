@@ -71,8 +71,12 @@ interface Props {
   filterValues?: FilterValues;
   /** Writes in the databases, for the cards that do. It has to stay the same object. */
   writer?: Writer;
+  /** What a card of code draws. */
+  own?: ReactNode;
   /** In a document: the texts are the page, and not notes between the cards. */
   isPassage?: boolean;
+  /** Says how to write in an empty text, which who only reads cannot do. */
+  isWritten?: boolean;
   /** Opens the numbers of the questions, and gets the mark of the chosen one. */
   onNumber?: (insert: (text: string) => void) => void;
 }
@@ -95,7 +99,9 @@ export function TextCell({
   filterDefs = [],
   filterValues = NONE,
   writer,
+  own,
   isPassage = false,
+  isWritten = editMode,
   onNumber,
 }: Props) {
   const { t } = useTranslation('dash');
@@ -116,7 +122,9 @@ export function TextCell({
   const isEditing = editing && editMode;
 
   const open = () => {
-    if (['link', 'image', 'page', 'action', 'records', 'sheet', 'live'].includes(item.variant)) {
+    if (
+      ['link', 'image', 'page', 'action', 'records', 'sheet', 'live', 'html'].includes(item.variant)
+    ) {
       onLinkEdit?.(item);
       return;
     }
@@ -147,7 +155,7 @@ export function TextCell({
 
   const empty = item.text.trim() === '';
   const body = empty ? (
-    <p className="text-sm italic text-muted-foreground">{t('text.emptyHint')}</p>
+    isWritten && <p className="text-sm italic text-muted-foreground">{t('text.emptyHint')}</p>
   ) : (
     <Markdown
       text={item.text}
@@ -431,7 +439,7 @@ export function TextCell({
           // Beside the cards that it names, and not beside the ones before.
           item.variant === 'heading' && 'flex flex-col justify-end pb-0',
           !editMode &&
-            (writes || ['link', 'image', 'page', 'sheet', 'live'].includes(item.variant)) &&
+            (writes || ['link', 'image', 'page', 'sheet', 'live', 'html'].includes(item.variant)) &&
             'p-0',
         )}
       >
@@ -447,7 +455,9 @@ export function TextCell({
                   ? sheet
                   : item.variant === 'live'
                     ? live
-                    : (writes ?? prose)}
+                    : item.variant === 'html'
+                      ? own
+                      : (writes ?? prose)}
       </div>
       {!['link', 'image', 'page'].includes(item.variant) && filters}
     </div>

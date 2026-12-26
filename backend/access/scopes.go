@@ -41,10 +41,13 @@ var resources = map[string]string{
 	"trash":                                 models.ContentResource,
 	"solution-packages":                     models.ContentResource,
 	"templates":                             models.ContentResource,
+	"spaces":                                models.CodeResource,
 	"content-code":                          models.CodeResource,
 	"dashboards.share":                      models.SharingResource,
 	"dashboards.public-link":                models.SharingResource,
 	"timelines.public-link":                 models.SharingResource,
+	"timelines.embed-sites":                 models.SharingResource,
+	"timelines.embed-token":                 models.SharingResource,
 	"dashboards.integration":                models.SharingResource,
 	"dashboards.integration-preview":        models.SharingResource,
 	"dashboards.embed-token":                models.SharingResource,
@@ -74,6 +77,7 @@ var resources = map[string]string{
 	"ai.org-keys":                           models.OrganizationResource,
 	"ai.slack":                              models.OrganizationResource,
 	"lake":                                  models.OrganizationResource, // it copies whole tables
+	"transform-plans":                       models.OrganizationResource,
 	"transform-schedules":                   models.OrganizationResource,
 	"transforms":                            models.OrganizationResource,
 	"cache":                                 models.OperationResource,
@@ -92,6 +96,7 @@ var asks = []string{
 	"widgets.preview", "widgets.alerts.preview", "dashboards.subscriptions.summary", "datasets.preview", "datasets.probe", "datasources.query", "datasources.replacement.plan",
 	"downloads.store", "widgets.exports.store", "dashboards.exports.store",
 	"browse.business-kits.preview", "semantic-code.plan", "goals.spreadsheet", "formulas.check", "sheets.calculate", "content-code.plan", "content-code.repository.plan", "templates.plan", "widgets.sql", "snippets.write", "solution-packages.inspect", "solution-packages.plan", "posts.caption", "campaigns.changes.refresh",
+	"transforms.flow", "transforms.flow.sql", "transforms.flow.preview", "transforms.flow.counts",
 }
 
 // ScopeOf is what a key needs to have for a route, by the name and the method of it, or "" when

@@ -171,6 +171,62 @@ func TestAColumnIsReadAsWhatItHolds(t *testing.T) {
 	contains(t, read("total", nil), `"columns":[]`)
 }
 
+// SQLite keeps dates as texts, and so does a file that somebody sent.
+func TestATextWithDatesIsADateUntilSomebodySaysThatItIsNot(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	owner := client.WithToken(ana.Token)
+	source := explored(t, client, ana,
+		"CREATE TABLE visits (id INTEGER, seen_on TEXT, left_at TEXT, order_date TEXT, told TEXT)",
+		`INSERT INTO visits VALUES (1, '2026-01-31', '2026-01-31T10:00:00', '31/01/2026', '2026-01-31'),
+			(2, '2026-02-01', NULL, '01/02/2026', 'soon'), (3, NULL, '2026-02-03T08:30:00', NULL, NULL)`)
+	schema := "/api/v1/datasources/" + source.ULID + "/schema"
+	metadata := "/api/v1/metadata/datasources/" + source.ULID
+	column := func(name string) string {
+		t.Helper()
+		_, after, _ := strings.Cut(owner.Get(schema).AssertOK().Body, `{"name":"`+name+`"`)
+		of, _, _ := strings.Cut(after, "}")
+
+		return of
+	}
+	contains(t, column("seen_on"), `"readAs":{"type":"date","read":"iso"`)
+	contains(t, column("left_at"), `"readAs":{"type":"datetime","read":"iso"`)
+	for _, name := range []string{"id", "order_date", "told"} { // a name that sounds like a date is not one
+		if of := column(name); strings.Contains(of, "readAs") {
+			t.Errorf("%s is %s", name, of)
+		}
+	}
+	contains(t, owner.Get(metadata+"/columns?table=visits").AssertOK().Body, `"found":{"type":"date","read":"iso"}`)
+
+	ask := func() string {
+		t.Helper()
+
+		return owner.PostJSON("/api/v1/widgets/preview", map[string]any{
+			"dataSourceUlid": source.ULID, "table": "visits", "kind": "model",
+			"spec": map[string]any{
+				"kind": "model", "display": map[string]any{"type": "table"}, "map": nil,
+				"query": map[string]any{
+					"dimensions": []any{map[string]any{"field": "left_at", "bucket": "month"}}, "metrics": []string{"rows"}, "orderBy": []any{map[string]any{"ref": "left_at"}},
+					"filters": []any{map[string]any{"field": "left_at", "op": "is_not_null"}},
+				},
+			},
+		}).Body
+	}
+	if body := ask(); !strings.Contains(body, "2026-02") || strings.Contains(body, `"error"`) {
+		t.Error(body)
+	}
+
+	owner.PutJSON(metadata, map[string]any{"table": "visits", "columns": []any{
+		map[string]any{"column": "left_at", "readAs": map[string]any{"type": "string", "read": ""}},
+	}}).AssertOK()
+	contains(t, column("left_at"), `"readAs":{"type":"string","read":""`)
+	if body := ask(); !strings.Contains(body, `"error"`) { // a text has no months
+		t.Error(body)
+	}
+	owner.PutJSON(metadata, map[string]any{"table": "visits", "columns": []any{map[string]any{"column": "left_at", "readAs": nil}}}).AssertOK()
+	contains(t, column("left_at"), `"readAs":{"type":"datetime"`)
+}
+
 func TestNamesThatCouldChangeAQueryAreRefused(t *testing.T) {
 	client := tests.New(t, nil)
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)

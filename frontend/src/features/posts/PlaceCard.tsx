@@ -69,6 +69,8 @@ export function PlaceCard({
   const isLive = network.fields.some((field) => field.live);
   const choices = useChoices(profile.ulid, isLive);
   const isOut = stored?.status === 'published';
+  // What the network is being asked about cannot become another thing.
+  const isClosed = isOut || stored?.status === 'publishing' || stored?.status === 'unknown';
   const size = lengthOf(final, rules.unit);
   const isLong = rules.text > 0 && size > rules.text;
   // What the server found is of what it has, and not of what is being typed.
@@ -95,7 +97,7 @@ export function PlaceCard({
           media={media}
           alts={alts}
         />
-        <fieldset disabled={isOut} className="flex min-w-0 flex-col gap-3">
+        <fieldset disabled={isClosed} className="flex min-w-0 flex-col gap-3">
           <legend className="sr-only">{t('onlyHere', { name: profile.name })}</legend>
           {network.kinds.length > 1 && (
             <div className="flex flex-col gap-1.5">

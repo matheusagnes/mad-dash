@@ -184,5 +184,21 @@
   "The network did not answer when the change was sent to :account, so it may be done or not. Nothing was sent again. Look at the account and say in the studio how it is.": "A rede não respondeu quando a mudança foi enviada para :account, então ela pode ter sido feita ou não. Nada foi enviado de novo. Olhe a conta e diga no estúdio como ficou.",
   "Open the change": "Abrir a mudança",
   "You receive this because you confirmed this change, or administer the account.": "Você recebe este aviso porque confirmou esta mudança ou administra a conta.",
-  "Change the ads": "Mudar os anúncios"
+  "Change the ads": "Mudar os anúncios",
+  "viewer": "leitor",
+  "editor": "editor",
+  "administrator": "administrador",
+  "You were invited to :organization on :product": "Convite para participar de :organization em :product",
+  "You were invited to join :organization on :product. Your role: :role.": "Você recebeu um convite para participar de :organization em :product. Seu papel: :role.",
+  ":name invited you to join :organization on :product. Your role: :role.": ":name convidou você para participar de :organization em :product. Seu papel: :role.",
+  "Accept the invitation": "Aceitar o convite",
+  "If the button does not work, copy this address into your browser:": "Se o botão não funcionar, copie este endereço no navegador:",
+  "This invitation ends on :date and can be used once. If you were not expecting it, ignore this email: nothing happens until the link is opened.": "Este convite vale até :date e só pode ser usado uma vez. Se você não esperava por ele, ignore este e-mail: nada acontece enquanto o link não for aberto.",
+  "This table of :organization is not in its database any more.": "Esta tabela de :organization não está mais no banco de dados.",
+  "These columns are gone from the database of :organization, or have another type: :columns.": "Estas colunas saíram do banco de dados de :organization ou mudaram de tipo: :columns.",
+  "The copy of :table stopped": "A cópia de :table parou",
+  "Its dashboards still show the rows of the last copy, and no new ones arrive until somebody decides what to do.": "Os painéis dela continuam mostrando as linhas da última cópia, e nenhuma nova chega até alguém decidir o que fazer.",
+  "You will only get another email about this table if something else changes.": "Você só recebe outro email sobre esta tabela se outra coisa mudar.",
+  "Decide what to do": "Decidir o que fazer",
+  "You receive this because you chose to copy this table, or because you are an administrator.": "Você recebe isto porque escolheu copiar esta tabela, ou porque é administrador."
 }

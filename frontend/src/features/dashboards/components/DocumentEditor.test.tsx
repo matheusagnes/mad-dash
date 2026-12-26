@@ -117,7 +117,8 @@ it('writes a new text where it was asked for, with a ready sentence about a ques
   await user.click(screen.getAllByRole('button', { name: 'Adicionar aqui' })[0]);
   await user.click(await screen.findByRole('menuitem', { name: 'Texto' }));
   const box = await screen.findByRole('textbox', { name: 'Conteúdo em markdown' });
-  await user.type(box, 'Oi. ');
+  await waitFor(() => expect(box).toHaveFocus());
+  await user.keyboard('Oi. ');
   await user.click(screen.getByRole('button', { name: 'Número' }));
 
   const dialog = within(await screen.findByRole('dialog'));

@@ -8,6 +8,14 @@ This is about the studio. Embeds and public links have credentials of their own,
 expire by themselves ([embedding](embedding.md)), and so have [API keys](api-keys.md) and
 the tokens of agents ([MCP](mcp.md)): neither a new password nor ending a session touches them.
 
+The language that somebody picks in the studio is also the one of the emails and of the texts that the
+server writes to them (`PUT /api/v1/me/language`). When the organization has a language of its own, what is
+made for everybody, like a ready dashboard, is in that one.
+
+An invitation is in the language of its reader when the address has an account already, else in the one of the
+organization, else in the one of who invites. An account that a directory (SCIM) creates begins with the one of
+the organization.
+
 ## Sessions
 
 Every way of signing in makes a session with the same two limits:

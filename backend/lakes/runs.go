@@ -50,6 +50,10 @@ func Ask(ctx context.Context, table *models.LakeTable, by *int64, whole bool) er
 
 // add is inside of a transaction with the lock of the organization.
 func add(ctx context.Context, table *models.LakeTable, by *int64, kind string) error {
+	return addRun(ctx, table, &models.LakeRun{Kind: kind, RequestedBy: by})
+}
+
+func addRun(ctx context.Context, table *models.LakeTable, run *models.LakeRun) error {
 	open, err := tenant.Query[models.LakeRun](ctx).WhereEq("open_table_id", table.ID).Exists(ctx)
 	if err != nil {
 		return err
@@ -59,12 +63,13 @@ func add(ctx context.Context, table *models.LakeTable, by *int64, kind string) e
 	}
 
 	if otherCodes(ctx, table) {
-		kind = models.LakeWhole
+		// The rows that stay have codes of a key that is gone.
+		if run.Account, run.Period = nil, nil; run.Kind != models.LakeForget {
+			run.Kind = models.LakeWhole
+		}
 	}
-	run := &models.LakeRun{
-		LakeTableID: table.ID, DataSourceID: table.DataSourceID, Kind: kind, RequestedBy: by,
-		Status: models.LakeWaiting, ReadyAt: date.Now(ctx), OpenTableID: &table.ID,
-	}
+	run.LakeTableID, run.DataSourceID, run.OpenTableID = table.ID, table.DataSourceID, &table.ID
+	run.Status, run.ReadyAt = models.LakeWaiting, date.Now(ctx)
 	if err := tenant.Create(ctx, run); err != nil {
 		return err
 	}
@@ -74,6 +79,9 @@ func add(ctx context.Context, table *models.LakeTable, by *int64, kind string) e
 
 // StartWaiting begins the runs that have a place, of every organization, the oldest first.
 func StartWaiting(ctx context.Context) error {
+	if err := beginArrivals(ctx); err != nil {
+		return err
+	}
 	limits := services.From(ctx).Settings.Lake
 	waiting, err := tenant.Unscoped[models.LakeRun]("the places are for the whole installation, and each run begins in its organization").
 		WhereEq("status", models.LakeWaiting).Where("ready_at", "<=", date.Now(ctx)).OrderBy("ready_at").OrderBy("id").Limit(1000).Get(ctx)
@@ -119,7 +127,7 @@ func begin(ctx context.Context, run *models.LakeRun, place int64) error {
 	if err != nil {
 		return err
 	}
-	if opens.After(date.Now(ctx)) {
+	if run.Kind != models.LakeBack && opens.After(date.Now(ctx)) {
 		_, err := tenant.Query[models.LakeRun](ctx).WhereEq("id", run.ID).WhereEq("status", models.LakeWaiting).Update(ctx, db.Values{"ready_at": opens})
 
 		return err
@@ -189,6 +197,9 @@ func end(ctx context.Context, run *models.LakeRun, status string, values db.Valu
 	}
 	if count > 0 {
 		slog.InfoContext(ctx, "A copy to the lake ended.", "run", run.ULID, "status", status, "reason", values["error"])
+		if err := settle(ctx, run, status); err != nil {
+			return err
+		}
 	}
 	if status != models.LakeHeld {
 		if err := discard(ctx, run); err != nil {
@@ -227,6 +238,9 @@ func Cancel(ctx context.Context, run *models.LakeRun) error {
 	}
 	if count == 0 {
 		return over(run)
+	}
+	if err := settle(ctx, run, models.LakeCancelled); err != nil {
+		return err
 	}
 	// A part that is being read finds out when it ends, and deletes its file.
 	if err := discard(ctx, run); err != nil {

@@ -12,7 +12,29 @@ export interface LakeColumn {
   type: string;
   personal: Personal | '';
   treatment: Exclude<Treatment, 'keep'> | '';
+  /** The name at the origin, when it is not `name` any more. */
+  from?: string;
+  /** It is not at the origin any more, and somebody chose to keep it. */
+  gone?: boolean;
 }
+
+/** A column that is not at the origin as it was when the columns were chosen. */
+export interface LakeChange {
+  kind: 'new' | 'gone' | 'type';
+  /** In the lake, unless it is new. */
+  name: string;
+  native: string;
+  /** Empty for what cannot be copied. */
+  type: string;
+  was: string;
+  /** The new column that one that is gone may be, with another name. */
+  like: string;
+  personal: Personal | '';
+  /** It tells the rows apart, or says what changed. */
+  needed: boolean;
+}
+
+export type Decision = 'copy' | 'leave_out' | 'keep' | 'remove' | 'join' | 'accept';
 
 export interface LakeState {
   /** In this installation. */
@@ -36,6 +58,10 @@ export interface Offer {
   columns: LakeColumn[];
   left: string[];
   key: string[];
+  /** Where the database enforces no key: the columns that one can be made of. */
+  keyChoices: string[];
+  /** In bytes, where the database charges for what is read: a whole copy, and the most of one. */
+  charge: { bytes: number; most: number } | null;
   marks: string[];
   notes: Record<string, Note[]>;
 }
@@ -59,6 +85,8 @@ export interface Rhythm {
 
 export interface Pace {
   rowsPerSecond: number;
+  /** Of one copy, where the database charges for them. 0 is the limit of the connection. */
+  maxBytes: number;
   hours: { from: number; to: number; timezone: string } | null;
 }
 
@@ -74,12 +102,21 @@ export type RunStatus =
   | 'failed'
   | 'cancelled';
 
+/** Days of a column, both included. */
+export interface Period {
+  column: string;
+  from: string;
+  to: string;
+}
+
 export interface LakeRun {
   ulid: string;
-  kind: Mode | 'keys';
+  kind: Mode | 'keys' | 'account' | 'left' | 'period' | 'back';
   status: RunStatus;
   scheduled: boolean;
   rowsRead: number;
+  /** Bytes, about, where the database charges for them. */
+  charged: number;
   receipt: {
     rows: number;
     arrived: number;
@@ -92,9 +129,15 @@ export interface LakeRun {
   startedAt: string | null;
   finishedAt: string | null;
   createdAt: string | null;
+  /** The table can go back to how this one left it. */
+  back: boolean;
+  /** The moments that were read again, for `period`. The last one is not included. */
+  period: Period | null;
+  /** When the version of `back` was made. */
+  from: string | null;
 }
 
-export type LakeTableState = 'ok' | 'empty' | 'running' | 'held' | 'failed' | 'late';
+export type LakeTableState = 'ok' | 'empty' | 'running' | 'held' | 'failed' | 'late' | 'kept';
 
 export interface LakeTable {
   ulid: string;
@@ -114,6 +157,9 @@ export interface LakeTable {
   publishedAt: string | null;
   lastRun: LakeRun | null;
   state: LakeTableState;
+  changes: LakeChange[];
+  /** When the version that somebody went back to was made. The schedule waits. */
+  keptFrom: string | null;
   createdAt: string | null;
   updatedAt: string | null;
 }
@@ -175,6 +221,8 @@ export interface Wish {
   columns: { name: string; treatment: Treatment; personal: Personal | null }[];
   mode: Mode;
   changedColumn: string | null;
+  /** null is the one that the table has. */
+  key: string[] | null;
   checks: Check[];
   schedule: Rhythm | null;
 }

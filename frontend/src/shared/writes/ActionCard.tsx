@@ -109,8 +109,9 @@ function ActionSheet({
   const review = (event: FormEvent) => {
     event.preventDefault();
     if (missing) return;
-    setFailure(null);
-    setRequest(newRequest());
+    const isEmpty = !isCall && Object.keys(values).length === 0;
+    setFailure(isEmpty ? { code: 'validation.failed', details: { reason: 'empty' } } : null);
+    if (!isEmpty) setRequest(newRequest());
   };
   const run = async (work: () => Promise<Written>) => {
     setBusy(true);

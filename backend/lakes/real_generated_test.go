@@ -1,6 +1,7 @@
 package lakes_test
 
 import (
+	"math"
 	"net/http"
 	"testing"
 
@@ -132,5 +133,49 @@ func TestAPersonIsErasedFromTheTablesMadeOfOthers(t *testing.T) {
 	}
 	if got := p.query("SELECT contact FROM names"); got != "bia@example.com" {
 		t.Errorf("the table has %q", got)
+	}
+}
+
+// A larger table is read by a sample, and the values of a join are the same ones on both sides.
+func TestAnInspectionOfTheRealEngine(t *testing.T) {
+	d := databases(t)[0]
+	d.grow(t, "lake_made", 20_000)
+	p := settle(t, d, map[string]string{"MD_INSPECT_ROWS": "5000"})
+	p.make("lake_made", nil)
+	// Each of the first 5000 customers has four orders, and the ones below 1000 are here twice.
+	people := p.generate("people", "SELECT i AS code, 'P' || i AS name FROM range(2500) r(i) UNION ALL SELECT i, 'again' FROM range(1000) r(i)", nil)
+	if ended(people) != "published" {
+		t.Fatalf("%s %v", ended(people), people.LastRun.Said)
+	}
+	bought := p.generate("bought", "SELECT o.id, o.state, o.updated_at AS day, p.name FROM lake_made o LEFT JOIN people p ON p.code = o.customer", nil)
+	if ended(bought) != "published" {
+		t.Fatalf("%s %v", ended(bought), bought.LastRun.Said)
+	}
+	seen := data[transforms.Inspection](t, p.as().Get(made+"/"+bought.ULID+"/inspection").AssertOK())
+	if seen.Problem != nil || seen.SampledRows == nil || *seen.SampledRows != 5000 || len(seen.Joins) != 1 || seen.Joins[0].Found == nil {
+		t.Fatalf("got %+v", seen)
+	}
+	near := func(what string, got, want, by float64) {
+		t.Helper()
+		if math.Abs(got-want) > by {
+			t.Errorf("%s is %v, and not near %v", what, got, want)
+		}
+	}
+	found := seen.Joins[0].Found
+	if found.OneIn != 4 || found.Left.Rows != 20_000 || found.Left.Most != 2 || found.Right.Most != 4 || found.Right.Matched != found.Right.Rows {
+		t.Errorf("the join found %+v", found)
+	}
+	near("the rows with a pair", float64(found.Left.Matched), 10_000, 1500)
+	near("the rows with two", float64(found.Left.Many), 4000, 1000)
+	near("the rows after it", float64(found.After), 24_000, 2000)
+	near("the empty states", columnOf(t, seen, "state").EmptyPercent, 33.3, 5)
+	day := columnOf(t, seen, "day")
+	rows := int64(0)
+	for _, part := range day.Spread {
+		rows += part.Rows
+		near("a part of the days", float64(part.Rows), 5000.0/12, 150)
+	}
+	if rows != 5000 || day.Origin == nil || day.Origin.Filled == nil {
+		t.Errorf("day is %+v", day)
 	}
 }

@@ -87,3 +87,55 @@ it('suggests the tables of the business, and not the ones of the system', () => 
   }
   expect(isSuggested(table('vazia', 0))).toBe(false);
 });
+
+it('sends the key only where somebody chooses it', () => {
+  expect(wishOf(draftOf(makeOffer('a')), null).key).toBeNull();
+  const offer = makeOffer('a', { key: [], keyChoices: ['id', 'email'] });
+  expect(wishOf(draftOf(offer), null)).toMatchObject({ key: [], mode: 'whole' });
+  // The one that the table has stays, and not what would be guessed today.
+  expect(wishOf(draftFrom(makeTable({ key: ['id'] }), offer), null)).toMatchObject({
+    key: ['id'],
+    mode: 'changed',
+  });
+});
+
+describe('columns that are another at the origin', () => {
+  const offer = makeOffer('clientes', {
+    columns: [
+      { name: 'code', native: 'bigint', type: 'BIGINT', personal: '', treatment: '' },
+      { name: 'notes', native: 'text', type: 'VARCHAR', personal: '', treatment: '' },
+      { name: 'changed_at', native: 'datetime', type: 'TIMESTAMP', personal: '', treatment: '' },
+      // Somebody gave the name of before to another one.
+      { name: 'id', native: 'text', type: 'VARCHAR', personal: '', treatment: '' },
+    ],
+    key: ['code'],
+    marks: ['id', 'changed_at'],
+  });
+  const table = makeTable({
+    columns: [
+      { name: 'id', from: 'code', native: 'bigint', type: 'BIGINT', personal: '', treatment: '' },
+      {
+        name: 'updated_at',
+        from: 'changed_at',
+        native: 'datetime',
+        type: 'TIMESTAMP',
+        personal: '',
+        treatment: '',
+      },
+      { name: 'notes', native: 'text', type: 'VARCHAR', personal: '', treatment: '' },
+      { name: 'old', native: 'text', type: 'VARCHAR', personal: '', treatment: '', gone: true },
+    ],
+  });
+
+  it('are chosen by the names that they have in the lake', () => {
+    const wish = wishOf(draftFrom(table, offer), null);
+    expect(wish).toMatchObject({ mode: 'changed', changedColumn: 'updated_at' });
+    expect(wish.columns.map((column) => column.name)).toEqual(['id', 'notes', 'updated_at', 'old']);
+    expect(wish.checks[0]).toMatchObject({ kind: 'unique', columns: ['id'] });
+  });
+
+  it('stay when they are gone, until somebody takes them out', () => {
+    const draft = draftFrom(table, offer);
+    expect(draft.columns.at(-1)).toMatchObject({ name: 'old', gone: true, treatment: '' });
+  });
+});

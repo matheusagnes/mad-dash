@@ -10,6 +10,7 @@ import (
 
 	"app/api"
 	"app/engine/lake"
+	"app/engine/transport"
 )
 
 // LakeSource is what the copies may take from a database.
@@ -21,9 +22,11 @@ type LakeSource struct {
 	DataSourceID   int64 `json:"-"`
 	RowsPerSecond  int64 `json:"-"` // or zero for no limit
 	// Hours is when it may be read, or nil for any.
-	Hours     *db.JSON[lake.Window] `json:"-"`
-	CreatedAt time.Time             `json:"-"`
-	UpdatedAt time.Time             `json:"-"`
+	Hours *db.JSON[lake.Window] `json:"-"`
+	// MaxBytes is what one copy may read where that is charged, or zero for the limit of a query.
+	MaxBytes  int64     `json:"-"`
+	CreatedAt time.Time `json:"-"`
+	UpdatedAt time.Time `json:"-"`
 }
 
 func (s *LakeSource) SetOrganization(id int64) { s.OrganizationID = id }
@@ -33,6 +36,10 @@ const (
 	LakeWhole   = "whole"   // all of it each time
 	LakeChanged = "changed" // only the rows that are newer than the last ones
 	LakeKeys    = "keys"    // only of a run: the keys, to find out what was deleted
+	LakeAccount = "account" // only of a run: the rows of a connected account
+	LakeForget  = "left"    // only of a run: what must not be in the lake any more, nor in its past
+	LakePeriod  = "period"  // only of a run: the rows of some days
+	LakeBack    = "back"    // only of a run: the table as another run left it, and nothing is read
 )
 
 // LakeTable is a table of a customer that is copied to the lake.
@@ -61,8 +68,18 @@ type LakeTable struct {
 	PublishedAt   *time.Time          `json:"-"`
 	// Fields are the columns that people read, which are the ones of the last publication: the
 	// choice may have changed since.
-	Fields    *db.JSON[[]lake.Field] `json:"-"`
-	LastRunID *int64                 `json:"-"`
+	Fields *db.JSON[[]lake.Field] `json:"-"`
+	// Changes are what is another in the source since the columns were chosen, until somebody
+	// decides about each one.
+	Changes *db.JSON[[]LakeChange] `json:"-"`
+	// Told are the changes that stopped the copies and that people got an email about.
+	Told      *db.JSON[[]string] `json:"-"`
+	LastRunID *int64             `json:"-"`
+	// PastRunID is the last run whose version was deleted, with all of the ones before.
+	PastRunID *int64 `json:"-"`
+	// Kept is for a table that somebody took back to a version from before. It stays like that until
+	// a person asks for a copy: the schedule would bring the rows of now again.
+	Kept *db.JSON[LakeVersion] `json:"-"`
 	// ForgetPast is for a column that must not be there any more: the versions from before
 	// still have it.
 	ForgetPast bool `json:"-"`
@@ -93,12 +110,47 @@ func (t *LakeTable) From() []int64 {
 	return t.Origins.V
 }
 
+// Needs tells of a column without which the rows cannot be told apart, or what changed.
+func (t *LakeTable) Needs(column string) bool {
+	return t.HasKey(column) || t.ChangedColumn != nil && *t.ChangedColumn == column
+}
+
+// Changed is empty when there is nothing to decide.
+func (t *LakeTable) Changed() []LakeChange {
+	if t.Changes == nil {
+		return []LakeChange{}
+	}
+
+	return t.Changes.V
+}
+
 func (t *LakeTable) HasKey(column string) bool { return slices.Contains(t.Key.V, column) }
 
 func (t *LakeTable) Creating(ctx context.Context) error {
 	t.ULID = newULID(ctx)
 
 	return nil
+}
+
+// What may happen to a column of a source.
+const (
+	LakeColumnNew  = "new"
+	LakeColumnGone = "gone"
+	LakeColumnType = "type" // its values do not fit in the lake any more
+)
+
+type LakeChange struct {
+	Kind string `json:"kind"`
+	Name string `json:"name"` // in the lake, unless it is new
+	// Native and Type are the ones of now. Type is empty for what cannot be copied.
+	Native string `json:"native"`
+	Type   string `json:"type"`
+	Was    string `json:"was"` // the type in the lake
+	// Like is the new column that a gone one may be, with another name.
+	Like     string        `json:"like"`
+	Personal lake.Personal `json:"personal"`
+	// Needed is for a column of the key, or the one that says what changed.
+	Needed bool `json:"needed"`
 }
 
 // The states of a run. Only LakePublished changes what people read.
@@ -130,6 +182,22 @@ type LakeProgress struct {
 	// rows, and Fetched how many it has asked for.
 	Missing int64 `json:"missing"`
 	Fetched int   `json:"fetched"`
+	// Reading is what the database said when this was planned.
+	Reading lake.Reading `json:"reading,omitzero"`
+	// Strict is for a key that somebody chose: the copy proves it.
+	Strict bool `json:"strict,omitzero"`
+	// Kept is the answer that is being read, of a database that keeps it, and Asked how many times
+	// one was asked for.
+	Kept  *transport.Kept `json:"kept,omitzero"`
+	Asked int             `json:"asked,omitzero"`
+	// Charged is about how many bytes the database charges for.
+	Charged int64 `json:"charged,omitzero"`
+}
+
+// LakeVersion is how a delivery left a table.
+type LakeVersion struct {
+	Run string    `json:"run"` // the name of the delivery
+	At  time.Time `json:"at"`
 }
 
 // LakeRun is one time that a table was copied, or is being.
@@ -149,9 +217,15 @@ type LakeRun struct {
 	Receipt        *db.JSON[lake.Receipt] `json:"-"`
 	Error          *string                `json:"-"`
 	Anyway         bool                   `json:"-"` // somebody saw what the checks found
-	ReadyAt        time.Time              `json:"-"` // when it may begin
-	StartedAt      *time.Time             `json:"-"`
-	FinishedAt     *time.Time             `json:"-"`
+	Account        *string                `json:"-"` // whose rows these are, or nil for all of them
+	Period         *db.JSON[lake.Period]  `json:"-"` // of LakePeriod
+	Version        *db.JSON[LakeVersion]  `json:"-"` // of LakeBack
+	// Fields are the columns that people read after it.
+	Fields     *db.JSON[[]lake.Field] `json:"-"`
+	ArrivalID  *int64                 `json:"-"` // that it was asked for by
+	ReadyAt    time.Time              `json:"-"` // when it may begin
+	StartedAt  *time.Time             `json:"-"`
+	FinishedAt *time.Time             `json:"-"`
 	// The database does not let two rows have the same value in these, so whatever two servers
 	// do at the same time there is one run of a table, one of a source, and so many of the
 	// installation.
@@ -169,6 +243,23 @@ func (r *LakeRun) Creating(ctx context.Context) error {
 
 	return nil
 }
+
+// LakeArrival is an account whose rows have to come to a table, or to leave it. Each one waits for its
+// turn, because a table has one run at a time.
+type LakeArrival struct {
+	model.Model
+
+	ID             int64     `json:"-"`
+	OrganizationID int64     `json:"-"`
+	LakeTableID    int64     `json:"-"`
+	Account        string    `json:"-"` // or empty for the whole table
+	Gone           bool      `json:"-"` // it stays here until the rows are out
+	ReadyAt        time.Time `json:"-"`
+	CreatedAt      time.Time `json:"-"`
+	UpdatedAt      time.Time `json:"-"`
+}
+
+func (a *LakeArrival) SetOrganization(id int64) { a.OrganizationID = id }
 
 // The states of a LakePlan. LakePlanExpired is never stored.
 const (
@@ -284,9 +375,9 @@ func (p *LakePlan) Summary(source *DataSource, table, proposed, decided *string,
 
 // The states of a LakeErasure.
 const (
-	LakeErasing = "erasing"
-	LakeErased  = "done"
-	LakeLeft    = "failed"
+	LakeErasing   = "erasing"
+	LakeErased    = "done"
+	LakeNotErased = "failed"
 )
 
 // LakeSign is a column that says who a person is. The person is only there as codes, which cannot
@@ -377,6 +468,8 @@ type LakeTableSummary struct {
 	PublishedAt   *string         `json:"publishedAt"`
 	LastRun       *LakeRunSummary `json:"lastRun"`
 	State         LakeState       `json:"state"`
+	Changes       []LakeChange    `json:"changes"`
+	KeptFrom      *string         `json:"keptFrom"` // of the version that somebody went back to
 	CreatedAt     *string         `json:"createdAt"`
 	UpdatedAt     *string         `json:"updatedAt"`
 }
@@ -391,6 +484,7 @@ const (
 	LakeWaits   LakeState = "held"    // for a person to decide
 	LakeBroken  LakeState = "failed"  // the last time, and what was there stays
 	LakeLate    LakeState = "late"
+	LakeKept    LakeState = "kept" // at a version from before, until a person asks for a copy
 )
 
 // lateAfter is how long the time of a copy may have passed before somebody should look.
@@ -408,6 +502,8 @@ func (t *LakeTable) State(last *LakeRun, now time.Time) LakeState {
 		}
 	}
 	switch {
+	case t.Kept != nil:
+		return LakeKept
 	case t.NextAt != nil && now.Sub(*t.NextAt) > lateAfter:
 		return LakeLate
 	case t.PublishedAt == nil:
@@ -421,10 +517,13 @@ func (t *LakeTable) Summary(source string, last *LakeRun, now time.Time) LakeTab
 	made := LakeTableSummary{
 		ULID: t.ULID, SourceULID: source, SourceTable: t.SourceTable, Name: t.Name, Label: t.Label, Columns: t.Columns.V, Key: t.Key.V,
 		Mode: t.Mode, ChangedColumn: t.ChangedColumn, Checks: t.Checks.V, NextAt: api.Time(t.NextAt), Rows: t.Rows, Bytes: t.Bytes,
-		State: t.State(last, now), PublishedAt: api.Time(t.PublishedAt), CreatedAt: api.Time(&t.CreatedAt), UpdatedAt: api.Time(&t.UpdatedAt),
+		State: t.State(last, now), Changes: t.Changed(), PublishedAt: api.Time(t.PublishedAt), CreatedAt: api.Time(&t.CreatedAt), UpdatedAt: api.Time(&t.UpdatedAt),
 	}
 	if t.Rhythm != nil {
 		made.Schedule = &t.Rhythm.V
+	}
+	if t.Kept != nil {
+		made.KeptFrom = api.Time(&t.Kept.V.At)
 	}
 	if last != nil {
 		made.LastRun = new(last.Summary())
@@ -439,21 +538,33 @@ type LakeRunSummary struct {
 	Status     string        `json:"status"`
 	Scheduled  bool          `json:"scheduled"`
 	RowsRead   int64         `json:"rowsRead"`
+	Charged    int64         `json:"charged"` // bytes, about, where the database charges for them
 	Receipt    *lake.Receipt `json:"receipt"`
 	Error      *string       `json:"error"`
 	ReadyAt    *string       `json:"readyAt"`
 	StartedAt  *string       `json:"startedAt"`
 	FinishedAt *string       `json:"finishedAt"`
 	CreatedAt  *string       `json:"createdAt"`
+	// Back tells whether the table can go back to how this run left it.
+	Back bool `json:"back"`
+	// Period is for LakePeriod, and From for LakeBack: when the version was made.
+	Period *lake.Period `json:"period"`
+	From   *string      `json:"from"`
 }
 
 func (r *LakeRun) Summary() LakeRunSummary {
 	made := LakeRunSummary{
-		ULID: r.ULID, Kind: r.Kind, Status: r.Status, Scheduled: r.RequestedBy == nil, RowsRead: r.RowsRead, Error: r.Error,
+		ULID: r.ULID, Kind: r.Kind, Status: r.Status, Scheduled: r.RequestedBy == nil, RowsRead: r.RowsRead, Charged: r.Progress.V.Charged, Error: r.Error,
 		ReadyAt: api.Time(&r.ReadyAt), StartedAt: api.Time(r.StartedAt), FinishedAt: api.Time(r.FinishedAt), CreatedAt: api.Time(&r.CreatedAt),
 	}
 	if r.Receipt != nil {
 		made.Receipt = &r.Receipt.V
+	}
+	if r.Period != nil {
+		made.Period = &r.Period.V
+	}
+	if r.Version != nil {
+		made.From = api.Time(&r.Version.V.At)
 	}
 
 	return made

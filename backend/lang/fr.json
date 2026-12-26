@@ -184,5 +184,21 @@
   "The network did not answer when the change was sent to :account, so it may be done or not. Nothing was sent again. Look at the account and say in the studio how it is.": "Le réseau n’a pas répondu quand la modification a été envoyée à :account : elle est peut-être faite, ou non. Rien n’a été renvoyé. Regardez le compte et dites dans le studio ce qu’il en est.",
   "Open the change": "Ouvrir la modification",
   "You receive this because you confirmed this change, or administer the account.": "Vous recevez cet avis parce que vous avez confirmé cette modification ou administrez le compte.",
-  "Change the ads": "Modifier les publicités"
+  "Change the ads": "Modifier les publicités",
+  "viewer": "lecteur",
+  "editor": "éditeur",
+  "administrator": "administrateur",
+  "You were invited to :organization on :product": "Invitation à rejoindre :organization sur :product",
+  "You were invited to join :organization on :product. Your role: :role.": "Vous avez reçu une invitation à rejoindre :organization sur :product. Votre rôle : :role.",
+  ":name invited you to join :organization on :product. Your role: :role.": ":name vous invite à rejoindre :organization sur :product. Votre rôle : :role.",
+  "Accept the invitation": "Accepter l’invitation",
+  "If the button does not work, copy this address into your browser:": "Si le bouton ne fonctionne pas, copiez cette adresse dans votre navigateur :",
+  "This invitation ends on :date and can be used once. If you were not expecting it, ignore this email: nothing happens until the link is opened.": "Cette invitation est valable jusqu’au :date et ne sert qu’une fois. Si vous ne l’attendiez pas, ignorez cet e-mail : rien ne se passe tant que le lien n’est pas ouvert.",
+  "This table of :organization is not in its database any more.": "Cette table de :organization n’est plus dans sa base de données.",
+  "These columns are gone from the database of :organization, or have another type: :columns.": "Ces colonnes ont disparu de la base de données de :organization ou ont changé de type : :columns.",
+  "The copy of :table stopped": "La copie de :table s’est arrêtée",
+  "Its dashboards still show the rows of the last copy, and no new ones arrive until somebody decides what to do.": "Ses tableaux de bord affichent toujours les lignes de la dernière copie, et aucune nouvelle n’arrive tant que personne ne décide quoi faire.",
+  "You will only get another email about this table if something else changes.": "Vous ne recevrez un autre e-mail sur cette table que si autre chose change.",
+  "Decide what to do": "Décider quoi faire",
+  "You receive this because you chose to copy this table, or because you are an administrator.": "Vous recevez ceci parce que vous avez choisi de copier cette table, ou parce que vous êtes administrateur."
 }

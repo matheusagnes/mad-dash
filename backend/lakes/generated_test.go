@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"database/sql"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -36,8 +37,12 @@ func (e *engine) query(w http.ResponseWriter, r *http.Request) {
 	}
 	err := json.UnmarshalRead(r.Body, &asked)
 	var lines []any
+	e.questions++
+	if err == nil && e.broken != "" && strings.Contains(asked.SQL, e.broken) {
+		err = errors.New("it is broken")
+	}
 	if err == nil {
-		lines, err = e.answer(r.PathValue("lake"), asked.SQL, asked.Params, asked.Hide)
+		lines, err = e.answer(r.PathValue("lake"), inSQLite(asked.SQL), asked.Params, asked.Hide)
 	}
 	if err != nil {
 		w.WriteHeader(http.StatusUnprocessableEntity)
@@ -558,4 +563,17 @@ func TestATableIsMadeOfAQuestion(t *testing.T) {
 	}
 	s.holds("sales", "customer", "Ana")
 	s.holds("sales", "bought", "10.5")
+
+	// The studio counts the rows of a question with one more step over its answer.
+	counting := s.as(s.ana).PostJSON("/api/v1/widgets/preview", map[string]any{"kind": "model", "datasetUlid": dataset.ULID, "reading": map[string]any{"size": 1}, "spec": map[string]any{
+		"query": map[string]any{
+			"dimensions": []any{map[string]any{"field": "customer"}}, "metrics": []string{"bought"}, "filters": []any{}, "orderBy": []any{},
+			"steps": []any{map[string]any{
+				"dimensions": []any{}, "metrics": []string{"n"}, "measures": []any{map[string]any{"name": "n", "label": "n", "agg": "count", "field": "*"}}, "filters": []any{}, "orderBy": []any{},
+			}},
+		}, "display": map[string]any{"type": "table"},
+	}}).AssertOK().Body
+	if !strings.Contains(counting, `"rows":[{"n":3}]`) {
+		t.Errorf("got %s", counting)
+	}
 }

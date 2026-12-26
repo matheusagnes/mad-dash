@@ -228,7 +228,35 @@ last day, the count of the visits, and ending it for good. It has what happens f
   trash, or while what it is about is.
 * Whoever may write on the timeline may share it.
 
-A timeline has no embed: the ones of a dashboard are on its charts.
+## In another site
+
+The other part of **Share** puts a timeline inside of your own product, as an
+[embedded dashboard](embedding.md): the server of your site asks for a short token, and the browser gives it
+to the iframe.
+
+```html
+<script src="https://your-mad-dash.example.com/embed.js" async></script>
+<mad-dash timeline="01J8…" token-url="/analytics/token"></mad-dash>
+```
+
+The element sends `{"timeline": "01J8…"}` to `token-url`, and your server answers what it got from
+`POST /api/v1/timelines/{ulid}/embed/token`, with a key that has the scope `sharing`:
+
+| Field | Meaning |
+|---|---|
+| `customerUlid` | The customer that it is for: the general events and the ones with its numbers. Without it, only the general ones. The page cannot change it |
+| `numbers` | `false` (default). `true`: the events show their numbers. Whoever asks has to see all of them |
+| `ttl`, `subject`, `theme` | As in [the token of a dashboard](embedding.md#1-mint-a-token-server-side) |
+
+A timeline has no filters. So `params` and `allow` with something in them are refused with
+`422 validation.failed`: a site that thinks that it locked a customer would show the events of all.
+
+* The token opens that timeline and nothing else, and the one of a dashboard opens no timeline.
+* The sites in **Share › Embed**, or `PUT /api/v1/timelines/{ulid}/embed/sites`, are the ones that may show it.
+  Without any, they are the ones of [the installation](embedding.md#3-allow-your-site).
+* It stops when the timeline is archived or in the trash, when what it is about is, and when it gets something of
+  another customer. Then a key of the API gets no other token until a person makes one in the studio.
+* `DELETE /api/v1/embed-tokens/{jti}` ends one at once, and `GET /api/v1/embed-tokens?timeline=` lists the ones that work.
 
 ---
 
@@ -327,6 +355,10 @@ POST   /api/v1/timelines/{ulid}/import        CSV bulk import              edito
 GET    /api/v1/timelines/{ulid}/links         the links                    editor+
 POST   /api/v1/timelines/{ulid}/links/public  make one, or change it       editor+
 DELETE /api/v1/timelines/{ulid}/links/public  end it (?customerUlid=)      editor+
+
+POST   /api/v1/timelines/{ulid}/embed/token   a token for another site     editor+
+GET    /api/v1/timelines/{ulid}/embed/sites   the sites that may show it   editor+
+PUT    /api/v1/timelines/{ulid}/embed/sites   change them                  editor+
 ```
 
 An event is created with the number of a card by sending `widget`, its `ulid`. `dashboard` reads the

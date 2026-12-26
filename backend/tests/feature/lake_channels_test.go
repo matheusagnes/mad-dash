@@ -101,7 +101,8 @@ func inLines(file *sql.DB, query string, args []any, hide []transport.Hidden) ([
 		}
 		defer conn.ExecContext(context.Background(), "DROP VIEW temp."+hidden.Table)
 	}
-	rows, err := conn.QueryContext(context.Background(), query, args...)
+	// What SQLite calls like looks at no capitals.
+	rows, err := conn.QueryContext(context.Background(), strings.ReplaceAll(query, " ilike ", " like "), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -244,6 +245,7 @@ func TestNoChannelGivesATableOfTheLakeThatIsForOthers(t *testing.T) {
 			"/api/v1/browse/tables/profile":                   {table + "sales", table + "qxsalaries"},
 			"/api/v1/browse/tables/dictionary":                {table + "sales", table + "qxsalaries"},
 			"/api/v1/search/records":                          {"q=har", "q=qxp"},
+			"/api/v1/lake/tables/{ulid}/period":               {"column=day&from=2026-01-01&to=2026-01-02"},
 			"/api/v1/datasets/{ulid}/field-values":            {"field=place", "field=qxperson"},
 			"/api/v1/lineage/counts":                          {"type=dataset", "type=widget"},
 			"/api/v1/lineage/graph":                           {"node=dataset:" + m.boxes, "node=widget:" + m.cards["closed"], "node=datasource:" + source},

@@ -5,7 +5,7 @@
 // PublicLinkSection). Mount only while open.
 // The form is an inner component mounted once the share document arrives, so
 // its state seeds from props (no setState-in-effect).
-import { Globe, Loader2, Lock, X } from 'lucide-react';
+import { Globe, Loader2, Lock } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '@/lib/error-text';
@@ -19,11 +19,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
-import { Input } from '@/shared/ui/input';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
 import { useDashboardShare, useUpdateShare } from '../queries';
 import type { DashboardShare } from '../types';
+import { OriginsField } from './OriginsField';
 import { PublicLinkSection } from './PublicLinkSection';
 
 /** Local vocabulary: the two states the radio group offers the reader. */
@@ -56,14 +56,6 @@ function ShareForm({
 
   const [mode, setMode] = useState<ShareMode>(share.orgShare === true ? 'org' : 'private');
   const [origins, setOrigins] = useState<string[]>(share.embedOrigins ?? []);
-  const [originDraft, setOriginDraft] = useState('');
-
-  const addOrigin = () => {
-    const value = originDraft.trim().replace(/\/+$/, '');
-    if (!value || origins.includes(value)) return;
-    setOrigins((current) => [...current, value]);
-    setOriginDraft('');
-  };
 
   const save = () => {
     updateMutation.mutate(
@@ -141,45 +133,7 @@ function ShareForm({
           </div>
         )}
 
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium">{t('shareModal.originsLabel')}</p>
-          <p className="text-[10px] text-muted-foreground">{t('shareModal.originsHint')}</p>
-          <div className="flex flex-wrap gap-1">
-            {origins.map((origin) => (
-              <span
-                key={origin}
-                className="flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 font-mono text-[10px] font-medium"
-              >
-                {origin}
-                <button
-                  type="button"
-                  aria-label={t('shareModal.removeOrigin', { origin })}
-                  onClick={() => setOrigins((current) => current.filter((o) => o !== origin))}
-                >
-                  <X className="h-2.5 w-2.5" />
-                </button>
-              </span>
-            ))}
-          </div>
-          <div className="flex items-center gap-1">
-            <Input
-              aria-label={t('shareModal.originInput')}
-              placeholder="https://app.example.com"
-              className="h-8 text-xs"
-              value={originDraft}
-              onChange={(e) => setOriginDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  addOrigin();
-                }
-              }}
-            />
-            <Button variant="outline" size="sm" className="h-8" onClick={addOrigin}>
-              {t('shareModal.addOrigin')}
-            </Button>
-          </div>
-        </div>
+        <OriginsField hint={t('shareModal.originsHint')} origins={origins} onChange={setOrigins} />
 
         <PublicLinkSection
           dashboardUlid={dashboardUlid}

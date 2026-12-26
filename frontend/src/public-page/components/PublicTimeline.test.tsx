@@ -6,11 +6,11 @@ import { PublicApi } from '../api';
 import { publicI18n } from '../i18n';
 import { PublicApp } from '../PublicApp';
 import { bindApi, usePublicStore } from '../store';
-import type { PublicTimeline } from '../types';
+import type { ShownTimeline } from '@/shared/timeline/types';
 
 const TOKEN = 'b'.repeat(64);
 
-const TIMELINE: PublicTimeline = {
+const TIMELINE: ShownTimeline = {
   name: 'Resultados',
   description: null,
   icon: 'flag',
@@ -66,8 +66,8 @@ it('shows the events with their numbers, and what people wrote only as text', as
   expect(screen.getByRole('listitem')).toHaveTextContent('31 de jan. de 2027');
   expect(screen.getByRole('listitem')).toHaveTextContent('Vendas: 496 / 310');
   expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeInTheDocument();
-  expect(document.querySelector('.pub-events img, .pub-events b')).toBeNull();
-  expect(document.querySelector('.pub-event-dot')?.getAttribute('style') ?? '').not.toContain(
+  expect(document.querySelector('.event-list img, .event-list b')).toBeNull();
+  expect(document.querySelector('.event-list__dot')?.getAttribute('style') ?? '').not.toContain(
     'url',
   );
 });
@@ -86,4 +86,11 @@ it('asks for the password before it says even the name', async () => {
   );
   expect(await screen.findByLabelText('Contraseña')).toBeInTheDocument();
   expect(screen.queryByText('Resultados')).not.toBeInTheDocument();
+});
+
+it('has a title when the link is gone', async () => {
+  await open(() =>
+    Response.json({ error: { code: 'resource.not_found', message: '' } }, { status: 404 }),
+  );
+  expect(screen.getByRole('alert')).toContainElement(screen.getByRole('heading', { level: 1 }));
 });

@@ -14,7 +14,7 @@ import { create } from 'zustand';
 import { type FileInTheMaking, makePdf } from '@/shared/export/follow';
 import { readAddress } from '@/shared/filters/address';
 import type { Asked, Choices, Figures } from '@/shared/filters/filters';
-import { carried, type ColumnSummary, type Reading } from '@/shared/table/reading';
+import { carried, type ColumnSummary, type Reading, sortsOf } from '@/shared/table/reading';
 import { teamsHere } from '@/shared/team-browser';
 import type { LiveShown } from '@/shared/layout/LiveCard';
 import type { Block } from '@/shared/blocks/types';
@@ -30,7 +30,8 @@ import {
   renderParamsKey,
   type FilterValues,
 } from './lib/params';
-import type { PublicDashboard, PublicRenderMeta, PublicTimeline } from './types';
+import type { PublicDashboard, PublicRenderMeta } from './types';
+import type { ShownTimeline } from '@/shared/timeline/types';
 
 export type PublicStatus = 'loading' | 'ready' | 'error' | 'gone' | 'locked';
 export type CellStatus = 'loading' | 'ready' | 'error';
@@ -60,7 +61,7 @@ interface PublicState {
   /** What the link opens: one of the two, once it arrived. */
   kind: 'dashboards' | 'timelines';
   dashboard: PublicDashboard | null;
-  timeline: PublicTimeline | null;
+  timeline: ShownTimeline | null;
   cells: Record<string, CellState>;
   filterValues: FilterValues;
   /** The numbers in the texts. Undefined until they come. */
@@ -333,7 +334,8 @@ export const usePublicStore = create<PublicState>((set, get) => {
     async pdf(locale, onProgress, signal) {
       const from = api;
       if (!from) throw new Error('There is no dashboard');
-      return makePdf(from, get().filterValues, locale, onProgress, signal);
+      const { filterValues: filters, cells } = get();
+      return makePdf(from, { filters, sorts: sortsOf(cells) }, locale, onProgress, signal);
     },
 
     async picture(ulid) {

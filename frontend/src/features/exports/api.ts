@@ -1,12 +1,14 @@
 // Files with all the rows of a table, or with a whole dashboard. The server makes them in the background.
 import { type AskedWidget, asked } from '@/features/dashboards/api';
 import { api, getBlob } from '@/lib/http';
-import type { FileInTheMaking } from '@/shared/export/follow';
-import type { FilterValues } from '@/shared/filters/filters';
+import type { AsSeen, FileInTheMaking } from '@/shared/export/follow';
 
 export const EXPORT_FORMATS = ['xlsx', 'csv', 'pdf', 'html', 'ods', 'rtf', 'xls', 'json'] as const;
 /** A file of Word only comes out of a template. */
 export type ExportFormat = (typeof EXPORT_FORMATS)[number] | 'docx';
+
+/** What a whole dashboard may be. */
+export type DashboardFormat = Extract<ExportFormat, 'pdf' | 'xlsx'>;
 
 export interface ExportedFile extends FileInTheMaking {
   /** Null for a whole dashboard. */
@@ -105,8 +107,8 @@ export const exportsApi = {
       ...asked(params, dashUlid, mode, filters ?? {}, reading ?? {}),
       ...chosen,
     }),
-  createOfDashboard: (ulid: string, filters: FilterValues, locale: string) =>
-    api.post<ExportedFile>(`/api/v1/dashboards/${ulid}/exports`, { filters, locale }),
+  createOfDashboard: (ulid: string, format: DashboardFormat, seen: AsSeen, locale: string) =>
+    api.post<ExportedFile>(`/api/v1/dashboards/${ulid}/exports`, { format, ...seen, locale }),
   find: (ulid: string) => api.get<ExportedFile>(`${root}/${ulid}`),
   file: (ulid: string) => getBlob(`${root}/${ulid}/file`),
   delete: (ulid: string) => api.delete<void>(`${root}/${ulid}`),

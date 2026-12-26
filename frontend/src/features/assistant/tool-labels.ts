@@ -62,7 +62,10 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'cancel_lake_run',
   'list_transforms',
   'get_transform',
-  'create_transform',
+  'inspect_transform',
+  'propose_transform',
+  'get_transform_plan',
+  'cancel_transform_plan',
   'run_transform',
   // Datasets (semantic models)
   'list_datasets',
@@ -135,6 +138,7 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'revoke_public_link',
   'share_timeline',
   'revoke_timeline_link',
+  'create_timeline_embed_token',
   'create_embed_token',
   // Models and widgets
   'list_versions',

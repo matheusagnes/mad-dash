@@ -2,7 +2,7 @@
  * /transforms/new and /transforms/:ulid/edit: the query, and how the table is made of it. A question
  * of the explorer comes with the navigation, and stays as a question over its model.
  */
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Play } from 'lucide-react';
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -13,15 +13,21 @@ import { useSay } from '@/features/lake/lib/say';
 import { useLake } from '@/features/lake/queries';
 import { ResultsGrid } from '@/features/widgets/components/sql/ResultsGrid';
 import { useRunPart } from '@/features/widgets/queries';
+import { cn } from '@/lib/cn';
+import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
+import { CodeFields, FIRST_CODE } from '../components/CodeFields';
 import { ChecksFields, isWhole } from '../components/ChecksFields';
 import { ErrorBox, useProblem } from '../components/ErrorBox';
 import { HowFields, type How, type Known } from '../components/HowFields';
 import { TagsField } from '../components/TagsField';
+import { FlowEditor } from '../flow/FlowEditor';
+import { QuestionFlow } from '../flow/QuestionFlow';
+import { isDrawn, useDrawing } from '../flow/use-drawing';
 import { tableNameOf } from '../lib/state';
 import {
   useCreateTransform,
@@ -50,6 +56,8 @@ export function NewTransformPage() {
 
 export function EditTransformPage() {
   const { ulid = '' } = useParams<{ ulid: string }>();
+  // The question of this table, back from the explorer.
+  const question = useLocation().state as AskedQuestion | null;
   const made = useTransform(ulid);
   return (
     <Page title={made.data?.label ?? ''} back={`/transforms/${ulid}`}>
@@ -60,7 +68,7 @@ export function EditTransformPage() {
           key={made.data.ulid}
           source={made.data.dataSourceUlid}
           made={made.data}
-          question={null}
+          question={question}
         />
       )}
     </Page>
@@ -101,6 +109,49 @@ function chosenIn(made: Transform | null): Known[] {
   ];
 }
 
+function Views({
+  view,
+  onChange,
+}: {
+  view: 'drawing' | 'sql';
+  onChange: (view: 'drawing' | 'sql') => void;
+}) {
+  const { t } = useTranslation('transforms');
+  return (
+    <div
+      role="group"
+      aria-label={t('flow.views')}
+      className="flex self-start rounded-md border border-border p-0.5"
+    >
+      {(['drawing', 'sql'] as const).map((one) => (
+        <button
+          key={one}
+          type="button"
+          aria-pressed={view === one}
+          onClick={() => onChange(one)}
+          className={cn(
+            'rounded px-3 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            view === one
+              ? 'bg-accent text-accent-foreground'
+              : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          {t(`flow.view.${one}`)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** What a code may take, in backend/transforms/python.go. */
+const CODE_MINUTES = 5;
+
+const exampleOf = (reads: string[]) =>
+  FIRST_CODE.replace('(TABLE)', `(${reads.join(', ') || 'TABLE'})`).replaceAll(
+    'TABLE',
+    reads[0] ?? 'TABLE',
+  );
+
 function Form({
   source,
   made,
@@ -125,6 +176,10 @@ function Form({
   const [name, setName] = useState<string | null>(null);
   const [description, setDescription] = useState(made?.description ?? '');
   const [sql, setSql] = useState(made?.sql ?? '');
+  const [language, setLanguage] = useState<'sql' | 'python'>(made?.code ? 'python' : 'sql');
+  const [code, setCode] = useState(made?.code ?? FIRST_CODE);
+  const [reads, setReads] = useState<string[]>(made?.code ? made.reads : []);
+  const [tried, setTried] = useState<Known[]>([]);
   const [tags, setTags] = useState(made?.tags ?? []);
   const [checks, setChecks] = useState(made?.checks ?? []);
   const others = useTransforms();
@@ -134,30 +189,45 @@ function Form({
     overlap: made?.overlap ?? 24,
     key: made?.key ?? [],
   });
-  const ofModel = made ? made.datasetUlid : (question?.datasetUlid ?? null);
+  const asked: AskedQuestion | null =
+    question ??
+    (made?.datasetUlid ? { datasetUlid: made.datasetUlid, spec: made.question ?? {} } : null);
+  const ofModel = asked?.datasetUlid ?? null;
+  const [view, setView] = useState<'drawing' | 'sql'>(isDrawn(sql) ? 'drawing' : 'sql');
+  const drawing = useDrawing(
+    sql,
+    setSql,
+    ofModel === null && language === 'sql' && view === 'drawing',
+  );
   const columns: Known[] = run.data?.columns ?? chosenIn(made);
   const table = made?.name ?? name ?? tableNameOf(label);
+  const python = ofModel === null && language === 'python';
+  const mayPython = limits.data?.python.installed === true && limits.data.python.enabled;
+  const known = (schema.data?.schema?.tables ?? []).map((one) => one.name);
   const ready =
     label.trim() !== '' &&
     table !== '' &&
-    (ofModel !== null || sql.trim() !== '') &&
+    (ofModel !== null ||
+      (python ? code.trim() !== '' && reads.length > 0 : sql.trim() !== '' && !drawing.isBehind)) &&
     checks.every(isWhole) &&
-    (how.mode === 'whole' || (how.changedColumn !== '' && how.key.length > 0));
+    (python || how.mode === 'whole' || (how.changedColumn !== '' && how.key.length > 0));
 
   const save = () => {
-    const changed = how.mode === 'changed';
+    const changed = how.mode === 'changed' && !python;
     const wish: Wish = {
       label: label.trim(),
       description: description.trim() || null,
-      mode: how.mode,
+      mode: changed ? 'changed' : 'whole',
       changedColumn: changed ? how.changedColumn : null,
       overlap: changed ? how.overlap : 0,
       key: changed ? how.key : [],
       tags,
       checks,
       ...(ofModel !== null
-        ? { datasetUlid: ofModel, question: made?.question ?? question?.spec }
-        : { sql }),
+        ? { datasetUlid: ofModel, question: asked?.spec }
+        : python
+          ? { code, reads }
+          : { sql }),
     };
     const onSuccess = (saved: Transform | null) => {
       toast.success(t('saved'));
@@ -211,23 +281,92 @@ function Form({
 
       <section className="flex min-w-0 flex-col gap-3">
         <h2 className="text-sm font-semibold">{t('query')}</h2>
-        {ofModel !== null ? (
-          <p className="rounded-lg border border-border p-4 text-sm">{t('ofQuestion')}</p>
+        {ofModel === null && (mayPython || python) && (
+          <div role="radiogroup" aria-label={t('python.with')} className="flex flex-wrap gap-4">
+            {(['sql', 'python'] as const).map((one) => (
+              <label key={one} className="flex cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="transform-language"
+                  className="accent-primary"
+                  checked={language === one}
+                  onChange={() => setLanguage(one)}
+                />
+                {one === 'sql' ? 'SQL' : 'Python'}
+              </label>
+            ))}
+          </div>
+        )}
+        {python ? (
+          <CodeFields
+            source={source}
+            tables={known.filter((one) => one !== made?.name)}
+            reads={reads}
+            code={code}
+            onReads={(next) => {
+              setReads(next);
+              // Until somebody writes something else, the example has the names of the tables.
+              if (code === exampleOf(reads)) setCode(exampleOf(next));
+            }}
+            onCode={setCode}
+            onColumns={setTried}
+          />
+        ) : asked !== null ? (
+          <QuestionFlow asked={asked} made={made?.ulid ?? null} />
         ) : (
           <>
-            <p className="text-sm text-muted-foreground">{t('queryHint')}</p>
-            <SqlModelEditor
-              value={sql}
-              // Later, the editor would get back the text from before the last letters.
-              onChange={(text) => flushSync(() => setSql(text))}
-              onRun={() => run.mutate({ sql })}
-              running={run.isPending}
-              canRun={sql.trim() !== '' && !run.isPending}
-              error={run.error}
-              schema={schema.data?.schema ?? null}
-              dataSourceUlid={source}
-              onValues={() => {}}
-            />
+            <Views view={view} onChange={setView} />
+            <p className="text-sm text-muted-foreground">
+              {t(view === 'sql' ? 'queryHint' : 'flow.hint')}
+            </p>
+            {view === 'drawing' ? (
+              <>
+                <FlowEditor
+                  source={source}
+                  drawing={drawing}
+                  tables={schema.data?.schema.tables ?? []}
+                />
+                <Button
+                  variant="outline"
+                  className="self-start"
+                  disabled={sql.trim() === '' || drawing.isBehind || run.isPending}
+                  onClick={() => run.mutate({ sql })}
+                >
+                  <Play aria-hidden className="mr-1 h-4 w-4" />
+                  {t('flow.run')}
+                </Button>
+                {run.isError && (
+                  <p role="alert" className="text-sm font-medium text-destructive">
+                    {errorText(run.error)}
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                {drawing.isBehind && (
+                  <p role="status" className="text-sm">
+                    {t('flow.behind')}
+                  </p>
+                )}
+                <SqlModelEditor
+                  value={sql}
+                  // Later, the editor would get back the text from before the last letters.
+                  onChange={(text) =>
+                    flushSync(() => {
+                      if (text !== sql) drawing.forget();
+                      setSql(text);
+                    })
+                  }
+                  onRun={() => run.mutate({ sql })}
+                  running={run.isPending}
+                  canRun={sql.trim() !== '' && !run.isPending}
+                  error={run.error}
+                  schema={schema.data?.schema ?? null}
+                  dataSourceUlid={source}
+                  onValues={() => {}}
+                />
+              </>
+            )}
             {run.data && <ResultsGrid result={run.data} />}
           </>
         )}
@@ -241,10 +380,10 @@ function Form({
         known={(others.data ?? []).flatMap((one) => one.tags)}
         onChange={setTags}
       />
-      {ofModel === null && <HowFields how={how} columns={columns} onChange={setHow} />}
+      {ofModel === null && !python && <HowFields how={how} columns={columns} onChange={setHow} />}
       <ChecksFields
         checks={checks}
-        columns={columns.map((column) => column.name)}
+        columns={(python ? tried : columns).map((column) => column.name)}
         onChange={setChecks}
       />
       <p className="text-sm text-muted-foreground">
@@ -252,7 +391,7 @@ function Form({
         {limits.data &&
           t('limits', {
             rows: say.count(limits.data.rows),
-            minutes: Math.max(1, Math.round(limits.data.seconds / 60)),
+            minutes: python ? CODE_MINUTES : Math.max(1, Math.round(limits.data.seconds / 60)),
           })}
       </p>
       {saving.isError && (

@@ -6,7 +6,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeAll, beforeEach, expect, it } from 'vitest';
 import i18n from '@/app/i18n';
 import { setupTestServer } from '@/test/msw';
-import type { Network, Place, Post, Rules } from '../api';
+import { type Network, nextLook, type Place, type Post, type Rules } from '../api';
 import { PostPage } from '../PostPage';
 
 const server = setupTestServer();
@@ -202,6 +202,7 @@ it('says that nobody knows, closes the post and never offers to send it again', 
   );
   expect(await screen.findByText('Não sabemos se este post saiu')).toBeInTheDocument();
   expect(screen.getByLabelText('Texto')).toBeDisabled();
+  expect(screen.getByRole('group', { name: 'Só em Padaria' })).toBeDisabled();
   expect(screen.queryByRole('button', { name: 'Publicar…' })).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Não está lá' }));
   await waitFor(() => expect(answers).toEqual([{ isOut: false }]));
@@ -228,4 +229,22 @@ it('counts the text as it is typed and shows words from outside as words', async
   expect(screen.getByText('Passou do limite: 28 de 20 caracteres')).toBeInTheDocument();
   expect(screen.getAllByText(mean).length).toBeGreaterThan(2);
   expect(document.querySelector('img[src="x"]')).toBeNull();
+});
+
+it('asks again until the post is out, also when its hour is still to come', () => {
+  const at = (status: Place['status'], minutes?: number, asking = false) =>
+    nextLook({
+      places: [{ ...place, status, asking }],
+      publishAt:
+        minutes === undefined ? null : new Date(Date.now() + minutes * 60_000).toISOString(),
+    });
+  expect(at('scheduled')).toBe(5_000); // published now, and the queue has not begun
+  expect(at('publishing')).toBe(5_000);
+  expect(at('unknown', undefined, true)).toBe(5_000);
+  expect(at('scheduled', -1)).toBe(5_000);
+  expect(at('scheduled', 10)).toBeCloseTo(600_000, -3);
+  expect(at('scheduled', 60 * 24 * 40)).toBe(3_600_000);
+  expect(at('unknown')).toBe(false);
+  expect(at('draft', 10)).toBe(false);
+  expect(at('published')).toBe(false);
 });

@@ -98,11 +98,12 @@ func source(r *web.Request, ulid string) (*models.DataSource, error) {
 
 type pace struct {
 	RowsPerSecond int64        `json:"rowsPerSecond"`
+	MaxBytes      int64        `json:"maxBytes"` // of a copy, where that is charged
 	Hours         *lake.Window `json:"hours"`
 }
 
 func paceOf(limits *models.LakeSource) pace {
-	made := pace{RowsPerSecond: limits.RowsPerSecond}
+	made := pace{RowsPerSecond: limits.RowsPerSecond, MaxBytes: limits.MaxBytes}
 	if limits.Hours != nil {
 		made.Hours = &limits.Hours.V
 	}
@@ -132,6 +133,7 @@ func UpdatePace(r *web.Request) *web.Response {
 	}
 	data, err = data.Validate(r,
 		input.F("rowsPerSecond", "required|integer|min:0|max:1000000"),
+		input.F("maxBytes", "sometimes|integer|min:0"),
 		input.F("hours", "sometimes|nullable|array"),
 		input.F("hours.from", "sometimes|integer|between:0,23"),
 		input.F("hours.to", "sometimes|integer|between:0,23"),
@@ -151,7 +153,7 @@ func UpdatePace(r *web.Request) *web.Response {
 			return web.Fail(lakes.Invalid("hours", err))
 		}
 	}
-	limits, err := lakes.SaveSource(r, source.ID, int64(number(data, "rowsPerSecond")), hours)
+	limits, err := lakes.SaveSource(r, source.ID, int64(number(data, "rowsPerSecond")), int64(max(0, number(data, "maxBytes"))), hours)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -264,6 +266,30 @@ func Update(r *web.Request) *web.Response {
 	return answer(r, table, false)
 }
 
+// Settle takes what a person decided about a column that changed in the source.
+func Settle(r *web.Request) *web.Response {
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if data, err = data.Validate(r, input.F("column", "required|string|max:191"), input.F("decision", "required|string", input.In(lakes.Decisions...))); err != nil {
+		return web.Fail(err)
+	}
+	may, err := permissions.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	table, source, err := change(r, may, r.PathValue("ulid"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := lakes.Settle(r, source, table, data.String("column"), data.String("decision")); err != nil {
+		return web.Fail(err)
+	}
+
+	return answer(r, table, false)
+}
+
 // change gives a table that the member may change, and its source.
 func change(r *web.Request, may *permissions.Permissions, ulid string) (*models.LakeTable, *models.DataSource, error) {
 	table, err := lakes.Change(r, may, ulid)
@@ -305,6 +331,8 @@ func fields(need string) []input.Field {
 		input.F("columns.*.personal", "sometimes|nullable|string", input.In(personal()...)),
 		input.F("mode", need+"|string", input.In(models.LakeWhole, models.LakeChanged)),
 		input.F("changedColumn", "sometimes|nullable|string|max:191"),
+		input.F("key", "sometimes|nullable|list|max:10"),
+		input.F("key.*", "required|string|max:191"),
 		input.F("checks", "sometimes|nullable|list|max:20"),
 		input.F("checks.*.kind", "required|string", input.In("unique", "filled", "rows", "drop")),
 		input.F("checks.*.columns", "sometimes|list|max:20"),
@@ -338,6 +366,9 @@ func fill(wish *lakes.Wish, data input.Data) error {
 	}
 	if data.Has("changedColumn") {
 		wish.ChangedColumn = data.String("changedColumn")
+	}
+	if chosen, _ := data.Get("key"); chosen != nil {
+		wish.Key = append([]string{}, data.Strings("key")...)
 	}
 	if data.Has("columns") && wish.Treatments == nil {
 		wish.Treatments, wish.Personal = map[string]lake.Treatment{}, map[string]lake.Personal{}

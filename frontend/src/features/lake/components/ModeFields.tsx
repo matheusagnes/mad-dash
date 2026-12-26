@@ -3,6 +3,7 @@ import { NativeSelect } from '@/features/datasets/components/NativeSelect';
 import type { SchemaTable } from '@/features/datasources/types';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Label } from '@/shared/ui/label';
+import { useSay } from '../lib/say';
 import {
   changedOf,
   hasIndex,
@@ -12,6 +13,7 @@ import {
   saysWhenChanged,
   type Draft,
 } from '../lib/draft';
+import { KeyFields } from './KeyFields';
 
 /** Everything each time, or only what changed. */
 export function ModeFields({
@@ -26,12 +28,16 @@ export function ModeFields({
   onChange: (draft: Draft) => void;
 }) {
   const { t } = useTranslation('lake');
+  const say = useSay();
   const marks = marksOf(draft);
   const chosen = changedOf(draft);
   const why = keyOf(draft).length === 0 ? 'noKey' : 'noDate';
 
   return (
     <div className="flex flex-col gap-2">
+      {draft.keyChoices.length > 0 && (
+        <KeyFields id={`${id}-key`} draft={draft} onChange={onChange} />
+      )}
       <div className="flex items-center gap-2">
         <Checkbox
           id={`${id}-only`}
@@ -70,9 +76,14 @@ export function ModeFields({
       {chosen && onlySaysNew(draft, chosen) && (
         <p className="text-xs text-amber-700 dark:text-amber-400">{t('mode.created')}</p>
       )}
-      {chosen && table && !hasIndex(table, chosen) && (
+      {chosen && table && draft.keyChoices.length === 0 && !hasIndex(table, chosen) && (
         <p className="text-xs text-amber-700 dark:text-amber-400">
           {t('mode.noIndex', { column: chosen })}
+        </p>
+      )}
+      {draft.charge && (
+        <p className="text-xs text-muted-foreground">
+          {t('charge.reads', { size: say.size(draft.charge.bytes) })}
         </p>
       )}
     </div>

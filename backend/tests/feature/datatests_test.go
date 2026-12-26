@@ -207,6 +207,21 @@ func TestATestThatBeginsToFailIsToldOnce(t *testing.T) {
 	}
 }
 
+// Whoever asks sees it on the screen, and at the hour of the test it is not news any more.
+func TestATestThatFailsWhenSomebodyAsksIsToldToo(t *testing.T) {
+	w := tell(t, nil)
+	url, _ := modeled(t, w.client, w.ana, w.source, expected())
+	editor := w.client.WithToken(w.eva.Token)
+	wish := map[string]any{"name": "Few orders", "most": 1, "schedule": map[string]any{"kind": "interval", "minutes": 60}}
+	one := url + "/tests/" + ulidOf(t, editor.PostJSON(url+"/tests", wish).AssertStatus(http.StatusCreated).Body)
+	for range 2 {
+		editor.PostJSON(one+"/runs", nil).AssertOK()
+	}
+	w.client.Travel(61 * time.Minute)
+	w.client.Command("mad-dash:check-models").AssertSuccessful()
+	w.sent.AssertQueuedTimes[mails.Account](2) // one to each of the two people
+}
+
 func TestAnotherExpectationForgetsWhatWasFound(t *testing.T) {
 	w := tell(t, nil)
 	url, _ := modeled(t, w.client, w.ana, w.source, expected())

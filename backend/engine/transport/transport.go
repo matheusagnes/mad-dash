@@ -78,6 +78,10 @@ type Source struct {
 	Location string // of the dataset in BigQuery, and the region of Athena
 	MaxBytes int64  // what one query may read in BigQuery, which charges for it
 
+	// As is the role that each query of PostgreSQL runs with, or empty for the one of the login, which
+	// has to be a member of it.
+	As string
+
 	Charset   string // in Firebird: one of FirebirdCharsets, and empty to ask the database
 	Schema    string // the one that PostgreSQL, Redshift and Vertica give to the user when empty, PUBLIC in Snowflake, "default" in Trino and Databricks, and the one of the user in Oracle
 	Warehouse string // in Snowflake and Databricks, and the workgroup of Athena
@@ -126,6 +130,8 @@ type Settings struct {
 	// Documents is how many of a collection of MongoDB a question may read.
 	Documents int
 	Size
+	// Bases are other addresses for the services of the clouds, in a test.
+	Bases map[string]string
 
 	certificates *tls.Config // of the servers of the tests
 }
@@ -138,6 +144,9 @@ type Size struct {
 	Value   int // bytes in one value
 	Columns int
 }
+
+// base is where a service is.
+func (s Settings) base(address string) string { return cmp.Or(s.Bases[address], address) }
 
 type Column struct {
 	Name string

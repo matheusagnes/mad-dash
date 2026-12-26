@@ -43,6 +43,13 @@ func From(ctx context.Context, channel models.Channel, address string) context.C
 	return context.WithValue(ctx, key{}, origin{channel, address})
 }
 
+// Channel is the way that a request came in, or empty.
+func Channel(ctx context.Context) models.Channel {
+	from, _ := ctx.Value(key{}).(origin)
+
+	return from.channel
+}
+
 // ByAssistant is for what the chat does for a person. A program that came through MCP is
 // already known to be one.
 func ByAssistant(ctx context.Context) context.Context {
@@ -163,11 +170,13 @@ const (
 	PostLink   = "post_link"
 	LakePlan   = "lake_plan"
 	Transform  = "transform"
-	Home       = "organization"
-	Study      = "study"
-	Writing    = "writing"
-	Snippet    = "snippet"
-	Timeline   = "timeline"
+
+	TransformPlan = "transform_plan"
+	Home          = "organization"
+	Study         = "study"
+	Writing       = "writing"
+	Snippet       = "snippet"
+	Timeline      = "timeline"
 )
 
 func OfDashboard(d *models.Dashboard) Subject   { return Subject{Dashboard, d.ULID, d.Name} }
@@ -183,6 +192,10 @@ func OfCustomer(c *models.Customer) Subject     { return Subject{Customer, c.ULI
 func OfTheme(t *models.Theme) Subject           { return Subject{Theme, t.ULID, t.Name} }
 func OfLakeTable(t *models.LakeTable) Subject   { return Subject{LakeTable, t.ULID, t.Label} }
 func OfLakePlan(p *models.LakePlan) Subject     { return Subject{LakePlan, p.ULID, p.Choice.V.Label} }
+
+func OfTransformPlan(p *models.TransformPlan) Subject {
+	return Subject{TransformPlan, p.ULID, p.Wish.V.Label}
+}
 
 func OfTransform(t *models.Transform) Subject { return Subject{Transform, t.ULID, t.Label} }
 

@@ -38,6 +38,17 @@ async function placed(html: string) {
 }
 
 describe('<mad-dash>', () => {
+  it('asks for a timeline by its own name', async () => {
+    const { sent, answer } = await placed(
+      `<mad-dash base-url="${BASE}" timeline="T1" token-url="/analytics/token"></mad-dash>`,
+    );
+    await answer({ type: 'embed:ready', capabilities: [] });
+    const [, request] = fetched.mock.calls[0] as [URL, RequestInit];
+    expect(JSON.parse(request.body as string)).toEqual({ timeline: 'T1' });
+    expect(sent[0]).toMatchObject({ type: 'host:init', session: { timelineUlid: 'T1' } });
+    expect(sent[0]?.session).not.toHaveProperty('dashboardUlid');
+  });
+
   it('asks the server of the page for a token, and never writes it anywhere', async () => {
     document.head.innerHTML = '<meta name="csrf-token" content="csrf-1">';
     const { element, iframe, sent, answer } = await placed(

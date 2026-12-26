@@ -56,6 +56,7 @@ const (
 	VersionBreaks                 = "version.breaks"
 	AccessOpens                   = "access.opens"
 	UploadsTableExists            = "uploads.table_exists"
+	UploadsTableInUse             = "uploads.table_in_use"
 	TrashRestoreBlocked           = "trash.restore_blocked"
 	TrashPurgeBlocked             = "trash.purge_blocked"
 	ValidationFailed              = "validation.failed"
@@ -188,6 +189,13 @@ const (
 	TransformColumnType    = "transform.column_type"    // of a kind that is not kept
 	TransformOriginFailed  = "transform.origin_failed"  // a table that it reads was not made in this round
 	TransformNoSpace       = "transform.no_space"
+	TransformCodeFailed    = "transform.code_failed" // the Python has an error
+	TransformCodeShape     = "transform.code_shape"  // what it gave is not a table
+	TransformCodeMemory    = "transform.code_memory" // it needed more than it may use
+	TransformCodeTimeout   = "transform.code_timeout"
+	TransformCodeLarge     = "transform.code_large"   // it made more than it may
+	TransformCodeOff       = "transform.code_off"     // an administrator turned Python off
+	TransformRunnerOff     = "transform.runner_off"   // what runs it did not answer
 	TransformCheckFailed   = "transform.check_failed" // the new rows are not what somebody expects
 
 	DataTestInvalid = "data_test.invalid"
@@ -197,13 +205,19 @@ const (
 
 	// Why a copy to the lake failed.
 	LakeNoSource          = "lake.no_source"      // it is in the trash, or its rows may not be copied
-	LakeSourceChanged     = "lake.source_changed" // the table, its key or its date of change is gone
-	LakeNoKey             = "lake.no_key"         // too many rows for a table without one
+	LakeSourceChanged     = "lake.source_changed" // a column that is copied is gone
+	LakeTableGone         = "lake.table_gone"
+	LakeVersionGone       = "lake.version_gone" // what a table was is not kept any more
+	LakeNoKey             = "lake.no_key"       // too many rows for a table without one
 	LakeTooManyRows       = "lake.too_many_rows"
 	LakeTooLong           = "lake.too_long"
 	LakeNoSpace           = "lake.no_space"
-	LakeOutOfOrder        = "lake.out_of_order"  // the database gave a page that is not after the last one
-	LakeTypesChanged      = "lake.types_changed" // the columns do not fit in the published table
+	LakeTooAlike          = "lake.too_alike"      // too many rows have the same place in the order of the table
+	LakeKeyRepeated       = "lake.key_repeated"   // the key that somebody chose is not of one row
+	LakeTooCostly         = "lake.too_costly"     // the database would charge more than the limit
+	LakeAnswerExpired     = "lake.answer_expired" // the database did not keep it until it was read
+	LakeOutOfOrder        = "lake.out_of_order"   // the database gave a page that is not after the last one
+	LakeTypesChanged      = "lake.types_changed"  // the columns do not fit in the published table
 	LakeEngineOff         = "lake.engine_off"
 	LakeEngineMemory      = "lake.engine_memory"
 	LakeEngineFailed      = "lake.engine_failed"

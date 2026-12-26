@@ -247,6 +247,28 @@ func TablesNotMade(ctx context.Context, from Brand, user *models.User, organizat
 	}.queue(ctx, user)
 }
 
+// CopyStopped tells that a table is not copied to the lake any more, because of these columns or, without
+// any, because it is gone.
+func CopyStopped(ctx context.Context, from Brand, user *models.User, organization, table string, columns []string, page string) error {
+	ctx = Speaking(ctx, user)
+	why := lang.Get(ctx, "This table of :organization is not in its database any more.", "organization", organization)
+	if len(columns) > 0 {
+		why = lang.Get(ctx, "These columns are gone from the database of :organization, or have another type: :columns.", "organization", organization, "columns", strings.Join(columns, ", "))
+	}
+
+	return Account{
+		Subject: lang.Get(ctx, "The copy of :table stopped", "table", table),
+		Text: []string{
+			why,
+			lang.Get(ctx, "Its dashboards still show the rows of the last copy, and no new ones arrive until somebody decides what to do."),
+			lang.Get(ctx, "You will only get another email about this table if something else changes."),
+		},
+		Action: lang.Get(ctx, "Decide what to do"), URL: page,
+		Ending: lang.Get(ctx, "You receive this because you chose to copy this table, or because you are an administrator."),
+		Brand:  from,
+	}.queue(ctx, user)
+}
+
 // TestsFailed tells which tests of a model began to fail.
 func TestsFailed(ctx context.Context, from Brand, user *models.User, dataset string, tests []string, page string) error {
 	ctx = Speaking(ctx, user)

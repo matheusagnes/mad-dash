@@ -43,6 +43,7 @@ type Settings struct {
 	IdentityHosts              []string            // see mayIdentify
 	Environment                func(string) string // where the clouds say who this machine is
 	BigQueryMaxBytes           int64
+	Bases                      map[string]string
 	Own                        []network.Source // the databases of the product itself
 	// Observe is told of each query that ran, and of how many milliseconds it took when
 	// that is known.
@@ -76,7 +77,7 @@ func New(settings Settings) *Databases {
 	}
 	limits := transport.Settings{
 		Connect: settings.Connect, Tunnel: settings.Tunnel, Statement: settings.Statement,
-		Open: connections, Idle: 5 * time.Minute, Rows: d.rows, Documents: settings.Documents, Size: settings.Size,
+		Open: connections, Idle: 5 * time.Minute, Rows: d.rows, Documents: settings.Documents, Size: settings.Size, Bases: settings.Bases,
 	}
 	d.ours = transport.NewPools(limits)
 	limits.Dial, limits.Allow, limits.Enter = d.guard.DialContext, d.allow, enter(cloud.New(settings.Environment))
@@ -87,6 +88,14 @@ func New(settings Settings) *Databases {
 	d.files = transport.NewPools(limits)
 
 	return d
+}
+
+// Elsewhere are the same with other addresses for the services of the clouds, for a test.
+func (d *Databases) Elsewhere(bases map[string]string) *Databases {
+	settings := d.settings
+	settings.Bases = bases
+
+	return New(settings)
 }
 
 // Longest is how long a query that nobody waits for may take.

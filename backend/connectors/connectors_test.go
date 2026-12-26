@@ -31,6 +31,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"app/connectors"
+	"app/engine/lake"
 	"app/mails"
 	"app/models"
 	"app/services"
@@ -345,12 +346,45 @@ func TestTheAccountsOfOneServiceShareItsTables(t *testing.T) {
 	refused(t, a.as(a.ana).PostJSON(accounts, map[string]any{"connection": connection.ULID, "hours": 24, "dataSourceUlid": both[0].DataSource.ULID, "accounts": []any{map[string]any{"reference": "111"}}}), 409, "connector.duplicate")
 	refused(t, a.as(a.ana).PostJSON(accounts, map[string]any{"connection": connection.ULID, "hours": 24, "accounts": []any{map[string]any{"reference": "999"}}}), 422, "connector.missing")
 
+	// A table of the lake that is copied from them is told of each change. Nothing begins here: there is no lake.
+	ctx := a.client.Context()
+	source, err := model.Query[models.DataSource]().WhereEq("ulid", both[0].DataSource.ULID).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	table := models.LakeTable{
+		OrganizationID: a.ana.Organization.ID, DataSourceID: source.ID, SourceTable: "fake_ads_days", Name: "days", Label: "Days", Mode: models.LakeWhole,
+		Columns: db.NewJSON([]lake.Column{{Name: "account_id", Treatment: lake.Keep}, {Name: "email", Treatment: lake.Keep}}),
+		Rhythm:  new(db.NewJSON(lake.Rhythm{Kind: "daily"})),
+	}
+	if err := model.Create(ctx, &table); err != nil {
+		t.Fatal(err)
+	}
+	told := func(want string) {
+		t.Helper()
+		found, err := model.Query[models.LakeArrival]().OrderBy("account").Get(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var all []string
+		for _, one := range found {
+			all = append(all, fmt.Sprintf("%s/%t", one.Account, one.Gone))
+		}
+		if got := strings.Join(all, " "); got != want {
+			t.Errorf("the lake was told %q, and not %q", got, want)
+		}
+	}
+	a.tick(25 * time.Hour)
+	told("111/false 222/false")
+
 	a.as(a.eva).PatchJSON(accounts+"/"+both[0].ULID, map[string]any{"name": "Boots"}).AssertOK()
 	a.as(a.eva).PatchJSON(accounts+"/"+both[1].ULID, map[string]any{"personal": map[string]any{"days": []any{}}}).AssertOK()
+	told("/true 111/false 222/false")
 	if got := count(); got != "111/Boots/6/0 222/Bakery/6/0" {
 		t.Error(got)
 	}
 	a.as(a.eva).Delete(accounts + "/" + both[1].ULID).AssertNoContent()
+	told("/true 111/false 222/true")
 	if got := count(); got != "111/Boots/6/0" {
 		t.Error(got)
 	}
@@ -573,7 +607,6 @@ func TestAConnectionThatEndsIsSaidOnce(t *testing.T) {
 		t.Error("the numbers of before are gone:", got)
 	}
 	a.finish(a.ana, a.begin(a.ana, map[string]any{"connection": connection.ULID})).AssertOK()
-	a.as(a.eva).PostJSON(accounts+"/"+account.ULID+"/sync", nil).AssertOK()
 	if got := states(a.show(account.ULID)); got != allDone {
 		t.Error(got)
 	}
@@ -806,9 +839,11 @@ func (a *agency) killedAt(t *testing.T, first string, account models.ConnectorAc
 		t.Fatal(err)
 	}
 
+	// Who is killed cleans nothing up.
+	left := t.TempDir()
 	child := exec.Command(os.Args[0], "-test.run=^TestTheOneThatIsKilled$", "-test.v")
 	child.Env = append(slices.DeleteFunc(os.Environ(), func(one string) bool { return strings.HasPrefix(one, "MD_") }),
-		"MD_TEST_KILLED="+path, "MD_TEST_SERVICE="+a.service.URL, fmt.Sprint("MD_TEST_STEP=", step))
+		"MD_TEST_KILLED="+path, "MD_TEST_SERVICE="+a.service.URL, fmt.Sprint("MD_TEST_STEP=", step), "TMPDIR="+left)
 	output, err := child.CombinedOutput()
 	_, where, stopped := strings.Cut(string(output), "killed at ")
 	where, _, _ = strings.Cut(where, "\n")
@@ -859,11 +894,11 @@ func TestASpreadsheetAtAnAddress(t *testing.T) {
 	connection := data[models.ConnectorConnectionSummary](t, a.as(a.eva).PostJSON(connections, map[string]any{
 		"connector": "file", "fields": map[string]any{"url": server.URL + "/sales.csv"},
 	}).AssertStatus(http.StatusCreated))
-	column := func(name, from, is string) map[string]any {
-		return map[string]any{"name": name, "from": from, "type": is}
+	column := func(name, from, label, is string) map[string]any {
+		return map[string]any{"name": name, "from": from, "label": label, "type": is}
 	}
-	options := map[string]any{"table": "sales", "columns": []any{column("city", "Cidade", "text"), column("amount", "Valor", "integer")}}
-	account := a.add(a.eva, connection.ULID, map[string]any{"accounts": []any{map[string]any{"name": "Sales", "options": options}}})[0]
+	options := map[string]any{"table": "sales", "columns": []any{column("city", "Cidade", "Town of the shop", "text"), column("amount", "Valor", "amount", "integer")}}
+	account := a.add(a.eva, connection.ULID, map[string]any{"accounts": []any{map[string]any{"name": "Shops of the coast", "options": options}}})[0]
 	last := func() string {
 		run := a.show(account.ULID).Tables[0].LastRun
 		text := run.Status + " " + strings.Join(run.Notes, ",")
@@ -875,6 +910,15 @@ func TestASpreadsheetAtAnAddress(t *testing.T) {
 	}
 	if got := last(); got != "done : Recife/20 Natal/30" {
 		t.Fatal(got)
+	}
+	// "sales" and "amount" are also words of the services. What Eva wrote is what everybody sees.
+	if got := a.show(account.ULID).Titles["sales"]; got != "Shops of the coast" {
+		t.Errorf("the table is %q", got)
+	}
+	for column, wanted := range map[string]string{"city": "Town of the shop", "amount": "Amount"} {
+		if known, err := model.Query[models.ColumnMetadata]().WhereEq("column_name", column).First(a.client.Context()); err != nil || *known.DisplayName != wanted {
+			t.Errorf("%s is %v, %v", column, known.DisplayName, err)
+		}
 	}
 	a.tick(24 * time.Hour)
 	if got := last(); got != "done same: Recife/20 Natal/30" {
@@ -891,9 +935,9 @@ func TestASpreadsheetAtAnAddress(t *testing.T) {
 	}
 	emails.AssertQueuedTimes[mails.Account](2) // Eva, who connected it, and Ana, who is the owner
 	emails.AssertQueued(func(m mails.Account, email mail.QueuedEmail) bool {
-		return email.HasTo("eva@example.com") && m.Subject == "Not updated: Sales" && len(m.Text) == 2
+		return email.HasTo("eva@example.com") && m.Subject == "Not updated: Shops of the coast" && len(m.Text) == 2
 	})
-	options["columns"] = []any{column("city", "Cidade", "text"), column("total", "Total", "integer")}
+	options["columns"] = []any{column("city", "Cidade", "", "text"), column("total", "Total", "", "integer")}
 	a.as(a.eva).PatchJSON(accounts+"/"+account.ULID, map[string]any{"options": options}).AssertOK()
 	if got := rows(t, a.shelf(account), "SELECT * FROM sales"); got != "Recife/21" {
 		t.Error(got)

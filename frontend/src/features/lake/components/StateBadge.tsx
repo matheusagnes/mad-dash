@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Circle, Clock, Hand, Loader2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Circle, Clock, Hand, History, Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
 import { Badge } from '@/shared/ui/badge';
@@ -10,6 +10,7 @@ const LOOKS: Record<LakeTableState, { icon: typeof Clock; className: string }> =
   running: { icon: Loader2, className: 'text-sky-700 dark:text-sky-400' },
   held: { icon: Hand, className: 'text-amber-700 dark:text-amber-400' },
   late: { icon: Clock, className: 'text-amber-700 dark:text-amber-400' },
+  kept: { icon: History, className: 'text-amber-700 dark:text-amber-400' },
   failed: { icon: AlertTriangle, className: 'text-destructive' },
 };
 

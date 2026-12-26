@@ -493,6 +493,12 @@ func (r References) Layout(written jsontext.Value) (any, error) {
 			if err := errors.Join(change(item, "dashboard", r.Boards, "layout"), r.widgets(inside(item, "spots"))); err != nil {
 				return nil, err
 			}
+			cards := inside(item, "cards")
+			for name := range ordered.Entries(cards) {
+				if err := change(cards, name, r.Widgets, "layout"); err != nil {
+					return nil, err
+				}
+			}
 
 			continue
 		}

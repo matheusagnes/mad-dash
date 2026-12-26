@@ -34,17 +34,22 @@ func Scope(ctx context.Context, source *models.DataSource) (*sqlgen.RowScope, er
 		return nil, err
 	}
 
-	hidden, err := ofLake(ctx, source)
+	hidden, ruled, err := ofLake(ctx, source)
 	if err != nil {
 		return nil, err
 	}
 	if !source.RowSecurityEnabled {
-		tables, err := lakeRows(ctx, hidden)
+		tables, err := lakeRows(ctx, hidden, ruled)
 		if err != nil {
 			return nil, err
 		}
 
 		return sqlgen.NewRowScope(tables)
+	}
+	if source.ByRole() {
+		_, err := Role(ctx, source)
+
+		return sqlgen.EveryRow, err // the ones that the role reads
 	}
 
 	who, err := reader(ctx)
@@ -64,7 +69,11 @@ func Scope(ctx context.Context, source *models.DataSource) (*sqlgen.RowScope, er
 		if _, ok := imported[rule.Name]; imported != nil && (!ok || rule.Schema != nil && *rule.Schema != "main") {
 			continue
 		}
-		if rows, any := rule.For(who, source.Engine); any {
+		rows, isAny := rule.For(who, source.Engine)
+		if at := slices.IndexFunc(ruled, func(one sqlgen.TableRows) bool { return one.Name == rule.Name }); isAny && at >= 0 {
+			rows, isAny = both(rows, ruled[at]) // the lake may close more than the source of a copy, and not less
+		}
+		if isAny {
 			tables = append(tables, rows)
 		}
 	}

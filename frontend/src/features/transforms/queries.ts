@@ -13,7 +13,10 @@ const keys = {
   runs: (ulid: string) => [...keys.all, 'runs', ulid] as const,
   versions: (ulid: string) => [...keys.all, 'versions', ulid] as const,
   schedules: () => [...keys.all, 'schedules'] as const,
+  plans: () => [...keys.all, 'plans'] as const,
+  plan: (ulid: string) => [...keys.all, 'plan', ulid] as const,
   limits: () => [...keys.all, 'limits'] as const,
+  python: () => [...keys.all, 'python'] as const,
 };
 
 const soon = (all: (Transform | undefined)[]) =>
@@ -32,6 +35,16 @@ export function useTransform(ulid: string) {
     queryKey: keys.one(ulid),
     queryFn: () => transformsApi.get(ulid),
     refetchInterval: ({ state }) => soon([state.data]),
+  });
+}
+
+/** The server keeps the answer until a table is published, so asking again is for what failed. */
+export function useInspection(made: Transform) {
+  return useQuery({
+    queryKey: [...keys.all, 'inspection', made.ulid, made.publishedAt],
+    queryFn: () => transformsApi.inspect(made.ulid),
+    enabled: made.publishedAt !== null,
+    retry: false,
   });
 }
 
@@ -75,6 +88,21 @@ export const useStartTransform = () =>
   );
 export const useCancelTransform = () =>
   useChange(({ ulid, run }: { ulid: string; run: string }) => transformsApi.cancel(ulid, run));
+
+export const useTryCode = () => useMutation({ mutationFn: transformsApi.try });
+
+export const usePython = () => useQuery({ queryKey: keys.python(), queryFn: transformsApi.python });
+
+export function useTurnPython() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: transformsApi.turnPython,
+    onSuccess: (saved) => {
+      client.setQueryData(keys.python(), saved);
+      void client.invalidateQueries({ queryKey: keys.limits() });
+    },
+  });
+}
 export const useOpenTransform = () =>
   useChange(({ ulid, open }: { ulid: string; open: boolean }) => transformsApi.open(ulid, open));
 export const useRestoreTransform = () =>
@@ -131,3 +159,34 @@ export const useSaveSchedule = (ulid: string | null) =>
   );
 export const useRemoveSchedule = () => useScheduleChange(schedulesApi.remove);
 export const useStartSchedule = () => useScheduleChange(schedulesApi.start);
+
+export const useTransformPlans = (enabled: boolean) =>
+  useQuery({
+    queryKey: keys.plans(),
+    queryFn: transformsApi.plans,
+    enabled,
+    refetchInterval: 30_000,
+  });
+
+export const useTransformPlan = (ulid: string) =>
+  useQuery({ queryKey: keys.plan(ulid), queryFn: () => transformsApi.plan(ulid) });
+
+export function useDecideTransformPlan() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      ulid,
+      what,
+      seal,
+    }: {
+      ulid: string;
+      what: 'approve' | 'refuse';
+      seal: string;
+    }) => transformsApi.decidePlan(ulid, what, seal),
+    // One that is refused because something changed is another plan now, for the person to read.
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: datasourceKeys.all });
+      return client.invalidateQueries({ queryKey: keys.all });
+    },
+  });
+}

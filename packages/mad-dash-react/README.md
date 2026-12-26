@@ -179,6 +179,23 @@ Wraps your minting call into a stable, caching provider. It keeps a token until
 80% of its lifetime has elapsed, re-mints when the dashboard or params change,
 and coalesces concurrent calls into a single request. Failures are never cached.
 
+## A timeline
+
+`<MadDashTimeline>` shows the events of a [timeline](../../docs/timelines.md#in-another-site). It takes `timeline`
+in place of `dashboard`, and has no `params`, `filters` or `hooks`: a timeline has nothing to filter. Your
+server says for which customer it is when it asks for the token.
+
+```tsx
+import { MadDashTimeline, useMadDashToken, type MadDashTimelineTokenContext } from '@mad-dash/react';
+
+const token = useMadDashToken<MadDashTimelineTokenContext>(async ({ timeline }) =>
+  // YOUR backend, which calls POST /api/v1/timelines/{ulid}/embed/token.
+  (await fetch('/api/timeline-token', { method: 'POST', body: JSON.stringify({ timeline }) })).json(),
+);
+
+<MadDashTimeline baseUrl="https://dash.example.com" timeline="01J8…" token={token} />;
+```
+
 ## The pages of a person
 
 `<MadDashPages>` shows what one person of yours sees: their dashboards and, when your system may give

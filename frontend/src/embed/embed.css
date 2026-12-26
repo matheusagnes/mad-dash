@@ -1,5 +1,6 @@
 @import '../shared/period/period.css';
 @import '../shared/table/table.css';
+@import '../shared/timeline/timeline.css';
 @import '../shared/filters/filters.css';
 @import '../shared/export/pdf.css';
 @import '../shared/layout/link-card.css';
@@ -953,14 +954,15 @@ body {
   border-radius: var(--r-lg);
   padding: 12px 13px;
 }
+/* A color made for an area is too light for letters: some ink goes in it. */
 .kpi-boxed .kpi-val {
-  color: var(--blk-accent);
+  color: color-mix(in srgb, var(--blk-accent) 75%, var(--ink));
 }
 /* An explicit per-item color outranks the tone coloring above. */
 .kpi-boxed.tone-pos .kpi-val,
 .kpi-boxed.tone-warn .kpi-val,
 .kpi-boxed.tone-neg .kpi-val {
-  color: var(--blk-accent);
+  color: color-mix(in srgb, var(--blk-accent) 75%, var(--ink));
 }
 
 /* ---- charts (ECharts host) ---- */

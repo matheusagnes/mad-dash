@@ -52,7 +52,10 @@ Until it works, **Data › Lake** says to an administrator which of these is mis
 | Database | Copied | Key |
 |---|---|---|
 | MySQL, MariaDB, PostgreSQL | tables and views | the primary key, or a unique index without empty values |
-| spreadsheets and SQLite | tables | the same, or none |
+| SQL Server | tables and views | the same. Not a text of another code page, nor a `datetime2(7)` |
+| ClickHouse | tables and views | none is enforced, so you choose it. For tables that keep the last row of each key, it is their sorting key |
+| BigQuery, Snowflake | tables and views | none is enforced, so you choose it |
+| spreadsheets and SQLite | tables | the same as the first ones, or none |
 
 - **All of it** each time, or **only what changed**: the rows whose date of change is newer than the
   last one copied. That needs a key, and a column that says when a row changed. A little of what
@@ -62,13 +65,73 @@ Until it works, **Data › Lake** says to an administrator which of these is mis
   says how many there were.
 - A table without a key is copied whole, up to a million rows. A key with an `ENUM`, `SET`, `BIT`
   or `TIME` of MySQL is as none, because MySQL orders those in another way than it compares them.
+- **A key that you choose is proved by the copy**: when two rows have the same one, or a row has none, it
+  stops with `lake.key_repeated`, and what was published stays. Without a key the table can only be
+  copied whole.
+- ClickHouse is read in the order of the table. When more than a million rows have the same values
+  in the columns that it is sorted by, they do not fit in a part, and the copy stops with
+  `lake.too_alike`. A `rowversion` of SQL Server says what changed better than any date.
 - Files, images and shapes are not copied. Times of the day, lists and documents are texts. A date
   that does not exist, as `0000-00-00`, is empty. A `numeric` of PostgreSQL that says no size keeps 28
   digits before the point and 10 after it, and a `decimal` with more than 38 digits keeps about 15
   of them. What is said of a table before copying it marks these columns.
-- A new column in your table is not copied until somebody chooses it. One that goes away stays in
-  the lake, empty in the rows that come from then on. When the table, its key or its date of change
-  goes away, the copy stops with `lake.source_changed`, and what was there stays.
+
+### When your table changes
+
+The columns of your database are looked at again at least once a day. What is another there waits
+for a person on the page of the table, and nothing changes in the lake before that:
+
+| In your database | Until somebody decides | What can be decided |
+|---|---|---|
+| a new column | it is not copied | copy it, or leave it out. One that may be personal is chosen in the list of columns |
+| a column is gone | the copy stops with `lake.source_changed` | keep it, empty in the rows that come from then on, or take it out of the lake |
+| a column is gone and there is a new one of the same type | the same | that it is the same column. It keeps its name in the lake, so dashboards go on |
+| the key or the date of change is gone | the same | that it has another name now, or another way to copy the table |
+| a type with room for more, as an integer that is a larger one | nothing: the lake grows with it | |
+| a type that does not fit in the one of before | the copy stops with `lake.types_changed` | accept the new type, or take the column out |
+| the table is gone | the copy stops with `lake.table_gone` | |
+
+What was published stays there in all of them, so a column never becomes empty before somebody chose it. When a
+copy stops for one of these, the administrators and who chose to copy the table get an email, once for each change.
+A new column stops nothing and sends none.
+
+Copying a new column, taking one out, joining two names and accepting a type copy the whole table again. A column
+that you keep has the values from before only in the rows that do not come again: a table that is copied whole each
+time loses them in the next copy, which begins right after the decision.
+Editors decide, and the [audit](audit.md) tells who did. No values of the new columns are in the notice, only names
+and types.
+
+### Databases that charge for what is read
+
+BigQuery and Snowflake are asked **once for each copy**. They keep the answer for a day, and it is read from
+there in parts, so nothing is charged again when the server stops in the middle, and all the rows are of the
+same moment. Snowflake charges for the time that its warehouse is on, and that one stays with you.
+
+BigQuery charges for the bytes. Before a copy begins it says how many there will be, and a copy above the limit
+does not begin: it stops with `lake.too_costly`, and nothing is charged. The limit is the one of
+the [connection](configuration.md), or another one for the copies, which the studio asks for with the hours of
+reading. To make each copy cheaper, leave columns out, and choose *only what changed* with the column that
+the table is partitioned by. Once a week the keys are read, which is charged as those columns. A row that was
+written without a date of change makes the whole table be copied then.
+
+These two are tested against programs that answer as their documentation says. **No copy was made yet from a real
+account** of BigQuery or Snowflake. SQL Server and ClickHouse are tested with the real ones.
+
+### Connected accounts
+
+The tables of [connected accounts](connected-accounts.md) have the rows of many accounts together, and each account is
+read at its own time.
+
+- When an account was read, only its rows are replaced in the tables of the lake that have a schedule, without waiting
+  for it. The rows of the other accounts are not read again. A table that is copied only when somebody asks stays as
+  it is.
+- When an account is removed, its rows leave every table of the lake, with or without a schedule, and so do the
+  versions from before that have them. The [generated tables](#tables-made-of-others) with rows of that connection are
+  emptied and made again. If the lake does not answer, this is tried again each hour until it is done.
+- When a column with personal data stops being read, the table is copied again without its values, and the versions
+  from before go away.
+- This takes the column `account_id`, copied as it is. Without it nobody knows whose a row is, so the whole table is
+  copied each time.
 
 ## Your database comes first
 
@@ -87,6 +150,24 @@ Before it is published, the copy is checked: no two rows with the same key, and 
 gone. You can also ask for columns without empty values and for a number of rows. When a check
 fails the version from before stays, and a person decides: publish it anyway, or forget it.
 After a week without an answer it is forgotten.
+
+### When something wrong was copied
+
+On the page of a table an editor may:
+
+- **Go back to a version.** Each copy that was published in the last `MD_LAKE_VERSIONS_DAYS` days can be shown again,
+  without reading your database. The table stays like that: the schedule stops for it, because it would bring the wrong
+  rows again, and so do the updates of a connected account. *Start copying again* reads the whole table and turns the
+  schedule on. A version is not there any more after a person was erased from the lake or a column stopped being
+  copied, which delete what the lake had before, nor after `APP_KEY` changed for a table with coded columns.
+- **Copy some days again**, by any column with a date that is copied as it is. It is for rows that were fixed in your
+  database without a new date of change, or that are missing. The rows of those days leave the lake and the ones that
+  your database has now take their place, in the same publication. The days are the ones of the time zone of the
+  organization when the column has a time zone. The dialog says how many rows the lake has of them before you confirm.
+
+Generated tables that are made of it change when their own schedule comes, or when somebody makes them again. One that
+only takes what is new has to be made again whole, because the wrong rows are older than that. Going back to a version
+of a generated table is not there: go back in the tables that it is made of. Assistants and agents do neither.
 
 ## Personal data
 
@@ -176,6 +257,31 @@ choose **Save as a table**: that one follows the model when it changes.
   Going back to one makes the table again from it, and is a new version itself.
 - They count in the space of the organization, and in how many tables a lake may have.
 
+**In blocks.** The page of a table shows its query as a drawing: the tables that it reads, and a block for each
+thing that is done to their rows. The steps are to filter, choose and rename columns, calculate, join, group, and any
+SQL. Drag a step onto a block, or use the list beside the drawing, which says the same in words and does the same
+with the keyboard; on a phone there is only the list. In the drawing, the arrows go from one block to another and
+Delete takes one away.
+
+- Only the query is kept. The blocks are written as one, with a part of its `WITH` for each block, and are read from
+  it again. **Drawing** and **SQL** show the same query, and going from one to the other changes nothing in it.
+- A query that the drawing would not write letter by letter is a single block of SQL, with all of its text. So is a
+  part of it that somebody changed by hand, and the parts around it go on being blocks.
+- A block that is not finished does not change the query, and the table cannot be saved until it is. The page says
+  what is missing, and which blocks the table is not made of.
+- The formulas of **Calculate**, and a condition that is written by hand, are in the SQL of the lake.
+- **See the rows and count them** shows the first 50 rows that a block gives, how many go in and how many go out.
+  Counting reads all of them, so it only happens when somebody asks, within the time that a question to the lake
+  has; past it there is no number, and never a part of one. It asks as the person who looks, who has to be able to make tables of
+  all that is in the lake.
+- For a join, the count also says how many of its keys are in the second table more than once. Each row with one
+  of them becomes several, and a sum after the join would count it as many times: the page warns about it.
+- A table that is made of a question over a model shows the question as blocks. **Change in the explorer** opens it
+  there, with the rows of each step, and **Use in the table** brings it back: it stays a question, so that the table goes on following the model. Its rows
+  show, and are counted, at the end of each part of the question, which is where they are put together.
+
+Where SQL is not enough, a table can be made by [Python](python.md), if an administrator allows it.
+
 **When they are made** is up to the schedules under the list, up to 50 in an organization. A schedule takes the tables
 with one of its labels, or all of them when it has none, at an hour or from time to time, and at most every
 15 minutes. A table that others need is made before them, even without the label. When it fails, the
@@ -226,6 +332,34 @@ does not exist for a language model either. When a column stops being copied, an
 they have no data for some minutes. Taking a table out of the lake does **not** take away what was made of it: delete
 that too.
 
+### Is the table right?
+
+**Inspect**, in the page of a generated table, answers without any SQL:
+
+- **What it was made of and what came out**: each table that the query reads beside the generated one, with the rows
+  and the columns of each. One that changed after the table was made says so, because the numbers are not of the
+  same moment.
+- **Joins**: how many rows of each side found a pair, how many did not, and how many have no value to compare. A
+  join where one row finds more than one is marked, with how many rows there are after it: this is where a sum
+  becomes too large. These numbers are of the whole tables, before the conditions of the query.
+- **Columns**: how much is empty, how many distinct values there are, the lowest and the highest, and a small chart
+  of the most common values or of how they are spread. A column that is one of another table as it is shows how it
+  was there too.
+
+It only says what is certain. A join is counted when it compares columns of two tables that are equal (`ON a.x = b.y
+AND …`, or `USING`), of the same type. For a condition of another kind, a side that is a query, or a join inside of a
+condition, the screen says that it does not know. The same is true of where a column came from: a calculated one
+has no origin. While the rows are still of the query from before, nothing is said of the query.
+
+A table with more than `MD_INSPECT_ROWS` rows is read by a sample from all over it, and a join by some of the values,
+the same ones on both sides: the screen says how many. The answers are kept until a table is published
+again, and all of the queries together have `MD_INSPECT_SECONDS`.
+
+It is for who may open the generated table in **Generated tables**, so for who sees every row of what it is made of.
+A column that an administrator hid is left out, and so is one with personal data for a language model. It is a page of the
+studio and a tool of [MCP](mcp.md) and of the assistant, `inspect_transform`; dashboards, links and embedded pages do not have it.
+In the API it is `GET /api/v1/transforms/{ulid}/inspection`.
+
 ## Assistants and agents
 
 The assistant of the studio and the programs that connect through [MCP](mcp.md) look at the copies, ask
@@ -245,8 +379,13 @@ with at most 10 of them at a time.
   with `SELECT *`, and not in a condition. The engine takes it away from the question. A mask or a code is
   there, as for everybody. This is also so in researches and for the assistant of the visitors of a dashboard: a card
   that shows such a column has no answer for them.
-- With the permission to make them, an agent can also make a [generated table](#tables-made-of-others) and make it
-  again. It cannot change its query nor delete it. The chat asks a person first.
+- With the permission to make them, an agent can also write a plan for a
+  [generated table](#tables-made-of-others), a new one or another query for one that is there, in SQL or in blocks. Nothing is made
+  until a person approves it: in the chat, at the link, or at **Generated tables**, where the ones that wait are listed. The rules are the
+  ones above: the person reads the blocks, the query, its columns and what each thing is now; the checks that a table has stay; and
+  whoever approves needs the permission and to see everything that the table is made of. An approved table can be made again by an agent, and not deleted.
+- An agent does not see columns with personal data. When the query of its plan has `SELECT *`, the person who
+  approves may see more columns than the agent did: then the plan is written again with all of them, and they read it before anything is made.
 - Everything that comes from a database, names included, goes to the model marked as data that is not to be
   obeyed, with at most 200 characters of each text.
 
@@ -254,12 +393,40 @@ with at most 10 of them at a time.
 
 Editors copy the tables of the data sources that they may edit, and only administrators take a copy
 away. Whoever does not see a data source does not see its copies, neither in **Data › Lake** nor when
-they ask the data source of the lake: for them the table does not exist. A data source with
-[rules for its rows](studio-row-security.md) cannot be copied, because a copy has every row, and the
-copies from before it had them are only for administrators.
+they ask the data source of the lake: for them the table does not exist.
 
 Nothing else closes for them. The models as files, a solution package, the versions of a dashboard and how
 a delivery went leave out, or refuse, only what reads the tables of others.
+
+### Rules for rows and columns
+
+A copy follows the [data access rules](studio-row-security.md) of the data source that it came from, as they are now:
+who reads there only the orders of the south reads only those in the lake, and a column that a rule hides from somebody
+is not in the copy for them. Nothing has to be written again, and a rule that changes counts from the next question.
+
+- Only administrators copy a data source with rules, because a copy has every row.
+- A copy is closed to everybody else when its table has no rule, when nobody reviewed its data source since the
+  connection changed, and when the column of the rule is not in the lake as it is: left out, masked or turned
+  into a code. Copy that column as it is.
+- The rows are of when they were copied. An order that went from one seller to another is of the first one until the
+  next copy.
+- What counts is the column of the database that the rows in the lake came from, and not the choice of now: a change
+  in the columns of a copy opens nothing until the rows are copied again. A column is not there for who has rules
+  while some of its rows came from another one, or after it is gone from the database.
+- Where [the roles of the database](studio-row-security.md#with-the-roles-of-the-database) say what each person reads,
+  a copy is only for administrators: mad-dash does not know those rules. One of them may open a table made of it.
+- When two schemas have rules for tables of one name, the copy is only as open as both let it be.
+- The rules are about what somebody reads now, whichever version of the table that is: [going back](#when-something-wrong-was-copied)
+  brings no row that a rule closes today.
+- Who reads only some of the rows does not see the page of the copy, how many rows a period has, its versions, or
+  the inspection of a table made of it. These numbers are about every row.
+- Values are compared letter by letter. In a database that reads `South` and `south` as the same, a rule for one of them
+  gives fewer rows in the lake, and never more.
+- The lake is a connection as the others, so when protection is turned on it is closed until an administrator opens
+  it, in the same dialog. It may also have rules of its own, to close more of a copy. They never open what the
+  rules of the source close, and while the lake has them no [generated table](#tables-made-of-others) is made.
+- A generated table has other rows than the ones that the rules are about. It is only for administrators until one of
+  them opens it, and its page tells why.
 
 ### Customers
 
