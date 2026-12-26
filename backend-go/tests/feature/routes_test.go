@@ -76,6 +76,38 @@ func TestEveryRouteAsksWhoIsCalling(t *testing.T) {
 	}
 }
 
+// A name of a route that is wrong in the list of the demonstration closes a page of it.
+func TestTheRoutesOfTheDemonstration(t *testing.T) {
+	client, _, _ := demonstration(t)
+	visited := strings.Fields(`
+		auth/me organizations/current organizations/timezones onboarding search
+		collections collections/{ulid} timelines timelines/{ulid} timelines/events snippets snippets/{ulid}
+		widgets widgets/{ulid} widgets/{ulid}/render
+		dashboards dashboards/{ulid} dashboards/{ulid}/versions dashboards/{ulid}/versions/{version}
+		datasets datasets/{ulid} datasets/{ulid}/materialization datasets/{ulid}/rollups datasets/{ulid}/field-values
+		datasources datasources/{ulid} datasources/{ulid}/schema
+		browse/datasources browse/tables browse/tables/preview browse/tables/profile browse/business-kits/fields browse/xray/{ulid}
+		metadata/datasources/{ulid} metadata/datasources/{ulid}/tables metadata/datasources/{ulid}/columns
+		lineage/graph lineage/impact lineage/counts lineage/overview lineage/datasets/{ulid}/usage
+		cache/organization cache/datasources/{ulid} cache/dashboards/{ulid}
+		governance/home governance/favorites governance/recents governance/pins governance/verifications/{type}/{ulid}`)
+	var opened []string
+	eachRoute(t, "/api/v1/", func(name, method, address string) {
+		if method != http.MethodGet || slices.Contains(open, name) {
+			return
+		}
+		request, _ := http.NewRequest(method, address, nil)
+		if !strings.Contains(client.Do(request).Body, "demo_action_unavailable") {
+			opened = append(opened, strings.TrimPrefix(name, "GET /api/v1/"))
+		}
+	})
+	slices.Sort(visited)
+	slices.Sort(opened)
+	if !slices.Equal(opened, visited) {
+		t.Errorf("a visitor may open\n%q\nand not\n%q", opened, visited)
+	}
+}
+
 // theirs are the routes that write, or ask a database again, and that whoever only reads
 // may call too. What each one does is about that person, or refused after looking at it.
 var theirs = []string{
