@@ -11,8 +11,8 @@ import (
 	"app/models"
 )
 
-// Number is what a metric is, and how it is written.
-type Number struct {
+// Figure is what a metric is, and how it is written.
+type Figure struct {
 	Value  *float64 // nil when nobody knows, as the average of no rows
 	Format *model.Format
 	Adds   bool
@@ -20,12 +20,12 @@ type Number struct {
 
 // Numbers reads metrics of a model, of the rows that the member may see. The ones that they may not
 // know of are left out. All are, when a condition is about a field that is hidden from them.
-func Numbers(ctx context.Context, dataset *models.Dataset, source *models.DataSource, metrics []string, filters []model.Filter) (map[string]Number, error) {
+func Numbers(ctx context.Context, dataset *models.Dataset, source *models.DataSource, metrics []string, filters []model.Filter) (map[string]Figure, error) {
 	m, err := openFor(ctx, dataset, source)
 	if err != nil {
 		return nil, err
 	}
-	numbers, asked := map[string]Number{}, []string{}
+	numbers, asked := map[string]Figure{}, []string{}
 	for _, name := range metrics {
 		if m.Metric(name) != nil {
 			asked = append(asked, name)
@@ -56,7 +56,7 @@ func Numbers(ctx context.Context, dataset *models.Dataset, source *models.DataSo
 	}
 	for i, name := range asked {
 		metric := m.Metric(name)
-		number := Number{Format: metric.Format(m.Field(metric.Field)), Adds: metric.Adds()}
+		number := Figure{Format: metric.Format(m.Field(metric.Field)), Adds: metric.Adds()}
 		if len(answer.Rows) > 0 && len(answer.Rows[0]) > i {
 			if value, ok := block.Number(answer.Rows[0][i]); ok {
 				number.Value = &value

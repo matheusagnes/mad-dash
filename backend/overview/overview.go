@@ -208,7 +208,7 @@ func isZero(cell Cell) bool {
 	return cell.Value != nil && *cell.Value == 0 && cell.Previous != nil && *cell.Previous == 0
 }
 
-func isNothing(number boards.Number) bool {
+func isNothing(number boards.Figure) bool {
 	return number.Adds && number.Value != nil && *number.Value == 0
 }
 

@@ -75,11 +75,11 @@ func counted(dataset, metric, by string) map[string]any {
 	return map[string]any{"dataset": dataset, "metric": metric, "field": "day", "by": by}
 }
 
-func kept(key string, readings ...any) map[string]any {
+func summed(key string, readings ...any) map[string]any {
 	return map[string]any{"key": key, "name": "The " + key, "readings": readings}
 }
 
-func over(key, formula string) map[string]any {
+func worked(key, formula string) map[string]any {
 	return map[string]any{"key": key, "name": "The " + key, "formula": formula}
 }
 
@@ -135,10 +135,10 @@ func (s *sideBySide) sums(what string, got sideTotal, value float64, customers, 
 func TestTheOverviewIsOfTheCustomersOfWhoLooks(t *testing.T) {
 	s := openSides(t)
 	s.choose(
-		kept("spend", counted(s.ads, "spend", "account"), counted(s.other, "spend", "account")),
-		kept("revenue", counted(s.ads, "revenue", "account")),
-		kept("usual", counted(s.ads, "usual", "account")),
-		over("return", "revenue / spend"),
+		summed("spend", counted(s.ads, "spend", "account"), counted(s.other, "spend", "account")),
+		summed("revenue", counted(s.ads, "revenue", "account")),
+		summed("usual", counted(s.ads, "usual", "account")),
+		worked("return", "revenue / spend"),
 	)
 	rows, totals := s.seen(s.owner, "")
 	kilo, zulu := rows[s.kilo.ulid], rows[s.zulu.ulid]
@@ -184,7 +184,7 @@ func TestTheOverviewIsOfTheCustomersOfWhoLooks(t *testing.T) {
 	theirs := s.as(other).Get(side).AssertOK().Body
 	contains(t, theirs, `"indicators":[]`)
 	s.silentAbout("another organization", theirs, "spend", "kilo", "zulu")
-	refused(t, s.as(other).PutJSON(side+"/indicators", map[string]any{"indicators": []any{kept("spend", counted(s.ads, "spend", "account"))}}),
+	refused(t, s.as(other).PutJSON(side+"/indicators", map[string]any{"indicators": []any{summed("spend", counted(s.ads, "spend", "account"))}}),
 		http.StatusUnprocessableEntity, "validation.failed")
 
 	// An archived customer is not in it, nor in its total.
@@ -199,10 +199,10 @@ func TestTheOverviewIsOfTheCustomersOfWhoLooks(t *testing.T) {
 func TestWhatCannotBeReadIsNoZero(t *testing.T) {
 	s := openSides(t)
 	s.choose(
-		kept("own", counted(s.kiloAds(), "spend", ""), counted(s.ads, "spend", "account")),
-		kept("spend", counted(s.ads, "spend", "account")),
-		over("again", "own + spend"),
-		over("nothing", "spend / (spend - spend)"),
+		summed("own", counted(s.kiloAds(), "spend", ""), counted(s.ads, "spend", "account")),
+		summed("spend", counted(s.ads, "spend", "account")),
+		worked("again", "own + spend"),
+		worked("nothing", "spend / (spend - spend)"),
 	)
 	rows, totals := s.seen(s.owner, "")
 	s.is("Kilo", rows[s.kilo.ulid]["own"], "ok", 24)
@@ -236,9 +236,9 @@ func TestMoneyOfTwoCurrenciesIsNotAddedUp(t *testing.T) {
 	s := openSides(t)
 	abroad := s.spent("Abroad", "search", "USD")
 	s.choose(
-		kept("both", counted(s.ads, "spend", "account"), counted(abroad, "spend", "account")),
-		kept("home", counted(s.ads, "spend", "account")), kept("abroad", counted(abroad, "spend", "account")),
-		over("mixed", "home + abroad"),
+		summed("both", counted(s.ads, "spend", "account"), counted(abroad, "spend", "account")),
+		summed("home", counted(s.ads, "spend", "account")), summed("abroad", counted(abroad, "spend", "account")),
+		worked("mixed", "home + abroad"),
 	)
 	rows, totals := s.seen(s.owner, "")
 	s.is("two networks", rows[s.kilo.ulid]["both"], "currencies", 0)
@@ -254,7 +254,7 @@ func TestEachCustomerIsReadWhereItsRowsAre(t *testing.T) {
 	s := &sideBySide{clientele: c.clientele}
 	dataset := c.days()
 	reading := map[string]any{"dataset": dataset, "metric": "revenue", "field": "day"}
-	s.choose(kept("revenue", reading))
+	s.choose(summed("revenue", reading))
 	rows, totals := s.seen(c.owner, "&days=15")
 	s.is("Kilo", rows[c.kilo.ulid]["revenue"], "ok", 77)
 	s.is("Zulu", rows[c.zulu.ulid]["revenue"], "ok", 99)
@@ -283,10 +283,10 @@ func TestTheOverviewFollowsTheCopiesOfATemplate(t *testing.T) {
 	definition["fields"] = append(definition["fields"].([]any), map[string]any{"name": "day", "type": "date", "table": "o", "column": "day"})
 	a.owner.PatchJSON("/api/v1/datasets/"+p.dataset, map[string]any{"definition": definition}).AssertOK()
 	reading := map[string]any{"dataset": p.dataset, "metric": "revenue", "field": "day"}
-	contains(t, a.owner.PutJSON(side+"/indicators", map[string]any{"indicators": []any{kept("sold", reading)}}).
+	contains(t, a.owner.PutJSON(side+"/indicators", map[string]any{"indicators": []any{summed("sold", reading)}}).
 		AssertStatus(http.StatusUnprocessableEntity).Body, "customers_mixed")
 	p.apply(a.kilo)
-	s.choose(kept("sold", reading))
+	s.choose(summed("sold", reading))
 	rows, _ := s.seen(a.owner, "")
 	s.is("Kilo has a copy", rows[a.kilo.ulid]["sold"], "ok", 35)
 	s.is("Zulu has none", rows[a.zulu.ulid]["sold"], "none", 0)
@@ -298,17 +298,17 @@ func TestTheOverviewFollowsTheCopiesOfATemplate(t *testing.T) {
 
 func TestWhichIndicatorsAnOverviewTakes(t *testing.T) {
 	s := openSides(t)
-	fine := kept("spend", counted(s.ads, "spend", "account"))
+	fine := summed("spend", counted(s.ads, "spend", "account"))
 	for word, indicators := range map[string][]any{
-		"customers_mixed":     {kept("spend", counted(s.ads, "spend", ""))},
-		"adds":                {kept("usual", counted(s.ads, "usual", "account"), counted(s.other, "usual", "account"))},
-		"readings_or_formula": {kept("spend")},
-		"unknown_indicator":   {fine, over("ratio", "spend / clicks")},
-		"0.metric":            {kept("spend", counted(s.ads, "secret", "account"))},
-		"0.field":             {kept("spend", map[string]any{"dataset": s.ads, "metric": "spend", "field": "account", "by": "account"})},
-		"0.by":                {kept("spend", counted(s.ads, "spend", "day"))},
+		"customers_mixed":     {summed("spend", counted(s.ads, "spend", ""))},
+		"adds":                {summed("usual", counted(s.ads, "usual", "account"), counted(s.other, "usual", "account"))},
+		"readings_or_formula": {summed("spend")},
+		"unknown_indicator":   {fine, worked("ratio", "spend / clicks")},
+		"0.metric":            {summed("spend", counted(s.ads, "secret", "account"))},
+		"0.field":             {summed("spend", map[string]any{"dataset": s.ads, "metric": "spend", "field": "account", "by": "account"})},
+		"0.by":                {summed("spend", counted(s.ads, "spend", "day"))},
 		"1.key":               {fine, fine},
-		"formula":             {fine, over("ratio", "total(spend)")},
+		"formula":             {fine, worked("ratio", "total(spend)")},
 	} {
 		contains(t, s.owner.PutJSON(side+"/indicators", map[string]any{"indicators": indicators}).AssertStatus(http.StatusUnprocessableEntity).Body, word)
 	}
@@ -326,7 +326,7 @@ func TestACodeIsOfOneCustomer(t *testing.T) {
 	}
 	s.owner.PatchJSON(clients+"/"+s.kilo.ulid, map[string]any{"code": "K1", "name": "Kilo again"}).AssertOK()
 	s.owner.PatchJSON(clients+"/"+s.kilo.ulid, map[string]any{"code": nil}).AssertOK()
-	s.choose(kept("spend", counted(s.ads, "spend", "account")))
+	s.choose(summed("spend", counted(s.ads, "spend", "account")))
 	rows, _ := s.seen(s.owner, "")
 	s.is("without a code", rows[s.kilo.ulid]["spend"], "none", 0)
 }

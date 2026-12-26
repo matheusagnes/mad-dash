@@ -34,7 +34,7 @@ type place struct {
 
 type answer struct {
 	name        string // of the model
-	now, before boards.Number
+	now, before boards.Figure
 	failed      bool
 }
 
@@ -66,7 +66,7 @@ func readAll(ctx context.Context, may *permissions.Permissions, indicators []mod
 		group.Go(func() {
 			defer func() { <-free }()
 			latest, err := one.read(ctx, now)
-			var earlier map[string]boards.Number
+			var earlier map[string]boards.Figure
 			if err == nil {
 				earlier, err = one.read(ctx, before)
 			}
@@ -96,7 +96,7 @@ func readAll(ctx context.Context, may *permissions.Permissions, indicators []mod
 	return read, ctx.Err()
 }
 
-func (a *ask) read(ctx context.Context, span Span) (map[string]boards.Number, error) {
+func (a *ask) read(ctx context.Context, span Span) (map[string]boards.Figure, error) {
 	filters := []model.Filter{{Field: a.field, Op: ">=", Value: span.From}, {Field: a.field, Op: "<=", Value: span.To}}
 	if a.by != "" {
 		code, err := a.code()
