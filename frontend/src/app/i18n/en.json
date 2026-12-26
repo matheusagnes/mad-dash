@@ -2502,6 +2502,9 @@
       "spark": "Apache Spark",
       "mongodb": "MongoDB",
       "motherduck": "MotherDuck",
+      "druid": "Apache Druid",
+      "vertica": "Vertica",
+      "sybase": "SAP ASE (Sybase)",
       "lake": "Lake"
     },
     "status": {
@@ -2529,6 +2532,8 @@
       "namePlaceholder": "Production · Store",
       "sqlitePathHint": "Path to the .sqlite file on the server, inside the allowed root.",
       "sqlsrvOptionsHint": "TLS for SQL Server. Only trust the certificate when the server uses a self-signed one on a network you control.",
+      "sybaseOptionsHint": "TLS for SAP ASE, which listens for it on a port of its own. Without it, what the database answers crosses the network unprotected. Only trust the certificate when the server uses a self-signed one on a network you control.",
+      "druidOptionsHint": "Druid has one database, and is reached over HTTP, by its router. It only gets a password with HTTPS. Turn it off only in a network that you trust, for a Druid without users.",
       "clickhouseOptionsHint": "ClickHouse is reached over HTTP. Enable HTTPS when the server exposes a TLS endpoint — the default port moves from 8123 to 8443.",
       "warehouseReadOnlyHint": "BigQuery and Snowflake have no server-side read-only mode, so mad-dash blocks every statement that is not a SELECT — always, whatever the switch below says. Use a read-only account as well.",
       "projectIdHint": "Leave blank to use the project from the credential file.",
@@ -5668,7 +5673,7 @@
       "cost_limit": "The query would scan more data than this connection allows. Narrow the query or raise the limit on the connection.",
       "failed": "The database refused the query.",
       "timeout": "The query took longer than it may. Filter the table and try again.",
-      "engine_too_old": "This calculation needs a newer version of the database. In Firebird, from 3 on."
+      "engine_too_old": "This database cannot make this calculation, or needs a newer version for it. In Firebird, from 3 on."
     },
     "sql": {
       "forbidden": "Only read queries are allowed.",

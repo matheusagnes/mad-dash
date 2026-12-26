@@ -33,6 +33,12 @@ var engineVerbs = map[string]map[string]bool{
 	"snowflake": set("merge export unload procedure"),
 	"redshift":  set("merge unload"),
 	"trino":     set("merge call execute prepare deallocate function"),
+	"druid":     set("merge extend"),
+	"vertica":   set("merge call execute lock"),
+	// It takes a second statement without a semicolon too.
+	"sybase": set(`exec execute merge kill shutdown dbcc reconfigure waitfor declare set print raiserror begin commit rollback save
+		if while goto return checkpoint open close deallocate writetext updatetext readtext trigger use dump load disk online quiesce
+		reorg mount unmount setuser lock prepare remove compute`),
 	// transform runs a program of the server.
 	"spark": set("merge execute transform"),
 	// A sequence moves on even in a transaction that only reads.
@@ -94,6 +100,22 @@ var (
 	duckFunctions        = set("glob getenv query query_table prompt embedding which_secret duckdb_secrets sniff_csv st_read shell")
 	duckFunctionFamilies = []string{"read_", "scan_", "parquet_", "http_", "iceberg_", "load_"}
 	duckTables           = set("from join table pivot unpivot describe summarize show")
+)
+
+// In Druid these are tables made of files and addresses.
+var druidFunctions = set("extern http inline localfiles s3 gs google azurestorage azurestoragev2 hdfs iceberg delta druid")
+
+// In Vertica what administers the database, copies tables and writes files is a function.
+var (
+	verticaReads    = set("add_months set_union")
+	verticaFamilies = []string{
+		"add_", "advance_", "alter_", "analyze_", "backup", "build_", "cancel_", "change_", "clear_", "close_", "copy_", "create_", "demote_",
+		"designer_", "disable_", "disconnect", "do_tm_task", "drop_", "dump_", "enable_", "evaluate_", "export_", "finish_", "flush_", "hadoop_",
+		"import_", "infer_", "install_", "interrupt_", "invalidate_", "kerberos_", "lock_", "make_", "mark_", "materialize_", "measure_", "merge",
+		"migrate_", "move_", "notify", "partition_table", "promote_", "purge", "read_", "rebalance_", "refresh", "register_", "release_", "reload_",
+		"remove_", "rename_", "reorganize", "reset_", "restore_", "retire_", "run_", "s3export", "sandbox_", "save_", "set_", "shutdown", "start_",
+		"stop_", "swap_", "sync", "try_", "unsandbox_", "update_", "upgrade_", "verify_", "webhdfs", "kafka", "parquetexport",
+	}
 )
 
 func set(words string) map[string]bool {
@@ -264,7 +286,7 @@ func inspectToken(tokens []sqltext.Token, i int, engine string) error {
 		return refuse("forbidden_pattern", "into "+at(1).Lower, "\"INTO %s\" is not allowed.", at(1).Text)
 	case t.Is("into") && !(at(-1).Is(".") && at(-2).Kind != sqltext.Number):
 		return refuse("forbidden_pattern", "into", "\"INTO\" is not allowed.")
-	case t.Is("u") && at(1).Is("&") && at(2).Kind == sqltext.Quoted && at(2).Text[0] == '"' && (engine == "pgsql" || engine == "redshift" || engine == "trino" || engine == ""):
+	case t.Is("u") && at(1).Is("&") && at(2).Kind == sqltext.Quoted && at(2).Text[0] == '"' && (engine == "pgsql" || engine == "redshift" || engine == "trino" || engine == "druid" || engine == "vertica" || engine == ""):
 		return refuse("forbidden_pattern", "u&", "Names written as U&\"...\" are not allowed.")
 	case engine == "firebird" && t.Is("next") && at(1).Is("value") && at(2).Is("for"):
 		return refuse("forbidden_pattern", "next value for", "\"NEXT VALUE FOR\" is not allowed.")
@@ -339,6 +361,10 @@ func forbiddenFunction(name, engine string) bool {
 	case engine == "trino" && trinoFunctions[name]:
 		return true
 	case engine == "firebird" && firebirdFunctions[name]:
+		return true
+	case engine == "druid" && druidFunctions[name]:
+		return true
+	case engine == "vertica" && !verticaReads[name] && slices.ContainsFunc(verticaFamilies, hasPrefix):
 		return true
 	case hasPrefix("pg_"):
 		return !postgresReads[name] && !strings.HasSuffix(name, "_size") && !slices.ContainsFunc(postgresReadFamilies, hasPrefix)

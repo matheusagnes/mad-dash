@@ -57,6 +57,7 @@ import {
   isDefaultPort,
   toDatasourcePayload,
   valuesFromDatasource,
+  DRUID_DATABASE,
   type ConnectionFormValues,
 } from '../schemas';
 import type { ReadConnection } from '../lib/connection-string';
@@ -93,7 +94,10 @@ const SSL_PROBLEMS: Record<string, 'sslMode' | 'sslCa' | 'sslCert' | 'credential
 const SECURE_HINTS = {
   trino: 'form.trinoOptionsHint',
   spark: 'form.sparkOptionsHint',
-} as Partial<Record<Engine, 'form.trinoOptionsHint' | 'form.sparkOptionsHint'>>;
+  druid: 'form.druidOptionsHint',
+} as Partial<
+  Record<Engine, 'form.trinoOptionsHint' | 'form.sparkOptionsHint' | 'form.druidOptionsHint'>
+>;
 
 export function ConnectionForm({ dataSource, customer = '', onSaved }: ConnectionFormProps) {
   const { t } = useTranslation('connections');
@@ -138,7 +142,8 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
     });
 
   const isSqlite = engine === 'sqlite';
-  const isSqlSrv = engine === 'sqlsrv';
+  const hasEncrypt = engine === 'sqlsrv' || engine === 'sybase';
+  const isDruid = engine === 'druid'; // where there is only one database
   const isSrv = engine === 'mongodb' && addressType === 'srv'; // the ports are in the DNS too
   // The services of a cloud replace the whole host/credentials/SSH block.
   const isWarehouse = isWarehouseEngine(engine);
@@ -153,8 +158,11 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
     // Re-seed the port with the engine default unless the user customized it
     // (any engine default counts as untouched — covers round-trips via sqlite).
     const port = form.getValues('port');
-    // Trino only takes a password over https.
-    form.setValue('secure', next === 'trino');
+    // Neither of them gets a password without https.
+    form.setValue('secure', next === 'trino' || next === 'druid');
+    const database = form.getValues('database');
+    if (next === 'druid') form.setValue('database', DRUID_DATABASE);
+    else if (previous === 'druid' && database === DRUID_DATABASE) form.setValue('database', '');
     if (next !== 'sqlite' && (port === '' || isDefaultPort(port))) {
       form.setValue('port', defaultPortFor(next, form.getValues('secure')));
     }
@@ -354,31 +362,33 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <FormField
-                  control={form.control}
-                  name="database"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        {t(
-                          engine === 'firebird' || engine === 'trino'
-                            ? databaseLabel[engine]
-                            : 'fields.database',
+                {!isDruid && (
+                  <FormField
+                    control={form.control}
+                    name="database"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          {t(
+                            engine === 'firebird' || engine === 'trino'
+                              ? databaseLabel[engine]
+                              : 'fields.database',
+                          )}
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder={engine === 'firebird' ? '/dados/erp.fdb' : undefined}
+                            {...field}
+                          />
+                        </FormControl>
+                        {engine === 'firebird' && (
+                          <FormDescription>{t('form.firebirdPathHint')}</FormDescription>
                         )}
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder={engine === 'firebird' ? '/dados/erp.fdb' : undefined}
-                          {...field}
-                        />
-                      </FormControl>
-                      {engine === 'firebird' && (
-                        <FormDescription>{t('form.firebirdPathHint')}</FormDescription>
-                      )}
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
                 <FormField
                   control={form.control}
                   name="username"
@@ -422,9 +432,11 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
 
               {hasSslModes(engine) && <SslFields form={form} dataSource={dataSource} />}
 
-              {isSqlSrv && (
+              {hasEncrypt && (
                 <div className="flex flex-col gap-3 rounded-md border border-border p-3">
-                  <p className="text-xs text-muted-foreground">{t('form.sqlsrvOptionsHint')}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {t(engine === 'sybase' ? 'form.sybaseOptionsHint' : 'form.sqlsrvOptionsHint')}
+                  </p>
                   <FormField
                     control={form.control}
                     name="encrypt"

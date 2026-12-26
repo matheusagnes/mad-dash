@@ -6,7 +6,7 @@
  * - sqlite: only name + database (file path) matter — no host/credentials.
  * - mysql/pgsql/sqlsrv/clickhouse: host + username required; port optional
  *   (defaults 3306/5432/1433/8123).
- * - sqlsrv only: two TLS switches ride the `options` json (encrypt defaults on,
+ * - sqlsrv and sybase only: two TLS switches ride the `options` json (encrypt defaults on,
  *   trust-certificate defaults off).
  * - clickhouse only: one `secure` switch rides the `options` json (defaults
  *   off). It picks https, so the default PORT moves with it — 8123 → 8443.
@@ -68,7 +68,7 @@ export interface ConnectionFormValues {
   encrypt: boolean;
   /** sqlsrv only — mapped onto options.trust_server_certificate. */
   trustServerCertificate: boolean;
-  /** clickhouse and trino — mapped onto options.secure (https instead of http). */
+  /** clickhouse, trino, spark and druid — mapped onto options.secure (https instead of http). */
   secure: boolean;
   /**
    * bigquery/snowflake only — the credential FILE (service-account JSON / RSA
@@ -81,7 +81,7 @@ export interface ConnectionFormValues {
   location: string;
   /** bigquery only — options.max_bytes_billed, the per-query cost ceiling. */
   maxBytesBilled: string;
-  /** pgsql, redshift, snowflake, oracle, trino and databricks — mapped onto options.schema. */
+  /** pgsql, redshift, vertica, snowflake, oracle, trino and databricks — mapped onto options.schema. */
   schema: string;
   /** snowflake, databricks and athena (its workgroup) — mapped onto options.warehouse. */
   warehouse: string;
@@ -123,6 +123,9 @@ export const DEFAULT_PORTS: Record<Engine, number | null> = {
   spark: 10000,
   mongodb: 27017,
   motherduck: null,
+  druid: 8888,
+  vertica: 5433,
+  sybase: 5000,
 };
 
 /** The engines with a `secure` switch, and the default port that it leads to. */
@@ -130,7 +133,11 @@ export const HTTPS_PORTS: Partial<Record<Engine, number>> = {
   clickhouse: 8443,
   trino: 8443,
   spark: 10000,
+  druid: 9088,
 };
+
+/** The only one that each Druid has. */
+export const DRUID_DATABASE = 'druid';
 
 export const DEFAULT_SSH_PORT = 22;
 
@@ -313,8 +320,8 @@ export function connectionFormSchema(
       if (!values.host.trim()) {
         ctx.addIssue({ code: 'custom', path: ['host'], message: t('validation.hostRequired') });
       }
-      // A MongoDB inside a network often has no users.
-      if (!values.username.trim() && values.engine !== 'mongodb') {
+      // A MongoDB or a Druid inside a network often has no users.
+      if (!values.username.trim() && !['mongodb', 'druid'].includes(values.engine)) {
         ctx.addIssue({
           code: 'custom',
           path: ['username'],
@@ -471,7 +478,7 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
     name: values.name.trim(),
     engine: values.engine,
     mode: ssh ? 'ssh' : 'direct',
-    database: values.database.trim(),
+    database: values.engine === 'druid' ? DRUID_DATABASE : values.database.trim(),
     readOnly: values.readOnly,
     host: noHost ? null : values.host.trim() || null,
     port:
@@ -512,7 +519,7 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
       ...(values.engine === 'oracle'
         ? { name_type: values.nameType, schema: values.schema.trim() }
         : {}),
-      ...(values.engine === 'pgsql' || values.engine === 'redshift'
+      ...(['pgsql', 'redshift', 'vertica'].includes(values.engine)
         ? { schema: values.schema.trim() }
         : {}),
       ...(values.engine === 'mongodb' ? { srv, auth_database: values.authDatabase.trim() } : {}),
@@ -522,12 +529,12 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
       role: values.role.trim(),
       ...(values.charset === 'auto' ? {} : { charset: values.charset }),
     };
-  } else if (values.engine === 'sqlsrv') {
+  } else if (values.engine === 'sqlsrv' || values.engine === 'sybase') {
     payload.options = {
       encrypt: values.encrypt,
       trust_server_certificate: values.trustServerCertificate,
     };
-  } else if (values.engine === 'clickhouse' || values.engine === 'spark') {
+  } else if (['clickhouse', 'spark', 'druid'].includes(values.engine)) {
     payload.options = { secure: values.secure };
   } else if (values.engine === 'trino') {
     payload.options = { secure: values.secure, schema: values.schema.trim() };

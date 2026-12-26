@@ -2502,6 +2502,9 @@
       "spark": "Apache Spark",
       "mongodb": "MongoDB",
       "motherduck": "MotherDuck",
+      "druid": "Apache Druid",
+      "vertica": "Vertica",
+      "sybase": "SAP ASE (Sybase)",
       "lake": "Lake"
     },
     "status": {
@@ -2529,6 +2532,8 @@
       "namePlaceholder": "Produção · Loja",
       "sqlitePathHint": "Caminho do arquivo .sqlite no servidor, dentro do diretório permitido.",
       "sqlsrvOptionsHint": "TLS do SQL Server. Confie no certificado apenas quando o servidor usa um certificado autoassinado em uma rede que você controla.",
+      "sybaseOptionsHint": "TLS do SAP ASE, que atende em uma porta própria. Sem ele, o que o banco responde passa pela rede sem proteção. Confie no certificado apenas quando o servidor usa um certificado autoassinado em uma rede que você controla.",
+      "druidOptionsHint": "O Druid tem um banco só e é acessado por HTTP, pelo router. Ele só recebe senha com HTTPS. Desative apenas em uma rede de confiança, para um Druid sem usuários.",
       "clickhouseOptionsHint": "O ClickHouse é acessado por HTTP. Ative o HTTPS quando o servidor expõe um endpoint TLS — a porta padrão muda de 8123 para 8443.",
       "warehouseReadOnlyHint": "BigQuery e Snowflake não têm modo somente leitura no servidor, então o mad-dash bloqueia qualquer statement que não seja um SELECT — sempre, independente do interruptor abaixo. Use também uma conta com permissão apenas de leitura.",
       "projectIdHint": "Em branco usa o projeto do arquivo de credencial.",
@@ -5668,7 +5673,7 @@
       "cost_limit": "A consulta leria mais dados do que o limite desta conexão permite. Filtre a consulta ou aumente o limite na conexão.",
       "failed": "O banco de dados recusou a consulta.",
       "timeout": "A consulta demorou mais do que o tempo permitido. Filtre a tabela e tente de novo.",
-      "engine_too_old": "Este cálculo precisa de uma versão mais nova do banco de dados. No Firebird, a partir da 3."
+      "engine_too_old": "Este banco não faz este cálculo, ou precisa de uma versão mais nova para isso. No Firebird, a partir da 3."
     },
     "sql": {
       "forbidden": "Apenas consultas de leitura são permitidas.",

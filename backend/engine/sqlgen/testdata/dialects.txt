@@ -15,6 +15,9 @@ databricks: (((`o`.`total` + ?) * (-`i`.`qty`)) - ?) <- [2,1.5]
 spark: (((`o`.`total` + ?) * (-`i`.`qty`)) - ?) <- [2,1.5]
 mongodb: ((("o"."total" + cast(? as numeric)) * (-"i"."qty")) - cast(? as numeric)) <- [2,1.5]
 motherduck: ((("o"."total" + ?) * (-"i"."qty")) - ?) <- [2,1.5]
+druid: ((("o"."total" + ?) * (-"i"."qty")) - ?) <- [2,1.5]
+vertica: ((("o"."total" + cast(? as integer)) * (-"i"."qty")) - cast(? as numeric(38, 8))) <- [2,1.5]
+sybase: ((([o].[total] + ?) * (-[i].[qty])) - ?) <- [2,1.5]
 lake: ((("o"."total" + ?) * (-"i"."qty")) - ?) <- [2,1.5]
 
 total % 7
@@ -34,6 +37,9 @@ databricks: case when ? = 0 then null else (cast(`o`.`total` as decimal(38, 8)) 
 spark: case when ? = 0 then null else (cast(`o`.`total` as decimal(38, 8)) % cast(? as decimal(38, 8))) end <- [7,7]
 mongodb: ("o"."total" - cast(? as numeric) * cast("o"."total" / cast(? as numeric) as integer)) <- [7,7]
 motherduck: case when ? = 0 then null else (cast("o"."total" as decimal(38, 8)) % cast(? as decimal(38, 8))) end <- [7,7]
+druid: case when ? = 0 then null else mod(cast("o"."total" as double), cast(? as double)) end <- [7,7]
+vertica: case when cast(? as integer) = 0 then null else (cast("o"."total" as numeric(38, 8)) % cast(cast(? as integer) as numeric(38, 8))) end <- [7,7]
+sybase: case when ? = 0 then null else ([o].[total] - ? * cast(cast([o].[total] as float) / ? as bigint)) end <- [7,7,7]
 lake: case when ? = 0 then null else (cast("o"."total" as decimal(38, 8)) % cast(? as decimal(38, 8))) end <- [7,7]
 
 total / qty
@@ -53,6 +59,9 @@ databricks: case when `i`.`qty` = 0 then null else (cast(`o`.`total` as double) 
 spark: case when `i`.`qty` = 0 then null else (cast(`o`.`total` as double) / `i`.`qty`) end
 mongodb: case when "i"."qty" = 0 then null else ("o"."total" * 1.0 / "i"."qty") end
 motherduck: case when "i"."qty" = 0 then null else ("o"."total" / "i"."qty") end
+druid: case when "i"."qty" = 0 then null else (cast("o"."total" as double) / "i"."qty") end
+vertica: case when "i"."qty" = 0 then null else (cast("o"."total" as float) / "i"."qty") end
+sybase: case when [i].[qty] = 0 then null else ([o].[total] * 1.0 / [i].[qty]) end
 lake: case when "i"."qty" = 0 then null else ("o"."total" / "i"."qty") end
 
 total / 3
@@ -72,6 +81,9 @@ databricks: case when ? = 0 then null else (cast(`o`.`total` as double) / ?) end
 spark: case when ? = 0 then null else (cast(`o`.`total` as double) / ?) end <- [3,3]
 mongodb: case when cast(? as numeric) = 0 then null else ("o"."total" * 1.0 / cast(? as numeric)) end <- [3,3]
 motherduck: case when ? = 0 then null else ("o"."total" / ?) end <- [3,3]
+druid: case when ? = 0 then null else (cast("o"."total" as double) / ?) end <- [3,3]
+vertica: case when cast(? as integer) = 0 then null else (cast("o"."total" as float) / cast(? as integer)) end <- [3,3]
+sybase: case when ? = 0 then null else ([o].[total] * 1.0 / ?) end <- [3,3]
 lake: case when ? = 0 then null else ("o"."total" / ?) end <- [3,3]
 
 9999999999
@@ -91,6 +103,9 @@ databricks: ? <- [9999999999]
 spark: ? <- [9999999999]
 mongodb: cast(? as numeric) <- [9999999999]
 motherduck: ? <- [9999999999]
+druid: ? <- [9999999999]
+vertica: cast(? as bigint) <- [9999999999]
+sybase: ? <- [9999999999]
 lake: ? <- [9999999999]
 
 case when total > 10 and not paid then 'big' when status in ('a', 'b''c') then status else null end
@@ -110,6 +125,9 @@ databricks: (case when ((`o`.`total` > ?) and (not `o`.`paid`)) then ? when (`o`
 spark: (case when ((`o`.`total` > ?) and (not `o`.`paid`)) then ? when (`o`.`status` in (?, ?)) then `o`.`status` else null end) <- [10,"big","a","b'c"]
 mongodb: (case when (("o"."total" > cast(? as numeric)) and (not "o"."paid")) then ? when ("o"."status" in (?, ?)) then "o"."status" else null end) <- [10,"big","a","b'c"]
 motherduck: (case when (("o"."total" > ?) and (not "o"."paid")) then ? when ("o"."status" in (?, ?)) then "o"."status" else null end) <- [10,"big","a","b'c"]
+druid: (case when (("o"."total" > ?) and (not ("o"."paid" = 1))) then ? when ("o"."status" in (?, ?)) then "o"."status" else null end) <- [10,"big","a","b'c"]
+vertica: (case when (("o"."total" > cast(? as integer)) and (not "o"."paid")) then ? when ("o"."status" in (?, ?)) then "o"."status" else null end) <- [10,"big","a","b'c"]
+sybase: (case when (([o].[total] > ?) and (not ([o].[paid] = 1))) then ? when ([o].[status] in (?, ?)) then [o].[status] else null end) <- [10,"big","a","b'c"]
 lake: (case when (("o"."total" > ?) and (not "o"."paid")) then ? when ("o"."status" in (?, ?)) then "o"."status" else null end) <- [10,"big","a","b'c"]
 
 case when status like 'x%' or status not like '%y' then 1 end
@@ -129,6 +147,9 @@ databricks: (case when ((`o`.`status` like ?) or (`o`.`status` not like ?)) then
 spark: (case when ((`o`.`status` like ?) or (`o`.`status` not like ?)) then ? end) <- ["x%","%y",1]
 mongodb: (case when (("o"."status" like ?) or ("o"."status" not like ?)) then cast(? as numeric) end) <- ["x%","%y",1]
 motherduck: (case when (("o"."status" like ?) or ("o"."status" not like ?)) then ? end) <- ["x%","%y",1]
+druid: (case when (("o"."status" like ?) or ("o"."status" not like ?)) then ? end) <- ["x%","%y",1]
+vertica: (case when (("o"."status" like ?) or ("o"."status" not like ?)) then cast(? as integer) end) <- ["x%","%y",1]
+sybase: (case when (([o].[status] like ?) or ([o].[status] not like ?)) then ? end) <- ["x%","%y",1]
 lake: (case when (("o"."status" like ?) or ("o"."status" not like ?)) then ? end) <- ["x%","%y",1]
 
 total is null or status is not null
@@ -148,6 +169,9 @@ databricks: ((`o`.`total` is null) or (`o`.`status` is not null))
 spark: ((`o`.`total` is null) or (`o`.`status` is not null))
 mongodb: (("o"."total" is null) or ("o"."status" is not null))
 motherduck: (("o"."total" is null) or ("o"."status" is not null))
+druid: (case when (("o"."total" is null) or ("o"."status" is not null)) then 1 when not (("o"."total" is null) or ("o"."status" is not null)) then 0 end)
+vertica: (("o"."total" is null) or ("o"."status" is not null))
+sybase: (case when (([o].[total] is null) or ([o].[status] is not null)) then 1 when not (([o].[total] is null) or ([o].[status] is not null)) then 0 end)
 lake: (("o"."total" is null) or ("o"."status" is not null))
 
 status not in ('a', 'b')
@@ -167,6 +191,9 @@ databricks: (`o`.`status` not in (?, ?)) <- ["a","b"]
 spark: (`o`.`status` not in (?, ?)) <- ["a","b"]
 mongodb: ("o"."status" not in (?, ?)) <- ["a","b"]
 motherduck: ("o"."status" not in (?, ?)) <- ["a","b"]
+druid: (case when ("o"."status" not in (?, ?)) then 1 when not ("o"."status" not in (?, ?)) then 0 end) <- ["a","b","a","b"]
+vertica: ("o"."status" not in (?, ?)) <- ["a","b"]
+sybase: (case when ([o].[status] not in (?, ?)) then 1 when not ([o].[status] not in (?, ?)) then 0 end) <- ["a","b","a","b"]
 lake: ("o"."status" not in (?, ?)) <- ["a","b"]
 
 paid = true and paid <> false
@@ -186,6 +213,9 @@ databricks: ((`o`.`paid` = ?) and (`o`.`paid` <> ?)) <- [true,false]
 spark: ((`o`.`paid` = ?) and (`o`.`paid` <> ?)) <- [true,false]
 mongodb: (("o"."paid" = cast(? as numeric)) and ("o"."paid" <> cast(? as numeric))) <- [true,false]
 motherduck: (("o"."paid" = ?) and ("o"."paid" <> ?)) <- [true,false]
+druid: (case when (("o"."paid" = ?) and ("o"."paid" <> ?)) then 1 when not (("o"."paid" = ?) and ("o"."paid" <> ?)) then 0 end) <- [true,false,true,false]
+vertica: (("o"."paid" = ?) and ("o"."paid" <> ?)) <- [true,false]
+sybase: (case when (([o].[paid] = ?) and ([o].[paid] <> ?)) then 1 when not (([o].[paid] = ?) and ([o].[paid] <> ?)) then 0 end) <- [true,false,true,false]
 lake: (("o"."paid" = ?) and ("o"."paid" <> ?)) <- [true,false]
 
 cast(status as number)
@@ -205,6 +235,9 @@ databricks: cast(`o`.`status` as double)
 spark: cast(`o`.`status` as double)
 mongodb: cast("o"."status" as numeric)
 motherduck: cast("o"."status" as decimal(38, 8))
+druid: cast("o"."status" as double)
+vertica: cast("o"."status" as numeric(38, 8))
+sybase: cast([o].[status] as decimal(32, 8))
 lake: cast("o"."status" as decimal(38, 8))
 
 cast(total + 1 as text)
@@ -224,6 +257,9 @@ databricks: cast((`o`.`total` + ?) as string) <- [1]
 spark: cast((`o`.`total` + ?) as string) <- [1]
 mongodb: cast(("o"."total" + cast(? as numeric)) as text) <- [1]
 motherduck: cast(("o"."total" + ?) as varchar) <- [1]
+druid: cast(("o"."total" + ?) as varchar) <- [1]
+vertica: cast(("o"."total" + cast(? as integer)) as varchar(65000)) <- [1]
+sybase: cast(([o].[total] + ?) as varchar(1000)) <- [1]
 lake: cast(("o"."total" + ?) as varchar) <- [1]
 
 cast(status as date)
@@ -243,6 +279,9 @@ databricks: cast(`o`.`status` as date)
 spark: cast(`o`.`status` as date)
 mongodb: date("o"."status")
 motherduck: cast("o"."status" as date)
+druid: cast("o"."status" as date)
+vertica: cast("o"."status" as date)
+sybase: cast([o].[status] as date)
 lake: cast("o"."status" as date)
 
 extract(year, sold_at)
@@ -262,6 +301,9 @@ databricks: extract(year from `o`.`sold_at`)
 spark: extract(year from `o`.`sold_at`)
 mongodb: cast(strftime('%Y', "o"."sold_at") as integer)
 motherduck: extract(year from "o"."sold_at")
+druid: extract(year from "o"."sold_at")
+vertica: extract(year from "o"."sold_at")
+sybase: datepart(year, [o].[sold_at])
 lake: extract(year from "o"."sold_at")
 
 extract(quarter, sold_at)
@@ -281,6 +323,9 @@ databricks: extract(quarter from `o`.`sold_at`)
 spark: extract(quarter from `o`.`sold_at`)
 mongodb: ((cast(strftime('%m', "o"."sold_at") as integer) + 2) / 3)
 motherduck: extract(quarter from "o"."sold_at")
+druid: extract(quarter from "o"."sold_at")
+vertica: extract(quarter from "o"."sold_at")
+sybase: datepart(quarter, [o].[sold_at])
 lake: extract(quarter from "o"."sold_at")
 
 extract(month, sold_at)
@@ -300,6 +345,9 @@ databricks: extract(month from `o`.`sold_at`)
 spark: extract(month from `o`.`sold_at`)
 mongodb: cast(strftime('%m', "o"."sold_at") as integer)
 motherduck: extract(month from "o"."sold_at")
+druid: extract(month from "o"."sold_at")
+vertica: extract(month from "o"."sold_at")
+sybase: datepart(month, [o].[sold_at])
 lake: extract(month from "o"."sold_at")
 
 extract(day, sold_at)
@@ -319,6 +367,9 @@ databricks: extract(day from `o`.`sold_at`)
 spark: extract(day from `o`.`sold_at`)
 mongodb: cast(strftime('%d', "o"."sold_at") as integer)
 motherduck: extract(day from "o"."sold_at")
+druid: extract(day from "o"."sold_at")
+vertica: extract(day from "o"."sold_at")
+sybase: datepart(day, [o].[sold_at])
 lake: extract(day from "o"."sold_at")
 
 extract(hour, sold_at)
@@ -338,6 +389,9 @@ databricks: extract(hour from `o`.`sold_at`)
 spark: extract(hour from `o`.`sold_at`)
 mongodb: cast(strftime('%H', "o"."sold_at") as integer)
 motherduck: extract(hour from "o"."sold_at")
+druid: extract(hour from "o"."sold_at")
+vertica: extract(hour from "o"."sold_at")
+sybase: datepart(hour, [o].[sold_at])
 lake: extract(hour from "o"."sold_at")
 
 extract(minute, sold_at)
@@ -357,6 +411,9 @@ databricks: extract(minute from `o`.`sold_at`)
 spark: extract(minute from `o`.`sold_at`)
 mongodb: cast(strftime('%M', "o"."sold_at") as integer)
 motherduck: extract(minute from "o"."sold_at")
+druid: extract(minute from "o"."sold_at")
+vertica: extract(minute from "o"."sold_at")
+sybase: datepart(minute, [o].[sold_at])
 lake: extract(minute from "o"."sold_at")
 
 extract(second, sold_at)
@@ -376,6 +433,9 @@ databricks: second(`o`.`sold_at`)
 spark: second(`o`.`sold_at`)
 mongodb: cast(strftime('%S', "o"."sold_at") as integer)
 motherduck: extract(second from "o"."sold_at")
+druid: extract(second from "o"."sold_at")
+vertica: floor(extract(second from "o"."sold_at"))
+sybase: datepart(second, [o].[sold_at])
 lake: extract(second from "o"."sold_at")
 
 date_diff(day, sold_at, '2025-01-01')
@@ -395,6 +455,9 @@ databricks: timestampdiff(day, date_trunc('day', cast(? as date)), date_trunc('d
 spark: timestampdiff(day, date_trunc('day', cast(? as date)), date_trunc('day', cast(`o`.`sold_at` as date))) <- ["2025-01-01"]
 mongodb: cast(julianday(date("o"."sold_at")) - julianday(date(?)) as integer) <- ["2025-01-01"]
 motherduck: date_diff('day', cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
+druid: timestampdiff(day, date_trunc('day', cast(? as timestamp)), date_trunc('day', cast("o"."sold_at" as timestamp))) <- ["2025-01-01"]
+vertica: datediff('day', cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
+sybase: datediff(day, ?, [o].[sold_at]) <- ["2025-01-01"]
 lake: date_diff('day', cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
 
 date_diff(month, sold_at, '2025-01-01')
@@ -414,6 +477,9 @@ databricks: timestampdiff(month, date_trunc('month', cast(? as date)), date_trun
 spark: timestampdiff(month, date_trunc('month', cast(? as date)), date_trunc('month', cast(`o`.`sold_at` as date))) <- ["2025-01-01"]
 mongodb: ((cast(strftime('%Y', "o"."sold_at") as integer) - cast(strftime('%Y', ?) as integer)) * 12 + (cast(strftime('%m', "o"."sold_at") as integer) - cast(strftime('%m', ?) as integer))) <- ["2025-01-01","2025-01-01"]
 motherduck: date_diff('month', cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
+druid: timestampdiff(month, date_trunc('month', cast(? as timestamp)), date_trunc('month', cast("o"."sold_at" as timestamp))) <- ["2025-01-01"]
+vertica: datediff('month', cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
+sybase: datediff(month, ?, [o].[sold_at]) <- ["2025-01-01"]
 lake: date_diff('month', cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
 
 date_diff(year, sold_at, '2025-01-01')
@@ -433,6 +499,9 @@ databricks: timestampdiff(year, date_trunc('year', cast(? as date)), date_trunc(
 spark: timestampdiff(year, date_trunc('year', cast(? as date)), date_trunc('year', cast(`o`.`sold_at` as date))) <- ["2025-01-01"]
 mongodb: (cast(strftime('%Y', "o"."sold_at") as integer) - cast(strftime('%Y', ?) as integer)) <- ["2025-01-01"]
 motherduck: date_diff('year', cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
+druid: timestampdiff(year, date_trunc('year', cast(? as timestamp)), date_trunc('year', cast("o"."sold_at" as timestamp))) <- ["2025-01-01"]
+vertica: datediff('year', cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
+sybase: datediff(year, ?, [o].[sold_at]) <- ["2025-01-01"]
 lake: date_diff('year', cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
 
 coalesce(total, qty, 0)
@@ -452,6 +521,9 @@ databricks: coalesce(`o`.`total`, `i`.`qty`, ?) <- [0]
 spark: coalesce(`o`.`total`, `i`.`qty`, ?) <- [0]
 mongodb: coalesce("o"."total", "i"."qty", cast(? as numeric)) <- [0]
 motherduck: coalesce("o"."total", "i"."qty", ?) <- [0]
+druid: coalesce("o"."total", "i"."qty", ?) <- [0]
+vertica: coalesce("o"."total", "i"."qty", cast(? as integer)) <- [0]
+sybase: coalesce([o].[total], [i].[qty], ?) <- [0]
 lake: coalesce("o"."total", "i"."qty", ?) <- [0]
 
 coalesce(status, country)
@@ -471,6 +543,9 @@ databricks: coalesce(`o`.`status`, `c`.`country`)
 spark: coalesce(`o`.`status`, `c`.`country`)
 mongodb: coalesce("o"."status", "c"."country")
 motherduck: coalesce("o"."status", "c"."country")
+druid: coalesce("o"."status", "c"."country")
+vertica: coalesce("o"."status", "c"."country")
+sybase: coalesce([o].[status], [c].[country])
 lake: coalesce("o"."status", "c"."country")
 
 nullif(total, 0)
@@ -490,6 +565,9 @@ databricks: nullif(`o`.`total`, ?) <- [0]
 spark: nullif(`o`.`total`, ?) <- [0]
 mongodb: nullif("o"."total", cast(? as numeric)) <- [0]
 motherduck: nullif("o"."total", ?) <- [0]
+druid: nullif("o"."total", ?) <- [0]
+vertica: nullif("o"."total", cast(? as integer)) <- [0]
+sybase: nullif([o].[total], ?) <- [0]
 lake: nullif("o"."total", ?) <- [0]
 
 abs(total)
@@ -509,6 +587,9 @@ databricks: abs(`o`.`total`)
 spark: abs(`o`.`total`)
 mongodb: abs("o"."total")
 motherduck: abs("o"."total")
+druid: abs("o"."total")
+vertica: abs("o"."total")
+sybase: abs([o].[total])
 lake: abs("o"."total")
 
 round(total)
@@ -528,6 +609,9 @@ databricks: round(`o`.`total`)
 spark: round(`o`.`total`)
 mongodb: round("o"."total")
 motherduck: round("o"."total")
+druid: round("o"."total")
+vertica: round("o"."total")
+sybase: round([o].[total], 0)
 lake: round("o"."total")
 
 round(total / 3, 2)
@@ -547,6 +631,9 @@ databricks: round(cast(case when ? = 0 then null else (cast(`o`.`total` as doubl
 spark: round(cast(case when ? = 0 then null else (cast(`o`.`total` as double) / ?) end as double), ?) <- [3,3,2]
 mongodb: round(cast(case when cast(? as numeric) = 0 then null else ("o"."total" * 1.0 / cast(? as numeric)) end as numeric), cast(? as numeric)) <- [3,3,2]
 motherduck: round(cast(case when ? = 0 then null else ("o"."total" / ?) end as decimal(38, 8)), cast(? as integer)) <- [3,3,2]
+druid: round(cast(case when ? = 0 then null else (cast("o"."total" as double) / ?) end as double), ?) <- [3,3,2]
+vertica: round(cast(case when cast(? as integer) = 0 then null else (cast("o"."total" as float) / cast(? as integer)) end as numeric(38, 8)), cast(? as integer)) <- [3,3,2]
+sybase: round(cast(case when ? = 0 then null else ([o].[total] * 1.0 / ?) end as decimal(32, 8)), ?) <- [3,3,2]
 lake: round(cast(case when ? = 0 then null else ("o"."total" / ?) end as decimal(38, 8)), cast(? as integer)) <- [3,3,2]
 
 floor(total)
@@ -566,6 +653,9 @@ databricks: floor(`o`.`total`)
 spark: floor(`o`.`total`)
 mongodb: (cast("o"."total" as integer) - (case when "o"."total" < cast("o"."total" as integer) then 1 else 0 end))
 motherduck: floor("o"."total")
+druid: floor("o"."total")
+vertica: floor("o"."total")
+sybase: floor([o].[total])
 lake: floor("o"."total")
 
 ceil(total)
@@ -585,6 +675,9 @@ databricks: ceil(`o`.`total`)
 spark: ceil(`o`.`total`)
 mongodb: (cast("o"."total" as integer) + (case when "o"."total" > cast("o"."total" as integer) then 1 else 0 end))
 motherduck: ceil("o"."total")
+druid: ceil("o"."total")
+vertica: ceil("o"."total")
+sybase: ceiling([o].[total])
 lake: ceil("o"."total")
 
 concat(lower(status), ' - ', upper(trim(country)))
@@ -604,6 +697,9 @@ databricks: concat(lower(`o`.`status`), ?, upper(trim(`c`.`country`))) <- [" - "
 spark: concat(lower(`o`.`status`), ?, upper(trim(`c`.`country`))) <- [" - "]
 mongodb: (lower("o"."status") || ? || upper(trim("c"."country"))) <- [" - "]
 motherduck: (lower("o"."status") || ? || upper(trim("c"."country"))) <- [" - "]
+druid: (lower("o"."status") || ? || upper(trim("c"."country"))) <- [" - "]
+vertica: (lower("o"."status") || ? || upper(trim("c"."country"))) <- [" - "]
+sybase: case when lower([o].[status]) is null or ? is null or upper(ltrim(rtrim([c].[country]))) is null then null else (lower([o].[status]) + ? + upper(ltrim(rtrim([c].[country])))) end <- [" - "," - "]
 lake: (lower("o"."status") || ? || upper(trim("c"."country"))) <- [" - "]
 
 length(status)
@@ -623,6 +719,9 @@ databricks: length(`o`.`status`)
 spark: length(`o`.`status`)
 mongodb: length("o"."status")
 motherduck: length("o"."status")
+druid: char_length("o"."status")
+vertica: length("o"."status")
+sybase: char_length([o].[status])
 lake: length("o"."status")
 
 substr(status, 2)
@@ -642,6 +741,9 @@ databricks: substr(`o`.`status`, ?) <- [2]
 spark: substr(`o`.`status`, ?) <- [2]
 mongodb: substr("o"."status", cast(? as numeric)) <- [2]
 motherduck: substr("o"."status", ?) <- [2]
+druid: substr(cast("o"."status" as varchar), ?) <- [2]
+vertica: substr("o"."status", cast(? as integer)) <- [2]
+sybase: substring([o].[status], ?, char_length([o].[status])) <- [2]
 lake: substr("o"."status", ?) <- [2]
 
 substr(status, 2, 3)
@@ -661,6 +763,9 @@ databricks: substr(`o`.`status`, ?, ?) <- [2,3]
 spark: substr(`o`.`status`, ?, ?) <- [2,3]
 mongodb: substr("o"."status", cast(? as numeric), cast(? as numeric)) <- [2,3]
 motherduck: substr("o"."status", ?, ?) <- [2,3]
+druid: substr(cast("o"."status" as varchar), ?, ?) <- [2,3]
+vertica: substr("o"."status", cast(? as integer), cast(? as integer)) <- [2,3]
+sybase: substring([o].[status], ?, ?) <- [2,3]
 lake: substr("o"."status", ?, ?) <- [2,3]
 
 bucket day day America/Sao_Paulo
@@ -680,6 +785,9 @@ databricks: cast(`o`.`day` as date)
 spark: cast(`o`.`day` as date)
 mongodb: date("o"."day")
 motherduck: cast(date_trunc('day', "o"."day") as date)
+druid: cast(date_trunc('day', cast("o"."day" as timestamp)) as date)
+vertica: cast("o"."day" as date)
+sybase: cast([o].[day] as date)
 lake: cast(date_trunc('day', "o"."day") as date)
 
 bucket day sold_at America/Sao_Paulo
@@ -699,6 +807,9 @@ databricks: cast(from_utc_timestamp(`o`.`sold_at`, 'America/Sao_Paulo') as date)
 spark: cast(from_utc_timestamp(`o`.`sold_at`, 'America/Sao_Paulo') as date)
 mongodb: date(datetime("o"."sold_at", (case when "o"."sold_at" < '2015-10-18 03:00:00' then -180 when "o"."sold_at" < '2016-02-21 02:00:00' then -120 when "o"."sold_at" < '2016-10-16 03:00:00' then -180 when "o"."sold_at" < '2017-02-19 02:00:00' then -120 when "o"."sold_at" < '2017-10-15 03:00:00' then -180 when "o"."sold_at" < '2018-02-18 02:00:00' then -120 when "o"."sold_at" < '2018-11-04 03:00:00' then -180 when "o"."sold_at" < '2019-02-17 02:00:00' then -120 else -180 end) || ' minutes'))
 motherduck: cast(date_trunc('day', timezone('America/Sao_Paulo', to_timestamp(epoch("o"."sold_at")))) as date)
+druid: cast(date_trunc('day', cast(time_parse(time_format("o"."sold_at", 'yyyy-MM-dd HH:mm:ss', 'America/Sao_Paulo'), 'yyyy-MM-dd HH:mm:ss') as timestamp)) as date)
+vertica: cast((cast("o"."sold_at" as timestamptz) at time zone 'America/Sao_Paulo') as date)
+sybase: cast(dateadd(minute, case when [o].[sold_at] < '2015-10-18 03:00:00' then -180 when [o].[sold_at] < '2016-02-21 02:00:00' then -120 when [o].[sold_at] < '2016-10-16 03:00:00' then -180 when [o].[sold_at] < '2017-02-19 02:00:00' then -120 when [o].[sold_at] < '2017-10-15 03:00:00' then -180 when [o].[sold_at] < '2018-02-18 02:00:00' then -120 when [o].[sold_at] < '2018-11-04 03:00:00' then -180 when [o].[sold_at] < '2019-02-17 02:00:00' then -120 else -180 end, [o].[sold_at]) as date)
 lake: cast(date_trunc('day', timezone('America/Sao_Paulo', to_timestamp(epoch("o"."sold_at")))) as date)
 
 bucket day sold_at
@@ -718,6 +829,9 @@ databricks: cast(`o`.`sold_at` as date)
 spark: cast(`o`.`sold_at` as date)
 mongodb: date("o"."sold_at")
 motherduck: cast(date_trunc('day', "o"."sold_at") as date)
+druid: cast(date_trunc('day', cast("o"."sold_at" as timestamp)) as date)
+vertica: cast("o"."sold_at" as date)
+sybase: cast([o].[sold_at] as date)
 lake: cast(date_trunc('day', "o"."sold_at") as date)
 
 bucket week sold_at
@@ -737,6 +851,9 @@ databricks: cast(date_trunc('week', `o`.`sold_at`) as date)
 spark: cast(date_trunc('week', `o`.`sold_at`) as date)
 mongodb: date("o"."sold_at", '-' || ((cast(strftime('%w', "o"."sold_at") as integer) + 6) % 7) || ' days')
 motherduck: cast(date_trunc('week', "o"."sold_at") as date)
+druid: cast(date_trunc('week', cast("o"."sold_at" as timestamp)) as date)
+vertica: cast(date_trunc('week', "o"."sold_at") as date)
+sybase: cast(dateadd(day, -(datediff(day, '19000101', [o].[sold_at]) % 7), cast([o].[sold_at] as date)) as date)
 lake: cast(date_trunc('week', "o"."sold_at") as date)
 
 bucket month sold_at
@@ -756,6 +873,9 @@ databricks: cast(date_trunc('month', `o`.`sold_at`) as date)
 spark: cast(date_trunc('month', `o`.`sold_at`) as date)
 mongodb: date("o"."sold_at", 'start of month')
 motherduck: cast(date_trunc('month', "o"."sold_at") as date)
+druid: cast(date_trunc('month', cast("o"."sold_at" as timestamp)) as date)
+vertica: cast(date_trunc('month', "o"."sold_at") as date)
+sybase: cast(dateadd(month, datediff(month, '19000101', [o].[sold_at]), '19000101') as date)
 lake: cast(date_trunc('month', "o"."sold_at") as date)
 
 bucket quarter sold_at
@@ -775,6 +895,9 @@ databricks: cast(date_trunc('quarter', `o`.`sold_at`) as date)
 spark: cast(date_trunc('quarter', `o`.`sold_at`) as date)
 mongodb: date("o"."sold_at", 'start of month', '-' || ((cast(strftime('%m', "o"."sold_at") as integer) - 1) % 3) || ' months')
 motherduck: cast(date_trunc('quarter', "o"."sold_at") as date)
+druid: cast(date_trunc('quarter', cast("o"."sold_at" as timestamp)) as date)
+vertica: cast(date_trunc('quarter', "o"."sold_at") as date)
+sybase: cast(dateadd(quarter, datediff(quarter, '19000101', [o].[sold_at]), '19000101') as date)
 lake: cast(date_trunc('quarter', "o"."sold_at") as date)
 
 bucket year sold_at
@@ -794,6 +917,9 @@ databricks: cast(date_trunc('year', `o`.`sold_at`) as date)
 spark: cast(date_trunc('year', `o`.`sold_at`) as date)
 mongodb: date("o"."sold_at", 'start of year')
 motherduck: cast(date_trunc('year', "o"."sold_at") as date)
+druid: cast(date_trunc('year', cast("o"."sold_at" as timestamp)) as date)
+vertica: cast(date_trunc('year', "o"."sold_at") as date)
+sybase: cast(dateadd(year, datediff(year, '19000101', [o].[sold_at]), '19000101') as date)
 lake: cast(date_trunc('year', "o"."sold_at") as date)
 
 filter {"field":"sold_at","op":"<=","value":"2018-11-03"} America/Sao_Paulo
@@ -813,6 +939,9 @@ databricks: (`o`.`sold_at` < cast(? as timestamp)) <- ["2018-11-04 03:00:00"]
 spark: (`o`.`sold_at` < cast(? as timestamp)) <- ["2018-11-04 03:00:00"]
 mongodb: ("o"."sold_at" < ?) <- ["2018-11-04 03:00:00"]
 motherduck: ("o"."sold_at" < ?) <- ["2018-11-04 03:00:00"]
+druid: ("o"."sold_at" < cast(? as timestamp)) <- ["2018-11-04 03:00:00"]
+vertica: ("o"."sold_at" < ?) <- ["2018-11-04 03:00:00"]
+sybase: ([o].[sold_at] < ?) <- ["2018-11-04 03:00:00"]
 lake: ("o"."sold_at" < ?) <- ["2018-11-04 03:00:00"]
 
 filter {"field":"sold_at","op":"between","value":["2018-11-04","2018-11-04"]} America/Sao_Paulo
@@ -832,6 +961,9 @@ databricks: (`o`.`sold_at` >= cast(? as timestamp) and `o`.`sold_at` < cast(? as
 spark: (`o`.`sold_at` >= cast(? as timestamp) and `o`.`sold_at` < cast(? as timestamp)) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
 mongodb: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
 motherduck: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
+druid: ("o"."sold_at" >= cast(? as timestamp) and "o"."sold_at" < cast(? as timestamp)) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
+vertica: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
+sybase: ([o].[sold_at] >= ? and [o].[sold_at] < ?) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
 lake: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
 
 filter {"field":"sold_at","op":"=","value":"2025-07-01T09:30"} Europe/Lisbon
@@ -851,6 +983,9 @@ databricks: (`o`.`sold_at` = cast(? as timestamp)) <- ["2025-07-01 08:30:00"]
 spark: (`o`.`sold_at` = cast(? as timestamp)) <- ["2025-07-01 08:30:00"]
 mongodb: ("o"."sold_at" = ?) <- ["2025-07-01 08:30:00"]
 motherduck: ("o"."sold_at" = ?) <- ["2025-07-01 08:30:00"]
+druid: ("o"."sold_at" = cast(? as timestamp)) <- ["2025-07-01 08:30:00"]
+vertica: ("o"."sold_at" = ?) <- ["2025-07-01 08:30:00"]
+sybase: ([o].[sold_at] = ?) <- ["2025-07-01 08:30:00"]
 lake: ("o"."sold_at" = ?) <- ["2025-07-01 08:30:00"]
 
 filter {"field":"sold_at","op":"not_in","value":["2025-07-01"]} UTC
@@ -870,6 +1005,9 @@ databricks: (not ((`o`.`sold_at` >= cast(? as timestamp) and `o`.`sold_at` < cas
 spark: (not ((`o`.`sold_at` >= cast(? as timestamp) and `o`.`sold_at` < cast(? as timestamp)))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
 mongodb: (not (("o"."sold_at" >= ? and "o"."sold_at" < ?))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
 motherduck: (not (("o"."sold_at" >= ? and "o"."sold_at" < ?))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
+druid: (not (("o"."sold_at" >= cast(? as timestamp) and "o"."sold_at" < cast(? as timestamp)))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
+vertica: (not (("o"."sold_at" >= ? and "o"."sold_at" < ?))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
+sybase: (not (([o].[sold_at] >= ? and [o].[sold_at] < ?))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
 lake: (not (("o"."sold_at" >= ? and "o"."sold_at" < ?))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
 
 filter {"field":"sold_at","op":"=","value":"last-7-days-with-current"} 
@@ -889,6 +1027,9 @@ databricks: (`o`.`sold_at` >= cast(? as timestamp) and `o`.`sold_at` < cast(? as
 spark: (`o`.`sold_at` >= cast(? as timestamp) and `o`.`sold_at` < cast(? as timestamp)) <- ["2025-06-25","2025-07-02"]
 mongodb: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2025-06-25","2025-07-02"]
 motherduck: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2025-06-25","2025-07-02"]
+druid: ("o"."sold_at" >= cast(? as timestamp) and "o"."sold_at" < cast(? as timestamp)) <- ["2025-06-25","2025-07-02"]
+vertica: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2025-06-25","2025-07-02"]
+sybase: ([o].[sold_at] >= ? and [o].[sold_at] < ?) <- ["2025-06-25","2025-07-02"]
 lake: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2025-06-25","2025-07-02"]
 
 filter {"field":"day","op":"=","value":"last-2-days-with-current"} Pacific/Auckland
@@ -908,6 +1049,9 @@ databricks: (`o`.`day` between cast(? as timestamp) and cast(? as timestamp)) <-
 spark: (`o`.`day` between cast(? as timestamp) and cast(? as timestamp)) <- ["2025-06-30","2025-07-01"]
 mongodb: ("o"."day" between ? and ?) <- ["2025-06-30","2025-07-01"]
 motherduck: ("o"."day" between ? and ?) <- ["2025-06-30","2025-07-01"]
+druid: ("o"."day" between cast(? as timestamp) and cast(? as timestamp)) <- ["2025-06-30","2025-07-01"]
+vertica: ("o"."day" between ? and ?) <- ["2025-06-30","2025-07-01"]
+sybase: ([o].[day] between ? and ?) <- ["2025-06-30","2025-07-01"]
 lake: ("o"."day" between ? and ?) <- ["2025-06-30","2025-07-01"]
 
 filter {"field":"sold_at","op":"<","value":"9999-12-31"} America/Sao_Paulo
@@ -927,6 +1071,9 @@ databricks: (`o`.`sold_at` < cast(? as timestamp)) <- ["9999-12-31 03:00:00"]
 spark: (`o`.`sold_at` < cast(? as timestamp)) <- ["9999-12-31 03:00:00"]
 mongodb: ("o"."sold_at" < ?) <- ["9999-12-31 03:00:00"]
 motherduck: ("o"."sold_at" < ?) <- ["9999-12-31 03:00:00"]
+druid: ("o"."sold_at" < cast(? as timestamp)) <- ["9999-12-31 03:00:00"]
+vertica: ("o"."sold_at" < ?) <- ["9999-12-31 03:00:00"]
+sybase: ([o].[sold_at] < ?) <- ["9999-12-31 03:00:00"]
 lake: ("o"."sold_at" < ?) <- ["9999-12-31 03:00:00"]
 
 bucket hour sold_at America/Sao_Paulo
@@ -946,6 +1093,9 @@ databricks: date_trunc('hour', from_utc_timestamp(`o`.`sold_at`, 'America/Sao_Pa
 spark: date_trunc('hour', from_utc_timestamp(`o`.`sold_at`, 'America/Sao_Paulo'))
 mongodb: strftime('%Y-%m-%d %H:00:00', datetime("o"."sold_at", (case when "o"."sold_at" < '2015-10-18 03:00:00' then -180 when "o"."sold_at" < '2016-02-21 02:00:00' then -120 when "o"."sold_at" < '2016-10-16 03:00:00' then -180 when "o"."sold_at" < '2017-02-19 02:00:00' then -120 when "o"."sold_at" < '2017-10-15 03:00:00' then -180 when "o"."sold_at" < '2018-02-18 02:00:00' then -120 when "o"."sold_at" < '2018-11-04 03:00:00' then -180 when "o"."sold_at" < '2019-02-17 02:00:00' then -120 else -180 end) || ' minutes'))
 motherduck: cast(date_trunc('hour', timezone('America/Sao_Paulo', to_timestamp(epoch("o"."sold_at")))) as timestamp)
+druid: date_trunc('hour', cast(time_parse(time_format("o"."sold_at", 'yyyy-MM-dd HH:mm:ss', 'America/Sao_Paulo'), 'yyyy-MM-dd HH:mm:ss') as timestamp))
+vertica: cast(date_trunc('hour', (cast("o"."sold_at" as timestamptz) at time zone 'America/Sao_Paulo')) as timestamp)
+sybase: dateadd(hour, datepart(hour, dateadd(minute, case when [o].[sold_at] < '2015-10-18 03:00:00' then -180 when [o].[sold_at] < '2016-02-21 02:00:00' then -120 when [o].[sold_at] < '2016-10-16 03:00:00' then -180 when [o].[sold_at] < '2017-02-19 02:00:00' then -120 when [o].[sold_at] < '2017-10-15 03:00:00' then -180 when [o].[sold_at] < '2018-02-18 02:00:00' then -120 when [o].[sold_at] < '2018-11-04 03:00:00' then -180 when [o].[sold_at] < '2019-02-17 02:00:00' then -120 else -180 end, [o].[sold_at])), cast(cast(dateadd(minute, case when [o].[sold_at] < '2015-10-18 03:00:00' then -180 when [o].[sold_at] < '2016-02-21 02:00:00' then -120 when [o].[sold_at] < '2016-10-16 03:00:00' then -180 when [o].[sold_at] < '2017-02-19 02:00:00' then -120 when [o].[sold_at] < '2017-10-15 03:00:00' then -180 when [o].[sold_at] < '2018-02-18 02:00:00' then -120 when [o].[sold_at] < '2018-11-04 03:00:00' then -180 when [o].[sold_at] < '2019-02-17 02:00:00' then -120 else -180 end, [o].[sold_at]) as date) as datetime))
 lake: cast(date_trunc('hour', timezone('America/Sao_Paulo', to_timestamp(epoch("o"."sold_at")))) as timestamp)
 
 bucket day-of-week sold_at
@@ -965,6 +1115,9 @@ databricks: (weekday(`o`.`sold_at`) + 1)
 spark: (weekday(`o`.`sold_at`) + 1)
 mongodb: ((cast(strftime('%w', "o"."sold_at") as integer) + 6) % 7 + 1)
 motherduck: isodow("o"."sold_at")
+druid: extract(isodow from "o"."sold_at")
+vertica: cast(extract(isodow from "o"."sold_at") as integer)
+sybase: ((datediff(day, '19000101', [o].[sold_at]) % 7 + 7) % 7 + 1)
 lake: isodow("o"."sold_at")
 
 bucket month-of-year day
@@ -984,6 +1137,9 @@ databricks: extract(month from `o`.`day`)
 spark: extract(month from `o`.`day`)
 mongodb: cast(strftime('%m', "o"."day") as integer)
 motherduck: extract(month from "o"."day")
+druid: extract(month from "o"."day")
+vertica: extract(month from "o"."day")
+sybase: datepart(month, [o].[day])
 lake: extract(month from "o"."day")
 
 date_trunc(week, day)
@@ -1003,6 +1159,9 @@ databricks: cast(date_trunc('week', cast(`o`.`day` as date)) as date)
 spark: cast(date_trunc('week', cast(`o`.`day` as date)) as date)
 mongodb: date(date("o"."day"), '-' || ((cast(strftime('%w', date("o"."day")) as integer) + 6) % 7) || ' days')
 motherduck: cast(date_trunc('week', cast("o"."day" as date)) as date)
+druid: cast(date_trunc('week', cast(cast("o"."day" as date) as timestamp)) as date)
+vertica: cast(date_trunc('week', cast("o"."day" as date)) as date)
+sybase: cast(dateadd(day, -(datediff(day, '19000101', cast([o].[day] as date)) % 7), cast(cast([o].[day] as date) as date)) as date)
 lake: cast(date_trunc('week', cast("o"."day" as date)) as date)
 
 date_add(month, 1, sold_at)
@@ -1022,6 +1181,9 @@ databricks: cast(timestampadd(month, cast(round(?) as int), cast(`o`.`sold_at` a
 spark: cast(timestampadd(month, cast(round(?) as int), cast(`o`.`sold_at` as date)) as date) <- [1]
 mongodb: date(date("o"."sold_at"), cast(round(cast(? as numeric)) as integer) || ' months', 'floor') <- [1]
 motherduck: cast(cast("o"."sold_at" as date) + to_months(cast(? as integer)) as date) <- [1]
+druid: cast(timestampadd(month, cast(round(?) as integer), cast(cast("o"."sold_at" as date) as timestamp)) as date) <- [1]
+vertica: cast(timestampadd(month, cast(round(cast(? as integer)) as integer), cast("o"."sold_at" as date)) as date) <- [1]
+sybase: dateadd(month, cast(round(?, 0) as int), cast([o].[sold_at] as date)) <- [1]
 lake: cast(cast("o"."sold_at" as date) + to_months(cast(? as integer)) as date) <- [1]
 
 date_add(quarter, 1, day)
@@ -1041,6 +1203,9 @@ databricks: cast(timestampadd(quarter, cast(round(?) as int), cast(`o`.`day` as 
 spark: cast(timestampadd(quarter, cast(round(?) as int), cast(`o`.`day` as date)) as date) <- [1]
 mongodb: date(date("o"."day"), (cast(round(cast(? as numeric)) as integer) * 3) || ' months', 'floor') <- [1]
 motherduck: cast(cast("o"."day" as date) + to_quarters(cast(? as integer)) as date) <- [1]
+druid: cast(timestampadd(quarter, cast(round(?) as integer), cast(cast("o"."day" as date) as timestamp)) as date) <- [1]
+vertica: cast(timestampadd(quarter, cast(round(cast(? as integer)) as integer), cast("o"."day" as date)) as date) <- [1]
+sybase: dateadd(quarter, cast(round(?, 0) as int), cast([o].[day] as date)) <- [1]
 lake: cast(cast("o"."day" as date) + to_quarters(cast(? as integer)) as date) <- [1]
 
 extract(week, day)
@@ -1060,6 +1225,9 @@ databricks: extract(week from `o`.`day`)
 spark: extract(week from `o`.`day`)
 mongodb: cast(strftime('%V', "o"."day") as integer)
 motherduck: extract(week from "o"."day")
+druid: extract(week from "o"."day")
+vertica: extract(isoweek from "o"."day")
+sybase: datepart(calweekofyear, [o].[day])
 lake: extract(week from "o"."day")
 
 extract(weekday, sold_at)
@@ -1079,6 +1247,9 @@ databricks: (weekday(`o`.`sold_at`) + 1)
 spark: (weekday(`o`.`sold_at`) + 1)
 mongodb: ((cast(strftime('%w', "o"."sold_at") as integer) + 6) % 7 + 1)
 motherduck: isodow("o"."sold_at")
+druid: extract(isodow from "o"."sold_at")
+vertica: extract(isodow from "o"."sold_at")
+sybase: ((datediff(day, '19000101', [o].[sold_at]) % 7 + 7) % 7 + 1)
 lake: isodow("o"."sold_at")
 
 replace(status, 'a', 'b')
@@ -1098,6 +1269,9 @@ databricks: replace(`o`.`status`, ?, ?) <- ["a","b"]
 spark: replace(`o`.`status`, ?, ?) <- ["a","b"]
 mongodb: replace("o"."status", ?, ?) <- ["a","b"]
 motherduck: replace("o"."status", ?, ?) <- ["a","b"]
+druid: replace("o"."status", ?, ?) <- ["a","b"]
+vertica: replace("o"."status", ?, ?) <- ["a","b"]
+sybase: str_replace([o].[status], ?, ?) <- ["a","b"]
 lake: replace("o"."status", ?, ?) <- ["a","b"]
 
 left(status, 2)
@@ -1117,6 +1291,9 @@ databricks: left(`o`.`status`, ?) <- [2]
 spark: left(`o`.`status`, ?) <- [2]
 mongodb: substr("o"."status", 1, cast(? as numeric)) <- [2]
 motherduck: left("o"."status", cast(? as integer)) <- [2]
+druid: left("o"."status", ?) <- [2]
+vertica: left("o"."status", cast(cast(? as integer) as integer)) <- [2]
+sybase: left([o].[status], ?) <- [2]
 lake: left("o"."status", cast(? as integer)) <- [2]
 
 right(status, 2)
@@ -1136,6 +1313,9 @@ databricks: right(`o`.`status`, ?) <- [2]
 spark: right(`o`.`status`, ?) <- [2]
 mongodb: case when cast(? as numeric) > 0 then substr("o"."status", -cast(? as numeric)) else '' end <- [2,2]
 motherduck: right("o"."status", cast(? as integer)) <- [2]
+druid: right("o"."status", ?) <- [2]
+vertica: right("o"."status", cast(cast(? as integer) as integer)) <- [2]
+sybase: right([o].[status], ?) <- [2]
 lake: right("o"."status", cast(? as integer)) <- [2]
 
 contains(status, 'x')
@@ -1155,6 +1335,9 @@ databricks: (instr(lower(`o`.`status`), lower(?)) > 0) <- ["x"]
 spark: (instr(lower(`o`.`status`), lower(?)) > 0) <- ["x"]
 mongodb: (instr(lower("o"."status"), lower(?)) > 0) <- ["x"]
 motherduck: (strpos(lower("o"."status"), lower(?)) > 0) <- ["x"]
+druid: (case when (strpos(lower("o"."status"), lower(?)) > 0) then 1 when not (strpos(lower("o"."status"), lower(?)) > 0) then 0 end) <- ["x","x"]
+vertica: (strpos(lower("o"."status"), lower(?)) > 0) <- ["x"]
+sybase: (case when (charindex(lower(?), lower([o].[status])) > 0) then 1 when not (charindex(lower(?), lower([o].[status])) > 0) then 0 end) <- ["x","x"]
 lake: (strpos(lower("o"."status"), lower(?)) > 0) <- ["x"]
 
 starts_with(status, 'x')
@@ -1174,6 +1357,9 @@ databricks: (instr(lower(`o`.`status`), lower(?)) = 1) <- ["x"]
 spark: (instr(lower(`o`.`status`), lower(?)) = 1) <- ["x"]
 mongodb: (instr(lower("o"."status"), lower(?)) = 1) <- ["x"]
 motherduck: (strpos(lower("o"."status"), lower(?)) = 1) <- ["x"]
+druid: (case when (strpos(lower("o"."status"), lower(?)) = 1) then 1 when not (strpos(lower("o"."status"), lower(?)) = 1) then 0 end) <- ["x","x"]
+vertica: (strpos(lower("o"."status"), lower(?)) = 1) <- ["x"]
+sybase: (case when (charindex(lower(?), lower([o].[status])) = 1) then 1 when not (charindex(lower(?), lower([o].[status])) = 1) then 0 end) <- ["x","x"]
 lake: (strpos(lower("o"."status"), lower(?)) = 1) <- ["x"]
 
 ends_with(status, 'x')
@@ -1193,6 +1379,9 @@ databricks: (lower(right(`o`.`status`, length(?))) = lower(?)) <- ["x","x"]
 spark: (lower(right(`o`.`status`, length(?))) = lower(?)) <- ["x","x"]
 mongodb: (lower(case when length(?) > 0 then substr("o"."status", -length(?)) else '' end) = lower(?)) <- ["x","x","x"]
 motherduck: (lower(right("o"."status", cast(length(?) as integer))) = lower(?)) <- ["x","x"]
+druid: (case when (lower(right("o"."status", char_length(?))) = lower(?)) then 1 when not (lower(right("o"."status", char_length(?))) = lower(?)) then 0 end) <- ["x","x","x","x"]
+vertica: (lower(right("o"."status", cast(length(?) as integer))) = lower(?)) <- ["x","x"]
+sybase: (case when (lower(right([o].[status], char_length(?))) = lower(?)) then 1 when not (lower(right([o].[status], char_length(?))) = lower(?)) then 0 end) <- ["x","x","x","x"]
 lake: (lower(right("o"."status", cast(length(?) as integer))) = lower(?)) <- ["x","x"]
 
 sqrt(total)
@@ -1212,6 +1401,9 @@ databricks: case when `o`.`total` >= 0 then sqrt(`o`.`total`) end
 spark: case when `o`.`total` >= 0 then sqrt(`o`.`total`) end
 mongodb: case when "o"."total" >= 0 then sqrt("o"."total") end
 motherduck: case when "o"."total" >= 0 then sqrt("o"."total") end
+druid: case when "o"."total" >= 0 then sqrt("o"."total") end
+vertica: case when "o"."total" >= 0 then sqrt("o"."total") end
+sybase: case when [o].[total] >= 0 then sqrt([o].[total]) end
 lake: case when "o"."total" >= 0 then sqrt("o"."total") end
 
 power(total, 2)
@@ -1231,6 +1423,9 @@ databricks: case when `o`.`total` > 0 or `o`.`total` = 0 and ? >= 0 or `o`.`tota
 spark: case when `o`.`total` > 0 or `o`.`total` = 0 and ? >= 0 or `o`.`total` < 0 and ? = floor(?) then power(`o`.`total`, ?) end <- [2,2,2,2]
 mongodb: case when "o"."total" > 0 or "o"."total" = 0 and cast(? as numeric) >= 0 or "o"."total" < 0 and cast(? as numeric) = floor(cast(? as numeric)) then power("o"."total", cast(? as numeric)) end <- [2,2,2,2]
 motherduck: case when "o"."total" > 0 or "o"."total" = 0 and ? >= 0 or "o"."total" < 0 and ? = floor(?) then power("o"."total", ?) end <- [2,2,2,2]
+druid: case when "o"."total" > 0 or "o"."total" = 0 and ? >= 0 or "o"."total" < 0 and ? = floor(?) then power("o"."total", ?) end <- [2,2,2,2]
+vertica: case when "o"."total" > 0 or "o"."total" = 0 and cast(? as integer) >= 0 or "o"."total" < 0 and cast(? as integer) = floor(cast(? as integer)) then power("o"."total", cast(? as integer)) end <- [2,2,2,2]
+sybase: case when [o].[total] > 0 or [o].[total] = 0 and ? >= 0 or [o].[total] < 0 and ? = floor(?) then power(cast([o].[total] as float), ?) end <- [2,2,2,2]
 lake: case when "o"."total" > 0 or "o"."total" = 0 and ? >= 0 or "o"."total" < 0 and ? = floor(?) then power("o"."total", ?) end <- [2,2,2,2]
 
 ln(total)
@@ -1250,6 +1445,9 @@ databricks: case when `o`.`total` > 0 then ln(`o`.`total`) end
 spark: case when `o`.`total` > 0 then ln(`o`.`total`) end
 mongodb: case when "o"."total" > 0 then ln("o"."total") end
 motherduck: case when "o"."total" > 0 then ln("o"."total") end
+druid: case when "o"."total" > 0 then ln("o"."total") end
+vertica: case when "o"."total" > 0 then ln("o"."total") end
+sybase: case when [o].[total] > 0 then log([o].[total]) end
 lake: case when "o"."total" > 0 then ln("o"."total") end
 
 log10(total)
@@ -1269,6 +1467,9 @@ databricks: case when `o`.`total` > 0 then log10(`o`.`total`) end
 spark: case when `o`.`total` > 0 then log10(`o`.`total`) end
 mongodb: case when "o"."total" > 0 then log10("o"."total") end
 motherduck: case when "o"."total" > 0 then log10("o"."total") end
+druid: case when "o"."total" > 0 then log10("o"."total") end
+vertica: case when "o"."total" > 0 then log("o"."total") end
+sybase: case when [o].[total] > 0 then log10([o].[total]) end
 lake: case when "o"."total" > 0 then log10("o"."total") end
 
 least(total, rate)
@@ -1288,6 +1489,9 @@ databricks: (case when ((`o`.`total` is null) or (`o`.`rate` is null)) then null
 spark: (case when ((`o`.`total` is null) or (`o`.`rate` is null)) then null when (`o`.`total` <= `o`.`rate`) then `o`.`total` when (`o`.`rate` <= `o`.`total`) then `o`.`rate` end)
 mongodb: (case when (("o"."total" is null) or ("o"."rate" is null)) then null when ("o"."total" <= "o"."rate") then "o"."total" when ("o"."rate" <= "o"."total") then "o"."rate" end)
 motherduck: (case when (("o"."total" is null) or ("o"."rate" is null)) then null when ("o"."total" <= "o"."rate") then "o"."total" when ("o"."rate" <= "o"."total") then "o"."rate" end)
+druid: (case when (("o"."total" is null) or ("o"."rate" is null)) then null when ("o"."total" <= "o"."rate") then "o"."total" when ("o"."rate" <= "o"."total") then "o"."rate" end)
+vertica: (case when (("o"."total" is null) or ("o"."rate" is null)) then null when ("o"."total" <= "o"."rate") then "o"."total" when ("o"."rate" <= "o"."total") then "o"."rate" end)
+sybase: (case when (([o].[total] is null) or ([o].[rate] is null)) then null when ([o].[total] <= [o].[rate]) then [o].[total] when ([o].[rate] <= [o].[total]) then [o].[rate] end)
 lake: (case when (("o"."total" is null) or ("o"."rate" is null)) then null when ("o"."total" <= "o"."rate") then "o"."total" when ("o"."rate" <= "o"."total") then "o"."rate" end)
 
 today()
@@ -1307,4 +1511,7 @@ databricks: cast(? as date) <- ["2025-07-01"]
 spark: cast(? as date) <- ["2025-07-01"]
 mongodb: date(?) <- ["2025-07-01"]
 motherduck: cast(? as date) <- ["2025-07-01"]
+druid: cast(? as date) <- ["2025-07-01"]
+vertica: cast(? as date) <- ["2025-07-01"]
+sybase: cast(? as date) <- ["2025-07-01"]
 lake: cast(? as date) <- ["2025-07-01"]

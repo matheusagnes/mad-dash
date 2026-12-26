@@ -131,6 +131,31 @@ var types = map[string]map[string]Type{
 		// A text without a limit is a BLOB too. The cells that are not text are found one by one.
 		String: "CHAR VARCHAR TIME BLOB",
 	}),
+	"druid": names(map[Type]string{
+		Number:   "BIGINT INTEGER SMALLINT TINYINT DOUBLE FLOAT REAL DECIMAL",
+		Boolean:  "BOOLEAN",
+		Date:     "DATE",
+		Datetime: "TIMESTAMP",
+		JSON:     "COMPLEX",
+		String:   "VARCHAR CHAR ARRAY OTHER NULL",
+	}),
+	// The answers and the catalog use different names for the same types.
+	"vertica": names(map[Type]string{
+		Number:   "INTEGER INT BIGINT SMALLINT TINYINT NUMERIC DECIMAL NUMBER MONEY FLOAT DOUBLE REAL",
+		Boolean:  "BOOLEAN",
+		Date:     "DATE",
+		Datetime: "TIMESTAMP TIMESTAMPTZ",
+		Bytes:    "VARBINARY BINARY GEOMETRY GEOGRAPHY",
+		String:   "VARCHAR CHAR LONG TIME TIMETZ INTERVAL UUID ARRAY ROW SET",
+	}),
+	"sybase": names(map[Type]string{
+		Number:   "TINYINT SMALLINT INT INTN BIGINT USMALLINT UINT UBIGINT DECIMAL DECIMALN NUMERIC NUMERICN MONEY MONEYN SMALLMONEY FLOAT FLOATN REAL",
+		Boolean:  "BIT",
+		Date:     "DATE",
+		Datetime: "DATETIME DATETIMN SMALLDATETIME BIGDATETIME",
+		Bytes:    "BINARY VARBINARY IMAGE TIMESTAMP",
+		String:   "TIME BIGTIME CHAR VARCHAR NCHAR NVARCHAR UNICHAR UNIVARCHAR TEXT UNITEXT SYSNAME LONGSYSNAME",
+	}),
 	"lake": names(map[Type]string{
 		Number:   "TINYINT SMALLINT INTEGER BIGINT HUGEINT UTINYINT USMALLINT UINTEGER UBIGINT UHUGEINT FLOAT DOUBLE DECIMAL",
 		Boolean:  "BOOLEAN",
@@ -164,7 +189,7 @@ func TypeOf(engine, name string) Type {
 		engine = "pgsql"
 	case "sqlite", "mongodb":
 		return declared(name)
-	case "mysql":
+	case "mysql", "sybase":
 		name = strings.TrimPrefix(name, "UNSIGNED ")
 	case "clickhouse":
 		for match := []string{name, name}; match != nil; match = wrapperPattern.FindStringSubmatch(name) {
