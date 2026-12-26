@@ -6285,8 +6285,8 @@
       "asked": "Asked by somebody",
       "again": "Period read again"
     },
-    "rows_one": "{{count}} row",
-    "rows_other": "{{count}} rows",
+    "rows_one": "{{count, number}} row",
+    "rows_other": "{{count, number}} rows",
     "neverUpdated": "No complete data yet",
     "updated": "Updated at {{at}}",
     "goesOn": "It goes on at {{at}}.",

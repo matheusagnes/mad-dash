@@ -6285,8 +6285,8 @@
       "asked": "Pedida por alguém",
       "again": "Período lido de novo"
     },
-    "rows_one": "{{count}} linha",
-    "rows_other": "{{count}} linhas",
+    "rows_one": "{{count, number}} linha",
+    "rows_other": "{{count, number}} linhas",
     "neverUpdated": "Ainda sem dados completos",
     "updated": "Atualizada em {{at}}",
     "goesOn": "Continua em {{at}}.",
