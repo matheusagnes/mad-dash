@@ -170,10 +170,18 @@ func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*dr
 			texts = append(texts, chart.Text{Title: item.Heading, Text: item.Text, Tone: item.Tone})
 		}
 	}
-	if d.texts, err = say(ctx, chart.Asking{Locale: b.Locale, Filters: b.Filters, Values: b.Values, Texts: texts, Dress: d.dress.charts}); err != nil {
+	told, err := b.Document.Tell(ctx, locale.Of(b.Locale), func(ctx context.Context, ulid string) (*boards.Drawing, error) {
+		_, drawing, err := b.Card(ctx, ulid)
+
+		return drawing, err
+	})
+	if err != nil {
 		return nil, err
 	}
-	total, done, text := len(b.Document.Layout.Widgets()), 0, 0
+	if d.texts, err = say(ctx, chart.Asking{Locale: b.Locale, Filters: b.Filters, Values: b.Values, Texts: texts, Figures: told.Figures, Dress: d.dress.charts}); err != nil {
+		return nil, err
+	}
+	total, done, text := len(b.Document.Layout.Cards()), 0, 0
 	if err := tell(0, total); err != nil {
 		return nil, err
 	}

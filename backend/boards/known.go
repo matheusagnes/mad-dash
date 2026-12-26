@@ -179,32 +179,46 @@ func (d *Document) Veil(ctx context.Context) (bool, error) {
 	}
 
 	veiled := false
+	known := func(ulid string, bindings map[string]dashboard.Binding) (map[string]dashboard.Binding, error) {
+		if len(bindings) == 0 {
+			return bindings, nil
+		}
+		card, err := d.Card(ctx, ulid)
+		if err != nil {
+			return bindings, nil // it draws nothing either
+		}
+		hidden, err := card.hidden(ctx)
+		if err != nil || hidden == nil {
+			return bindings, err
+		}
+		bindings = maps.Clone(bindings)
+		for key, binding := range bindings {
+			if binding.Field != "" && hidden(binding.Field) {
+				binding.Field, veiled = "", true
+				bindings[key] = binding
+			}
+		}
+
+		return bindings, nil
+	}
 	d.Layout.Items = slices.Clone(d.Layout.Items)
 	for i := range d.Layout.Items {
 		item := &d.Layout.Items[i]
-		if item.Card == nil || len(item.Bindings) == 0 {
-			continue
-		}
-		card, err := d.Card(ctx, item.Widget)
-		if err != nil {
-			continue // it draws nothing either
-		}
-		hidden, err := card.hidden(ctx)
-		if err != nil {
-			return false, err
-		}
-		if hidden == nil {
+		if item.Card == nil {
 			continue
 		}
 		placed := *item.Card
-		placed.Bindings = maps.Clone(placed.Bindings)
-		for key, binding := range placed.Bindings {
-			if binding.Field != "" && hidden(binding.Field) {
-				binding.Field, veiled = "", true
-				placed.Bindings[key] = binding
-			}
+		if placed.Bindings, err = known(placed.Widget, placed.Bindings); err != nil {
+			return false, err
 		}
 		item.Card = &placed
+	}
+	d.Layout.Figures = slices.Clone(d.Layout.Figures)
+	for i := range d.Layout.Figures {
+		figure := &d.Layout.Figures[i]
+		if figure.Bindings, err = known(figure.Widget, figure.Bindings); err != nil {
+			return false, err
+		}
 	}
 
 	d.Filters = slices.Clone(d.Filters)
@@ -268,13 +282,19 @@ func (s *snapshot) blank() error {
 	if err != nil {
 		return err
 	}
+	nameless := func(bindings map[string]dashboard.Binding) {
+		for key, binding := range bindings {
+			binding.Field = ""
+			bindings[key] = binding
+		}
+	}
 	for i := range layout.Items {
 		if card := layout.Items[i].Card; card != nil {
-			for key, binding := range card.Bindings {
-				binding.Field = ""
-				card.Bindings[key] = binding
-			}
+			nameless(card.Bindings)
 		}
+	}
+	for _, figure := range layout.Figures {
+		nameless(figure.Bindings)
 	}
 	filters, err := filtersOf(string(s.Filters))
 	if err != nil {

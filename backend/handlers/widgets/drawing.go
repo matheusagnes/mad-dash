@@ -14,12 +14,14 @@ import (
 	"app/content"
 	"app/engine/block"
 	"app/engine/dashboard"
+	"app/engine/locale"
 	"app/engine/widget"
 	"app/exports"
 	files "app/handlers/exports"
 	"app/input"
 	"app/models"
 	"app/permissions"
+	"app/prints"
 	"app/services"
 	"app/tenant"
 	"app/timelines"
@@ -182,6 +184,28 @@ func Render(r *web.Request) *web.Response {
 
 func named(card *boards.Card) boards.PublishedWidget {
 	return boards.PublishedWidget{ULID: card.Widget.ULID, Name: card.Name, Kind: string(card.Kind)}
+}
+
+// Figures are the numbers that a text could tell of a widget, for who writes one to choose.
+func Figures(r *web.Request) *web.Response {
+	card, request, _, err := Asked(r, "render")
+	if err != nil {
+		return web.Fail(err)
+	}
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if data, err = data.Validate(r, input.F("locale", "sometimes|nullable|string", input.In(files.Locales...))); err != nil {
+		return web.Fail(err)
+	}
+	request.Table = prints.Reading()
+	drawing, err := card.Draw(r, request)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(boards.FiguresOf(drawing, locale.Of(*files.Reader(r, data))))
 }
 
 // Summary sums up one column of a table, over all its rows.

@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"slices"
 
+	"app/engine/dashboard"
 	"app/engine/failure"
 	"app/engine/ordered"
 	"app/engine/widget"
@@ -33,7 +34,7 @@ const (
 	maxWidgets   = 200
 	maxBoards    = 30
 	maxTabs      = 10
-	maxItems     = 60
+	maxItems     = dashboard.MaxParts
 	longestName  = 255
 	longestAbout = 2000
 )
@@ -364,6 +365,12 @@ func (r References) Layout(written jsontext.Value) (any, error) {
 	items, ok := inside(tree, "items").([]any)
 	if _, tabs := inside(tree, "tabs").([]any); !ok || !tabs {
 		return nil, refuse("invalid_layout", "")
+	}
+	figures, _ := inside(tree, "figures").([]any)
+	for _, figure := range figures {
+		if err := change(figure, "widget", r.Widgets, "layout"); err != nil {
+			return nil, err
+		}
 	}
 	for _, item := range items {
 		if inside(item, "kind") == "text" {

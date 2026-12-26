@@ -225,6 +225,19 @@ func Options(r *web.Request) *web.Response {
 	})
 }
 
+// Figures are the numbers in the texts.
+func Figures(r *web.Request) *web.Response {
+	visit := outside.Of(r)
+	document, err := open(r, visit)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return dashboards.AnswerFigures(r, nil, document, boards.Request{
+		Access: visit.Access(document), Origin: string(visit.Channel), EmbedJTI: visit.EmbedJTI,
+	})
+}
+
 // asked finds the widget of a request in the dashboard that the credential opens.
 func asked(r *web.Request) (*boards.Card, *boards.Request, error) {
 	visit := outside.Of(r)
