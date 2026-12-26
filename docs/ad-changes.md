@@ -1,11 +1,12 @@
 # Changes of ads
 
 **Ads** in the studio pauses a campaign or an ad, turns it on again, and puts another creative in an ad,
-in Meta Ads. It also [boosts a post](#boost-a-post). A person confirms each change. It is off until an administrator connects a login that may
-change ads, adds an ad account and turns it on.
+in Meta Ads. It also [boosts a post](#boost-a-post). A person confirms each change. It is off until an
+administrator connects a login that may change ads, adds an ad account and turns it on.
 
 It is all tested against a server that imitates the network, with the answers of its documentation. None
-of it was tried with a real account by the project. Begin with an account and a campaign that matter little.
+of it was tried with a real account by the project. Begin with an account and a campaign that matter little,
+and read [what the documentation of Meta does not say](#what-the-documentation-of-meta-does-not-say).
 
 ## Who changes them
 
@@ -57,7 +58,21 @@ again before they confirm. The post and the ad account have to be of the same cu
 - **Posts about credit, jobs, housing, elections or politics** have rules of their own at Meta, and are not declared here:
   boost them there.
 - For countries of the European Union, Meta asks who pays for the ad and who benefits. Fill in both in the
-  ad account there: without them it refuses the campaign, and nothing is spent.
+  ad account there: mad-dash does not send them, and without them Meta may refuse the campaign.
+
+### What the documentation of Meta does not say
+
+These are what mad-dash sends or counts on, and the pages of Meta that we read do not confirm. A real account has to:
+
+- that a campaign for the engagement of a post is charged by impressions (`billing_event`);
+- that the creative may go inside of the request that makes the ad, and not in one before it;
+- that `advantage_audience: 0` is needed to keep to the countries and ages that somebody chose;
+- that `ads_management`, `pages_show_list`, `pages_read_engagement` and `instagram_basic` are all of the permissions;
+- that the id that Facebook gave to a reel is the one that promotes it;
+- how many decimals the money has in every currency: the pages only show some of them;
+- that a paused campaign never spends. They say what paused is, and do not promise it in these words.
+
+When Meta refuses one of the first ones, the campaign is not made or stays paused, and the studio says so.
 
 ## What became of a change
 
