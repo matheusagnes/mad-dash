@@ -4200,7 +4200,9 @@
       "exceeded": "Muitas requisições. Aguarde um instante."
     },
     "export": {
-      "too_many": "Você já tem três arquivos sendo feitos. Espere um terminar ou cancele um."
+      "too_many": "Você já tem três arquivos sendo feitos. Espere um terminar ou cancele um.",
+      "too_large": "A tabela é grande demais para um PDF. Filtre as linhas, ou exporte em Excel ou CSV.",
+      "no_pdf": "Esta instalação não faz PDF: falta o programa Typst no servidor. Escolha outro formato, ou peça a quem cuida da instalação."
     },
     "version": {
       "breaks": "Algo usa o que esta versão não tem."
@@ -5596,7 +5598,8 @@
     "formats": {
       "xlsx": "Excel",
       "csv": "CSV",
-      "json": "JSON"
+      "json": "JSON",
+      "pdf": "PDF"
     },
     "numbers": "Números",
     "shown": "Como na tela",

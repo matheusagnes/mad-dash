@@ -23,6 +23,7 @@ import (
 	"app/engine/llm"
 	"app/engine/model"
 	"app/engine/network"
+	"app/engine/paper"
 	"app/engine/transport"
 	"app/ldap"
 	"app/models"
@@ -76,6 +77,7 @@ type Settings struct {
 	PreviewRows     int // MD_PREVIEW_ROWS
 	RenderRows      int // MD_RENDER_ROWS
 	Exports         ExportSettings
+	Paper           PaperSettings
 	Pivot           block.Limits  // MD_PIVOT_ROWS, MD_PIVOT_COLS, MD_PIVOT_CELLS
 	Currency        string        // MD_DEFAULT_CURRENCY, of the amounts whose currency nobody said
 	FieldValuesRows int           // MD_FIELD_VALUES_ROWS
@@ -322,6 +324,13 @@ func settings(env *config.Env) Settings {
 			Bytes:     int64(env.Int("MD_EXPORT_MAX_MB", 500)) << 20,
 			Age:       time.Duration(env.Int("MD_EXPORT_HOURS", 24)) * time.Hour,
 		},
+		Paper: PaperSettings{
+			Program: env.String("MD_TYPST_PATH", "typst"),
+			Limits: paper.Limits{
+				Lines: env.Int("MD_PDF_MAX_ROWS", 50_000), Pages: env.Int("MD_PDF_MAX_PAGES", 2000), Bytes: int64(env.Int("MD_PDF_MAX_MB", 100)) << 20,
+				Time: min(seconds(env, "MD_PDF_TIMEOUT_S", 300), ExportJob-30*time.Second), Memory: uint64(env.Int("MD_PDF_MEMORY_MB", 1024)) << 20, AtOnce: max(env.Int("MD_PDF_AT_ONCE", 2), 1),
+			},
+		},
 		Pivot: block.Limits{
 			Rows: env.Int("MD_PIVOT_ROWS", 500), Columns: env.Int("MD_PIVOT_COLS", 200), Cells: env.Int("MD_PIVOT_CELLS", 20000),
 		},
@@ -501,6 +510,12 @@ type ExportSettings struct {
 	Rows      int           // MD_EXPORT_MAX_ROWS
 	Bytes     int64         // MD_EXPORT_MAX_MB
 	Age       time.Duration // MD_EXPORT_HOURS, for how long a file is there
+}
+
+// PaperSettings are about the documents that people print.
+type PaperSettings struct {
+	Program string // MD_TYPST_PATH
+	Limits  paper.Limits
 }
 
 // ExportJob is how long making a file may take. The query of one stops before.

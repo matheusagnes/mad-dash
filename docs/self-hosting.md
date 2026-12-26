@@ -98,8 +98,8 @@ helm install mad-dash deploy/helm/mad-dash \
 
 ## The image
 
-`docker build -t mad-dash .` makes it. It has one program and the files of the studio: no
-shell, no package manager. It runs as the user 10001, listens on the port 8080, and writes
+`docker build -t mad-dash .` makes it. It has one program, the files of the studio, and
+[Typst](https://github.com/typst/typst) for the PDF files: no shell, no package manager. It runs as the user 10001, listens on the port 8080, and writes
 only in `/data` and `/tmp`, so the rest may be read-only. A read-only container needs a
 `tmpfs` at `/tmp`, or it does not start.
 

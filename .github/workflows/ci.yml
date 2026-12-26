@@ -64,12 +64,26 @@ jobs:
           go mod tidy -diff
       - run: go vet ./...
         if: matrix.database == 'sqlite'
+      # The tests of the charts and of the PDF files run with what goes in the image.
+      - uses: actions/setup-node@v4
+        if: matrix.database == 'sqlite'
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - name: What the server draws with
+        if: matrix.database == 'sqlite'
+        run: |
+          ./typst.sh "$RUNNER_TEMP/typst"
+          echo "MD_TEST_TYPST=$RUNNER_TEMP/typst/typst" >> "$GITHUB_ENV"
+          echo "MD_TEST_CHARTS=1" >> "$GITHUB_ENV"
+          cd ../frontend && npm ci && npm run build:charts
       # The recorded answers of PHP go one request at a time and are thousands, so the race
       # detector would only make them slow.
       - run: go test -race $(go list ./... | grep -v /tests/contract)
         if: matrix.database == 'sqlite'
       - run: go test ./tests/contract
         if: matrix.database == 'sqlite'
+      - name: How long charts and pages take
+        if: matrix.database == 'sqlite'
+        run: go test -run '^$' -bench . -benchtime 3x ./engine/chart ./engine/paper
       # Each test has a database of its own, which nobody needs after a power cut.
       - name: Let PostgreSQL not wait for the disk
         if: matrix.database == 'postgres'
@@ -141,6 +155,8 @@ jobs:
           curl -sf http://localhost:8080/api/v1/health | grep '"version":"ci"'
           curl -sf http://localhost:8080/api/v1/ready
           curl -sf http://localhost:8080/p/a-link | grep '<div id="public-root">'
+          docker run --rm --entrypoint /app/typst/typst "$MD_IMAGE" --version
+          docker image inspect -f '{{.Size}}' "$MD_IMAGE"
           docker compose --env-file docker/.env.prod -f docker/compose.small.yml down -v
       - name: Backup, restoration and update of the installation with PostgreSQL
         run: |

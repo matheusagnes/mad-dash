@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/engine/sheet"
 	"app/exports"
 	"app/input"
 	"app/models"
@@ -52,7 +53,8 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	var locale *string
-	if raw, _ := data.Get("raw"); raw != true {
+	// Nobody reads a PDF but a person.
+	if raw, _ := data.Get("raw"); raw != true || data.String("format") == string(sheet.PDF) {
 		if locale = data.StringOrNil("locale"); locale == nil {
 			locale = tenant.Organization(r).Locale()
 		}

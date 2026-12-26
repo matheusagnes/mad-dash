@@ -44,12 +44,12 @@ export function ExportModal({ asked, onClose, onCloseAutoFocus }: Props) {
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
-            create.mutate({ format, raw, locale: i18n.language });
+            create.mutate({ format, raw: raw && format !== 'pdf', locale: i18n.language });
           }}
         >
           <fieldset>
             <legend className="mb-2 text-sm font-medium">{t('format')}</legend>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {EXPORT_FORMATS.map((option) => (
                 <Choice
                   key={option}
@@ -62,22 +62,25 @@ export function ExportModal({ asked, onClose, onCloseAutoFocus }: Props) {
               ))}
             </div>
           </fieldset>
-          <fieldset>
-            <legend className="mb-2 text-sm font-medium">{t('numbers')}</legend>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <Choice
-                name="raw"
-                checked={!raw}
-                onChoose={() => setRaw(false)}
-                hint={t('shownHint')}
-              >
-                {t('shown')}
-              </Choice>
-              <Choice name="raw" checked={raw} onChoose={() => setRaw(true)} hint={t('rawHint')}>
-                {t('raw')}
-              </Choice>
-            </div>
-          </fieldset>
+          {/* Nobody reads a PDF but a person. */}
+          {format !== 'pdf' && (
+            <fieldset>
+              <legend className="mb-2 text-sm font-medium">{t('numbers')}</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Choice
+                  name="raw"
+                  checked={!raw}
+                  onChoose={() => setRaw(false)}
+                  hint={t('shownHint')}
+                >
+                  {t('shown')}
+                </Choice>
+                <Choice name="raw" checked={raw} onChoose={() => setRaw(true)} hint={t('rawHint')}>
+                  {t('raw')}
+                </Choice>
+              </div>
+            </fieldset>
+          )}
           {create.isError && (
             <p role="alert" className="text-sm text-destructive">
               {message(create.error)}
