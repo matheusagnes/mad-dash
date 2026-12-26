@@ -64,6 +64,17 @@ export type ParamKind = (typeof PARAM_KINDS)[number];
 export const PARAM_TYPES = ['string', 'number', 'date', 'date_range'] as const;
 export type ParamType = (typeof PARAM_TYPES)[number];
 
+export type ParamDefault = string | number | boolean | null | Array<string | number | boolean>;
+
+/** How a parameter with a column compares it, by its type. */
+export const PARAM_OPS = {
+  string: ['=', '!=', 'contains', 'starts_with', 'ends_with'],
+  number: ['=', '!=', '>', '>=', '<', '<='],
+  date: ['=', '!=', '>', '>=', '<', '<='],
+  date_range: ['='],
+} as const satisfies Record<ParamType, readonly string[]>;
+export type ParamOp = (typeof PARAM_OPS)[ParamType][number];
+
 /** One declared `:placeholder` (engine/widget). */
 export interface WidgetParam {
   name: string;
@@ -71,8 +82,15 @@ export interface WidgetParam {
   kind?: ParamKind;
   type?: ParamType;
   options?: Array<string | number>;
-  default?: string | number | boolean | null;
+  default?: ParamDefault;
   required?: boolean;
+  /** Takes a list, as in `IN (:name)`. */
+  multiple?: boolean;
+  /** Makes of `:name` a whole condition on this column. */
+  column?: string;
+  op?: ParamOp;
+  /** The column has hours, in UTC. */
+  time?: boolean;
 }
 
 /**
@@ -446,7 +464,13 @@ export interface WidgetSummary {
   unreadable?: boolean;
   permissions?: ResourcePermissions;
   /** Safe parameter metadata exposed to readers, without query definitions. */
-  params?: Array<{ name: string; label?: string; kind?: string; type?: string }>;
+  params?: Array<{
+    name: string;
+    label?: string;
+    kind?: string;
+    type?: string;
+    multiple?: boolean;
+  }>;
   ulid: string;
   name: string;
   description: string | null;

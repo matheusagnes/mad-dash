@@ -38,8 +38,8 @@ export function effectiveFilterDefs(
         key: p.name,
         label: p.label ?? p.name,
         type: p.kind === 'select' ? 'select' : 'text',
-        options: (p.options ?? []).map((o) => ({ value: o, label: o })),
-        ...(p.default !== undefined ? { default: p.default } : {}),
+        options: (p.options ?? []).map((o) => ({ value: String(o), label: String(o) })),
+        ...(p.default !== undefined && p.default !== null ? { default: p.default } : {}),
       });
     }
   }

@@ -35,7 +35,7 @@ func TestOptionalPieces(t *testing.T) {
 		"without an end": "select 1 [[where x = :a",
 	} {
 		_, err := Pieces(sql, "pgsql", given)
-		if refused, ok := errors.AsType[*failure.Error](err); !ok || refused.Code != failure.SQLForbidden {
+		if refused, ok := errors.AsType[*failure.Error](err); !ok || refused.Code != failure.SQLPiece {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

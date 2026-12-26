@@ -2805,11 +2805,7 @@
         "date": "Date",
         "date_range": "Date range"
       },
-      "defaultFor": "Default value of {{name}}",
-      "defaultPlaceholder": "Default value (optional)",
-      "required": "Required",
-      "requiredFor": "Required: {{name}}",
-      "hint": "Tip: WHERE (:x IS NULL OR column = :x) makes the parameter optional. A date range called x fills :x_from and :x_to."
+      "hint": "Optional piece: [[AND total >= :x]] is only there when x has a value. A period called x, without a column, fills :x_from and :x_to."
     },
     "sqlFields": {
       "columnsTitle": "Result fields",
@@ -3170,7 +3166,26 @@
       },
       "defaultPlaceholder": "Default value (optional)",
       "required": "Required",
-      "hint": "Tip: WHERE (:x IS NULL OR column = :x) makes the filter optional. A date range called x fills :x_from and :x_to."
+      "hint": "Optional piece: [[AND total >= :x]] is only there when x has a value. A period called x, without a column, fills :x_from and :x_to.",
+      "defaultFor": "Default of {{name}}",
+      "defaultLines": "Default values, one per line",
+      "options": "Options, one per line",
+      "column": "Compares the column (optional)",
+      "columnPlaceholder": "orders.created_at",
+      "opFor": "How {{name}} compares",
+      "time": "The column has hours, in UTC",
+      "multiple": "Takes several values",
+      "ops": {
+        "=": "is",
+        "!=": "is not",
+        ">": "is greater than",
+        ">=": "is at least",
+        "<": "is less than",
+        "<=": "is at most",
+        "contains": "contains",
+        "starts_with": "starts with",
+        "ends_with": "ends with"
+      }
     },
     "rail": {
       "datasource": "Connection",
@@ -4077,7 +4092,9 @@
       "timeout": "The query took longer than it may. Filter the table and try again."
     },
     "sql": {
-      "forbidden": "Only read queries are allowed."
+      "forbidden": "Only read queries are allowed.",
+      "parameter_list": "A parameter with several values goes between parentheses, as in IN (:name), or has a column.",
+      "optional_piece": "An optional piece starts with [[ and ends with ]], and does not go inside another one."
     },
     "widget": {
       "not_found": "Widget not found."

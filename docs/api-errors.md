@@ -58,6 +58,8 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `semantic.invalid_calculation` | 422 | A calculation over the answer of a question cannot be made: `details.reason` is `shape`, `name`, `needs_date`, `not_additive`, `unit`, `within` or `date`, explained in [Calculations over time](semantic-layer.md#calculations-over-the-answer). |
 | `semantic.too_many_groups` | 422 | A calculation needs every group of the question, and there are more than `MD_PIVOT_CELLS`. Add a filter or group by something larger. |
 | `sql.forbidden` | 422 | The SQL statement was rejected by the guard: only a single read-only SELECT (or WITH … SELECT) statement is allowed. |
+| `sql.parameter_list` | 422 | A parameter that takes several values is not between parentheses, as in `IN (:name)`; `details.param` names it. |
+| `sql.optional_piece` | 422 | A `[[ … ]]` of the SQL has no end, or is inside another one. |
 | `sso.cancelled` | — | The person gave up at the provider. This and the next three come in the address of the sign-in page of the studio, not in an answer of the API. |
 | `sso.no_account` | — | Google, Microsoft or GitHub vouched for an address that nobody here has and nobody invited. See [sign-in providers](sign-in-providers.md#who-enters). |
 | `sso.email_unverified` | — | The provider does not say that it checked the address. |

@@ -2805,11 +2805,7 @@
         "date": "Data",
         "date_range": "Período"
       },
-      "defaultFor": "Valor padrão de {{name}}",
-      "defaultPlaceholder": "Valor padrão (opcional)",
-      "required": "Obrigatório",
-      "requiredFor": "Obrigatório: {{name}}",
-      "hint": "Dica: WHERE (:x IS NULL OR coluna = :x) torna o parâmetro opcional. Um período chamado x preenche :x_from e :x_to."
+      "hint": "Trecho opcional: [[AND total >= :x]] só entra quando x tem valor. Um período chamado x, sem coluna, preenche :x_from e :x_to."
     },
     "sqlFields": {
       "columnsTitle": "Campos do resultado",
@@ -3170,7 +3166,26 @@
       },
       "defaultPlaceholder": "Valor padrão (opcional)",
       "required": "Obrigatório",
-      "hint": "Dica: WHERE (:x IS NULL OR coluna = :x) torna o filtro opcional. Um período chamado x preenche :x_from e :x_to."
+      "hint": "Trecho opcional: [[AND total >= :x]] só entra quando x tem valor. Um período chamado x, sem coluna, preenche :x_from e :x_to.",
+      "defaultFor": "Valor padrão de {{name}}",
+      "defaultLines": "Valores padrão, um por linha",
+      "options": "Opções, uma por linha",
+      "column": "Compara a coluna (opcional)",
+      "columnPlaceholder": "pedidos.criado_em",
+      "opFor": "Como {{name}} compara",
+      "time": "A coluna tem horas, em UTC",
+      "multiple": "Aceita vários valores",
+      "ops": {
+        "=": "é igual a",
+        "!=": "é diferente de",
+        ">": "é maior que",
+        ">=": "é a partir de",
+        "<": "é menor que",
+        "<=": "é até",
+        "contains": "contém",
+        "starts_with": "começa com",
+        "ends_with": "termina com"
+      }
     },
     "rail": {
       "datasource": "Conexão",
@@ -4077,7 +4092,9 @@
       "timeout": "A consulta demorou mais do que o tempo permitido. Filtre a tabela e tente de novo."
     },
     "sql": {
-      "forbidden": "Apenas consultas de leitura são permitidas."
+      "forbidden": "Apenas consultas de leitura são permitidas.",
+      "parameter_list": "Um parâmetro de vários valores vai entre parênteses, como em IN (:nome), ou tem uma coluna.",
+      "optional_piece": "Um trecho opcional começa com [[ e termina com ]], e não vai dentro de outro."
     },
     "widget": {
       "not_found": "Widget não encontrado."

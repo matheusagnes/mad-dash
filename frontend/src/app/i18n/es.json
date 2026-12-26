@@ -2805,11 +2805,7 @@
         "date": "Fecha",
         "date_range": "Período"
       },
-      "defaultFor": "Valor predeterminado de {{name}}",
-      "defaultPlaceholder": "Valor predeterminado (opcional)",
-      "required": "Obligatorio",
-      "requiredFor": "Obligatorio: {{name}}",
-      "hint": "Consejo: WHERE (:x IS NULL OR columna = :x) hace que el parámetro sea opcional. Un período llamado x completa :x_from y :x_to."
+      "hint": "Fragmento opcional: [[AND total >= :x]] solo entra cuando x tiene valor. Un período llamado x, sin columna, llena :x_from y :x_to."
     },
     "sqlFields": {
       "columnsTitle": "Campos del resultado",
@@ -3170,7 +3166,26 @@
       },
       "defaultPlaceholder": "Valor predeterminado (opcional)",
       "required": "Obligatorio",
-      "hint": "Consejo: WHERE (:x IS NULL OR columna = :x) hace que el filtro sea opcional. Un período llamado x completa :x_from y :x_to."
+      "hint": "Fragmento opcional: [[AND total >= :x]] solo entra cuando x tiene valor. Un período llamado x, sin columna, llena :x_from y :x_to.",
+      "defaultFor": "Valor predeterminado de {{name}}",
+      "defaultLines": "Valores predeterminados, uno por línea",
+      "options": "Opciones, una por línea",
+      "column": "Compara la columna (opcional)",
+      "columnPlaceholder": "pedidos.creado_en",
+      "opFor": "Cómo compara {{name}}",
+      "time": "La columna tiene horas, en UTC",
+      "multiple": "Acepta varios valores",
+      "ops": {
+        "=": "es igual a",
+        "!=": "es distinto de",
+        ">": "es mayor que",
+        ">=": "es desde",
+        "<": "es menor que",
+        "<=": "es hasta",
+        "contains": "contiene",
+        "starts_with": "empieza con",
+        "ends_with": "termina con"
+      }
     },
     "rail": {
       "datasource": "Conexión",
@@ -4077,7 +4092,9 @@
       "timeout": "La consulta tardó más de lo permitido. Filtra la tabla e inténtalo de nuevo."
     },
     "sql": {
-      "forbidden": "Solo se permiten consultas de lectura."
+      "forbidden": "Solo se permiten consultas de lectura.",
+      "parameter_list": "Un parámetro de varios valores va entre paréntesis, como en IN (:nombre), o tiene una columna.",
+      "optional_piece": "Un fragmento opcional empieza con [[ y termina con ]], y no va dentro de otro."
     },
     "widget": {
       "not_found": "Widget no encontrado."

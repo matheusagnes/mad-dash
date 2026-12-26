@@ -89,8 +89,11 @@ analysis is not told which one it is.
 
 A parameter that **takes several values** goes between parentheses, as in
 `WHERE state IN (:states)`, or has a column and needs none. A filter with several choices sends
-all of them. A comma inside a value of another filter is part of that value. A list has up to
-200 values.
+all of them, and a value with a comma does not fit in such a filter, because the comma
+separates them. In a filter of one value it is part of the value. A list has up to 200 values.
+
+An editor who makes a dashboard filter of a parameter gets its options, its default and
+whether it is required and takes several values.
 
 #### Optional pieces
 

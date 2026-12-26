@@ -17,12 +17,14 @@ import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { HelpHint } from '@/features/help/components/HelpHint';
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { cn } from '@/lib/cn';
 import { datasetsApi } from '@/features/datasets/api';
 import { datasetKeys, useDataset, useReadableDatasets } from '@/features/datasets/queries';
+import { widgetsApi } from '@/features/widgets/api';
 import { CALENDAR, type CalendarUnit } from '@/features/widgets/lib/grouping';
+import { widgetKeys } from '@/features/widgets/queries';
 import { OrganizationPeriodPicker } from '@/features/settings/components/OrganizationPeriodPicker';
 import { Button } from '@/shared/ui/button';
 import { Switch } from '@/shared/ui/switch';
@@ -148,7 +150,7 @@ function rekeyed(defs: DashboardFilterDef[], from: string, to: string | null) {
 
 /** Filter type imported from a widget-declared param. */
 function typeFromParam(p: WidgetParamDef): DashboardFilterType {
-  if (p.kind === 'select') return 'select';
+  if (p.kind === 'select' || p.multiple) return 'select';
   if (p.type === 'number') return 'number';
   if (p.type === 'date' || p.type === 'date_range') return p.type;
   return 'text';
@@ -202,6 +204,7 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
   const updateMutation = useUpdateDashboard(dashboard.ulid);
   const applyAllItems = useEditorStore((s) => s.applyAllItems);
 
+  const queryClient = useQueryClient();
   const libraryQuery = useWidgetLibrary('', open);
   const widgetsByUlid = useMemo(
     () => new Map((libraryQuery.data ?? []).map((w) => [w.ulid, w])),
@@ -350,17 +353,30 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
     });
   };
 
-  const importParam = (param: WidgetParamDef) => {
+  const importParam = async (found: WidgetParamDef, widget: string) => {
+    // Its options and its default are in the definition, which not everybody may read.
+    const spec = await queryClient
+      .fetchQuery({
+        queryKey: widgetKeys.detail(widget),
+        queryFn: () => widgetsApi.get(widget),
+        staleTime: 60_000,
+      })
+      .then((answer) => answer.spec)
+      .catch(() => undefined);
+    const param = { ...found, ...spec?.params?.find((one) => one.name === found.name) };
     commitAndThen(({ defs: nextDefs }) => {
       if (nextDefs.some((d) => d.key === param.name)) return;
       const def: DashboardFilterDef = {
         key: param.name,
         label: param.label ?? param.name,
         type: typeFromParam(param),
+        ...(param.multiple ? { multiple: true } : {}),
         ...(param.options?.length
           ? { options: param.options.map((o) => ({ value: String(o), label: String(o) })) }
           : {}),
-        ...(param.default !== undefined ? { default: param.default } : {}),
+        ...(param.default !== undefined && param.default !== null
+          ? { default: param.default }
+          : {}),
         ...(param.required ? { required: true } : {}),
       };
       setDefs([...nextDefs, def]);
@@ -425,10 +441,12 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
   // Params declared by layout widgets with no matching filter key (dedup by name).
   const detectedParams = useMemo(() => {
     const keys = new Set(defs.map((d) => d.key));
-    const seen = new Map<string, WidgetParamDef>();
+    const seen = new Map<string, { param: WidgetParamDef; widget: string }>();
     for (const item of matrixItems) {
       for (const p of widgetsByUlid.get(item.widget)?.params ?? []) {
-        if (!keys.has(p.name) && !seen.has(p.name)) seen.set(p.name, p);
+        if (!keys.has(p.name) && !seen.has(p.name)) {
+          seen.set(p.name, { param: p, widget: item.widget });
+        }
       }
     }
     return [...seen.values()];
@@ -953,12 +971,12 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
                 <span className="text-[10px] font-medium text-muted-foreground">
                   {t('gfm.detectedParams')}
                 </span>
-                {detectedParams.map((param) => (
+                {detectedParams.map(({ param, widget }) => (
                   <button
                     key={param.name}
                     type="button"
                     className="flex items-center gap-1 rounded-full border border-dashed px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground hover:border-primary hover:text-primary"
-                    onClick={() => importParam(param)}
+                    onClick={() => void importParam(param, widget)}
                   >
                     <Plus className="h-2.5 w-2.5" />
                     {param.name}

@@ -25,6 +25,7 @@ import type { ResourcePermissions } from '@/features/access/permissions';
 import type { BlockFormat } from '@/shared/blocks/types';
 import type { CollectionRef } from '@/features/collections/types';
 import type { Verification } from '@/features/governance/types';
+import type { ParamDefault, ParamOp } from '@/features/widgets/types';
 
 // Mirror of backend/engine/model — `right` is not
 // supported by the canon (rewrite the join direction instead).
@@ -260,8 +261,12 @@ export type DatasetParamType = (typeof DATASET_PARAM_TYPES)[number];
 export interface DatasetSqlParam {
   name: string;
   type: DatasetParamType;
-  default?: string | number | boolean | null;
+  default?: ParamDefault;
   required?: boolean;
+  multiple?: boolean;
+  column?: string;
+  op?: ParamOp;
+  time?: boolean;
 }
 
 /** SQL-based definition — the SQL is the model's base "table". */

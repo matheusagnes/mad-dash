@@ -72,5 +72,5 @@ func Pieces(sql, engine string, given func(name string) bool) (string, error) {
 }
 
 func badPiece(message string) error {
-	return failure.New(failure.SQLForbidden, message, failure.Details("reason", "optional_piece"))
+	return failure.New(failure.SQLPiece, message, nil)
 }

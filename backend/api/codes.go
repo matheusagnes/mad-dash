@@ -49,6 +49,8 @@ const (
 	WidgetParamNotBindable        = "widget.param_not_bindable"
 	ParamsInvalid                 = "params.invalid"
 	SQLForbidden                  = "sql.forbidden"
+	SQLList                       = "sql.parameter_list"
+	SQLPiece                      = "sql.optional_piece"
 	QueryFailed                   = "query.failed"
 	QueryCostLimit                = "query.cost_limit"
 	PivotTooLarge                 = "pivot.too_large"

@@ -44,21 +44,21 @@ func TestTheSQLOfParametersIsCheckedWithAndWithoutItsPieces(t *testing.T) {
 	for _, c := range []struct {
 		sql    string
 		params []Param
-		reason string
+		code   string
 	}{
 		{"select 1 from t where a in (:x)", list, ""},
 		{"select 1 from t where a in ('z', :x)", list, ""},
 		{"select 1 from t [[where a in (:x)]]", list, ""},
-		{"select 1 from t where a = :x", list, "list_parameter"},
-		{"select 1 from t where (:x is null or a in (:x))", list, "list_parameter"},
+		{"select 1 from t where a = :x", list, failure.SQLList},
+		{"select 1 from t where (:x is null or a in (:x))", list, failure.SQLList},
 		{"select 1 from t [[where a = :x]]", one, ""},
-		{"select 1 from t [[where a = :x", one, "optional_piece"},
-		{"select 1 from t [[; delete from t where a = :x]]", one, "any"},
-		{"[[select 1 where a = :x]] delete from t", one, "any"},
-		{"select 1 [[from t where a = :x]] into y", one, "any"},
+		{"select 1 from t [[where a = :x", one, failure.SQLPiece},
+		{"select 1 from t [[; delete from t where a = :x]]", one, failure.SQLForbidden},
+		{"[[select 1 where a = :x]] delete from t", one, failure.SQLForbidden},
+		{"select 1 [[from t where a = :x]] into y", one, failure.SQLForbidden},
 	} {
 		_, err := CheckSQL(c.sql, "pgsql", c.params)
-		if c.reason == "" {
+		if c.code == "" {
 			if err != nil {
 				t.Errorf("%s: %v", c.sql, err)
 			}
@@ -69,8 +69,8 @@ func TestTheSQLOfParametersIsCheckedWithAndWithoutItsPieces(t *testing.T) {
 			t.Errorf("%s was accepted: %v", c.sql, err)
 			continue
 		}
-		if reason, _ := refused.Details.Get("reason"); c.reason != "any" && reason != c.reason {
-			t.Errorf("%s: got %v", c.sql, reason)
+		if refused.Code != c.code {
+			t.Errorf("%s: got %v", c.sql, refused)
 		}
 	}
 	unmatched, err := CheckSQL("select 1 [[where a = :other]]", "pgsql", one)

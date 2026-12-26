@@ -7,6 +7,7 @@
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApplyFilters, ChoiceSelect } from '@/shared/filters/ChoiceSelect';
+import { ManyChoice } from '@/shared/filters/ManyChoice';
 import { isSourced, namedOptions, sayFilter, valueIn } from '@/shared/filters/filters';
 import { useFilterForm } from '@/shared/filters/useFilterForm';
 import { PeriodPicker } from '@/shared/period/PeriodPicker';
@@ -112,6 +113,16 @@ export function EmbedFilterBar({
           );
         }
         const options = namedOptions(def, i18n);
+        if (def.multiple) {
+          return (
+            <ManyChoice
+              def={def}
+              value={valueOf(def)}
+              options={options}
+              onChange={(value) => apply(def.key, value)}
+            />
+          );
+        }
         const none = t(def.type === 'period' ? 'filters:asSaved' : 'filter.all');
         if (options.length <= 3) {
           return segmented(def, [{ value: '', label: none }, ...options]);

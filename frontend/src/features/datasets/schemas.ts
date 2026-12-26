@@ -19,6 +19,7 @@
 import type { TFunction } from 'i18next';
 import { z } from 'zod';
 import { extractPlaceholders, paramDiff } from '@/features/widgets/lib/sql-params';
+import { PARAM_OPS } from '@/features/widgets/types';
 import { IDENTIFIER_RE, unreachableAliases } from './lib/definition';
 import {
   CURRENCIES,
@@ -376,11 +377,16 @@ export function sqlDatasetDefinitionSchema(t: TFunction<'models'>, engine?: stri
     })
     .superRefine((field, ctx) => refineSemantics(field, ctx, t));
 
+  const scalar = z.union([z.string(), z.number(), z.boolean()]);
   const param = z.object({
     name: z.string().regex(IDENTIFIER_RE, t('validation.identifier')),
     type: z.enum(DATASET_PARAM_TYPES),
-    default: z.union([z.string(), z.number(), z.boolean(), z.null()]).optional(),
+    default: z.union([scalar, z.null(), z.array(scalar)]).optional(),
     required: z.boolean().optional(),
+    multiple: z.boolean().optional(),
+    column: z.string().optional(),
+    op: z.enum([...PARAM_OPS.string, ...PARAM_OPS.number]).optional(),
+    time: z.boolean().optional(),
   });
 
   return z

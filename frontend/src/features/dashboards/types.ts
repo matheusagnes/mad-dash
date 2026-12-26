@@ -330,9 +330,10 @@ export interface WidgetParamDef {
   label?: string;
   kind?: 'search' | 'select';
   type?: string;
-  options?: string[];
-  default?: string;
+  options?: Array<string | number>;
+  default?: DashboardFilterDef['default'] | null;
   required?: boolean;
+  multiple?: boolean;
 }
 
 export interface RenderColumn {

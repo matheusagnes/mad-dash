@@ -97,13 +97,8 @@ export function BuilderShell() {
     const state = useBuilderStore.getState();
     const text = state.draft.sql.text;
     if (!state.draft.dataSourceUlid || text.trim() === '') return;
-    const params = Object.fromEntries(
-      state.draft.params
-        .filter((p) => p.default !== null && p.default !== undefined)
-        .map((p) => [p.name, p.default]),
-    );
     runMutation.mutate(
-      { sql: text, params },
+      { sql: text, params: state.draft.params },
       {
         onSuccess: () => {
           useBuilderStore.getState().markRun(text);

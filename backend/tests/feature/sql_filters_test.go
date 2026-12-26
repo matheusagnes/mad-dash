@@ -104,8 +104,8 @@ func TestSQLWithParametersThatIsRefused(t *testing.T) {
 	}{
 		"a column that is more":     {"SELECT 1 FROM visits WHERE :x", on("state = state OR state"), "widget.invalid_spec"},
 		"a column with a quote":     {"SELECT 1 FROM visits WHERE :x", on(`state"`), "widget.invalid_spec"},
-		"a list that is not in one": {"SELECT 1 FROM visits WHERE state = :x", map[string]any{"name": "x", "multiple": true}, "sql.forbidden"},
-		"a piece without an end":    {"SELECT 1 FROM visits [[WHERE state = :x", map[string]any{"name": "x"}, "sql.forbidden"},
+		"a list that is not in one": {"SELECT 1 FROM visits WHERE state = :x", map[string]any{"name": "x", "multiple": true}, "sql.parameter_list"},
+		"a piece without an end":    {"SELECT 1 FROM visits [[WHERE state = :x", map[string]any{"name": "x"}, "sql.optional_piece"},
 		"a piece that writes":       {"SELECT 1 FROM visits [[; DELETE FROM visits WHERE state = :x]]", map[string]any{"name": "x"}, "sql.forbidden"},
 	} {
 		response := owner.PostJSON(widgets, map[string]any{"name": name, "kind": "sql", "dataSourceUlid": w.source.ULID, "spec": map[string]any{

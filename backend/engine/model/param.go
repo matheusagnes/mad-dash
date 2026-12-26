@@ -138,8 +138,8 @@ func checkList(sql, engine, name string) error {
 			after = tokens[i+2]
 		}
 		if !before.Is("(") && !before.Is(",") || !after.Is(")") && !after.Is(",") {
-			return failure.New(failure.SQLForbidden, fmt.Sprintf("The parameter :%s takes several values, so it goes between parentheses, as in IN (:%s).", name, name),
-				failure.Details("reason", "list_parameter", "param", name))
+			return failure.New(failure.SQLList, fmt.Sprintf("The parameter :%s takes several values, so it goes between parentheses, as in IN (:%s).", name, name),
+				failure.Details("param", name))
 		}
 	}
 

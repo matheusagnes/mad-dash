@@ -27,6 +27,7 @@ import type {
   Widget,
   WidgetKind,
   WidgetListFilters,
+  WidgetParam,
   WidgetPayload,
   WidgetSpec,
 } from './types';
@@ -153,7 +154,7 @@ export function useBuilderSchema(dataSourceUlid: string | null) {
 export function useRunSql(dataSourceUlid: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { sql: string; params?: Record<string, unknown> }) =>
+    mutationFn: (input: { sql: string; params?: WidgetParam[] }) =>
       widgetsApi.runQuery(dataSourceUlid as string, input.sql, input.params),
     onSuccess: (result: SqlRunResult, input) => {
       queryClient.setQueryData(
