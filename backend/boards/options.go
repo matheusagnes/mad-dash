@@ -213,7 +213,11 @@ func (d *Document) rowsRead(filter *dashboard.Filter, access dashboard.Access, t
 				values[name] = fromModel[name]
 			}
 		}
-		conditions := widget.Filled(card.rowFilters(), values)
+		filters, ok := card.readBy()
+		if !ok {
+			return
+		}
+		conditions := widget.Filled(filters, values)
 		read.every = read.every || len(conditions) == 0
 		read.any = append(read.any, conditions)
 	})

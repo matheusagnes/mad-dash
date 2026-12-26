@@ -75,7 +75,7 @@ func (s *Spec) Question(m *sqlgen.Model) (sqlgen.Question, error) {
 	if s.Goal.Set == "" && !isDate(m, s.Goal.Field) {
 		return question, badGoal("Choose a date or datetime field from this model.")
 	}
-	if len(question.Dimensions) > 0 || len(question.Metrics) != 1 {
+	if len(question.Dimensions) > 0 || len(question.Metrics) != 1 || question.HasSteps() {
 		return question, badGoal("A period goal needs one metric and no grouping.")
 	}
 	if s.Goal.Set != "" {

@@ -123,6 +123,27 @@ func (g *gateway) drop() {
 	g.clients = nil
 }
 
+// fallen waits until every tunnel knows that its server went away. The connections in it are
+// closed then, and the drivers do not use them again.
+func fallen(t *testing.T, pools *Pools) {
+	t.Helper()
+	pools.mu.Lock()
+	defer pools.mu.Unlock()
+	for _, open := range pools.open {
+		for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+			open.tunnel.mu.Lock()
+			client := open.tunnel.client
+			open.tunnel.mu.Unlock()
+			if client == nil {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("the tunnel does not know that it fell")
+			}
+		}
+	}
+}
+
 func TestADatabaseBehindATunnel(t *testing.T) {
 	for name, source := range servers(t) {
 		if source.Engine == SQLite {
@@ -154,7 +175,7 @@ func TestADatabaseBehindATunnel(t *testing.T) {
 			}
 
 			g.drop()
-			time.Sleep(50 * time.Millisecond)
+			fallen(t, pools)
 			run(t, pools, source, "SELECT 1")
 			if g.entries != 2 {
 				t.Errorf("after the tunnel fell there were %d entries", g.entries)

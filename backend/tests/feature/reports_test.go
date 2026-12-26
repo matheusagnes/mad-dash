@@ -193,6 +193,63 @@ func TestTheTotalsOfAReportAreTheOnesOfTheDatabase(t *testing.T) {
 	}
 }
 
+// The rows of a question in steps are of the answer to the step before, and so are its totals.
+func TestAReportOfAQuestionInSteps(t *testing.T) {
+	c, stored := dealer(t, nil)
+	body := paged(stored.ULID, map[string]any{"groups": []any{map[string]any{"col": "region"}}})
+	query := body["spec"].(map[string]any)["query"].(map[string]any)
+	query["metrics"], query["orderBy"] = []string{"revenue"}, nil
+	query["steps"] = []any{map[string]any{
+		"dimensions": []string{"client", "region"}, "metrics": []string{"best"},
+		"measures": []any{map[string]any{"name": "best", "agg": "max", "field": "revenue"}},
+	}}
+	c.card = c.make(body)
+	file, err := sql.Open("sqlite", *c.source.Database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	seen, region := 0, ""
+	for _, line := range c.lines(map[string]any{"format": "csv", "locale": "en"})[1:] {
+		if name, isGroup := strings.CutPrefix(line[0], "Region: "); isGroup {
+			region = name
+			continue
+		}
+		where, values := "1 = 1", []any{}
+		switch line[0] {
+		case "Total":
+		case "Total of " + region:
+			where, values = "coalesce(region, '(empty)') = ?", []any{region}
+		default:
+			where, values = "coalesce(region, '(empty)') = ? AND client = ?", []any{region, line[0]}
+		}
+		var best int
+		if err := file.QueryRow("SELECT max(total) FROM (SELECT sum(amount) AS total FROM deals WHERE "+where+" GROUP BY region, client, substr(day, 1, 7))", values...).Scan(&best); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.ReplaceAll(line[1], ",", ""); got != fmt.Sprint(best) {
+			t.Errorf("%s of %s: %s in the report, and %d in the database", line[0], region, got, best)
+		}
+		seen++
+	}
+	if seen < 4*37 {
+		t.Errorf("%d lines", seen)
+	}
+
+	// A step that only chooses rows leaves no question to ask again: what adds up still has a total.
+	query["metrics"] = []string{"revenue", "ticket"}
+	query["steps"] = []any{map[string]any{"filters": []any{map[string]any{"field": "revenue", "op": ">", "value": 5000}}}}
+	c.card = c.make(body)
+	page := c.file(map[string]any{"format": "html", "locale": "en"})
+	contains(t, page, "The totals that are blank are not the sum of the rows")
+
+	style := map[string]any{"goals": []any{map[string]any{"set": stored.ULID}}}
+	body["spec"].(map[string]any)["display"] = map[string]any{"type": "table", "style": style}
+	answer := c.client.WithToken(c.ana.Token).PostJSON(widgets, body)
+	refused(t, answer, http.StatusUnprocessableEntity, "widget.invalid_spec")
+	contains(t, answer.Body, "goal_in_steps")
+}
+
 func TestAReportInEveryKindOfFile(t *testing.T) {
 	c, stored := dealer(t, map[string]string{"MD_TYPST_PATH": typst(t)})
 	c.card = c.make(paged(stored.ULID, map[string]any{

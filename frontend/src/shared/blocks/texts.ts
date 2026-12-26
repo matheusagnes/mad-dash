@@ -96,6 +96,8 @@ const pt = {
       'Uma meta deste cartão não vale para o que está na tela, ou não tem valor neste período',
     other_period: () =>
       'Metas e limites escritos para outro período não valem neste agrupamento e ficaram fora',
+    cut_before: () =>
+      'As etapas anteriores deixam só parte dos períodos: comparações sem o período anterior ficam vazias, e médias e acumulados começam no primeiro período que restou',
   } as Record<string, (n: number) => string>,
 };
 
@@ -193,6 +195,8 @@ const en: Texts = {
       'A goal of this card is not about what is on the screen, or has no value for this period',
     other_period: () =>
       'Goals and limits written for another period do not fit this one and are out',
+    cut_before: () =>
+      'The earlier steps leave only some of the periods: comparisons without the period before are empty, and averages and accumulated values start at the first period left',
   },
 };
 
@@ -288,6 +292,8 @@ const es: Texts = {
       'Una meta de esta tarjeta no vale para lo que está en pantalla, o no tiene valor en este período',
     other_period: () =>
       'Las metas y los límites escritos para otro período no valen en esta agrupación y quedaron fuera',
+    cut_before: () =>
+      'Las etapas anteriores dejan solo parte de los períodos: las comparaciones sin el período anterior quedan vacías, y los promedios y acumulados empiezan en el primer período que quedó',
   },
 };
 

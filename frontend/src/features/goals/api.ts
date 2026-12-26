@@ -48,8 +48,8 @@ export const goalKeys = {
   one: (ulid: string) => ['goals', ulid] as const,
 };
 
-export const useGoals = () =>
-  useQuery({ queryKey: goalKeys.all, queryFn: () => api.get<Goal[]>(BASE) });
+export const useGoals = (enabled = true) =>
+  useQuery({ queryKey: goalKeys.all, queryFn: () => api.get<Goal[]>(BASE), enabled });
 
 export const useGoal = (ulid: string) =>
   useQuery({ queryKey: goalKeys.one(ulid), queryFn: () => api.get<OpenGoal>(`${BASE}/${ulid}`) });

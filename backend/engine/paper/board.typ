@@ -134,7 +134,7 @@
 #let note(it) = {
   let body = {
     if it.title != "" { block(strong(text(it.title))) }
-    it.paragraphs.map(paragraph).join()
+    if it.paragraphs != none { it.paragraphs.map(paragraph).join() }
     if it.at("url", default: "") != "" { block(link(it.url, text(size: 7pt, fill: faded, it.url))) }
   }
   if it.variant == "callout" {

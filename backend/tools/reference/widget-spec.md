@@ -98,6 +98,23 @@ be one: with `"value": "month-to-date"` and `back: 1, unit: "year"`, the same da
 year. In `kpis` and `trend` each one goes under its number, and several may be there at
 once. `orderBy` takes the name of a calculation too.
 
+### Steps
+
+`query.steps` is a list of up to 5 more questions, each about the answer to the one before:
+
+```json
+{"query": {"dimensions": ["customer"], "metrics": ["revenue"], "steps": [
+  {"metrics": ["mean", "many"], "measures": [
+    {"name": "mean", "agg": "avg", "field": "revenue"}, {"name": "many", "agg": "count", "field": "*"}]}]},
+ "display": {"type": "kpis"}}
+```
+
+A step takes the same keys as `query`, but `steps`. It only knows the columns of the step before, by
+the same names, so its metrics are its own `measures`. Without dimensions and metrics it keeps every
+column, to filter, sort or add to them. `columns`: `{name, label?, type, expression}`, also in the
+first question. `calculations` go in the last step. The sum and the average of an average, of a
+distinct count or of a ratio are refused. In a pivot, `pivot.from` is the question before the table.
+
 ## Periods
 
 Wherever a date goes, a period goes too. It is stored as it is written, and becomes dates
@@ -192,7 +209,7 @@ is for one column each.
 - **kpis, trend, gauge, progress, table**: `goals` too. `of` says which number of kpis or which
   column of a table it is for, and a table gets a column with how much of the goal each row is.
   A goal without a `label` is called "Goal": readers never see the name of its column.
-- In a widget of a model, `{set: ulid, label}` is a goal of the organization, from `list_goals`:
+- In a widget of a model without `steps`, `{set: ulid, label}` is a goal of the organization, from `list_goals`:
   each year, month or day of the query gets its own number. It is for the metric that the goal is
   of, and is left out when the query is not by one of those periods.
 - `{card: ulid, label}` is the number of another widget, a kpis or a gauge, as each reader sees it there.
