@@ -2,6 +2,7 @@ package datasets
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -89,6 +90,9 @@ func Records(r *web.Request) *web.Response {
 		}
 		group.Go(func() error {
 			_, answer, err := ask(limited, dataset, boards.ValuesOf(m, field.Name, term), nil, recordsPerModel, sources.Keep{For: fieldValuesAge})
+			if refused, ok := errors.AsType[*api.Error](err); ok && refused.Code == api.CustomerWithoutDatabase {
+				return nil // there is nothing of this customer to look in, now or later
+			}
 			if err != nil {
 				// The others still have something to show.
 				late[i] = true
