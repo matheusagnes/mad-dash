@@ -14,7 +14,7 @@
 // the pencil flips the cell into an in-place textarea with a live preview
 // beside it, committing on "Salvar" (Escape cancels, Cmd/Ctrl+Enter saves).
 import { Check, GripVertical, Move, Pencil, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { cn } from '@/lib/cn';
@@ -43,6 +43,10 @@ interface Props {
   loadPicture?: (picture: string) => Promise<Blob>;
   /** Writes the values of the filters in place of their {{marks}}. */
   fill?: Fill;
+  /** The address of a link or a picture, with the values of the filters. */
+  url?: string;
+  /** The filters that the author put in this card. */
+  filters?: ReactNode;
   /** The filters that a text may show. */
   filterDefs?: DashboardFilterDef[];
 }
@@ -56,6 +60,8 @@ export function TextCell({
   onLinkEdit,
   loadPicture,
   fill = (text) => text,
+  url = item.url,
+  filters,
   filterDefs = [],
 }: Props) {
   const { t } = useTranslation('dash');
@@ -142,7 +148,7 @@ export function TextCell({
   const link = (
     <div className="h-full" inert={editMode || onArrange !== undefined}>
       <LinkCard
-        item={{ ...item, title: fill(item.title ?? ''), text: fill(item.text) }}
+        item={{ ...item, url, title: fill(item.title ?? ''), text: fill(item.text) }}
         inside={item.dashboard ? { href, open: () => void navigate(href) } : undefined}
       />
     </div>
@@ -154,7 +160,7 @@ export function TextCell({
         picture={item.picture}
         text={fill(item.text)}
         load={loadPicture}
-        url={item.url}
+        url={url}
         inside={item.dashboard ? { href, open: () => void navigate(href) } : undefined}
       />
     </div>
@@ -331,6 +337,7 @@ export function TextCell({
               ? picture
               : prose}
       </div>
+      {item.variant !== 'link' && item.variant !== 'image' && filters}
     </div>
   );
 }

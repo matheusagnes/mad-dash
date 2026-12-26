@@ -165,9 +165,9 @@ func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*dr
 		case item.Note == nil:
 		case item.Variant == dashboard.PictureNote:
 			// What is in it is only read as text.
-			texts = append(texts, chart.Text{Title: item.Text})
+			texts = append(texts, chart.Text{Title: item.Text, URL: item.Note.URL})
 		default:
-			texts = append(texts, chart.Text{Title: item.Heading, Text: item.Text, Tone: item.Tone})
+			texts = append(texts, chart.Text{Title: item.Heading, Text: item.Text, Tone: item.Tone, URL: item.Note.URL})
 		}
 	}
 	told, err := b.Document.Tell(ctx, locale.Of(b.Locale), func(ctx context.Context, ulid string) (*boards.Drawing, error) {
@@ -220,7 +220,7 @@ func (d *drawer) note(ctx context.Context, item dashboard.Item, text chart.Parag
 		return nil, nil
 	}
 	place := &paper.Place{
-		Kind: paper.Text, Variant: note.Variant, Title: text.Title, Paragraphs: text.Paragraphs, URL: note.URL, Color: text.Color, Fill: text.Fill,
+		Kind: paper.Text, Variant: note.Variant, Title: text.Title, Paragraphs: text.Paragraphs, URL: text.URL, Color: text.Color, Fill: text.Fill,
 	}
 	if note.Dashboard != "" {
 		place.URL = d.Studio + "/dashboards/" + note.Dashboard

@@ -233,7 +233,7 @@
   user-select: none;
   width: 1px;
 }
-.tbl.tbl-wrap td:not(.tbl-n) {
+.tbl.tbl-wrap td:not(.tbl-n, .r) {
   min-width: 80px;
   white-space: normal;
   overflow-wrap: anywhere;

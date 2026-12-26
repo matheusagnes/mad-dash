@@ -32,10 +32,14 @@ const defs: EmbedFilterDef[] = [
 
 const dashboard: EmbedDashboard = { name: 'Dash', layout: [], filters: defs, widgets: [] };
 
+function showing(filters: EmbedFilterDef[]) {
+  useEmbedStore.setState({ dashboard: { ...dashboard, filters } });
+}
+
 function renderBar() {
   return render(
     <I18nextProvider i18n={embedI18n}>
-      <EmbedFilterBar defs={defs} zone={null} />
+      <EmbedFilterBar doc={{ tabs: [], items: [] }} />
     </I18nextProvider>,
   );
 }
@@ -86,14 +90,10 @@ describe('EmbedFilterBar', () => {
 });
 
 it('describes differing fixed destinations without inventing one shared value', () => {
+  showing([{ key: 'country', label: 'Country', type: 'text', locked: true, fixedPerWidget: true }]);
   render(
     <I18nextProvider i18n={embedI18n}>
-      <EmbedFilterBar
-        defs={[
-          { key: 'country', label: 'Country', type: 'text', locked: true, fixedPerWidget: true },
-        ]}
-        zone={null}
-      />
+      <EmbedFilterBar doc={{ tabs: [], items: [] }} />
     </I18nextProvider>,
   );
   expect(screen.getByText('Defined per chart')).toBeInTheDocument();
@@ -108,9 +108,10 @@ it('says a locked period in words', () => {
     locked: true,
     default: 'last-30-days',
   };
+  showing([when]);
   render(
     <I18nextProvider i18n={embedI18n}>
-      <EmbedFilterBar defs={[when]} zone={null} />
+      <EmbedFilterBar doc={{ tabs: [], items: [] }} />
     </I18nextProvider>,
   );
   expect(screen.getByText('Last 30 days')).toBeInTheDocument();

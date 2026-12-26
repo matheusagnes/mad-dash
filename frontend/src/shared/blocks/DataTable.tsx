@@ -260,12 +260,12 @@ export function DataTable({
                 </>
               )}
             </Looked>
-            {ci === 0 && !onRowClick && reader && (
+            {ci === 0 && reader && (
               <button
                 type="button"
                 className="tbl-open"
                 aria-label={t('openRecord', { at: formatNumber(before + index + 1) })}
-                onClick={() => setRecord(index)}
+                onClick={(event) => { event.stopPropagation(); setRecord(index); }}
               >
                 <Icon name="search" size={12} />
               </button>

@@ -27,6 +27,7 @@ import { widgetsApi } from '@/features/widgets/api';
 import { CALENDAR, type CalendarUnit } from '@/features/widgets/lib/grouping';
 import { widgetKeys } from '@/features/widgets/queries';
 import { OrganizationPeriodPicker } from '@/features/settings/components/OrganizationPeriodPicker';
+import type { Place } from '@/shared/filters/places';
 import { Button } from '@/shared/ui/button';
 import { Switch } from '@/shared/ui/switch';
 import {
@@ -64,7 +65,12 @@ const FILTER_TYPES = [
   'select',
   'boolean',
   'period',
+  'location',
+  'id',
 ] as const satisfies readonly DashboardFilterType[];
+
+const PLACES = ['country', 'state', 'city', 'postal'] as const satisfies readonly Place[];
+const BARS = ['top', 'side', 'floating'] as const;
 
 const FIRST_UNITS: CalendarUnit[] = ['day', 'week', 'month'];
 const unitOptions = (units: readonly CalendarUnit[]) =>
@@ -84,6 +90,11 @@ interface FormValues {
   sourceLimit: number;
   /** Other filters that leave fewer options, by key, and the field that each one is about. */
   sourceBy: Record<string, string>;
+  place: Place | '';
+  group: string;
+  /** The card that shows it. Empty is the bar. */
+  shownIn: string;
+  session: boolean;
 }
 
 function formFromDef(def: DashboardFilterDef): FormValues {
@@ -100,13 +111,18 @@ function formFromDef(def: DashboardFilterDef): FormValues {
     sourceField: def.optionsSource?.field ?? '',
     sourceLimit: def.optionsSource?.limit ?? 100,
     sourceBy: def.optionsSource?.by ?? {},
+    place: def.place ?? '',
+    group: def.group ?? '',
+    shownIn: def.in ?? '',
+    session: def.session ?? false,
   };
 }
 
 function defFromForm(v: FormValues): DashboardFilterDef {
   const def: DashboardFilterDef = { key: v.key, label: v.label, type: v.type };
-  if (v.type === 'select') {
-    if (v.multiple) def.multiple = true;
+  if (['select', 'location', 'id'].includes(v.type) && v.multiple) def.multiple = true;
+  if (v.type === 'location' && v.place) def.place = v.place;
+  if (v.type === 'select' || v.type === 'location') {
     if (v.optionsMode === 'dataset' && v.sourceDataset && v.sourceField) {
       const by = Object.fromEntries(Object.entries(v.sourceBy).filter(([, field]) => field !== ''));
       def.optionsSource = {
@@ -122,6 +138,9 @@ function defFromForm(v: FormValues): DashboardFilterDef {
   if (v.type === 'period') def.options = v.staticOptions;
   if (v.defaultValue !== '') def.default = v.defaultValue;
   if (v.required) def.required = true;
+  if (v.group.trim() !== '') def.group = v.group.trim();
+  if (v.shownIn !== '') def.in = v.shownIn;
+  if (v.session) def.session = true;
   return def;
 }
 
@@ -148,6 +167,13 @@ function rekeyed(defs: DashboardFilterDef[], from: string, to: string | null) {
     return { ...def, optionsSource: { ...source, by } };
   });
 }
+
+/** The beginning of a note, without the signs that style it. */
+const plainNote = (text: string) =>
+  text
+    .replace(/[#*_>`{}]/g, '')
+    .trim()
+    .slice(0, 40);
 
 /** Filter type imported from a widget-declared param. */
 function typeFromParam(p: WidgetParamDef): DashboardFilterType {
@@ -201,6 +227,7 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
   const [selectedKey, setSelectedKey] = useState<string | null>(dashboard.filters[0]?.key ?? null);
   const [optionDraft, setOptionDraft] = useState('');
   const [isManual, setIsManual] = useState(doc.manualFilters === true);
+  const [bar, setBar] = useState<(typeof BARS)[number]>(doc.filterBar ?? 'top');
 
   const updateMutation = useUpdateDashboard(dashboard.ulid);
   const applyAllItems = useEditorStore((s) => s.applyAllItems);
@@ -270,6 +297,10 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
         sourceField: z.string(),
         sourceLimit: z.number().int().min(1).max(500),
         sourceBy: z.record(z.string(), z.string()),
+        place: z.enum(['', ...PLACES]),
+        group: z.string(),
+        shownIn: z.string(),
+        session: z.boolean(),
       }),
     [defs, selectedKey, t],
   );
@@ -458,6 +489,10 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
 
   const save = () => {
     commitAndThen(({ defs: nextDefs, layout: nextLayout }) => {
+      const shown: Pick<LayoutDoc, 'manualFilters' | 'filterBar'> = {
+        ...(isManual ? { manualFilters: true } : {}),
+        ...(bar === 'top' ? {} : { filterBar: bar }),
+      };
       updateMutation.mutate(
         // The WHOLE document: tabs and text cards ride along untouched, so
         // saving filters can never quietly drop them.
@@ -467,14 +502,14 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
             tabs: doc.tabs,
             items: nextLayout,
             ...(doc.width ? { width: doc.width } : {}),
-            ...(isManual ? { manualFilters: true } : {}),
+            ...shown,
           },
         },
         {
           onSuccess: () => {
             // Re-seed the editor draft so the debounced autosave persists the
             // SAME bindings instead of overwriting them with stale ones.
-            applyAllItems(nextLayout, isManual);
+            applyAllItems(nextLayout, shown);
             toast.success(t('gfm.saved'));
             onOpenChange(false);
           },
@@ -500,6 +535,17 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
 
   const selectedDef = defs.find((d) => d.key === selectedKey) ?? null;
   const parents = selectedKey === null ? [] : possibleParents(defs, selectedKey);
+  /** Cards that have room for a filter: a link and a picture are one target each. */
+  const holders = workingLayout.flatMap((item) => {
+    if (isWidgetItem(item)) {
+      return { at: item.widget, name: widgetsByUlid.get(item.widget)?.name ?? '' };
+    }
+    if (item.variant === 'link' || item.variant === 'image') return [];
+    const words = plainNote(item.title ?? item.text);
+    return { at: item.id, name: t('gfm.note', { text: words }) };
+  });
+  const groupNames = [...new Set(defs.flatMap((def) => def.group ?? []))];
+  const hasOptions = watchType === 'select' || watchType === 'location';
   const inputCls =
     'h-8 w-full rounded-md border border-input bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
@@ -670,13 +716,68 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
                       <input type="checkbox" {...form.register('required')} />
                       {t('gfm.required')}
                     </label>
-                    {watchType === 'select' && (
+                    {(hasOptions || watchType === 'id') && (
                       <label className="flex items-center gap-1.5 text-xs">
                         <input type="checkbox" {...form.register('multiple')} />
                         {t('gfm.multiple')}
                       </label>
                     )}
+                    <label className="flex items-center gap-1.5 text-xs" title={t('gfm.sessionHint')}>
+                      <input type="checkbox" {...form.register('session')} />
+                      {t('gfm.session')}
+                    </label>
                   </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="gfm-in" className="text-xs">
+                      {t('gfm.shownIn')}
+                    </Label>
+                    <select id="gfm-in" className={inputCls} {...form.register('shownIn')}>
+                      <option value="">{t('gfm.shownInBar')}</option>
+                      {holders.map(({ at, name }) => (
+                        <option key={at} value={at}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="gfm-group" className="text-xs">
+                      {t('gfm.group')}
+                    </Label>
+                    <Input
+                      id="gfm-group"
+                      className="h-8 text-xs"
+                      list="gfm-groups"
+                      maxLength={60}
+                      placeholder={t('gfm.groupNone')}
+                      {...form.register('group')}
+                    />
+                    <datalist id="gfm-groups">
+                      {groupNames.map((name) => (
+                        <option key={name} value={name} />
+                      ))}
+                    </datalist>
+                  </div>
+                  {watchType === 'location' && (
+                    <div className="space-y-1">
+                      <Label htmlFor="gfm-place" className="text-xs">
+                        {t('gfm.place')}
+                      </Label>
+                      <select id="gfm-place" className={inputCls} {...form.register('place')}>
+                        <option value="">{t('gfm.places.any')}</option>
+                        {PLACES.map((place) => (
+                          <option key={place} value={place}>
+                            {t(`gfm.places.${place}`)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  {watchType === 'id' && (
+                    <p className="text-[10px] text-muted-foreground sm:col-span-2">
+                      {t('gfm.idHint')}
+                    </p>
+                  )}
 
                   {watchType === 'period' && (
                     <fieldset className="space-y-1.5 rounded-md border bg-secondary/30 p-2 sm:col-span-2">
@@ -709,7 +810,7 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
                     </fieldset>
                   )}
 
-                  {watchType === 'select' && (
+                  {hasOptions && (
                     <div className="space-y-2 rounded-md border bg-secondary/30 p-2 sm:col-span-2">
                       <div className="flex items-center gap-4 text-xs">
                         <span className="font-medium">{t('gfm.optionsTitle')}</span>
@@ -873,6 +974,25 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
             </div>
           </div>
 
+          {defs.length > 0 && (
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border p-3">
+              <Label htmlFor="gfm-bar" className="text-xs">
+                {t('gfm.bar')}
+              </Label>
+              <select
+                id="gfm-bar"
+                className={cn(inputCls, 'w-auto')}
+                value={bar}
+                onChange={(e) => setBar(e.target.value as typeof bar)}
+              >
+                {BARS.map((place) => (
+                  <option key={place} value={place}>
+                    {t(`gfm.bars.${place}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           {defs.length > 0 && (
             <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border p-3">
               <div>

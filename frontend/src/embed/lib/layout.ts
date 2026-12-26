@@ -38,6 +38,7 @@ export function normalizeDoc(layout: EmbedLayoutSource | null | undefined): Embe
     items: Array.isArray(layout.items) ? layout.items : [],
     ...(layout.manualFilters === true ? { manualFilters: true } : {}),
     ...(layout.width === 'fixed' ? { width: 'fixed' } : {}),
+    ...(layout.filterBar ? { filterBar: layout.filterBar } : {}),
   };
 }
 

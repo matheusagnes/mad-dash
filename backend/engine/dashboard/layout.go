@@ -47,6 +47,9 @@ type Layout struct {
 	// Width is fixed for a dashboard that does not get wider than a page, and empty for one that
 	// takes the whole screen.
 	Width string `json:"width,omitzero"`
+	// FilterBar is side for a drawer, floating for a button that stays in sight, and empty for a
+	// bar over the cards.
+	FilterBar string `json:"filterBar,omitzero"`
 	// Form is DocumentForm for a text with cards in it, one under the other.
 	Form string `json:"form,omitzero"`
 	// Figures are the questions that the texts take numbers from.
@@ -320,8 +323,12 @@ func (l *Layout) bindings(ulid string) (bindings map[string]Binding, placed bool
 // much: whoever wrote it has to know.
 func ParseLayout(value any) (Layout, error) {
 	object, ok := asObject(value)
-	layout := Layout{Tabs: []Tab{}, Items: []Item{}, ManualFilters: get[bool](object, "manualFilters"), Width: oneOf(get[string](object, "width"), "fixed"),
-		Form: oneOf(get[string](object, "form"), DocumentForm)}
+	layout := Layout{
+		Tabs: []Tab{}, Items: []Item{}, ManualFilters: get[bool](object, "manualFilters"),
+		Width:     oneOf(get[string](object, "width"), "fixed"),
+		FilterBar: oneOf(get[string](object, "filterBar"), "side", "floating"),
+		Form:      oneOf(get[string](object, "form"), DocumentForm),
+	}
 	if !ok {
 		return layout, failure.New(failure.Invalid, "The layout must be an object ({tabs, items}).", failure.Details("field", "layout"))
 	}
@@ -522,11 +529,12 @@ func (l *Layout) WithoutPictures() {
 }
 
 // isSecure tells whether an address may be a link. One with a name and a password would send
-// them to whoever clicks.
+// them to whoever clicks. The value of a filter may be anywhere after the site, and never
+// choose the site.
 func isSecure(address string) bool {
 	at, err := url.Parse(address)
 
-	return err == nil && len(address) <= maxAddress && strings.EqualFold(at.Scheme, "https") && at.Host != "" && at.User == nil
+	return err == nil && len(address) <= maxAddress && strings.EqualFold(at.Scheme, "https") && at.Host != "" && !strings.Contains(at.Host, "{") && at.User == nil
 }
 
 // Links are the dashboards that its notes lead to.

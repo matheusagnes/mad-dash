@@ -1,234 +1,38 @@
-// Public filter bar — pure-CSS mirror of the studio FilterBar semantics
-// (Tailwind and shared/ui are studio-only): select with ≤3 options renders a
-// segmented control, larger selects a native <select>, text/number apply on
-// Enter (or the button), date/boolean apply immediately, both kinds of date
-// use the one picker that the three bundles share.
-//
-// Unlike the embed twin there is no locked/read-only branch: a public link
-// pins nothing, so every filter the dashboard published is adjustable — and
-// the server still prunes anything that is not one of those keys.
-import { Fragment, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { ApplyFilters, ChoiceSelect } from '@/shared/filters/ChoiceSelect';
-import { ManyChoice } from '@/shared/filters/ManyChoice';
-import { isSourced, namedOptions, valueIn } from '@/shared/filters/filters';
-import { useFilterForm } from '@/shared/filters/useFilterForm';
-import { PeriodPicker } from '@/shared/period/PeriodPicker';
+/** The filters over the cards, and the ones that the author put inside of one. */
+import { inBar, inCard } from '@/shared/filters/filters';
+import { CardFilters, PlainFilterBar } from '@/shared/filters/PlainFilters';
 import { usePublicStore } from '../store';
-import type { PublicFilterDef, PublicFilterOption } from '../types';
-import { PIcon } from './icons';
+import type { PublicFilterDef, PublicLayoutDoc } from '../types';
 
-export function PublicFilterBar({
-  defs,
-  zone,
-  manual = false,
-}: {
-  defs: PublicFilterDef[];
-  zone: string | null | undefined;
-  /** The filters are applied with a button. */
-  manual?: boolean;
-}) {
-  const { t, i18n } = useTranslation('pub');
-  const filterValues = usePublicStore((s) => s.filterValues);
-  const applyFilters = usePublicStore((s) => s.applyFilters);
-  const choices = usePublicStore((s) => s.choices);
-  const clearFilters = usePublicStore((s) => s.clearFilters);
+const NONE: PublicFilterDef[] = [];
 
-  const form = useFilterForm({
-    defs,
-    values: filterValues,
-    manual,
-    ask: choices,
-    onApply: applyFilters,
-  });
-
-  // Local draft for typed inputs — only applied on Enter/button.
-  const [draft, setDraft] = useState<Record<string, string>>({});
-
-  // Phone widths turn the bar into a DRAWER: a filter row that wraps onto
-  // four lines pushes the first card below the fold, which is exactly what a
-  // dashboard opened from a chat link must not do. Above the breakpoint the
-  // toggle is hidden and the bar is always open (CSS only — see embed.css).
-  const [open, setOpen] = useState(false);
-
-  if (defs.length === 0) return null;
-
-  const valueOf = (def: PublicFilterDef) => valueIn(form.values, def);
-  const dirty = Object.keys(form.values).length > 0;
-
-  const apply = (key: string, value: string) => {
-    setDraft((d) => {
-      if (!(key in d)) return d;
-      const rest = { ...d };
-      delete rest[key];
-      return rest;
-    });
-    form.change(key, value);
+function useFilters() {
+  return {
+    defs: usePublicStore((s) => s.dashboard?.filters) ?? NONE,
+    zone: usePublicStore((s) => s.dashboard?.timezone),
+    values: usePublicStore((s) => s.filterValues),
+    ask: usePublicStore((s) => s.choices),
+    onApply: usePublicStore((s) => s.applyFilters),
   };
+}
 
-  const clear = () => {
-    setDraft({});
-    form.undo();
-    clearFilters();
-  };
-
-  const segmented = (def: PublicFilterDef, options: PublicFilterOption[]) => (
-    <span role="group" aria-label={def.label} className="efb-seg">
-      {options.map((o) => (
-        <button
-          key={o.value === '' ? '__all' : o.value}
-          type="button"
-          aria-pressed={valueOf(def) === o.value}
-          className={valueOf(def) === o.value ? 'efb-seg-btn on' : 'efb-seg-btn'}
-          onClick={() => apply(def.key, o.value)}
-        >
-          {o.label}
-        </button>
-      ))}
-    </span>
-  );
-
-  const control = (def: PublicFilterDef) => {
-    switch (def.type) {
-      case 'select':
-      case 'period': {
-        if (isSourced(def)) {
-          return (
-            <ChoiceSelect
-              def={def}
-              values={form.values}
-              ask={choices}
-              onChange={(value) => apply(def.key, value)}
-              selectClass="efb-select"
-              inputClass="efb-input efb-text"
-            />
-          );
-        }
-        const options = namedOptions(def, i18n);
-        if (def.multiple) {
-          return (
-            <ManyChoice
-              def={def}
-              value={valueOf(def)}
-              options={options}
-              onChange={(value) => apply(def.key, value)}
-            />
-          );
-        }
-        const none = t(def.type === 'period' ? 'filters:asSaved' : 'filter.all');
-        if (options.length <= 3) {
-          return segmented(def, [{ value: '', label: none }, ...options]);
-        }
-        return (
-          <select
-            aria-label={def.label}
-            className="efb-select"
-            value={valueOf(def)}
-            onChange={(e) => apply(def.key, e.target.value)}
-          >
-            <option value="">{none}</option>
-            {options.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        );
-      }
-      case 'boolean':
-        return segmented(def, [
-          { value: '', label: t('filter.all') },
-          { value: '1', label: t('filter.yes') },
-          { value: '0', label: t('filter.no') },
-        ]);
-      case 'date':
-      case 'date_range':
-        return (
-          <PeriodPicker
-            label={def.label}
-            value={valueOf(def)}
-            onChange={(value) => apply(def.key, value)}
-            zone={zone}
-            single={def.type === 'date'}
-          />
-        );
-      default: {
-        // text | number — draft locally, apply on Enter or the button.
-        const value = draft[def.key] ?? valueOf(def);
-        return (
-          <span className="efb-search">
-            <input
-              type={def.type === 'number' ? 'number' : 'text'}
-              aria-label={def.label}
-              placeholder={def.label}
-              className="efb-input efb-text"
-              value={value}
-              onChange={(e) => setDraft((d) => ({ ...d, [def.key]: e.target.value }))}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') apply(def.key, draft[def.key] ?? '');
-              }}
-            />
-            <button
-              type="button"
-              className="efb-apply"
-              title={t('filter.apply')}
-              aria-label={`${t('filter.apply')} — ${def.label}`}
-              onClick={() => apply(def.key, draft[def.key] ?? '')}
-            >
-              <PIcon name="search" size={12} />
-            </button>
-          </span>
-        );
-      }
-    }
-  };
-
-  const activeCount = defs.filter((def) => (filterValues[def.key] ?? '') !== '').length;
+export function PublicFilterBar({ doc }: { doc: PublicLayoutDoc }) {
+  const filters = useFilters();
+  const clear = usePublicStore((s) => s.clearFilters);
 
   return (
-    <div className={open ? 'efb-wrap efb-wrap-open' : 'efb-wrap'}>
-      <button
-        type="button"
-        className="efb-toggle"
-        aria-expanded={open}
-        aria-controls="md-filters"
-        onClick={() => setOpen((value) => !value)}
-      >
-        <PIcon name="filter" size={13} />
-        <span className="efb-toggle-lbl">{t('filter.title')}</span>
-        {activeCount > 0 && (
-          <span className="efb-count">{t('filter.active', { count: activeCount })}</span>
-        )}
-        <span className="efb-toggle-chev" aria-hidden="true">
-          <PIcon name="chevron" size={14} />
-        </span>
-      </button>
-      <div className="efb" id="md-filters">
-        {defs.map((def, i) => (
-          <Fragment key={def.key}>
-            {i > 0 && <span className="efb-sep" aria-hidden="true" />}
-            <span className="efb-item">
-              <span className="efb-lbl">{def.label}</span>
-              {control(def)}
-            </span>
-          </Fragment>
-        ))}
-        <span className="efb-spring" />
-        {manual && (
-          <ApplyFilters
-            waiting={form.waiting}
-            checking={form.checking}
-            onApply={form.apply}
-            onUndo={form.undo}
-          />
-        )}
-        {dirty && (
-          <button type="button" className="efb-clear" onClick={clear}>
-            <PIcon name="close" size={11} />
-            {t('filter.clear')}
-          </button>
-        )}
-      </div>
-    </div>
+    <PlainFilterBar
+      {...filters}
+      shown={inBar(filters.defs, doc.items)}
+      onClear={clear}
+      manual={doc.manualFilters}
+      place={doc.filterBar}
+    />
   );
+}
+
+/** The filters of a note, by its id, or of a widget. */
+export function PublicCardFilters({ at }: { at: string }) {
+  const filters = useFilters();
+  return <CardFilters {...filters} shown={inCard(filters.defs, at)} />;
 }
