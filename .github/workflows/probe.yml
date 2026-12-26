@@ -30,7 +30,7 @@ jobs:
           go
           SQL
           docker cp /tmp/up.sql sybase:/tmp/up.sql
-          for i in $(seq 1 60); do docker exec sybase bash -c '. /opt/sybase/SYBASE.sh; $SYBASE/$SYBASE_OCS/bin/isql -Utester -Pguest1234 -Dtestdb -S127.0.0.1:5000 -i /tmp/up.sql' > /tmp/up 2>&1; grep -q affected /tmp/up && break; sleep 5; done; echo "up after $i"; cat /tmp/up; docker logs sybase 2>&1 | tail -15
+          for i in $(seq 1 60); do docker exec sybase bash -c '. /opt/sybase/SYBASE.sh; $SYBASE/$SYBASE_OCS/bin/isql -Utester -Pguest1234 -Dtestdb -S127.0.0.1:5000 -i /tmp/up.sql' > /tmp/up 2>&1 || true; grep -q affected /tmp/up && break; sleep 5; done; echo "up after $i"; cat /tmp/up; docker logs sybase 2>&1 | tail -15
       - run: |
           cat > /tmp/a.sql <<'SQL'
           select @@version
