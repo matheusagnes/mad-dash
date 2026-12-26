@@ -48,6 +48,7 @@ type claims struct {
 	Allow        []string       `json:"allow"`
 	AI           bool           `json:"ai"`
 	Downloads    bool           `json:"dl"`
+	Goals        bool           `json:"goals,omitzero"`
 	EndUser      *string        `json:"eu"`
 	IssuedAt     int64          `json:"iat"`
 	Expires      int64          `json:"exp"`
@@ -63,6 +64,7 @@ type Terms struct {
 	AI      bool
 	// Downloads lets the visitor make files of what they see.
 	Downloads bool
+	Goals     bool             // show the ones of the organization in the charts
 	ThemeID   *int64           // before the one of the dashboard
 	Customer  *models.Customer // who it is for, and whose databases it reads
 }
@@ -85,6 +87,16 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 			"No card of the published dashboard uses these parameters, so locking them would protect nothing.",
 			map[string][]string{"params": loose})
 	}
+	open, err := document.Unmatched(terms.Params)
+	if err != nil {
+		return nil, err
+	}
+	if len(open) > 0 {
+		return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed,
+			"These cards join another source and keep the rows of it that match nothing, which the locked values would not choose. "+
+				"Connect every locked filter to a field of the card, or keep only the rows of the question in the join.",
+			map[string][]string{"cards": open})
+	}
 	board := document.Dashboard
 	settings := services.From(ctx).Settings.Embed
 	ttl := min(cmp.Or(terms.TTL, settings.TTL), settings.MaxTTL)
@@ -99,7 +111,7 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 	allow := append([]string{}, terms.Allow...)
 	row := &models.EmbedToken{
 		JTI: models.NewULID(ctx), DashboardID: board.ID, Subject: terms.Subject, Params: string(params),
-		AIEnabled: terms.AI, DownloadsEnabled: terms.Downloads, WidgetULID: optional(document.Single()), ThemeID: terms.ThemeID, IssuedBy: tenant.Author(ctx), ExpiresAt: now.Add(ttl),
+		AIEnabled: terms.AI, DownloadsEnabled: terms.Downloads, GoalsShown: terms.Goals, WidgetULID: optional(document.Single()), ThemeID: terms.ThemeID, IssuedBy: tenant.Author(ctx), ExpiresAt: now.Add(ttl),
 	}
 	if terms.Customer != nil {
 		row.CustomerID = &terms.Customer.ID
@@ -116,7 +128,7 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 	payload, err := json.Marshal(claims{
 		Issuer: issuer, Audience: audience, Subject: subject + board.ULID, ID: row.JTI,
 		Organization: tenant.Organization(ctx).ULID, Dashboard: board.ULID, Card: document.Single(), Version: row.DashboardVersionID,
-		Params: params, Allow: allow, AI: terms.AI, Downloads: terms.Downloads, EndUser: terms.Subject,
+		Params: params, Allow: allow, AI: terms.AI, Downloads: terms.Downloads, Goals: terms.Goals, EndUser: terms.Subject,
 		IssuedAt: now.Unix(), Expires: row.ExpiresAt.Unix(),
 	})
 	if err != nil {
@@ -138,7 +150,7 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 	}
 
 	// Who it is for and what it locks are of the customer who asks, and stay out of the trail.
-	details := audit.Details{"token": row.JTI, "ai": terms.AI, "downloads": terms.Downloads}
+	details := audit.Details{"token": row.JTI, "ai": terms.AI, "downloads": terms.Downloads, "goals": terms.Goals}
 	if terms.Customer != nil {
 		details["customer"] = terms.Customer.Name
 	}
@@ -227,7 +239,7 @@ func AgainWithToken(ctx context.Context, id int64) (context.Context, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := claims{ID: row.JTI, Card: text(row.WidgetULID), Version: row.DashboardVersionID, Params: jsontext.Value(row.Params), AI: row.AIEnabled, Downloads: row.DownloadsEnabled}
+	c := claims{ID: row.JTI, Card: text(row.WidgetULID), Version: row.DashboardVersionID, Params: jsontext.Value(row.Params), AI: row.AIEnabled, Downloads: row.DownloadsEnabled, Goals: row.GoalsShown}
 	if err := json.Unmarshal([]byte(row.Allow), &c.Allow); err != nil {
 		return nil, err
 	}
@@ -246,7 +258,7 @@ func (c *claims) visit(board *models.Dashboard) (*Visit, error) {
 		return nil, err
 	}
 	visit := &Visit{
-		Reader: usage.Reader{Channel: models.EmbedChannel, EmbedJTI: c.ID}, Dashboard: board, AI: c.AI, Downloads: c.Downloads,
+		Reader: usage.Reader{Channel: models.EmbedChannel, EmbedJTI: c.ID}, Dashboard: board, AI: c.AI, Downloads: c.Downloads, Goals: c.Goals,
 		versionID: c.Version, card: c.Card, allowed: c.Allow, locked: map[string]any{},
 	}
 	for name, value := range ordered.Entries(params) {

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Fingerprint } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -12,6 +12,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Input } from '@/shared/ui/input';
 import { authApi, type AuthSession } from './api';
 import { useCaptcha } from './Captcha';
+import { keepDestination } from './destination';
 import { LoginCodeForm } from './LoginCodeForm';
 import { enterWithPasskey, passkeyProblem, passkeysWork } from './passkey';
 import { authProblem, useAuthOptions } from './password';
@@ -27,6 +28,8 @@ export function LoginPage() {
   const setSession = useSessionStore((state) => state.setSession);
   const ended = useSessionStore((state) => state.ended);
   const notice = (location.state as { notice?: string } | null)?.notice;
+  const from = (location.state as { from?: string } | null)?.from;
+  useEffect(() => keepDestination(from), [from]);
   const [formError, setFormError] = useState<string | null>(null);
   const [challenge, setChallenge] = useState<string | null>(null);
 
@@ -57,7 +60,6 @@ export function LoginPage() {
       return;
     }
     setSession(session.user, session.token);
-    const from = (location.state as { from?: string } | null)?.from;
     navigate(from ?? '/dashboards', { replace: true });
   };
 

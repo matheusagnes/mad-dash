@@ -21,7 +21,7 @@
       "apply": "Apply",
       "reviewFailed": "The bundle could not be read.",
       "applyFailed": "The import was not applied.",
-      "applied": "Imported: {{created}} created, {{updated}} updated, {{removed}} trashed."
+      "applied": "Imported. Created: {{created}}. Updated: {{updated}}. Trashed: {{removed}}."
     },
     "status": {
       "created": "new",
@@ -74,26 +74,6 @@
       "toggle": "AI assistant on the public link",
       "hint": "Read-only, and limited to the data in the published version.",
       "warning": "Anyone with the link can ask — and every question is spend the organization pays for."
-    },
-    "orgKey": {
-      "title": "Organization key",
-      "description": "This key funds the embedded assistant (embeds and public links) and the scheduled AI digests. The personal key above only funds the studio chat.",
-      "disabled": "The embedded assistant is switched off in this installation.",
-      "loading": "Loading the organization key…",
-      "loadFailed": "Could not load the organization key.",
-      "empty": "No organization key configured — the embedded assistant and the AI digests stay unavailable.",
-      "keyLabel": "Organization API key",
-      "keyPlaceholder": "paste the key (it is never shown again)",
-      "keySet": "Key set (…{{suffix}})",
-      "keyMissing": "No key",
-      "modelLabel": "Default model",
-      "modelPlaceholder": "e.g. minimax/minimax-m2",
-      "remove": "Remove the organization's {{provider}} key",
-      "saveFailed": "Could not save the organization key.",
-      "usagePeriod": "Usage in {{period}}",
-      "usage": "{{used}} of {{limit}} questions used this month",
-      "usageUncapped": "{{used}} questions used this month · no limit",
-      "usageDigest": "{{used}} AI summaries sent this month"
     }
   },
   "digest": {
@@ -538,8 +518,8 @@
       "view": "View",
       "columns_one": "{{count}} column",
       "columns_other": "{{count}} columns",
-      "rowEstimate_one": "~{{formatted}} row",
-      "rowEstimate_other": "~{{formatted}} rows"
+      "rowEstimate_one": "~{{count}} row",
+      "rowEstimate_other": "~{{count}} rows"
     },
     "preview": {
       "title_one": "First row",
@@ -717,7 +697,11 @@
       "pickConnection": "Pick a connection to see its tables.",
       "noTables": "No explorable table in this connection.",
       "readerSubtitle": "Pick a model and ask your question. Nothing is saved or changed for anyone else.",
-      "readerNoModels": "When your team creates a model and lets you read it, it shows up here."
+      "readerNoModels": "When your team creates a model and lets you read it, it shows up here.",
+      "questions": "Saved questions",
+      "noQuestions": "No saved questions yet",
+      "noQuestionsHint": "Save an analysis about a model, and it shows up here for another question to start from its answer.",
+      "searchQuestions": "Search a saved question"
     },
     "steps": {
       "addFilter": "Filter",
@@ -739,7 +723,8 @@
       "addCalculation": "Calculate",
       "segment": "Segment",
       "filterAfter": "After summarizing",
-      "addColumn": "Column"
+      "addColumn": "Column",
+      "addJoin": "Join"
     },
     "trail": {
       "label": "Question steps",
@@ -769,7 +754,8 @@
       "emptyTitle": "Ask the first question",
       "emptyDescription": "Group by a field or summarize a metric to see the result here.",
       "loading": "Computing…",
-      "meta": "{{rows}} rows · {{ms}} ms",
+      "meta_one": "{{count}} row · {{ms}} ms",
+      "meta_other": "{{count}} rows · {{ms}} ms",
       "truncated": "result cut at the row cap"
     },
     "drill": {
@@ -803,9 +789,10 @@
       "failed": "Could not save.",
       "defaultName": "Question about {{source}}",
       "tableUnavailable": "That table is no longer available in this connection.",
-      "noDataset": "This question has no model to save against.",
       "over": "Update “{{name}}”",
-      "overHint": "It changes the question and keeps the look. Turn it off to save a new analysis."
+      "overHint": "It changes the question and keeps the look. Turn it off to save a new analysis.",
+      "onlyThere": "Only on this dashboard",
+      "onlyThereHint": "It is not in the list of analyses. You can put it in the library later."
     },
     "fromWidget": {
       "unsupported": "This widget is SQL-based — open it in the full editor.",
@@ -834,7 +821,8 @@
       "noDates": "This source has no date field. Review its types or choose another question.",
       "noFields": "No fields are available for grouping.",
       "rows": "Record count",
-      "keepFilters": "Your {{count}} existing filters will be kept. You can edit them in the question steps.",
+      "keepFilters_one": "Your existing filter will be kept. You can edit it in the question steps.",
+      "keepFilters_other": "Your {{count}} existing filters will be kept. You can edit them in the question steps.",
       "allRows": "This question adds no status or period filters. Source rules, metric rules and your permissions still apply.",
       "replace": "The question replaces current measures, grouping, ordering, limit and visualization. Undo restores the previous version.",
       "cancel": "Cancel",
@@ -913,6 +901,37 @@
         "count": "Count of {{field}}",
         "countDistinct": "{{field}} (different values)"
       }
+    },
+    "join": {
+      "hint": "Pick what to join to the question. Only what is in the same connection is here.",
+      "search": "Search a model, a question or a table",
+      "nothing": "Nothing found in this connection.",
+      "suggested": "Goes with the question",
+      "label": "Name of this source in the question",
+      "other": "Pick another source",
+      "on": "Join when",
+      "left": "Field of the question, condition {{n}}",
+      "op": "Comparison, condition {{n}}",
+      "right": "Field of {{source}}, condition {{n}}",
+      "pickField": "Pick the field",
+      "formula": "e.g. lower(email)",
+      "writeFormula": "Write a formula…",
+      "addMatch": "Another condition",
+      "removeMatch": "Remove condition {{n}}",
+      "type": "Which rows stay",
+      "types": {
+        "left": "All of the question",
+        "inner": "Only the ones that match",
+        "right": "All of {{source}}",
+        "full": "All, of both sides"
+      },
+      "repeats": "There can be more than one row of {{source}} for each row of the question. The numbers that the question already had still count each row once.",
+      "repeatedOnce": "The join repeats rows. In the numbers, each row was counted once.",
+      "repeated": "The join repeats rows, and some number may have counted the same row more than once. Check it before you use it.",
+      "nothingSaved": "No saved question with this name."
+    },
+    "fromQuestion": {
+      "action": "Ask about this result"
     }
   },
   "cache": {
@@ -1004,7 +1023,8 @@
       "help": "Renders every cell of the published version right now, so the next person to open the dashboard finds it ready.",
       "button": "Warm up now",
       "running": "Warming up…",
-      "done": "{{count}} cell(s) warmed.",
+      "done_one": "{{count}} cell warmed.",
+      "done_other": "{{count}} cells warmed.",
       "partial": "{{warmed}} of {{total}} cells warmed — the rest failed.",
       "never": "Never warmed up.",
       "lastAt": "Last warm-up: {{at}}.",
@@ -1015,7 +1035,7 @@
       "subtitle": "Hit rate and average time per cell, per dashboard.",
       "empty": "No renders recorded in this period.",
       "unknown": "Deleted dashboard",
-      "renders": "{{hits}} from cache · {{misses}} executed",
+      "renders": "From cache: {{hits}} · executed: {{misses}}",
       "hitRate": "{{percent}}% cached",
       "avgRender": "{{ms}} ms/cell"
     }
@@ -1029,9 +1049,11 @@
       "saved": "Materialization saved.",
       "refreshNow": "Refresh now",
       "refreshing": "Refreshing…",
-      "refreshed": "Refreshed: {{rows}} row(s).",
+      "refreshed_one": "Refreshed: {{count}} row.",
+      "refreshed_other": "Refreshed: {{count}} rows.",
       "failed": "The last refresh failed:",
-      "rows": "{{rows}} row(s) on the last run.",
+      "rows_one": "{{count}} row on the last run.",
+      "rows_other": "{{count}} rows on the last run.",
       "mode": {
         "label": "Mode",
         "off": "Query the source",
@@ -1082,14 +1104,16 @@
     "loadFailed": "The pre-aggregations could not be loaded.",
     "summary": "{{metrics}} by {{dimensions}}",
     "refreshNow": "Refresh now",
-    "refreshed": "Rebuilt: {{rows}} row(s).",
+    "refreshed_one": "Rebuilt: {{count}} row.",
+    "refreshed_other": "Rebuilt: {{count}} rows.",
     "edit": "Edit",
     "delete": "Delete",
     "deleteConfirm": "Delete the pre-aggregation \"{{name}}\"? Queries go back to reading the full model.",
     "deleted": "Pre-aggregation deleted.",
     "failed": "The last refresh failed:",
     "neverRun": "Not built yet — no query is answered from it.",
-    "lastRun": "{{rows}} row(s) · refreshed at {{at}}",
+    "lastRun_one": "{{count}} row · refreshed at {{at}}",
+    "lastRun_other": "{{count}} rows · refreshed at {{at}}",
     "saved": "Pre-aggregation saved.",
     "saving": "Saving…",
     "save": "Save",
@@ -1300,7 +1324,10 @@
       "ageTruncated": "The result was truncated, so its latest date may be missing. Use an analysis that returns the maximum date across the intended records, then test again.",
       "anyRow": "When there are results",
       "rowsAre": "Rows {{condition}}",
-      "rowsHint": "Tells by how many rows the result has. With “greater than 0” it tells when there is any result."
+      "rowsHint": "Tells by how many rows the result has. With “greater than 0” it tells when there is any result.",
+      "goalChanges": "When the state of the goal changes",
+      "goalHint": "It tells you once for each change: behind the pace, goal reached, a limit that is about to pass or did. In a new period, it only tells bad news.",
+      "goalUnavailable": "Use a gauge with a period goal. The period of today needs a value."
     },
     "schedule": {
       "kindLabel": "Frequency",
@@ -1343,7 +1370,8 @@
       "sum": "sum",
       "percent_change": "Percentage change",
       "age_hours": "Time since latest date (hours)",
-      "rows": "number of rows"
+      "rows": "number of rows",
+      "goal": "state of the goal"
     },
     "recipients": {
       "label": "Recipients",
@@ -1365,7 +1393,7 @@
       "empty": "No evaluation available.",
       "at": "Last attempt: {{date}}",
       "details": "View details",
-      "counts": "Targets: {{accepted}} accepted, {{failed}} failed, {{skipped}} skipped.",
+      "counts": "Targets. Accepted: {{accepted}}. Failed: {{failed}}. Skipped: {{skipped}}.",
       "receipt": "Accepted means the sending service received the message. It does not confirm inbox delivery or that someone read it.",
       "channels": "Review delivery channels",
       "status": {
@@ -1397,13 +1425,14 @@
         "sum_unavailable": "The numbers of this metric cannot be added up, like averages and ratios. Choose the first, the largest or the smallest value.",
         "data_age_unavailable": "The column has no usable date. Check its name, date format and whether the analysis has results.",
         "data_age_future": "The latest date is in the future. Check the column and its timezone.",
-        "data_age_truncated": "The result was truncated. Use an analysis that returns the maximum date across the intended records."
+        "data_age_truncated": "The result was truncated. Use an analysis that returns the maximum date across the intended records.",
+        "goal_unavailable": "Use a gauge with a period goal. The period of today needs a value."
       }
     },
     "deliveryHealth": {
       "empty": "No delivery attempt is available for this configuration.",
       "version": "Dashboard version: {{version}}.",
-      "reportCounts": "Analyses: {{rendered}} generated, {{unavailable}} unavailable, {{omitted}} beyond the report limit.",
+      "reportCounts": "Analyses. Generated: {{rendered}}. Unavailable: {{unavailable}}. Beyond the report limit: {{omitted}}.",
       "attachments": "Attachment generation warnings: {{count}}. Check the notes in the received report.",
       "uncertain": "The email attempt was interrupted. Some recipients may already have received the report; acceptance counts are unavailable.",
       "dashboard": "Review dashboard",
@@ -1632,7 +1661,8 @@
         "search": "Search groups",
         "empty": "Create a group, such as Finance or Sales, then select it in a connection or collection’s access settings.",
         "noResults": "No results for this search.",
-        "memberCount": "{{count}} participant(s)",
+        "memberCount_one": "{{count}} participant",
+        "memberCount_other": "{{count}} participants",
         "edit": "Edit group",
         "editNamed": "Edit group {{name}}",
         "delete": "Delete group",
@@ -1655,7 +1685,15 @@
         "hidesColumns": "This group hides columns from whoever is in it. Change the data access rules before you delete it.",
         "downloads": "May download results",
         "downloadsHint": "When off, nobody in this group downloads a spreadsheet, CSV, image or PDF, even if another group allows it. The numbers stay on the screen. It does not apply to administrators.",
-        "noDownloads": "no downloads"
+        "noDownloads": "no downloads",
+        "questions": "Questions paid by the organization each month",
+        "questionsHint": "How many the assistant answers for each person of the group with the account of the organization. Empty follows the limit of everybody.",
+        "questionsEach_one": "{{count}} question each month for each person",
+        "questionsEach_other": "{{count}} questions each month for each person",
+        "tools": "Choose what AI programs may do",
+        "toolsHint": "For the programs that people of this group connect through MCP. When off, their role and what they allow decide. Whoever is in more than one group has the tools of all of them. It does not apply to administrators, nor to the assistant of the studio.",
+        "toolsAllowed_one": "{{count}} tool for AI programs",
+        "toolsAllowed_other": "{{count}} tools for AI programs"
       },
       "levels": {
         "view": "View",
@@ -1889,10 +1927,13 @@
       "modeCreateHint": "Creates a new table without changing previous ones.",
       "modeReplace": "Replace",
       "modeReplaceHint": "Replaces this table’s data after review.",
-      "previewTitle": "Preview ({{count}} rows)",
-      "previewHint": "Entire file validated: {{rows}} rows. The types below will be used for import.",
+      "previewTitle_one": "Preview ({{count}} row)",
+      "previewTitle_other": "Preview ({{count}} rows)",
+      "previewHint_one": "Entire file validated: {{count}} row. The types below will be used for import.",
+      "previewHint_other": "Entire file validated: {{count}} rows. The types below will be used for import.",
       "submit": "Upload",
-      "success": "Table {{table}} imported with {{rows}} rows.",
+      "success_one": "Table {{table}} imported with {{count}} row.",
+      "success_other": "Table {{table}} imported with {{count}} rows.",
       "openSource": "Open connection",
       "error": "Could not upload the file.",
       "readyTitle": "Your data is ready",
@@ -1903,7 +1944,8 @@
       "later": "Do this later",
       "history": "Import history",
       "noHistory": "No imports recorded yet.",
-      "historyEntry": "{{rows}} rows · {{date}}",
+      "historyEntry_one": "{{count}} row · {{date}}",
+      "historyEntry_other": "{{count}} rows · {{date}}",
       "updateTable": "Update this table",
       "previous": "Previous",
       "next": "Next",
@@ -1916,7 +1958,8 @@
       "replaceImpact": "Check names and types: removing or changing columns may affect analyses using this table.",
       "columnType": "Type of {{column}}",
       "detectTypes": "Use detected types",
-      "formulas": "{{count}} formulas: the results saved in Excel will be imported. Formulas are not recalculated.",
+      "formulas_one": "{{count}} formula: the result saved in Excel will be imported. The formula is not recalculated.",
+      "formulas_other": "{{count}} formulas: the results saved in Excel will be imported. Formulas are not recalculated.",
       "reasons": {
         "invalid_file": "The file could not be read. Use a valid UTF-8 CSV or XLSX file.",
         "empty": "The spreadsheet is empty.",
@@ -2108,8 +2151,10 @@
       "refreshing": "Refreshing…",
       "cachedSynced": "Cached schema · synced {{ago}}",
       "synced": "Schema synced {{ago}}",
-      "tables": "{{n}} tables",
-      "rows": "{{n}} rows",
+      "tables_one": "{{count}} table",
+      "tables_other": "{{count}} tables",
+      "rows_one": "{{count}} row",
+      "rows_other": "{{count}} rows",
       "nullable": "null"
     },
     "sslModes": {
@@ -2315,7 +2360,8 @@
           "saml": "SAML",
           "scim": "SCIM"
         },
-        "page": "Page {{page}} of {{pages}} — {{total}} people",
+        "page_one": "Page {{page}} of {{pages}} — {{count}} person",
+        "page_other": "Page {{page}} of {{pages}} — {{count}} people",
         "previous": "Previous",
         "next": "Next"
       }
@@ -2389,14 +2435,15 @@
         "label": "Views and renders per day",
         "views": "Views",
         "renders": "Renders",
-        "day": "{{date}}: {{views}} views, {{renders}} renders"
+        "day": "{{date}}. Views: {{views}}. Renders: {{renders}}"
       },
       "channels": {
         "studio": "Studio",
         "embed": "Embedded",
         "public": "Public link"
       },
-      "viewCount": "{{views}} views",
+      "viewCount_one": "{{count}} view",
+      "viewCount_other": "{{count}} views",
       "dashboards": {
         "title": "Most viewed dashboards",
         "empty": "No views recorded in this period.",
@@ -2412,18 +2459,16 @@
       "footnote": "Days are grouped in UTC. Public-link and embedded reads are anonymous and do not count as active users."
     },
     "mcp": {
-      "title": "MCP — external agents",
-      "subtitle": "Connect Claude Code (or any MCP client) to build widgets, assemble dashboards and generate links.",
-      "endpoint": "Endpoint",
+      "title": "MCP: AI programs",
+      "subtitle": "Claude, an editor or another program that speaks MCP reads your data, builds cards and dashboards, and sends them, always with the access of the person who connected it.",
+      "endpoint": "Address",
       "copy": "Copy",
-      "cli": "Add to Claude Code",
-      "snippet": "Or paste into .mcp.json",
-      "orgHint": "The token already carries the organization ({{name}}) — the client sends nothing else.",
-      "tokens": "Tokens",
+      "cli": "In Claude Code",
+      "tokens": "Connected programs and tokens",
       "newToken": "New token",
-      "empty": "No tokens yet. Create one to connect Claude Code.",
+      "empty": "Nothing is connected yet.",
       "lastUsed": "Last used: {{at}}",
-      "defaultScope": "Default scope (no deletes)",
+      "defaultScope": "Everything, except deleting",
       "toolCount": "{{count}} tool allowed",
       "toolCount_other": "{{count}} tools allowed",
       "logs": "Log",
@@ -2444,7 +2489,65 @@
       "secretDone": "Copied, close this",
       "logsTitle": "Calls from \"{{name}}\"",
       "logsHint": "Everything this token called, including what was refused.",
-      "logsEmpty": "This token has not been used yet."
+      "logsEmpty": "This token has not been used yet.",
+      "connectHint": "Paste it in the program, where it adds a server or a connector. It opens this studio for you to allow it, and works in the organization that you choose there. Now it is {{name}}.",
+      "everyone": "Everybody may connect programs",
+      "everyoneHint": "When off, only administrators connect them, and the programs of the others stop. What each program does is limited by the role of the person and by their groups.",
+      "tokensHint": "Create a token only for a program that cannot ask for access by itself, as a script.",
+      "mine": "Programs connected to your account",
+      "mineHint": "AI programs that read and work here as you.",
+      "mineEmpty": "You have not connected any program.",
+      "connectedBy": "Connected by {{name}}",
+      "logsOf": "Log of {{name}}",
+      "revokeOf": "Revoke {{name}}",
+      "revokeFailed": "It was not revoked. Try again.",
+      "disconnectTitle": "Disconnect this program?",
+      "disconnectBody": "\"{{name}}\" stops working at once. To use it again, the person connects it again.",
+      "loadFailed": "The programs could not be loaded.",
+      "saveFailed": "That was not saved. Try again.",
+      "scopes": {
+        "read": {
+          "short": "reads",
+          "title": "Read",
+          "hint": "See the dashboards, the cards and the data that you see."
+        },
+        "write": {
+          "short": "writes",
+          "title": "Create and change",
+          "hint": "Make and edit dashboards, cards, models, collections and the glossary."
+        },
+        "share": {
+          "short": "publishes and sends",
+          "title": "Publish and send",
+          "hint": "Publish dashboards, open links to them, and create alerts and subscriptions that send numbers to others."
+        },
+        "delete": {
+          "short": "deletes",
+          "title": "Delete",
+          "hint": "Move things to the trash, where they can be brought back for some weeks."
+        }
+      },
+      "connect": {
+        "loading": "Checking the program…",
+        "title": "Let {{program}} use your account?",
+        "hint": "The program gave this name itself. The answer goes to {{address}}. Allow it only if you were connecting it just now.",
+        "account": "Account",
+        "organization": "Organization",
+        "may": "What it may do",
+        "tools_one": "{{count}} tool",
+        "tools_other": "{{count}} tools",
+        "limits": "It never does more than you can. You can disconnect it at any time in Settings, My account.",
+        "forbidden": "In this organization only administrators connect programs. Ask one of them to allow it to everybody.",
+        "allow": "Allow",
+        "deny": "Do not allow",
+        "done": "{{program}} is connected",
+        "denied": "{{program}} was not connected",
+        "close": "Go back to the program. You can close this page.",
+        "invalid": "This program cannot be connected",
+        "invalidHint": "The address that it opened is wrong or old. Take the connection out of the program and add it again.",
+        "failed": "That did not work. Try again.",
+        "studio": "Open the studio"
+      }
     },
     "navigation": "Settings sections",
     "navigationHint": "Find your team preferences, integrations and operations in one place.",
@@ -2461,7 +2564,8 @@
       "account": "My account",
       "security": "Security",
       "audit": "Audit",
-      "appearance": "Appearance"
+      "appearance": "Appearance",
+      "assistant": "Assistant"
     },
     "dataAccess": {
       "description": "Decide which rows and columns each person sees, and check what depends on each connection before you change it.",
@@ -2476,7 +2580,8 @@
         "missing_dependency": "A connection, analysis or definition is missing from the publication.",
         "unreadable": "Its content cannot be read. The reason is in the log."
       },
-      "unavailable": "{{count}} active destinations point to unavailable dashboards. Review the trash and existing embeds.",
+      "unavailable_one": "{{count}} active destination points to an unavailable dashboard. Review the trash and existing embeds.",
+      "unavailable_other": "{{count}} active destinations point to unavailable dashboards. Review the trash and existing embeds.",
       "empty": "No connections yet. Add a connection to begin the review.",
       "noMatches": "No connections match your search.",
       "resourceRestricted": "Restricted resource access",
@@ -2488,7 +2593,14 @@
         "unrestricted": "Fully open"
       },
       "managed": "Holds the spreadsheets that people sent. It can only be opened by rules, table by table.",
-      "summary": "{{models}} models · {{analyses}} current analyses · {{publications}} published versions in use",
+      "summary": {
+        "models_one": "{{count}} model",
+        "models_other": "{{count}} models",
+        "analyses_one": "{{count}} current analysis",
+        "analyses_other": "{{count}} current analyses",
+        "publications_one": "{{count}} published version in use",
+        "publications_other": "{{count}} published versions in use"
+      },
       "dependencies": "View dependencies and impact",
       "models": "Models and tables",
       "analyses": "Current analyses",
@@ -2500,8 +2612,16 @@
       "version": "Version {{version}}",
       "current": "Current publication",
       "pinned": "Version pinned by an embed",
-      "destinations": "{{links}} public links · {{embeds}} embeds · {{subscriptions}} active subscriptions",
-      "publishedSql": "{{count}} SQL analyses in this version stop opening for people who have rules.",
+      "destinations": {
+        "links_one": "{{count}} public link",
+        "links_other": "{{count}} public links",
+        "embeds_one": "{{count}} embed",
+        "embeds_other": "{{count}} embeds",
+        "subscriptions_one": "{{count}} active subscription",
+        "subscriptions_other": "{{count}} active subscriptions"
+      },
+      "publishedSql_one": "{{count}} SQL analysis in this version stops opening for person who have rules.",
+      "publishedSql_other": "{{count}} SQL analyses in this version stop opening for people who have rules.",
       "tables": "Tables in this version: {{tables}}"
     },
     "rowPolicy": {
@@ -2522,7 +2642,8 @@
       "reload": "Load current version and discard edits",
       "saved": "Rules saved.",
       "reviewTitle": "Review who can access the data",
-      "reviewHint": "The configuration below replaces every saved rule for this connection ({{count}} tables). Check people, groups and values before saving.",
+      "reviewHint_one": "The configuration below replaces every saved rule for this connection ({{count}} table). Check people, groups and values before saving.",
+      "reviewHint_other": "The configuration below replaces every saved rule for this connection ({{count}} tables). Check people, groups and values before saving.",
       "tables": "Tables and permissions",
       "denialHint": "A table without a rule is closed while protection is on. Each person sees everything that they, their groups and their attribute allow, together.",
       "empty": "No rules. While protection is on, only administrators can query this connection.",
@@ -3263,7 +3384,8 @@
     "tabs": {
       "viz": "Visualization",
       "data": "Data",
-      "sql": "SQL"
+      "sql": "SQL",
+      "pages": "Pages"
     },
     "sql": {
       "run": "Run",
@@ -3652,7 +3774,8 @@
       "preview": {
         "filter": "Clicking a data point filters the dashboard by {{keys}}.",
         "dashboard": "Clicking a data point opens another dashboard with {{keys}} applied.",
-        "url": "Clicking a data point opens an external URL built from the clicked values."
+        "url": "Clicking a data point opens an external URL built from the clicked values.",
+        "levels": "Each click on a point opens its next level."
       },
       "noDims": "Add at least one dimension to enable drill-down.",
       "emitTitle": "Emitted columns",
@@ -3667,7 +3790,33 @@
       "paramKeyFor": "Target filter key for {{token}}",
       "urlTemplate": "URL template",
       "insertToken": "Insert value token",
-      "newTab": "Open in a new tab"
+      "newTab": "Open in a new tab",
+      "levels": "Go down level by level",
+      "levelsTitle": "Levels",
+      "levelsHint": "The first click opens the first of the list, the next one opens the second. The way back is at the top of the card.",
+      "periodOf": "Period of {{field}}",
+      "moveUp": "Move {{field}} up",
+      "removeField": "Remove {{field}}",
+      "addField": "Add to {{list}}",
+      "chooseField": "Choose a field…",
+      "columnsTitle": "Click on each column",
+      "columnsHint": "A column can lead somewhere else than the rest of the table.",
+      "clickOn": "Click on {{column}}",
+      "asTheCard": "As the card",
+      "pointsHint": "Whoever clicks on a number also finds a menu, when the click does nothing else above.",
+      "byTitle": "Break down by",
+      "byHint": "Without a choice, your team sees the text and date fields of the model.",
+      "recordsTitle": "Fields of the records",
+      "recordsHint": "Columns of the list of records behind a number. Without a choice, your team sees the first ones of the model.",
+      "outsideTitle": "For who sees it by a public link or an embed",
+      "outsideHint": "With nothing marked, the click of these people opens nothing.",
+      "chooseFirst": "Choose the fields above: only those show up for these people.",
+      "opens": {
+        "filter": "Filter the dashboard by the value",
+        "records": "See the records",
+        "by": "Break down by another field",
+        "zoom": "Zoom in time"
+      }
     },
     "inspector": {
       "label": "Configure analysis",
@@ -3706,7 +3855,23 @@
       "datesHint": "The last day is included. These are fixed dates using the source values; they do not advance automatically next month. Other filters still apply.",
       "apply": "Apply goal",
       "remove": "Remove goal and period",
-      "locked": "Remove the period goal before changing the visualization."
+      "locked": "Remove the period goal before changing the visualization.",
+      "source": "Where the goal comes from",
+      "typed": "Dates and value typed here",
+      "unit": "Period",
+      "units": {
+        "year": "This year",
+        "month": "This month",
+        "day": "Today"
+      },
+      "movingHint": "The period follows the calendar, and the value comes from the Goals page.",
+      "kind": "What is wanted",
+      "kinds": {
+        "reach": "Reach the value",
+        "limit": "Do not pass the value",
+        "minimum": "Do not go below the value"
+      },
+      "unknown": "A goal that does not exist any more"
     },
     "format": {
       "kinds": {
@@ -3810,7 +3975,9 @@
       "fixed": "A fixed number",
       "value": "Goal value",
       "label": "Name",
-      "labelPlaceholder": "Goal"
+      "labelPlaceholder": "Goal",
+      "sets": "Goals of the organization",
+      "setHint": "Each period uses the value in the Goals page."
     },
     "guides": {
       "percent": "Stacked to 100%",
@@ -3830,14 +3997,94 @@
       "ticks": "Number of marks",
       "zero": "Start at zero",
       "zeroHint": "Without the zero, small differences look large.",
-      "log": "Logarithmic scale",
-      "logHint": "For numbers of very different sizes. Takes no zeros or negatives."
+      "scale": "Scale of the numbers",
+      "scales": {
+        "even": "Even",
+        "power": "Power",
+        "log": "Logarithmic"
+      },
+      "scaleHints": {
+        "even": "Each step of the axis is worth the same.",
+        "power": "Gives more room to small numbers. Takes zeros and negatives.",
+        "log": "For numbers of very different sizes. Takes no zeros or negatives."
+      }
     },
     "order": {
       "title": "Order of the items",
       "up": "Move {{label}} up",
       "down": "Move {{label}} down",
       "reset": "Back to the order of the query"
+    },
+    "report": {
+      "title": "Report pages",
+      "on": "Lay out as a report",
+      "onHint": "For the file in PDF, Excel, CSV and web page. On the screen the table stays the same.",
+      "groups": "Groups",
+      "groupsHint": "One inside of the other. The total of each group is calculated again from the data, not added up from the rows.",
+      "groupsNeedModel": "Groups with subtotals need an analysis of a data model. Here you choose the paper, the colors, the header and the cover.",
+      "level": "Group {{number}}",
+      "subtotal": "Show the total of the group",
+      "break": "Start each one on another page",
+      "up": "Move {{name}} out",
+      "down": "Move {{name}} in",
+      "remove": "Remove {{name}}",
+      "addLevel": "Add group",
+      "needsField": "For one more group, add another field to the analysis: one of them is for the rows.",
+      "paper": "Paper",
+      "papers": {
+        "a4": "A4",
+        "a3": "A3",
+        "letter": "Letter",
+        "legal": "Legal"
+      },
+      "orientation": "Orientation",
+      "orientations": {
+        "auto": "Automatic",
+        "portrait": "Portrait",
+        "landscape": "Landscape"
+      },
+      "size": "Letter size",
+      "sizeAuto": "Automatic",
+      "accent": "Color of the table header",
+      "noAccent": "No color",
+      "stripes": "Shade every other row",
+      "header": "Own header",
+      "headerHint": "Without it, there are the name and the date.",
+      "footer": "Own footer",
+      "footerHint": "Without it, there is “Page 1 of 10”.",
+      "sides": {
+        "left": "On the left",
+        "center": "In the center",
+        "right": "On the right"
+      },
+      "words": "You can use {title}, {date}, {organization}, {page} and {pages}: they become the name, the date, the company, the page and the number of pages.",
+      "cover": "Cover",
+      "coverHint": "A first page with only the texts below.",
+      "coverTitle": "Title",
+      "coverTitleAuto": "The name of the analysis",
+      "coverSubtitle": "Subtitle",
+      "coverText": "Text",
+      "pagesHint": "Only the beginning of the report, with the data of now. The whole file is in “Export all rows…”.",
+      "needsQuery": "Choose the fields of the analysis to see the pages.",
+      "firstPage": "First page of the report",
+      "coverPage": "Cover of the report",
+      "letterhead": "Letterhead",
+      "letterheadHint": "A logo, a header and a footer that several reports share. What this report has of its own, below, is used instead.",
+      "noLetterhead": "None",
+      "goneLetterhead": "It was deleted",
+      "newLetterhead": "New letterhead",
+      "editLetterhead": "Edit letterhead",
+      "letterheadShared": "What you change here changes in every report that uses this letterhead.",
+      "letterheadsFailed": "The letterheads could not be loaded.",
+      "letterheadName": "Name",
+      "letterheadTaken": "There is already a letterhead with this name.",
+      "letterheadDeleted": "“{{name}}” went to the trash.",
+      "logo": "Logo",
+      "noLogo": "Remove the logo",
+      "logoHint": "A PNG, JPEG or SVG image of up to 200 KB. Without one, it is the logo of the organization, if there is any.",
+      "badLogo": "Use a PNG, JPEG or SVG image of up to 200 KB.",
+      "top": "At the top of each page",
+      "bottom": "At the bottom of each page"
     },
     "steps": {
       "title": "A question with steps or its own calculations",
@@ -4040,7 +4287,8 @@
       "inUse": "already on the board",
       "selected_one": "{{count}} selected",
       "selected_other": "{{count}} selected",
-      "add": "Add"
+      "add": "Add",
+      "own": "only on this dashboard"
     },
     "publishBar": {
       "neverPublished": "Never published",
@@ -4208,7 +4456,9 @@
       "warningPassword": "Anyone with the link and the password sees the published version.",
       "noVisits": "No visits yet",
       "visits_one": "{{count}} visit · last on {{date}}",
-      "visits_other": "{{count}} visits · last on {{date}}"
+      "visits_other": "{{count}} visits · last on {{date}}",
+      "goals": "Goals of the organization",
+      "goalsHint": "The charts show the goals that they use. When off, people outside do not see them, nor hear that there are any."
     },
     "embedModal": {
       "title": "Embed dashboard",
@@ -4247,7 +4497,8 @@
       "error": "Could not mint the token.",
       "downloads": "Viewers may download",
       "downloadsHint": "Spreadsheet and CSV of what is on the screen. When off, the buttons are gone and the API refuses.",
-      "noDownloads": "no downloads"
+      "noDownloads": "no downloads",
+      "readsOthers": "The locked values do not filter the other sources that these cards join or read: {{cards}}. Check that no row of another customer shows, or join by the customer too."
     },
     "drill": {
       "trail": "Drill-down trail",
@@ -4342,6 +4593,12 @@
       "sending": "Sending…",
       "text": "What the picture shows",
       "textHint": "Read to who cannot see the picture. Leave it empty when it is only decoration."
+    },
+    "xray": {
+      "title": "X-ray of {{point}}",
+      "hint": "{{name}}: what is in this point, and how it differs from everything else.",
+      "inside": "What is in this point",
+      "compared": "This point and the rest"
     }
   },
   "embed": {
@@ -4438,7 +4695,8 @@
       "provider_invalid": "Unknown AI provider.",
       "catalog_unavailable": "Could not load the model catalog.",
       "conversation_not_found": "Conversation not found.",
-      "stream_failed": "The assistant response was interrupted."
+      "stream_failed": "The assistant response was interrupted.",
+      "limit_reached": "The organization has no questions left this month. They come back next month, or when an administrator raises the limit. You can also use an AI account of your own."
     },
     "rate": {
       "limited": "Too many requests. Wait a moment."
@@ -4490,6 +4748,7 @@
       "sql": "Queries written in SQL do not work with the data access rules. Use a model, or talk to an administrator.",
       "hiddenParts": "Part of this is hidden from you. Only someone who sees all of it can save or export it.",
       "administrators": "While the data access rules are on, only an administrator can change this.",
+      "connectedAccounts": "While the data access rules are on, only an administrator sees the connected accounts.",
       "summarizedTwice": "This number cannot be added up or averaged again: it is already an average or a distinct count of each group. Calculate it in the first step, with larger groups, or use the lowest, the highest or the median.",
       "customers": "This dashboard is of an archived customer, or has something of another customer, so it cannot be shown outside.",
       "onlyBuilder": "With this connection you may use the builder, and not SQL. Talk to whoever manages its access.",
@@ -4498,12 +4757,61 @@
     "download": {
       "forbidden": "Downloading results is turned off for you. Talk to whoever manages the organization."
     },
+    "report": {
+      "closed_full": "The closed reports already take all the room that they have ({{maxMegabytes}} MB). Delete some, or ask whoever runs the installation for more."
+    },
     "link": {
       "password_required": "This link has a password.",
       "password_wrong": "This is not the password of the link."
     },
     "theme": {
       "unreadable": "People could not read what is written with these colors."
+    },
+    "mcp": {
+      "connection_invalid": "The program asked for the connection in a way that is not accepted. Add it again."
+    },
+    "connector": {
+      "unknown": "This service does not exist here.",
+      "unauthorized": "The service refused the access. Reconnect, or check the key.",
+      "forbidden": "Whoever connected may not read this at the service.",
+      "limited": "The service asked to wait.",
+      "unavailable": "The service did not answer. We try again by ourselves.",
+      "address": "This address cannot be used.",
+      "rejected": "The service did not accept the request. Check the options.",
+      "missing": "This is not at the service any more, or the connection does not reach it.",
+      "unexpected": "The answer of the service was not as expected.",
+      "too_large": "The file or the answer is too large.",
+      "values": "A value does not match the type of its column.",
+      "no_app": "This installation is not registered at the service yet.",
+      "needs_login": "This service is connected through its own page.",
+      "needs_key": "This service is connected with a key.",
+      "login_expired": "This sign-in ended, or somebody else began it. Begin again.",
+      "login_refused": "The service did not give the access.",
+      "other_person": "You signed in as somebody else at the service. Use the same one as before.",
+      "in_use": "First remove the accounts that are read through this connection.",
+      "duplicate": "This account is already read in this data connection.",
+      "table_taken": "There is a table with this name here. Choose another one.",
+      "not_shelf": "This data connection does not keep accounts of services.",
+      "paused": "The account is paused.",
+      "running": "This account is being read already.",
+      "no_source": "The data connection of this account was deleted.",
+      "no_space": "The space for connected accounts is over.",
+      "insecure": "A key is only sent through https.",
+      "private": "This address is of the internal network, and this installation does not allow it.",
+      "not_yours": "Only who made the connection, or an administrator, changes what is read through it.",
+      "page": "The page of the service is not a file. Use the address of publication or download."
+    },
+    "question": {
+      "sourceMissing": "What this question reads is not there any more.",
+      "sourceCycle": "A question cannot read its own answer: {{path}}.",
+      "sourceKind": "The answer of that analysis cannot be read by another question: it is SQL, a pivot table, or has calculations.",
+      "sourceDepth": "This question reads too many others. Join fewer sources.",
+      "sourcePrivate": "That analysis is only for one dashboard. Put it in the library to use it in another question.",
+      "sourceHidden": "This question reads something that you do not have access to.",
+      "joinName": "The question already has a source with that name.",
+      "joinTypes": "The two sides of the condition have different types, and never match.",
+      "joinEquality": "At least one condition has to be an equality.",
+      "joinTwice": "Only one join of each step can keep every row of the other source."
     },
     "customer": {
       "not_empty": "This customer still has content. Move or delete its collections and connections, in the trash too.",
@@ -4521,7 +4829,7 @@
       "description": "Ask me to create connections, models, widgets and dashboards — or to explain the data you already have."
     },
     "noKey": {
-      "description": "Add your own AI key (OpenRouter or MiniMax) to chat with the assistant.",
+      "description": "Add an AI account to talk to the assistant.",
       "action": "Set up key"
     },
     "composer": {
@@ -4545,21 +4853,10 @@
     },
     "settings": {
       "open": "AI settings",
-      "title": "AI settings",
-      "description": "Your key is stored encrypted on the server and never comes back to the browser.",
-      "keyLabel": "API key",
-      "keyPlaceholder": "Paste your key",
-      "keySet": "Key configured (…{{suffix}})",
-      "keyMissing": "No key",
-      "keySaveFailed": "Could not save the key.",
-      "removeKey": "Remove key",
-      "modelLabel": "Default model",
-      "modelPlaceholder": "Select a model",
-      "modelSearch": "Search model…",
-      "modelsEmpty": "No model found.",
-      "modelsLoading": "Loading models…",
-      "modelNeedsKey": "Save a key to pick the model.",
-      "currentModel": "Current: {{model}}"
+      "title": "Your AI account",
+      "description": "You ask with this account, and its provider charges it. The key is stored encrypted and is never shown again.",
+      "organization": "The account, the limits and the name for the whole organization are in",
+      "organizationLink": "Settings, Assistant"
     },
     "tools": {
       "status": {
@@ -4783,6 +5080,14 @@
           "running": "Reading the glossary…",
           "done": "Glossary read"
         },
+        "list_goals": {
+          "running": "Reading the goals…",
+          "done": "Goals read"
+        },
+        "get_goal_progress": {
+          "running": "Checking how the goal is doing…",
+          "done": "Goal checked"
+        },
         "get_dataset_usage": {
           "running": "Checking what uses the model…",
           "done": "Use of the model checked"
@@ -4869,6 +5174,147 @@
         "table": "Analyze the {{table}} table of the {{datasource}} connection ({{ulid}}): inspect that table's schema and, if no semantic model covers it yet, create one first. Then run previews to understand how the data is distributed and create a dashboard named 'Insights: {{table}}' with 4 to 6 widgets covering the main angles (a time trend if there is a date field, top categories, KPIs for the totals). Finish with a summary of the insights.",
         "firstDashboard": "I have no dashboards yet. List the available models and connections, pick the most relevant dataset, and create my first dashboard named 'Insights: <model name>' with 4 to 6 widgets covering the main angles (a time trend if there is a date field, top categories, KPIs for the totals). Finish with a summary of the insights."
       }
+    },
+    "account": {
+      "provider": "Provider",
+      "compatible": "Another server (OpenAI format)",
+      "inUse": "in use",
+      "saved": "saved",
+      "loadFailed": "The accounts could not be loaded.",
+      "key": "API key",
+      "optionalKey": "API key (if the server asks for one)",
+      "keyPlaceholder": "Paste the key",
+      "keySet": "Saved (…{{suffix}}). Paste another to replace it",
+      "keyWrong": "A key has between 8 and 400 characters.",
+      "model": "Model",
+      "modelHint": "The one that answers. Empty uses the default of this installation, when there is one.",
+      "deploymentHint": "The name of the deployment that you made there.",
+      "smallModel": "Smaller model (optional)",
+      "smallModelHint": "Cheaper, for simple work: naming conversations and writing the text of summaries.",
+      "modelsFailed": "The provider did not send its list of models. You can type the name.",
+      "test": "Test",
+      "testing": "Testing…",
+      "use": "Use this one",
+      "remove": "Remove the {{provider}} account",
+      "saveFailed": "That did not work. Try again.",
+      "place": {
+        "address": {
+          "label": "Address of the server",
+          "hint": "Starts with https:// and goes up to the version, as the provider shows it.",
+          "wrong": "This is not an address of a server. It starts with https:// and has no user, password or question mark."
+        },
+        "region": {
+          "label": "Region",
+          "hint": "Where the models are, as us-east-1.",
+          "wrong": "This is not the name of a region."
+        },
+        "losesKey": "The saved key does not go to another address: paste it again.",
+        "private": "This installation does not call private addresses.",
+        "forbidden": "Only editors and administrators may give the address of a server.",
+        "insecure": "Without https, the key would cross the internet for anybody to read. Use an address with https."
+      },
+      "trial": {
+        "good": "It answers and can use tools.",
+        "noTools": "It answers, but cannot use tools. It works for writing summaries, and not for the chat."
+      },
+      "problems": {
+        "key_refused": "The provider refused the key.",
+        "no_credit": "The account has no credit.",
+        "model_unavailable": "The provider does not have this model.",
+        "too_many_requests": "Too many requests in a short time. Try again in a moment.",
+        "refused": "The provider did not accept the request. Try another model.",
+        "timeout": "The provider took too long to answer.",
+        "no_answer": "The model wrote nothing.",
+        "no_model_chosen": "Type the name of a model and save.",
+        "unavailable": "The provider could not be reached."
+      }
+    },
+    "organization": {
+      "saved": "Saved.",
+      "account": {
+        "title": "AI account of the organization",
+        "hint": "It pays for the questions in embedded dashboards and public links, and for the text of summaries."
+      },
+      "face": {
+        "title": "Name and icon",
+        "hint": "How the assistant introduces itself in the studio, in embedded dashboards and in public links.",
+        "name": "Name of the assistant",
+        "icon": "Icon of the assistant",
+        "choose": "Choose a picture",
+        "removeIcon": "Remove the icon"
+      },
+      "instructions": {
+        "title": "Instructions",
+        "hint": "What the assistant should always take into account: words of the company, tone, what to look at first. They do not let anyone see or do more than they already can.",
+        "team": "For your team",
+        "teamHint": "Used in the studio and by programs connected through MCP.",
+        "visitors": "For visitors",
+        "visitorsHint": "Used in embedded dashboards and public links. A visitor may find out what is written here."
+      },
+      "limits": {
+        "title": "Limits of the organization account",
+        "hint": "How many questions the account of the organization pays for each month. When a limit ends, the assistant says so and stops until the next month. Empty is no limit, and 0 is none. Questions with an account of the person are counted and have no limit.",
+        "none": "No limit",
+        "person": "Each person, in the studio",
+        "studio": "Studio, everybody together",
+        "embed": "Embedded dashboards",
+        "link": "Public links",
+        "digest": "Text of summaries",
+        "groupsHint": "A group may have its own limit for each person, in Team and access. Whoever is in several gets the largest.",
+        "installation": "This installation allows {{limit}} questions a month in embedded dashboards and public links together.",
+        "visitorsOff": "This installation does not offer the assistant to visitors."
+      },
+      "sharesKey": "Let people without an account use the one of the organization",
+      "sharesKeyHint": "Editors and administrators ask in the studio without a key of their own, and the organization pays."
+    },
+    "usage": {
+      "title": "Use",
+      "hint": "Questions and tokens of each month. A token is a piece of a word, and is what providers charge for.",
+      "month": "Month",
+      "origin": "Where from",
+      "person": "Person",
+      "questions": "Questions",
+      "tokens": "Tokens",
+      "good": "Good answers",
+      "bad": "Bad answers",
+      "ofLimit": "{{used}} of {{limit}}",
+      "empty": "Nobody asked in the studio this month.",
+      "origins": {
+        "studio_assistant": "Studio, account of the organization",
+        "embed_assistant": "Embedded dashboards",
+        "link_assistant": "Public links",
+        "digest": "Text of summaries",
+        "studio_own_account": "Studio, accounts of the people"
+      }
+    },
+    "reviews": {
+      "title": "Conversations of the team",
+      "hint": "To see what people need and where the assistant fails.",
+      "readable": "Administrators may read the conversations",
+      "readableHint": "Everybody sees a notice in the assistant. Only what is written from now on can be read, and each reading is in the audit trail.",
+      "since": "Since {{when}}.",
+      "anyone": "Anyone",
+      "rating": "Opinion",
+      "anyRating": "Any",
+      "empty": "No conversations here yet.",
+      "of": "Conversation of {{name}}. What the tools showed is not here.",
+      "asked": "Asked",
+      "answered": "Assistant",
+      "tools": "Tools used: {{names}}"
+    },
+    "notice": {
+      "counted": "Administrators see how many questions you ask, and not what you write.",
+      "readable": "Administrators of the organization can read this conversation.",
+      "quota_one": "{{left}} of {{limit}} questions left this month.",
+      "quota_other": "{{left}} of {{limit}} questions left this month.",
+      "unknown": "It was not possible to check who can read this conversation. Administrators may be able to."
+    },
+    "rating": {
+      "up": "Good answer",
+      "down": "Bad answer",
+      "why": "What was wrong? (optional)",
+      "send": "Send",
+      "failed": "Your opinion was not saved."
     }
   },
   "sql": {
@@ -4927,7 +5373,9 @@
       "channel": "Notification channels",
       "timeline": "Timelines",
       "event": "Events",
-      "term": "Glossary"
+      "term": "Glossary",
+      "letterhead": "Letterheads",
+      "goal": "Goals"
     },
     "deletedBy": "Deleted by {{name}} · {{when}}",
     "deletedUnknown": "Deleted {{when}}",
@@ -4955,13 +5403,24 @@
         "published_other": "It is still on the published version of {{count}} dashboards. It can only be erased for good after they are published again without this widget.",
         "reattach": "Restoring brings the widget back to the library — but it has to be added to the dashboard again.",
         "returns_one": "It goes straight back to {{count}} dashboard that still references it.",
-        "returns_other": "It goes straight back to {{count}} dashboards that still reference it."
+        "returns_other": "It goes straight back to {{count}} dashboards that still reference it.",
+        "closedReports_one": "There is {{count}} closed report in this widget. It can only be erased for good after that one is deleted: restore it and open “Export all rows”.",
+        "closedReports_other": "There are {{count}} closed reports in this widget. It can only be erased for good after they are deleted: restore it and open “Export all rows”.",
+        "parentTrashed": "This widget is only for a dashboard that is in the trash. Restore the dashboard first.",
+        "sources_one": "{{count}} saved question reads this one and has no data.",
+        "sources_other": "{{count}} saved questions read this one and have no data.",
+        "sourcesBack_one": "{{count}} saved question that reads this one works again.",
+        "sourcesBack_other": "{{count}} saved questions that read this one work again."
       },
       "dataset": {
         "widgets_one": "{{count}} widget depends on this model and has no data.",
         "widgets_other": "{{count}} widgets depend on this model and have no data.",
         "reenabled_one": "{{count}} widget works again.",
-        "reenabled_other": "{{count}} widgets work again."
+        "reenabled_other": "{{count}} widgets work again.",
+        "sources_one": "{{count}} saved question joins this model and has no data.",
+        "sources_other": "{{count}} saved questions join this model and have no data.",
+        "sourcesBack_one": "{{count}} saved question that joins this model works again.",
+        "sourcesBack_other": "{{count}} saved questions that join this model work again."
       },
       "datasource": {
         "widgets_one": "{{count}} widget reads from this connection.",
@@ -4970,7 +5429,9 @@
         "datasets_other": "{{count}} models read from this connection.",
         "reenabled_one": "{{count}} widget works again.",
         "reenabled_other": "{{count}} widgets work again.",
-        "grantsLost": "The connection was restricted: its access grants were dropped on deletion and have to be set again."
+        "grantsLost": "The connection was restricted: its access grants were dropped on deletion and have to be set again.",
+        "closedReports_one": "There is {{count}} closed report in the widgets of this connection. It can only be erased for good after that one is deleted: restore it and open “Export all rows”.",
+        "closedReports_other": "There are {{count}} closed reports in the widgets of this connection. It can only be erased for good after they are deleted: restore it and open “Export all rows”."
       },
       "collection": {
         "holds_one": "{{count}} item is still inside. A restricted collection can only be erased for good once it is empty: without it, the item would open to everyone.",
@@ -5000,6 +5461,13 @@
       },
       "event": {
         "parentTrashed": "This event’s timeline is in the trash. Restore the timeline first."
+      },
+      "letterhead": {
+        "reports": "The reports that used it have the usual header and footer until it is back."
+      },
+      "goal": {
+        "cards": "The charts that used it are without the goal until it is back.",
+        "back": "The charts that used it show the goal again."
       }
     },
     "empty": {
@@ -5119,7 +5587,7 @@
         "label": "Executions per day, with the failed share",
         "runs": "Executions",
         "failed": "Failures",
-        "day": "{{date}}: {{runs}} executions, {{failed}} failures"
+        "day": "{{date}}. Executions: {{runs}}. Failures: {{failed}}"
       },
       "footnote": "Only admins see this panel. History is deleted according to the server's retention setting."
     },
@@ -5391,6 +5859,7 @@
       "invalid_document": "The package format is invalid.",
       "invalid_mapping": "The connection mapping is invalid.",
       "unknown_keys": "The package contains unsupported properties.",
+      "question_sources": "A question on this dashboard joins or asks other sources, and a package cannot carry that yet. Take it out of the dashboard first.",
       "too_many_dependencies": "The solution exceeds the dependency limit per package.",
       "unsupported_version": "This package version is not supported. Update mad-dash before importing."
     },
@@ -5504,7 +5973,8 @@
     "needReview": "to review",
     "coverage": "{{count}} configured · {{unknown}} unverified",
     "openSignal": "Open {{signal}}",
-    "running": "{{count}} evaluations or deliveries in progress",
+    "running_one": "{{count}} evaluation or delivery in progress",
+    "running_other": "{{count}} evaluations or deliveries in progress",
     "interpret": "How to interpret and resolve",
     "connectionHelp": "Connections: the last test failed or there is no verification within 24 hours. Open the connection and run a new test. This summary does not test databases in real time.",
     "localHelp": "Local updates: review models with failed refreshes or snapshots older than the configured maximum age. Queries may fall back to the source; this does not measure the age of source data.",
@@ -5917,7 +6387,8 @@
       "xlsx": "Excel",
       "csv": "CSV",
       "json": "JSON",
-      "pdf": "PDF"
+      "pdf": "PDF",
+      "html": "Web page"
     },
     "numbers": "Numbers",
     "shown": "As on the screen",
@@ -5928,7 +6399,8 @@
     "files": "Your files",
     "empty": "No files yet. Only you can see the ones you ask for.",
     "waiting": "Waiting",
-    "running": "{{rows}} rows so far",
+    "running_one": "{{count}} row so far",
+    "running_other": "{{count}} rows so far",
     "runningOf": "{{rows}} of {{total}} rows",
     "progress": "Progress of {{name}}",
     "ready_one": "{{rows}} row · available until {{until}}",
@@ -5940,10 +6412,28 @@
     "deleteNamed": "Delete {{name}}",
     "failed": "The file could not be made. Try again.",
     "cards": {
-      "running": "{{rows}} cards so far",
+      "running_one": "{{count}} card so far",
+      "running_other": "{{count}} cards so far",
       "runningOf": "{{rows}} of {{total}} cards",
       "ready_one": "Dashboard with {{rows}} card · available until {{until}}",
       "ready_other": "Dashboard with {{rows}} cards · available until {{until}}"
+    },
+    "closed": {
+      "close": "Keep",
+      "closeNamed": "Keep {{name}} as it is",
+      "name": "Name of the closed report",
+      "hint": "The file is kept as it is, for as long as you want, and does not change when the data does. Whoever sees this widget and may read the same rows finds it here too.",
+      "keep": "Keep",
+      "title": "Closed reports",
+      "by_one": "{{count}} row · closed by {{who}} on {{when}}",
+      "by_other": "{{count}} rows · closed by {{who}} on {{when}}",
+      "byNobody_one": "{{count}} row · closed on {{when}}",
+      "byNobody_other": "{{count}} rows · closed on {{when}}",
+      "failed": "The closed reports could not be loaded.",
+      "deleteTitle": "Delete “{{name}}”?",
+      "deleteText": "Nobody will be able to download this report any more, and it does not go to the trash. A report made today may have other numbers.",
+      "saved": "“{{name}}” was kept.",
+      "filters": "Only with the filters: {{filters}}"
     }
   },
   "history": {
@@ -5991,6 +6481,12 @@
       "change": "Owner: {{name}}. Change",
       "saved": "Owner saved.",
       "failed": "The owner could not be saved."
+    },
+    "library": {
+      "action": "Put in the library",
+      "hint": "It is only on “{{name}}”. In the library, other dashboards and questions can use it.",
+      "done": "It is in the library now.",
+      "failed": "Could not put it in the library."
     }
   },
   "glossary": {
@@ -6013,6 +6509,89 @@
     "edit": "Edit {{name}}",
     "remove": "Move {{name}} to the trash",
     "removed": "{{name}} is in the trash."
+  },
+  "goals": {
+    "nav": "Goals",
+    "description": "What is wanted of each number, by year, month or day. The charts use these goals and show the pace.",
+    "add": "New goal",
+    "editTitle": "Edit goal",
+    "formHint": "Say which number the goal follows. The values of each period come next.",
+    "name": "Name",
+    "namePlaceholder": "Team sales",
+    "model": "Model",
+    "metric": "Number",
+    "field": "Date",
+    "choose": "Choose",
+    "noModels": "A goal needs a model with a date and at least one metric. Create one in Models.",
+    "kind": "What is wanted",
+    "kinds": {
+      "reach": "Reach it",
+      "limit": "Do not pass it",
+      "minimum": "Do not go below it"
+    },
+    "kindHints": {
+      "reach": "Sales, new customers: the more, the better.",
+      "limit": "Expenses: it warns when the pace will pass the limit.",
+      "minimum": "Stock, cash, a score: the number should never be below it."
+    },
+    "empty": "No goals yet",
+    "emptyHint": "Start with the number that the team follows every month.",
+    "emptyReader": "An editor can create the first ones.",
+    "back": "Back to the goals",
+    "edit": "Edit",
+    "remove": "Move {{name}} to the trash",
+    "removed": "{{name}} is in the trash.",
+    "unit": "Period",
+    "units": {
+      "year": "Year",
+      "month": "Month",
+      "day": "Day"
+    },
+    "unitHints": {
+      "year": "Without a value here, the goal of the year is the sum of the months, when all twelve are there.",
+      "month": "Without a value here, the goal of the month is the sum of the days, when all of them are there.",
+      "day": "Each day with its own value."
+    },
+    "before": "Previous",
+    "after": "Next",
+    "saveMany_one": "Save {{count}} value",
+    "saveMany_other": "Save {{count}} values",
+    "saved": "Goals saved.",
+    "discard": "Undo",
+    "fill": "Put {{value}} in the empty ones",
+    "import": "Bring from a spreadsheet",
+    "reading": "Reading…",
+    "importHint": "A .xlsx or .csv spreadsheet with a header, the period in the first column and the value in the second one. The values come in as {{unit}} and only count after you save.",
+    "found_one": "{{count}} value found. Check it and save.",
+    "found_other": "{{count}} values found. Check them and save.",
+    "foundNothing": "No value was found in this spreadsheet.",
+    "skipped_one": "{{count}} row was left out:",
+    "skipped_other": "{{count}} rows were left out:",
+    "reasons": {
+      "period": "it is not a period",
+      "number": "it is not a value, or it is negative",
+      "repeated": "the period was there before"
+    },
+    "leave": {
+      "title": "Leave without saving?",
+      "text_one": "{{count}} value was not saved yet.",
+      "text_other": "{{count}} values were not saved yet.",
+      "stay": "Stay here",
+      "go": "Leave without saving"
+    },
+    "now": {
+      "units": {
+        "month": "This month",
+        "year": "This year",
+        "day": "Today"
+      },
+      "value": "Value",
+      "target": "Target",
+      "expected": "Expected by now",
+      "projection": "At this pace, in the end",
+      "none": "No value for the current period.",
+      "failed": "It could not be worked out now."
+    }
   },
   "audit": {
     "title": "Audit trail",
@@ -6082,6 +6661,14 @@
       "theme_created": "Created a theme",
       "theme_changed": "Changed a theme",
       "theme_deleted": "Deleted a theme",
+      "lake_table_added": "Began to copy a table to the lake",
+      "lake_table_changed": "Changed what is copied to the lake",
+      "lake_table_removed": "Stopped copying a table to the lake",
+      "lake_copy_published": "Showed a copy that did not pass its checks",
+      "lake_copy_discarded": "Discarded a copy that did not pass its checks",
+      "assistant_changed": "Changed the assistant",
+      "conversation_read": "Read a conversation with the assistant",
+      "agent_acted": "A program changed something",
       "customer_created": "Created the customer",
       "customer_changed": "Changed the customer",
       "customer_archived": "Archived the customer",
@@ -6104,6 +6691,7 @@
       "collection": "collection",
       "audit": "audit trail",
       "theme": "theme",
+      "lake_table": "table of the lake",
       "customer": "customer"
     },
     "details": {
@@ -6114,6 +6702,7 @@
       "rows": "rows",
       "members": "people",
       "downloads": "may download",
+      "goals": "goals",
       "ai": "assistant",
       "version": "version",
       "method": "how",
@@ -6132,6 +6721,16 @@
       "password": "password",
       "until": "until",
       "changed": "changed",
+      "columns": "columns copied",
+      "personal": "personal data as it is",
+      "records": "records opened",
+      "readable": "Conversations can be read",
+      "questions": "Questions each month",
+      "tool": "tool",
+      "about": "about",
+      "scopes": "may",
+      "everyone": "everybody connects programs",
+      "agentTools": "tools of programs",
       "customer": "customer",
       "count": "how many",
       "shared": "opened to customers without a rule",
@@ -6148,7 +6747,8 @@
       "ai": "AI model",
       "api": "API",
       "mcp": "agent",
-      "scim": "company directory"
+      "scim": "company directory",
+      "program": "AI program"
     },
     "parts": {
       "name": "name",
@@ -6158,6 +6758,11 @@
       "icon": "icon",
       "font": "font",
       "theme": "usual theme",
+      "instructions": "instructions",
+      "visitorInstructions": "instructions for visitors",
+      "sharesKey": "use of the key of the organization",
+      "readable": "reading of conversations",
+      "limits": "limits",
       "look": "look",
       "downloads": "downloads"
     }
@@ -6262,6 +6867,266 @@
       "ofDashboard": "Theme of the dashboard",
       "usual": "Usual theme",
       "none": "Only the color of the brand"
+    }
+  },
+  "connectors": {
+    "nav": "Connected accounts",
+    "title": "Connected accounts",
+    "subtitle": "Sheets, APIs and other services read from time to time. The data stays in tables of yours, ready for dashboards.",
+    "new": "Connect an account",
+    "newOf": "Connect: {{service}}",
+    "changeService": "Choose another service",
+    "emptyTitle": "No connected accounts",
+    "emptyHint": "Connect the first one, and choose what to read and how often.",
+    "emptyViewer": "Ask somebody who edits the connections to connect an account.",
+    "searchService": "Search services",
+    "noService": "No service with that name.",
+    "searchAccount": "Search accounts",
+    "noAvailable": "This connection gives access to no account.",
+    "categories": {
+      "files": "Sheets and APIs"
+    },
+    "services": {
+      "rest": "Any address that answers with JSON",
+      "file": "A CSV or XLSX file published at an address",
+      "google_sheets": "A sheet of a Google spreadsheet"
+    },
+    "steps": {
+      "connect": "Connection",
+      "accounts": "Accounts",
+      "table": "What to read",
+      "keep": "Where to keep it, and how often"
+    },
+    "through": "Through the connection {{name}}",
+    "use": "Use",
+    "useNamed": "Use {{name}}",
+    "connectAnother": "Use another connection",
+    "connect": "Connect",
+    "connecting": "Connecting…",
+    "login": "Sign in to {{service}}",
+    "loginHint": "You go to the page of {{service}} and come back here. We only ask to read, and your password never goes through here.",
+    "next": "Continue",
+    "chosenAccounts_one": "{{count}} account chosen",
+    "chosenAccounts_other": "{{count}} accounts chosen",
+    "keepIn": "Keep in",
+    "newSource": "A new data connection",
+    "sourceName": "Name of the data connection",
+    "sourceNameHint": "The tables show up under this name when somebody builds a widget.",
+    "restricted": "Only for whom I allow",
+    "restrictedHint": "Without this, all of the organization can use the tables.",
+    "rhythm": "Update",
+    "every_one": "every hour",
+    "every_other": "every {{count}} hours",
+    "start": "Start reading",
+    "starting": "Starting…",
+    "started": "Account connected. The first reading has begun.",
+    "keptSecret": "Stored. Type only to change it.",
+    "wrongField": "Check this field.",
+    "fields": {
+      "url": "Address",
+      "auth": "Access",
+      "keyName": "Name of the header or parameter",
+      "username": "User",
+      "key": "Key or password"
+    },
+    "placeholders": {
+      "url": "https://"
+    },
+    "hints": {
+      "url": "To change it to another server, the key is asked again.",
+      "key": "It is encrypted and never shown again, not even to you."
+    },
+    "choices": {
+      "auth": {
+        "none": "Open, without a key",
+        "bearer": "Access key (Bearer)",
+        "header": "Key in a header",
+        "query": "Key in the address",
+        "basic": "User and password"
+      }
+    },
+    "where": {
+      "spreadsheet": "Address of the spreadsheet",
+      "sheet": "Sheet",
+      "header": "Row of the titles",
+      "path": "Path",
+      "records": "Where the list is",
+      "query": "Parameters",
+      "paging": "Pages",
+      "param": "Parameter of the page",
+      "next": "Where the next page is",
+      "sinceParam": "Parameter of \"changed since\""
+    },
+    "whereHints": {
+      "spreadsheet": "Copy it from the browser, with the spreadsheet open.",
+      "header": "Almost always 1.",
+      "path": "What comes after the address of the connection. Example: orders",
+      "records": "Empty when the answer is the list. Example: data.items",
+      "query": "One in each line. Example: status=paid. Do not put keys here.",
+      "param": "The name that the API gives. Example: page",
+      "next": "The field of the answer. Example: paging.next",
+      "sinceParam": "If the API has one, only what changed is asked each time. Example: updated_after"
+    },
+    "paging": {
+      "none": "All in one answer",
+      "page": "By the number of the page",
+      "offset": "By position",
+      "cursor": "By a code of the next page",
+      "link": "By an address of the next page"
+    },
+    "more": "Parameters, pages and only what changed",
+    "look": "See the data",
+    "looking": "Reading…",
+    "foundLists": "Lists found in the answer",
+    "chooseList": "Choose one",
+    "nothingThere": "There are no rows here. Check where the list is.",
+    "tableName": "Name of the table",
+    "tableNameHint": "Begin with a letter. Example: Orders",
+    "tableNameAs": "In the database: {{name}}",
+    "columns": "Columns",
+    "columnHead": {
+      "read": "Read",
+      "title": "Title",
+      "type": "Type",
+      "example": "Example",
+      "identifies": "Identifies the row"
+    },
+    "readColumn": "Read {{name}}",
+    "titleOf": "Title of {{name}}",
+    "typeOf": "Type of {{name}}",
+    "identifiesRow": "{{name}} identifies the row",
+    "personal": "Personal",
+    "types": {
+      "text": "Text",
+      "integer": "Whole number",
+      "number": "Number",
+      "date": "Date",
+      "moment": "Date and time",
+      "boolean": "Yes or no"
+    },
+    "wholeHint": "At each reading all of the table is replaced by what is there.",
+    "changedHint": "Only what changed is read each time, so mark the column that identifies the row. What is deleted there only leaves here at the complete reading, once a week.",
+    "states": {
+      "paused": "Paused",
+      "reconnect": "Needs to reconnect",
+      "reading": "Reading",
+      "waiting": "Waiting",
+      "failed": "Failed",
+      "ok": "Up to date",
+      "none": "Not read yet"
+    },
+    "runStates": {
+      "waiting": "Waiting",
+      "reading": "Reading",
+      "done": "Done",
+      "failed": "Failed",
+      "cancelled": "Stopped"
+    },
+    "kinds": {
+      "scheduled": "Automatic",
+      "asked": "Asked by somebody",
+      "again": "Period read again"
+    },
+    "rows_one": "{{count, number}} row",
+    "rows_other": "{{count, number}} rows",
+    "neverUpdated": "No complete data yet",
+    "updated": "Updated at {{at}}",
+    "goesOn": "It goes on at {{at}}.",
+    "missingColumns": "The service stopped sending: {{names}}. It is without a value, and not zero.",
+    "freshColumns": "The service began to send: {{names}}.",
+    "readNow": "Update now",
+    "readNowNamed": "Update {{name}} now",
+    "stop": "Stop",
+    "stopNamed": "Stop reading {{name}}",
+    "moreOf": "More options of {{name}}",
+    "settings": "Settings",
+    "settingsOf": "Settings of {{name}}",
+    "settingsHint": "What is read of this account, and how often.",
+    "accountName": "Name",
+    "keepReading": "Keep updating",
+    "tables": "Tables",
+    "personalTitle": "Personal data",
+    "personalHint": "They are only read if you check them. To uncheck one deletes what was read.",
+    "personalLocked": "You may stop reading them. To begin, ask who made the connection or an administrator.",
+    "changeTable": "Change what is read",
+    "reconnectFirst": "Reconnect before you change what is read.",
+    "period": "Read a period again",
+    "periodTitle": "Read again: {{name}}",
+    "periodHint": "The numbers of the period are replaced by the ones that the service gives now.",
+    "periodDaily": "What the service only shows on the day, such as followers, does not change.",
+    "from": "From",
+    "to": "To",
+    "readAgain": "Read again",
+    "asked": "Reading asked.",
+    "history": "History of readings",
+    "historyOf": "Readings of {{name}}",
+    "historyHint": "The last 100.",
+    "noHistory": "No readings yet.",
+    "remove": "Remove",
+    "removeNamed": "Remove {{name}}?",
+    "removeHint": "The rows of this account are deleted from here, and the widgets that use them become empty. Nothing changes at the service.",
+    "connections": "Connections",
+    "connectionsAll": "The sign-in or key that each service is read with.",
+    "connectionsMine": "The ones that you made. Nobody else chooses what is read through them, except for an administrator.",
+    "noConnections": "No connections yet.",
+    "accountCount_one": "{{count}} account",
+    "accountCount_other": "{{count}} accounts",
+    "connectionStates": {
+      "active": "Working",
+      "expiring": "About to end",
+      "reconnect": "Needs to reconnect"
+    },
+    "ends": "ends at {{at}}",
+    "reconnect": "Reconnect",
+    "reconnectNamed": "Reconnect {{name}}",
+    "changeKey": "Change access",
+    "changeNamed": "Change the access of {{name}}",
+    "changeKeyHint": "We test it before it is stored. If it does not work, the access of today stays.",
+    "check": "Test",
+    "checkNamed": "Test {{name}}",
+    "works": "The connection works.",
+    "disconnect": "Disconnect",
+    "disconnectNamed": "Disconnect {{name}}",
+    "disconnectHint": "The access is deleted from here. First, remove the accounts that are read through it.",
+    "appsTitle": "Apps at the services",
+    "appsHint": "To sign in with the page of a service, this installation has to be registered there. It is done once.",
+    "appStates": {
+      "organization": "Registered by you",
+      "installation": "Of the installation",
+      "none": "Not registered"
+    },
+    "setNamed": "Set up {{app}}",
+    "app": {
+      "set": "Set up",
+      "title": "Registration at {{app}}",
+      "hint": "Do it once. The secret is encrypted and never shown again.",
+      "callback": "Return address",
+      "copy": "Copy",
+      "copied": "Copied",
+      "clientId": "Client ID",
+      "clientSecret": "Client secret",
+      "fromInstallation": "This installation is already registered. Fill this in only to use your own.",
+      "inUse": "First disconnect the connections that use this registration.",
+      "forget": "Delete the registration",
+      "needed": "This installation is not registered at {{service}} yet. It is done once, step by step.",
+      "neededAsk": "This installation is not registered at {{service}} yet. Ask an administrator."
+    },
+    "apps": {
+      "google": {
+        "name": "Google",
+        "steps": [
+          "At console.cloud.google.com, create a project or choose one.",
+          "In \"APIs & Services\", enable the Google Sheets API.",
+          "In \"Google Auth Platform\", fill in the name of the app and the audience. With an external audience in testing, only the addresses that you list can sign in, and the access ends in 7 days.",
+          "In \"Clients\", create one of the type \"Web application\" and paste the return address below in \"Authorized redirect URIs\".",
+          "Copy the ID and the secret of the client to here."
+        ]
+      }
+    },
+    "callback": {
+      "finishing": "Finishing the connection…",
+      "failed": "The connection was not made",
+      "again": "Try again"
     }
   },
   "customers": {
@@ -6425,6 +7290,7 @@
     "failedOne": "This template could not be loaded.",
     "notFound": "This template does not exist, or you do not see all of it.",
     "failedAction": "It did not work. Try again.",
+    "readsOthers": "It cannot be copied: a card joins or asks other data. Take that card out of the dashboard first.",
     "empty": "No templates yet",
     "emptyHint": "Open a finished dashboard and choose “Use as a template” in the menu of more actions.",
     "chooseOne": "See the dashboards",

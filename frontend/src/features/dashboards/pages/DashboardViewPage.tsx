@@ -21,6 +21,7 @@ import { useDashboardPdf } from '@/features/exports/useDashboardPdf';
 import { gapOf } from '@/shared/look';
 import { toast } from '@/shared/ui/sonner';
 import { blockToRows } from '@/shared/blocks/blockToRows';
+import { columnFormats } from '@/shared/blocks/read-rows';
 import { downloadXlsx, type XlsxSheet } from '@/shared/export/xlsx';
 import { hasNoRows } from '@/shared/blocks/card-style';
 import { isPart, wholeOf } from '@/shared/table/reading';
@@ -50,6 +51,7 @@ import { useDashboardRefresh } from '../hooks/useDashboardRefresh';
 import { useKeptFilters } from '../hooks/useKeptFilters';
 import { usePresenting } from '../hooks/usePresenting';
 import { dashboardsApi } from '../api';
+import { ApiError } from '@/lib/http';
 import { parseDrillLanding } from '../lib/drill';
 import { xlsxSheetName } from '../lib/export';
 import { normalizeDoc, widgetItems } from '../lib/layout';
@@ -229,8 +231,8 @@ export function DashboardViewPage() {
       if (!rows) continue;
       sheets.push({
         name: xlsxSheetName(data.widget.name, used),
-        headers: rows.headers,
-        rows: rows.rows,
+        ...rows,
+        formats: columnFormats(data.block, rows.rows),
       });
     }
     if (sheets.length === 0) {
@@ -332,7 +334,12 @@ export function DashboardViewPage() {
               onMakeTemplate={() =>
                 choose.mutate(true, {
                   onSuccess: () => void navigate(`/customers/templates/${ulid}`),
-                  onError: () => toast.error(t('templates:failedAction')),
+                  onError: (error) =>
+                    toast.error(
+                      error instanceof ApiError && error.details?.reason === 'question_sources'
+                        ? t('templates:readsOthers')
+                        : t('templates:failedAction'),
+                    ),
                 })
               }
               onShare={() => setShareOpen(true)}

@@ -79,7 +79,7 @@ func UpdateBrand(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	data, err = data.Validate(r,
-		input.F("name", "sometimes|nullable|string|max:60", input.Matching(appearance.OneLine)),
+		input.F("name", "sometimes|nullable|string|max:60", input.Matching(input.OneLine)),
 		input.F("accent", "sometimes|nullable|string", input.Matching(colorOrNone)),
 		input.F("logo", "sometimes|nullable|string|max:26"),
 		input.F("logoDark", "sometimes|nullable|string|max:26"),
@@ -105,7 +105,7 @@ func UpdateBrand(r *web.Request) *web.Response {
 			if !data.Has(field) {
 				continue
 			}
-			if *file, err = chosen(ctx, field, data.String(field)); err != nil {
+			if *file, err = appearance.File(ctx, field, data.String(field)); err != nil {
 				return err
 			}
 		}
@@ -156,18 +156,6 @@ func changed(before, after models.Brand) []string {
 	}
 
 	return parts
-}
-
-func chosen(ctx context.Context, field, ulid string) (*models.BrandFile, error) {
-	if ulid == "" {
-		return nil, nil
-	}
-	file, err := appearance.File(ctx, ulid, field == "font")
-	if err == nil && file == nil {
-		err = appearance.Missing(field)
-	}
-
-	return file, err
 }
 
 func colorOrNone(text string) bool { return text == "" || look.IsColor(text) }

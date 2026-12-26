@@ -213,6 +213,14 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if chosen := data.Bool("template"); chosen != board.Template {
+		if chosen { // one that cannot be copied is no template, and this says why
+			if err := rowaccess.MustNotBeLimited(r); err != nil {
+				return web.Fail(err)
+			}
+			if _, _, _, err := solutions.Take(r, may, board.ULID); err != nil {
+				return web.Fail(err)
+			}
+		}
 		err = audit.Change(r, models.TemplateChosen, audit.OfDashboard(board), audit.Details{"template": chosen}, func(ctx context.Context) error {
 			return model.Update(ctx, board, db.Values{"template": chosen})
 		})

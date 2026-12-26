@@ -21,6 +21,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"app/access"
+	whose "app/customers"
 	"app/exports"
 	"app/ldap/ldaptest"
 	"app/mails"
@@ -642,6 +643,10 @@ func TestEachRuleHoldsByItself(t *testing.T) {
 		t.Fatal(err)
 	}
 	contains(t, a.as(a.pia).Get(a.kilo.board).AssertOK().Body, `"canEdit":false`)
+	may, err = permissions.For(tenant.WithOrganization(a.client.Context(), &a.ana.Organization), a.pia.User.ID, models.Editor)
+	if err != nil || !may.See(models.CollectionSubject, shelf.ID) || may.Edit(models.CollectionSubject, shelf.ID) || may.Manage(models.CollectionSubject, shelf.ID) {
+		t.Errorf("somebody of a customer changes a collection: %v", err)
+	}
 
 	// An invitation of a customer does not let in who came to work for the organization since.
 	a.owner.PostJSON(clients+"/"+a.kilo.ulid+"/people", map[string]any{"email": "nina@one.example.com"}).AssertStatus(http.StatusCreated)
@@ -669,12 +674,21 @@ func TestEachRuleHoldsByItself(t *testing.T) {
 	}}); !strings.Contains(said, "something of another one") {
 		t.Errorf("a draft with something of two customers was shared: %s", said)
 	}
+	if closed, err := whose.Closed(tenant.WithOrganization(a.client.Context(), &a.ana.Organization), &shelf.ID, whose.Parts{Cards: []string{loose}}); err != nil || !closed {
+		t.Errorf("a card may leave with the connection of another customer: %v", err)
+	}
 
 	// Who came to be of a customer has no agent any more.
 	set("organization_user", "user_id", nina.User.ID, db.Values{"role": models.Owner})
 	theirs := connected(t, a.client, nina)
 	contains(t, theirs.ask("tools/list", map[string]any{}), "list_dashboards")
 	set("organization_user", "user_id", nina.User.ID, db.Values{"external": true})
+	if err := db.Table("access_group_members").Insert(a.client.Context(), db.Values{
+		"organization_id": a.ana.Organization.ID, "access_group_id": a.group(a.kilo, "people").ID, "user_id": nina.User.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a.as(nina).Get(dashboards).AssertOK()
 	refused(t, a.client.WithToken(theirs.secret).PostJSON("/mcp/v1", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}), http.StatusUnauthorized, "auth.unauthenticated")
 
 	// An alert that somebody turned on again, of a customer that is archived, goes nowhere.
@@ -1034,8 +1048,7 @@ func TestACustomerHasItsOwnLook(t *testing.T) {
 	contains(t, a.owner.PatchJSON(clients+"/"+a.kilo.ulid, map[string]any{"name": "Kilo Two"}).AssertOK().Body, `"Kilo Two"`)
 }
 
-// TestWhatHappenedToTheHouseIsNotOnTheChartOfACustomer is about the events that explain a chart.
-func TestWhatHappenedToTheHouseIsNotOnTheChartOfACustomer(t *testing.T) {
+func TestADashboardOfTwoCustomersGoesToNobodyOutside(t *testing.T) {
 	a := openClientele(t, nil)
 	board := arranged(t, a.client, a.ana, "Mixed", a.kilo.card, a.zulu.card)
 	a.owner.PatchJSON(board, map[string]any{"collectionUlid": a.kilo.collection}).AssertOK()

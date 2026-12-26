@@ -11,6 +11,7 @@ import {
   KeyRound,
   Loader2,
   Sparkles,
+  Target,
   Trash2,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
@@ -130,7 +131,7 @@ function LinkPanel({ dashboardUlid, card, customer, link, published }: PanelProp
   const save = useSavePublicLink(dashboardUlid);
   const revoke = useRevokePublicLink(dashboardUlid);
   const mayDownload = useMayDownload();
-  const [draft, setDraft] = useState({ ai: false, downloads: true });
+  const [draft, setDraft] = useState({ ai: false, downloads: true, goals: false });
   const [password, setPassword] = useState('');
   const [lastDay, setLastDay] = useState(link?.lastDay ?? '');
   const [copied, setCopied] = useState(false);
@@ -139,6 +140,7 @@ function LinkPanel({ dashboardUlid, card, customer, link, published }: PanelProp
   const busy = save.isPending || revoke.isPending;
   const ai = link ? link.ai : draft.ai;
   const downloads = link ? link.downloads !== false : draft.downloads && mayDownload;
+  const goals = link ? link.goals === true : draft.goals;
   const isShort = password !== '' && password.length < SHORTEST_PASSWORD;
 
   const fail = (error: unknown) =>
@@ -156,12 +158,13 @@ function LinkPanel({ dashboardUlid, card, customer, link, published }: PanelProp
       },
       { onError: fail, onSuccess: after },
     );
-  const change = (terms: { ai?: boolean; downloads?: boolean }) =>
+  const change = (terms: { ai?: boolean; downloads?: boolean; goals?: boolean }) =>
     link ? send(terms) : setDraft((now) => ({ ...now, ...terms }));
   const create = () =>
     send({
       ai,
       downloads,
+      goals,
       ...(password === '' ? {} : { password }),
       ...(lastDay === '' ? {} : { lastDay }),
     });
@@ -252,6 +255,18 @@ function LinkPanel({ dashboardUlid, card, customer, link, published }: PanelProp
           // Who may not download cannot let others, but may turn it off.
           disabled={busy || (!mayDownload && !downloads)}
           onCheckedChange={(next) => change({ downloads: next })}
+        />
+      </Term>
+      <Term
+        icon={<Target aria-hidden className="h-3.5 w-3.5" />}
+        title={t('publicLink.goals')}
+        hint={t('publicLink.goalsHint')}
+      >
+        <Switch
+          aria-label={t('publicLink.goals')}
+          checked={goals}
+          disabled={busy}
+          onCheckedChange={(next) => change({ goals: next })}
         />
       </Term>
       <Term

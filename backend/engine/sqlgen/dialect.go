@@ -74,6 +74,9 @@ type dialect struct {
 	// others. Otherwise a "top 10" starts with the groups that have nothing.
 	placeNulls bool
 
+	// noFullJoin: it has none. joinsEquals: it does not join by an inequality alone.
+	noFullJoin, joinsEquals bool
+
 	windowOrder string
 	// windowsByAlias: the values of marks inside over (...) are lost, so what has marks
 	// is named by its alias in the same SELECT.
@@ -102,7 +105,10 @@ var (
 
 var dialects = map[string]*dialect{
 	MySQL: {
-		name:      MySQL,
+		name: MySQL,
+
+		noFullJoin: true,
+
 		wildcards: likeWildcards,
 		quotes:    backticks,
 		escape:    strings.NewReplacer("`", "``"),
@@ -295,7 +301,10 @@ var dialects = map[string]*dialect{
 		windowOrder: " order by (select null)",
 	},
 	ClickHouse: {
-		name:      ClickHouse,
+		name: ClickHouse,
+
+		joinsEquals: true,
+
 		wildcards: likeWildcards,
 		quotes:    backticks,
 		escape:    strings.NewReplacer("`", "``", `\`, `\\`),
@@ -350,7 +359,10 @@ var dialects = map[string]*dialect{
 		float:          "cast({0} as Nullable(Float64))",
 	},
 	BigQuery: {
-		name:      BigQuery,
+		name: BigQuery,
+
+		joinsEquals: true,
+
 		wildcards: likeWildcards,
 		quotes:    backticks,
 		escape:    strings.NewReplacer("`", "\\`", `\`, `\\`),

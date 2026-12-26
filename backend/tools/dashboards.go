@@ -47,6 +47,7 @@ var dashboardTools = []Tool{{
 	Name:        "create_dashboard",
 	Description: "Create an empty dashboard. Nobody but the editors sees it until publish_dashboard.",
 	Minimum:     models.Editor,
+	Writes:      true,
 	Arguments:   []Argument{{Name: "name", Type: text, Required: true}, description},
 	run: func(c *call) (any, error) {
 		return c.saved(request{handler: dashboards.Store, body: c.only("name", "description")}, "dashboard")
@@ -57,6 +58,7 @@ var dashboardTools = []Tool{{
 		"To only place one widget, pass addWidgetUlid instead: it goes under everything in the first tab, two in each row. " +
 		"See mad-dash://reference/dashboard-layout.",
 	Minimum: models.Editor,
+	Writes:  true,
 	Arguments: []Argument{
 		board, {Name: "name", Type: text}, description,
 		{Name: "addWidgetUlid", Type: text, Description: "Place this widget, unless it is already there. Not together with `layout`."},
@@ -158,6 +160,8 @@ var dashboardTools = []Tool{{
 // onlyCard goes in the tools that show something outside.
 var onlyCard = Argument{Name: "widgetUlid", Type: text, Description: "Open ONLY this card, and not the dashboard that it is on. The card has to be in what is published."}
 
+var showsGoals = Argument{Name: "goals", Type: boolean, Description: "Whether its charts show the goals of the organization. Off by default."}
+
 var sharing = []Tool{{
 	Name: "share_dashboard",
 	Description: `Get an address that opens a dashboard without an account: this is the "send me a link" tool. ` +
@@ -170,6 +174,7 @@ var sharing = []Tool{{
 		board, {Name: "publishIfNeeded", Type: boolean, Description: "Publish the draft when nothing was ever published. True by default."},
 		onlyCard, {Name: "lastDay", Type: text, Description: "The last day in which it works, as 2027-01-31. Empty for no end. Left as it is without it."},
 		{Name: "downloads", Type: boolean, Description: "Whether who sees it may download the results. On by default, unless this person may not download."},
+		showsGoals,
 	},
 	run: share,
 }, {
@@ -201,12 +206,13 @@ var sharing = []Tool{{
 		{Name: "allow", Type: list, Description: "Keys of the filters that the viewer MAY change."},
 		onlyCard,
 		{Name: "downloads", Type: boolean, Description: "Whether who sees it may download the results. On by default, unless this person may not download."},
+		showsGoals,
 		{Name: "theme", Type: text, Description: "The name of a saved theme, in place of the one of the dashboard."},
 	},
 	run: func(c *call) (any, error) {
 		given, err := c.send(c, request{
 			handler: dashboards.StoreToken, limits: []web.Middleware{access.ThrottleQueries{}},
-			path: at(c.text("dashboardUlid")), body: c.outside("ttl", "subject", "params", "allow", "downloads", "theme"),
+			path: at(c.text("dashboardUlid")), body: c.outside("ttl", "subject", "params", "allow", "downloads", "goals", "theme"),
 		})
 
 		return given.Data, err
@@ -287,7 +293,7 @@ func updateDashboard(c *call) (any, error) {
 }
 
 func share(c *call) (any, error) {
-	link := request{handler: dashboards.StoreLink, path: at(c.text("dashboardUlid")), body: c.outside("downloads", "lastDay")}
+	link := request{handler: dashboards.StoreLink, path: at(c.text("dashboardUlid")), body: c.outside("downloads", "goals", "lastDay")}
 	published := false
 	given, err := c.send(c, link)
 	if err != nil && api.Envelope(err).Code == api.DashboardNotPublished && string(c.sent["publishIfNeeded"]) != "false" {

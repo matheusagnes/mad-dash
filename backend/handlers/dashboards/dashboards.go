@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -144,7 +143,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	usage.Viewed(r, board, usage.Studio)
-	audit.Viewed(r, audit.OfDashboard(board), "")
+	audit.Viewed(r, audit.OfDashboard(board), "", nil)
 	if document.IsDraft() && r.URL.Query().Get("mode") == "draft" {
 		return show(r, may, document, api.OK)
 	}
@@ -272,7 +271,7 @@ func Update(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		if err := boards.CheckWidgets(r, &layout); err != nil {
+		if err := boards.CheckWidgets(r, board, &layout); err != nil {
 			return web.Fail(err)
 		}
 		if layout.Pictures() != nil {
@@ -309,7 +308,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Update(r, board, db.Values{"deleted_at": date.Now(r), "deleted_by": tenant.UserID(r)}); err != nil {
+	if err := boards.Delete(r, board); err != nil {
 		return web.Fail(err)
 	}
 

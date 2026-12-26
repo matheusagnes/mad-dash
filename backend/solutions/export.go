@@ -115,9 +115,7 @@ func (g *graph) follow(ctx context.Context, dashboard string) error {
 			if err != nil {
 				return err
 			}
-			if leads != "" {
-				next = append(next, leads)
-			}
+			next = append(next, leads...)
 		}
 		next = append(next, document.Layout.Links()...)
 		for _, filter := range document.Filters {
@@ -145,36 +143,43 @@ func (g *graph) room() error {
 	return nil
 }
 
-// addWidget gives the dashboard that a click on the widget goes to, if there is one.
-func (g *graph) addWidget(ctx context.Context, ulid string) (leads string, err error) {
+// addWidget gives the dashboards that a click on the widget goes to.
+func (g *graph) addWidget(ctx context.Context, ulid string) (leads []string, err error) {
 	if g.widgets[ulid] != nil {
-		return "", nil
+		return nil, nil
 	}
 	if err := g.room(); err != nil {
-		return "", err
+		return nil, err
 	}
 	w, err := content.Find[models.Widget](ctx, g.may, ulid)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	g.widgets[ulid] = w
 	if w.DatasetID != nil && g.byID.models[*w.DatasetID] == "" {
 		dataset, err := content.Query[models.Dataset](ctx, g.may).WhereEq("id", *w.DatasetID).First(ctx)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		if err := g.addModel(ctx, &dataset); err != nil {
-			return "", err
+			return nil, err
 		}
 	}
 	if err := g.addSource(ctx, w.DataSourceID); err != nil {
-		return "", err
+		return nil, err
 	}
 	spec, err := ordered.Decode([]byte(w.Spec))
 	if err != nil {
-		return "", fmt.Errorf("the widget %d: %w", w.ID, err)
+		return nil, fmt.Errorf("the widget %d: %w", w.ID, err)
 	}
-	leads, _ = inside(inside(inside(inside(spec, "display"), "drill"), "target"), "dashboard").(string)
+	for _, target := range targets(spec) {
+		if board, _ := inside(target, "dashboard").(string); board != "" {
+			leads = append(leads, board)
+		}
+	}
+	if question, err := boards.Reads(w); err != nil || len(question) > 0 {
+		return nil, cmp.Or(err, refuse("question_sources", ""))
+	}
 
 	return leads, nil
 }

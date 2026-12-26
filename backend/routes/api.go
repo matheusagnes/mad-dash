@@ -16,6 +16,7 @@ import (
 	"app/handlers/browse"
 	"app/handlers/caching"
 	"app/handlers/collections"
+	"app/handlers/connectors"
 	"app/handlers/customers"
 	"app/handlers/dashboards"
 	"app/handlers/datasets"
@@ -24,19 +25,24 @@ import (
 	"app/handlers/downloads"
 	"app/handlers/exports"
 	"app/handlers/glossary"
+	"app/handlers/goals"
 	"app/handlers/governance"
 	"app/handlers/grants"
 	"app/handlers/groups"
 	"app/handlers/health"
 	"app/handlers/history"
 	"app/handlers/invitations"
+	"app/handlers/lakes"
+	"app/handlers/letterheads"
 	"app/handlers/lineage"
 	"app/handlers/members"
 	"app/handlers/metadata"
 	"app/handlers/monitoring"
 	"app/handlers/notifications"
+	"app/handlers/oauth"
 	"app/handlers/onboarding"
 	"app/handlers/organizations"
+	"app/handlers/questions"
 	"app/handlers/rowpolicies"
 	"app/handlers/search"
 	"app/handlers/semanticcode"
@@ -125,16 +131,27 @@ func talks(signedIn, member *routing.Router) {
 	own.Put("/{provider}", assistant.UpdatePersonalKey).Name("update")
 	own.Delete("/{provider}", assistant.DestroyPersonalKey).Name("destroy")
 	own.Get("/{provider}/models", assistant.IndexModels).Name("models")
+	own.Middleware(access.ThrottleConnectionTests{}).Post("/{provider}/test", assistant.TestPersonalKey).Name("test")
 
 	member.Middleware(access.ThrottleAssistant{}, access.Role{Minimum: models.Editor}).Post("/ai/chat", assistant.Chat).Name("ai.chat")
 	member.Prefix("/ai/conversations").Name("ai.conversations.").Middleware(access.Role{Minimum: models.Editor}).Group(func(route *routing.Router) {
 		route.Get("/", assistant.IndexConversations).Name("index")
 		route.Get("/{conversation}", assistant.ShowConversation).Name("show")
+		route.Put("/{conversation}/messages/{message}/rating", assistant.Rate).Name("rate")
+	})
+	member.Middleware(access.Role{Minimum: models.Editor}).Get("/ai/assistant", assistant.Show).Name("ai.assistant")
+	member.Prefix("/ai").Name("ai.").Middleware(access.Person{}, access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
+		route.Get("/settings", assistant.ShowSettings).Name("settings.show")
+		route.Put("/settings", assistant.UpdateSettings).Name("settings.update")
+		route.Get("/usage", assistant.Usage).Name("usage")
+		route.Get("/reviews", assistant.IndexReviews).Name("reviews.index")
+		route.Get("/reviews/{conversation}", assistant.ShowReview).Name("reviews.show")
 	})
 	member.Prefix("/ai/org-keys").Name("ai.org-keys.").Middleware(access.Person{}, access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
 		route.Get("/", assistant.IndexKeys).Name("index")
 		route.Put("/{provider}", assistant.UpdateKey).Name("update")
 		route.Delete("/{provider}", assistant.DestroyKey).Name("destroy")
+		route.Middleware(access.ThrottleConnectionTests{}).Post("/{provider}/test", assistant.TestKey).Name("test")
 	})
 }
 
@@ -143,6 +160,39 @@ func pastOf(editor *routing.Router, kind models.Kind) {
 	editor.Get("/{ulid}/versions", versions.Index(kind)).Name("versions.index")
 	editor.Get("/{ulid}/versions/{version}", versions.Show(kind)).Name("versions.show")
 	editor.Post("/{ulid}/versions/{version}/restore", versions.Restore(kind)).Name("versions.restore")
+}
+
+// accountsOfOthers holds the routes about what is read from other services. A connection has a
+// credential of somebody, so only a person makes one.
+func accountsOfOthers(route *routing.Router) {
+	editor := route.Middleware(access.Role{Minimum: models.Editor})
+	// These call the service while the person waits.
+	calling := route.Middleware(access.ThrottleConnectionTests{}, access.Person{}, access.Role{Minimum: models.Editor})
+	apps := route.Middleware(access.Person{}, access.Role{Minimum: models.Admin}).Prefix("/apps").Name("apps.")
+	apps.Get("/", connectors.IndexApps).Name("index")
+	apps.Put("/{app}", connectors.UpdateApp).Name("update")
+	apps.Delete("/{app}", connectors.DestroyApp).Name("destroy")
+
+	editor.Get("/", connectors.Index).Name("index")
+	editor.Get("/connections", connectors.IndexConnections).Name("connections.index")
+	calling.Post("/connections", connectors.StoreConnection).Name("connections.store")
+	calling.Patch("/connections/{connection}", connectors.UpdateConnection).Name("connections.update")
+	calling.Delete("/connections/{connection}", connectors.DestroyConnection).Name("connections.destroy")
+	calling.Post("/connections/{connection}/check", connectors.CheckConnection).Name("connections.check")
+	calling.Get("/connections/{connection}/accounts", connectors.Available).Name("connections.accounts")
+	calling.Post("/connections/{connection}/explore", connectors.Explore).Name("connections.explore")
+	calling.Post("/logins", connectors.StartLogin).Name("logins.store")
+	calling.Post("/logins/finish", connectors.FinishLogin).Name("logins.finish")
+
+	route.Get("/accounts", connectors.IndexAccounts).Name("accounts.index")
+	route.Get("/accounts/{account}", connectors.ShowAccount).Name("accounts.show")
+	calling.Post("/accounts", connectors.StoreAccounts).Name("accounts.store")
+	editor.Patch("/accounts/{account}", connectors.UpdateAccount).Name("accounts.update")
+	editor.Delete("/accounts/{account}", connectors.DestroyAccount).Name("accounts.destroy")
+	editor.Post("/accounts/{account}/sync", connectors.Sync).Name("accounts.sync")
+	editor.Post("/accounts/{account}/redo", connectors.Redo).Name("accounts.redo")
+	editor.Post("/accounts/{account}/cancel", connectors.Cancel).Name("accounts.cancel")
+	editor.Get("/accounts/{account}/runs", connectors.IndexRuns).Name("accounts.runs")
 }
 
 // connections holds the routes about data sources, and about who has access to what.
@@ -179,6 +229,25 @@ func connections(route *routing.Router) {
 
 		editor.Get("/{ulid}/access", grants.ShowDataSource).Name("access.show")
 		editor.Put("/{ulid}/access", grants.UpdateDataSource).Name("access.update")
+	})
+	accountsOfOthers(route.Prefix("/connectors").Name("connectors."))
+	route.Prefix("/lake").Name("lake.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		asking := route.Middleware(access.ThrottleSchemas{}, access.Role{Minimum: models.Editor})
+		editor.Get("/", lakes.Show).Name("show")
+		asking.Get("/datasources/{ulid}/table", lakes.Look).Name("datasources.table")
+		editor.Get("/datasources/{ulid}/pace", lakes.ShowPace).Name("datasources.pace.show")
+		editor.Put("/datasources/{ulid}/pace", lakes.UpdatePace).Name("datasources.pace.update")
+		editor.Get("/tables", lakes.Index).Name("tables.index")
+		asking.Post("/tables", lakes.Store).Name("tables.store")
+		editor.Get("/tables/{ulid}", lakes.ShowTable).Name("tables.show")
+		asking.Put("/tables/{ulid}", lakes.Update).Name("tables.update")
+		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/tables/{ulid}", lakes.Destroy).Name("tables.destroy")
+		editor.Get("/tables/{ulid}/runs", lakes.Runs).Name("tables.runs.index")
+		editor.Post("/tables/{ulid}/runs", lakes.Start).Name("tables.runs.store")
+		editor.Post("/tables/{ulid}/runs/{run}/cancel", lakes.Cancel).Name("tables.runs.cancel")
+		editor.Post("/tables/{ulid}/runs/{run}/publish", lakes.Publish).Name("tables.runs.publish")
+		editor.Post("/tables/{ulid}/runs/{run}/discard", lakes.Discard).Name("tables.runs.discard")
 	})
 	route.Prefix("/datasets").Name("datasets.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
@@ -272,6 +341,24 @@ func connections(route *routing.Router) {
 		editor.Patch("/{ulid}", glossary.Update).Name("update")
 		editor.Delete("/{ulid}", glossary.Destroy).Name("destroy")
 	})
+	route.Prefix("/letterheads").Name("letterheads.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		editor.Get("/", letterheads.Index).Name("index")
+		editor.Post("/", letterheads.Store).Name("store")
+		editor.Patch("/{ulid}", letterheads.Update).Name("update")
+		editor.Delete("/{ulid}", letterheads.Destroy).Name("destroy")
+	})
+	route.Prefix("/goals").Name("goals.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		route.Get("/", goals.Index).Name("index")
+		editor.Post("/", goals.Store).Name("store")
+		editor.Post("/spreadsheet", goals.Read).Name("spreadsheet")
+		route.Get("/{goal}", goals.Show).Name("show")
+		route.Middleware(access.ThrottleRenders{}).Get("/{goal}/now", goals.Now).Name("now")
+		editor.Patch("/{goal}", goals.Update).Name("update")
+		editor.Delete("/{goal}", goals.Destroy).Name("destroy")
+		editor.Put("/{goal}/values", goals.UpdateValues).Name("values.update")
+	})
 	route.Prefix("/snippets").Name("snippets.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		route.Get("/", snippets.Index).Name("index")
@@ -308,19 +395,29 @@ func boards(route *routing.Router) {
 		route.Get("/{ulid}", exports.Show).Name("show")
 		route.Get("/{ulid}/file", exports.File).Name("file")
 		route.Delete("/{ulid}", exports.Destroy).Name("destroy")
+		route.Middleware(access.Role{Minimum: models.Editor}).Post("/{ulid}/close", exports.Close).Name("close")
+	})
+	route.Prefix("/questions").Name("questions.").Group(func(route *routing.Router) {
+		route.Get("/source", questions.Source).Name("source")
+		route.Get("/joins", questions.Joins).Name("joins")
 	})
 	route.Prefix("/widgets").Name("widgets.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		route.Get("/", widgets.Index).Name("index")
 		editor.Post("/", widgets.Store).Name("store")
 		route.Middleware(access.ThrottleQueries{}).Post("/preview", widgets.Preview).Name("preview")
+		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/preview/report", widgets.PreviewReport).Name("preview.report")
 		route.Get("/{ulid}", widgets.Show).Name("show")
 		editor.Patch("/{ulid}", widgets.Update).Name("update")
 		editor.Delete("/{ulid}", widgets.Destroy).Name("destroy")
 		pastOf(editor, models.WidgetKind)
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/render", widgets.Render).Name("render")
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/summary", widgets.Summary).Name("summary")
+		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/question", widgets.Question).Name("question")
 		route.Middleware(access.ThrottleQueries{}).Post("/{ulid}/exports", exports.Store).Name("exports.store")
+		route.Get("/{widget}/closed-reports", exports.IndexClosed).Name("closed-reports.index")
+		route.Get("/{widget}/closed-reports/{report}/file", exports.FileClosed).Name("closed-reports.file")
+		editor.Delete("/{widget}/closed-reports/{report}", exports.DestroyClosed).Name("closed-reports.destroy")
 	})
 	route.Prefix("/dashboards").Name("dashboards.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
@@ -439,11 +536,14 @@ func tokensOfAgents(route *routing.Router) {
 	route.Prefix("/mcp").Name("mcp.").Group(func(route *routing.Router) {
 		admin := route.Middleware(access.Person{}, access.Role{Minimum: models.Admin})
 		route.Get("/config", agents.ShowConfig).Name("config")
+		admin.Put("/config", agents.UpdateConfig).Name("config.update")
+		route.Middleware(access.Person{}).Get("/authorization", oauth.ShowRequest).Name("authorization.show")
+		route.Middleware(access.Person{}).Post("/authorization", oauth.Answer).Name("authorization.store")
 		route.Get("/tool-catalog", agents.IndexTools).Name("tool-catalog")
 		route.Get("/tokens", agents.IndexTokens).Name("tokens.index")
 		admin.Post("/tokens", agents.StoreToken).Name("tokens.store")
 		admin.Patch("/tokens/{id}", agents.UpdateToken).Name("tokens.update")
-		admin.Delete("/tokens/{id}", agents.DestroyToken).Name("tokens.destroy")
+		route.Middleware(access.Person{}).Delete("/tokens/{id}", agents.DestroyToken).Name("tokens.destroy")
 		route.Get("/tokens/{id}/logs", agents.IndexCalls).Name("tokens.logs")
 	})
 }

@@ -49,6 +49,9 @@ connection hosts, database paths, passwords, warehouse credentials or SSH keys.
 URL drill templates and free text remain literal; they are not rewritten by guessing
 which text looks like a reference. Review those when adapting a solution.
 
+The [goals of the organization](goals.md) stay behind, and a card comes without the ones that it
+used: a gauge that followed one shows only its number. Goals written in the card go with it.
+
 A card that opens another dashboard brings that dashboard, with its analyses, in the file.
 
 Export, inspect and plan require **editor or above**. Apply requires **admin or
@@ -123,7 +126,8 @@ author explicitly wrote inside a query, URL template or description.
 Unknown format versions, extra top-level/entry properties, duplicate keys, dangling
 references and malformed layouts are refused. Ordinary semantic/spec validators
 check model and widget definitions, including the read-only SQL guard. Limits are
-8 MB, 30 sources, 100 models, 200 widgets and 30 dashboards. The export traversal
+8 MB, 30 sources, 100 models, 200 widgets and 30 dashboards. A card that joins or asks other
+sources is refused (`question_sources`): the file has no place for them yet. The export traversal
 also stops at 360 total dependencies. Large solutions should be split into packages.
 
 | Endpoint | Payload / result |

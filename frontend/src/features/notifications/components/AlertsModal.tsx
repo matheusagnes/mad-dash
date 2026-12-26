@@ -25,6 +25,7 @@ import {
   usePreviewAlert,
   useUpdateAlert,
 } from '../queries';
+import { goalLines } from '@/shared/blocks/period-goal';
 import {
   ALERT_AGGREGATIONS,
   ALERT_OPERATORS,
@@ -32,6 +33,7 @@ import {
   type AlertCondition,
   type AlertOperator,
   type AlertPayload,
+  type GoalStanding,
   type WidgetAlert,
 } from '../types';
 import { ChannelPicker } from './ChannelPicker';
@@ -57,6 +59,14 @@ interface Props {
   widgetUlid: string;
   widgetName?: string;
   onCloseAutoFocus?: (event: Event) => void;
+}
+
+function GoalPreview({ value, standing }: { value: number; standing: GoalStanding }) {
+  const { from, to, target, kind, ...pace } = standing;
+  const gauge = { type: 'gauge', value, max: target, pace } as const;
+  return goalLines({ ...gauge, goal: { field: '', from, to, target, kind } }).map(({ text }) => (
+    <p key={text}>{text}</p>
+  ));
 }
 
 interface FormState {
@@ -107,6 +117,7 @@ export function AlertsModal({
   const perCustomer = metricsQuery.data?.perCustomer === true || form.customer !== '';
   const isDataAge = form.aggregation === 'age_hours';
   const isRows = form.aggregation === 'rows';
+  const isGoal = form.aggregation === 'goal';
   const metrics = metricsQuery.isError
     ? []
     : ((isDataAge ? metricsQuery.data?.dateMetrics : metricsQuery.data?.metrics) ?? []);
@@ -114,7 +125,7 @@ export function AlertsModal({
     aggregation === 'percent_change' ? '%' : aggregation === 'age_hours' ? ' h' : '';
   // A saved metric that was renamed stays visible until the user chooses its
   // replacement; never silently retarget an existing rule.
-  const metricPath = isRows ? 'rows' : form.metricPath || metrics[0] || '';
+  const metricPath = isRows || isGoal ? form.aggregation : form.metricPath || metrics[0] || '';
   const reads = form.customer === '' ? {} : { customerUlid: form.customer };
   const condition: AlertCondition = {
     ...reads,
@@ -149,13 +160,15 @@ export function AlertsModal({
       : '—';
 
   const conditionLabel = (alert: WidgetAlert) =>
-    alert.aggregation === 'rows'
-      ? alert.operator === 'gt' && alert.threshold === 0
-        ? t('alerts.anyRow')
-        : t('alerts.rowsAre', {
-            condition: `${OPERATOR_SYMBOLS[alert.operator]} ${alert.threshold}`,
-          })
-      : `${alert.metricPath} (${t(`aggregation.${alert.aggregation}`)}) ${OPERATOR_SYMBOLS[alert.operator]} ${alert.threshold}${unit(alert.aggregation)}`;
+    alert.aggregation === 'goal'
+      ? t('alerts.goalChanges')
+      : alert.aggregation === 'rows'
+        ? alert.operator === 'gt' && alert.threshold === 0
+          ? t('alerts.anyRow')
+          : t('alerts.rowsAre', {
+              condition: `${OPERATOR_SYMBOLS[alert.operator]} ${alert.threshold}`,
+            })
+        : `${alert.metricPath} (${t(`aggregation.${alert.aggregation}`)}) ${OPERATOR_SYMBOLS[alert.operator]} ${alert.threshold}${unit(alert.aggregation)}`;
 
   const submit = () => {
     if (metricPath.trim() === '') {
@@ -327,7 +340,7 @@ export function AlertsModal({
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                {!isRows && (
+                {!isRows && !isGoal && (
                   <div className="space-y-1">
                     <Label htmlFor="alert-metric" className="text-xs">
                       {t(isDataAge ? 'alerts.dateMetricLabel' : 'alerts.metricLabel')}
@@ -409,7 +422,10 @@ export function AlertsModal({
                     onChange={(e) =>
                       setForm((f) => {
                         const aggregation = e.target.value as AlertAggregation;
-                        const usual = { age_hours: '24', rows: '0' } as Record<string, string>;
+                        const usual = { age_hours: '24', rows: '0', goal: '0' } as Record<
+                          string,
+                          string
+                        >;
                         const changesKind =
                           f.aggregation !== aggregation &&
                           (f.aggregation in usual || aggregation in usual);
@@ -420,7 +436,8 @@ export function AlertsModal({
                             ? {
                                 metricPath: '',
                                 threshold: usual[aggregation] ?? '',
-                                operator: 'gt' as const,
+                                operator:
+                                  aggregation === 'goal' ? ('eq' as const) : ('gt' as const),
                               }
                             : {}),
                         };
@@ -462,6 +479,11 @@ export function AlertsModal({
                     {t('alerts.rowsHint')}
                   </p>
                 )}
+                {isGoal && (
+                  <p role="note" className="col-span-full text-xs text-muted-foreground">
+                    {t('alerts.goalHint')}
+                  </p>
+                )}
                 {form.aggregation === 'percent_change' && (
                   <div className="col-span-full space-y-2 rounded-md border bg-muted/40 p-3">
                     <p role="note" className="text-xs text-muted-foreground">
@@ -493,46 +515,50 @@ export function AlertsModal({
                     </div>
                   </div>
                 )}
-                <div className="space-y-1">
-                  <Label htmlFor="alert-operator" className="text-xs">
-                    {t('alerts.operatorLabel')}
-                  </Label>
-                  <select
-                    id="alert-operator"
-                    className={`${inputCls} w-full`}
-                    value={form.operator}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, operator: e.target.value as AlertOperator }))
-                    }
-                  >
-                    {ALERT_OPERATORS.map((operator) => (
-                      <option key={operator} value={operator}>
-                        {OPERATOR_SYMBOLS[operator]} {t(`operator.${operator}`)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {!isGoal && (
+                  <>
+                    <div className="space-y-1">
+                      <Label htmlFor="alert-operator" className="text-xs">
+                        {t('alerts.operatorLabel')}
+                      </Label>
+                      <select
+                        id="alert-operator"
+                        className={`${inputCls} w-full`}
+                        value={form.operator}
+                        onChange={(e) =>
+                          setForm((f) => ({ ...f, operator: e.target.value as AlertOperator }))
+                        }
+                      >
+                        {ALERT_OPERATORS.map((operator) => (
+                          <option key={operator} value={operator}>
+                            {OPERATOR_SYMBOLS[operator]} {t(`operator.${operator}`)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
-                <div className="space-y-1">
-                  <Label htmlFor="alert-threshold" className="text-xs">
-                    {t(
-                      isDataAge
-                        ? 'alerts.ageThreshold'
-                        : form.aggregation === 'percent_change'
-                          ? 'alerts.percentThreshold'
-                          : 'alerts.thresholdLabel',
-                    )}
-                  </Label>
-                  <Input
-                    id="alert-threshold"
-                    type="number"
-                    min={isDataAge || isRows ? 0 : undefined}
-                    step="any"
-                    className="h-8 text-xs"
-                    value={form.threshold}
-                    onChange={(e) => setForm((f) => ({ ...f, threshold: e.target.value }))}
-                  />
-                </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="alert-threshold" className="text-xs">
+                        {t(
+                          isDataAge
+                            ? 'alerts.ageThreshold'
+                            : form.aggregation === 'percent_change'
+                              ? 'alerts.percentThreshold'
+                              : 'alerts.thresholdLabel',
+                        )}
+                      </Label>
+                      <Input
+                        id="alert-threshold"
+                        type="number"
+                        min={isDataAge || isRows ? 0 : undefined}
+                        step="any"
+                        className="h-8 text-xs"
+                        value={form.threshold}
+                        onChange={(e) => setForm((f) => ({ ...f, threshold: e.target.value }))}
+                      />
+                    </div>
+                  </>
+                )}
 
                 <div className="space-y-1">
                   <Label htmlFor="alert-cooldown" className="text-xs">
@@ -574,7 +600,10 @@ export function AlertsModal({
                 )}
                 {preview && (
                   <div role="status" className="space-y-1 text-xs">
-                    {preview.status === 'ready' && preview.value !== undefined && (
+                    {preview.goal && preview.value !== undefined && (
+                      <GoalPreview value={preview.value} standing={preview.goal} />
+                    )}
+                    {preview.status === 'ready' && preview.value !== undefined && !preview.goal && (
                       <>
                         <p className="font-medium">
                           {t(
@@ -605,19 +634,21 @@ export function AlertsModal({
                           {t(
                             preview.reason === 'data_age_future'
                               ? 'alerts.ageFuture'
-                              : preview.reason === 'data_age_truncated'
-                                ? 'alerts.ageTruncated'
-                                : preview.reason === 'data_age_unavailable'
-                                  ? 'alerts.ageRequirements'
-                                  : preview.reason === 'percent_change_unavailable'
-                                    ? 'alerts.percentRequirements'
-                                    : preview.reason === 'numeric_unavailable'
-                                      ? 'alerts.previewNumeric'
-                                      : preview.reason === 'result_truncated'
-                                        ? 'alerts.resultTruncated'
-                                        : preview.reason === 'sum_unavailable'
-                                          ? 'alerts.sumUnavailable'
-                                          : 'alerts.missingMetric',
+                              : preview.reason === 'goal_unavailable'
+                                ? 'alerts.goalUnavailable'
+                                : preview.reason === 'data_age_truncated'
+                                  ? 'alerts.ageTruncated'
+                                  : preview.reason === 'data_age_unavailable'
+                                    ? 'alerts.ageRequirements'
+                                    : preview.reason === 'percent_change_unavailable'
+                                      ? 'alerts.percentRequirements'
+                                      : preview.reason === 'numeric_unavailable'
+                                        ? 'alerts.previewNumeric'
+                                        : preview.reason === 'result_truncated'
+                                          ? 'alerts.resultTruncated'
+                                          : preview.reason === 'sum_unavailable'
+                                            ? 'alerts.sumUnavailable'
+                                            : 'alerts.missingMetric',
                           )}
                         </p>
                       </>

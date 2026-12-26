@@ -355,6 +355,18 @@ analysis has, whatever is in them: with **greater than 0**, whenever there is an
 for no metric, and the threshold cannot be negative. When rows were left out of the result, only
 a rule that already has enough of them can be met; any other is unavailable (`result_truncated`).
 
+### When a goal changes
+
+Over a gauge with a [goal](goals.md), choose **state of the goal** in Aggregation
+(`"aggregation": "goal"`). There is no threshold: `metricPath`, `operator` and `threshold` are sent
+and not used. The message says the state, the number, what was expected by now and where the pace
+leads.
+
+It is sent once for each change of state. When a period begins, or the alert is new, only bad news
+are sent: behind the pace, about to pass a limit, over it, missed or below the minimum. A state that
+nobody could be told of, because the delivery failed, is tried again in the next check. Without a
+goal in the period, the check is unavailable (`goal_unavailable`).
+
 ### Test a condition before saving
 
 Opening an alert form discovers numeric metrics and date columns from the **saved
@@ -395,7 +407,7 @@ A ready condition includes `value`, `conditionMet` and, for percentage change,
 `comparison: {from, to, previous, current}`. Date age adds
 `freshness: {latestAt, evaluatedAt, unit: "hours"}`. An unavailable condition includes
 a `reason`: `metric_unavailable`, `percent_change_unavailable`, `numeric_unavailable`, `result_truncated`,
-`sum_unavailable` (averages and ratios do not add up), `data_age_unavailable`, `data_age_future` or `data_age_truncated`. Access, query and validation errors retain their ordinary
+`sum_unavailable` (averages and ratios do not add up), `data_age_unavailable`, `data_age_future`, `data_age_truncated` or `goal_unavailable`. Access, query and validation errors retain their ordinary
 HTTP error responses. Client-supplied parameters, result blocks, identities and
 recipients cannot change the evaluation scope and are not consumed by this route.
 
@@ -596,7 +608,7 @@ administrative process before rolling back. It never silently changes their mean
       "threshold": 1000,
       "value": 1234.5,
       "display": "1,234.5",             // in the language of the organization, as every text here
-      "aggregation": "max",             // first | max | min | sum | percent_change | age_hours | rows
+      "aggregation": "max",             // first | max | min | sum | percent_change | age_hours | rows | goal
       "text": "1,234.5 > 1,000"
     },
     "filters": { "regiao": "sul" },     // only when the subscription has values of its own

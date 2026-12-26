@@ -23,10 +23,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { GroupingField } from '@/features/widgets/components/GroupingField';
 import { fieldTypeOf, labelOf, segmentLabel } from '../lib/catalog';
 import { useExploreStore } from '../store';
-import { isTogether, questionContext } from '../lib/question-spec';
-import { stageCatalogs } from '../lib/stages';
+import { canGoOn, questionContext } from '../lib/question-spec';
 import { isCalculateStep, stagesOf, type ExploreQuestion, type ExploreStep } from '../types';
 import { ColumnForm } from './ColumnForm';
+import { JoinForm } from './JoinForm';
 import { MeasureForm } from './MeasureForm';
 import { StagePreview } from './StagePreview';
 
@@ -88,6 +88,8 @@ export function stepSummary(
       return `ƒ ${step.column.label}`;
     case 'measure':
       return step.measure.label;
+    case 'join':
+      return `⋈ ${step.join.label || step.join.name}`;
     case 'next':
       return '';
   }
@@ -97,10 +99,12 @@ function StepEditor({
   step,
   question,
   catalog,
+  joining,
 }: {
   step: ExploreStep;
   question: ExploreQuestion;
   catalog: CatalogItem[];
+  joining: Joining;
 }) {
   const { t } = useTranslation('explore');
   const { t: tb } = useTranslation('builder');
@@ -243,6 +247,15 @@ function StepEditor({
         />
       )}
 
+      {step.kind === 'join' && (
+        <JoinForm
+          value={step.join}
+          {...joining}
+          catalog={catalog}
+          onSubmit={(join) => store.updateStep(step.id, { join })}
+        />
+      )}
+
       {step.kind === 'measure' && (
         <MeasureForm
           value={step.measure}
@@ -281,7 +294,23 @@ function StepEditor({
   );
 }
 
-function Chips({ question, catalog }: { question: ExploreQuestion; catalog: CatalogItem[] }) {
+/** What only the form of a join has to know. */
+interface Joining {
+  /** With all of its steps. */
+  question: ExploreQuestion;
+  stage: number;
+  dataSourceUlid: string | null;
+}
+
+function Chips({
+  question,
+  catalog,
+  joining,
+}: {
+  question: ExploreQuestion;
+  catalog: CatalogItem[];
+  joining: Joining;
+}) {
   const { t, i18n } = useTranslation('explore');
   const removeStep = useExploreStore((s) => s.removeStep);
 
@@ -303,8 +332,16 @@ function Chips({ question, catalog }: { question: ExploreQuestion; catalog: Cata
             <Pencil aria-hidden className="h-3 w-3" />
           </button>
         </PopoverTrigger>
-        <PopoverContent aria-label={t('trail.edit')} className="w-64" align="start">
-          <StepEditor step={step} question={question} catalog={catalog} />
+        <PopoverContent
+          aria-label={t('trail.edit')}
+          className={
+            step.kind === 'join'
+              ? 'max-h-[min(70vh,36rem)] w-[min(92vw,26rem)] overflow-y-auto'
+              : 'w-64'
+          }
+          align="start"
+        >
+          <StepEditor step={step} question={question} catalog={catalog} joining={joining} />
         </PopoverContent>
       </Popover>
       <button
@@ -321,11 +358,14 @@ function Chips({ question, catalog }: { question: ExploreQuestion; catalog: Cata
 
 export function StepTrail({
   question,
-  catalog,
+  catalogs,
+  dataSourceUlid,
   sourceName,
 }: {
   question: ExploreQuestion;
-  catalog: CatalogItem[];
+  /** What each question of the chain can name. */
+  catalogs: CatalogItem[][];
+  dataSourceUlid: string | null;
   sourceName: string | null;
 }) {
   const { t } = useTranslation('explore');
@@ -333,7 +373,6 @@ export function StepTrail({
   const setStage = useExploreStore((s) => s.setStage);
   const dropStage = useExploreStore((s) => s.dropStage);
   const stages = stagesOf(question.steps);
-  const catalogs = stageCatalogs(question.steps, catalog);
   const last = stages.length - 1;
   const source = (
     <li className="rounded-full border border-border bg-muted px-2.5 py-1 font-medium">
@@ -345,7 +384,11 @@ export function StepTrail({
     return (
       <ol aria-label={t('trail.label')} className="flex flex-wrap items-center gap-1.5 text-xs">
         {source}
-        <Chips question={question} catalog={catalogs[0]} />
+        <Chips
+          question={question}
+          catalog={catalogs[0]}
+          joining={{ question, stage: 0, dataSourceUlid }}
+        />
         {question.steps.length === 0 && (
           <li className="text-muted-foreground">{t('trail.empty')}</li>
         )}
@@ -380,11 +423,15 @@ export function StepTrail({
               className="flex flex-wrap items-center gap-1.5"
             >
               {at === 0 && source}
-              <Chips question={{ ...question, steps }} catalog={catalogs[at]} />
+              <Chips
+                question={{ ...question, steps }}
+                catalog={catalogs[at]}
+                joining={{ question, stage: at, dataSourceUlid }}
+              />
               {steps.length === 0 && <li className="text-muted-foreground">{t('stage.empty')}</li>}
             </ol>
             <span className="ml-auto flex items-center">
-              <StagePreview question={question} stage={at} disabled={!isTogether(stages[0])} />
+              <StagePreview question={question} stage={at} disabled={!canGoOn(question)} />
               {at > 0 && (
                 <button
                   type="button"

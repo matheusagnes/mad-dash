@@ -7,6 +7,15 @@ import { defaultValueOf, type FilterLike, fillWith, sayFilter } from '@/shared/f
 import { addFilterTexts } from '@/shared/filters/texts';
 import { type Paragraph, readMarkdown } from '@/shared/notes/read';
 import { addPeriodTexts } from '@/shared/period/texts';
+import { addTableTexts } from '@/shared/table/texts';
+
+/** What somebody chose about a column of a table, or for a parameter, which has no op. */
+export interface ChosenCondition {
+  label: string;
+  type: string;
+  op: string;
+  value: unknown;
+}
 
 export interface AskedWords {
   locale: string;
@@ -16,6 +25,7 @@ export interface AskedWords {
   /** The values that somebody chose, by the key of the filter. */
   values: Record<string, unknown>;
   texts: Array<{ title?: string; text: string; tone?: Tone | 'info' }>;
+  conditions?: ChosenCondition[];
 }
 
 export interface BoardWords {
@@ -42,10 +52,35 @@ function wordsIn(language: string): I18n {
   } as unknown as I18n;
   addFilterTexts(i18n);
   addPeriodTexts(i18n);
+  addTableTexts(i18n);
   return i18n;
 }
 
-export function boardWords({ locale, today, filters, values, texts }: AskedWords): BoardWords {
+function sayCondition({ type, op, value }: ChosenCondition, i18n: I18n, today: string): string {
+  // All its digits: a condition is not rounded.
+  const numbers = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 15 });
+  const one = (item: unknown): string => {
+    if (typeof item === 'number') return numbers.format(item);
+    const kind = type === 'date' || type === 'datetime' ? 'date_range' : type;
+    return sayFilter({ key: '', label: '', type: kind }, String(item), i18n, today, {
+      withDates: true,
+    });
+  };
+  const values = value === null || value === undefined ? [] : [value].flat();
+  const words = values.map(one).join(', ');
+  return op === '' || op === '=' || op === 'in'
+    ? words
+    : `${i18n.t(`op.${op}`, { ns: 'table' })} ${words}`.trim();
+}
+
+export function boardWords({
+  locale,
+  today,
+  filters,
+  values,
+  texts,
+  conditions = [],
+}: AskedWords): BoardWords {
   const i18n = wordsIn(locale);
   const chosen = Object.fromEntries(
     filters.flatMap((def) =>
@@ -55,12 +90,17 @@ export function boardWords({ locale, today, filters, values, texts }: AskedWords
     ),
   );
   const fill = fillWith(filters, chosen, i18n, today);
+  const ofBoard = filters.flatMap((def) => {
+    const value = chosen[def.key] ?? defaultValueOf(def);
+    if (value === '' || value === '..') return [];
+    return [{ label: def.label, value: sayFilter(def, value, i18n, today, { withDates: true }) }];
+  });
+  const ofTable = conditions.map((it) => ({
+    label: it.label,
+    value: sayCondition(it, i18n, today),
+  }));
   return {
-    filters: filters.flatMap((def) => {
-      const value = chosen[def.key] ?? defaultValueOf(def);
-      if (value === '' || value === '..') return [];
-      return [{ label: def.label, value: sayFilter(def, value, i18n, today, { withDates: true }) }];
-    }),
+    filters: [...ofBoard, ...ofTable],
     texts: texts.map(({ title = '', text, tone }) => {
       const theme = resolveTheme();
       const color = !tone || tone === 'info' ? theme.palette[0] : theme.tones[tone];

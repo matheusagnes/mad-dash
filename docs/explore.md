@@ -64,9 +64,11 @@ A question is one **source** plus an ordered chain of **steps**, drawn as a viz.
 | `limit` | how many rows |
 | `column` | a field written as a formula, only for this question |
 | `measure` | another calculation: a function over a column, or the count of the rows |
+| `join` | another source, whose fields go next to the ones of the question |
 | `next` | starts another question, about the answer so far |
 
-The source is either a saved **model** (dataset) or a **table of a connection**.
+The source is a saved **model** (dataset), the answer to a **saved question**, or a **table of a
+connection**.
 
 Aggregations are named metrics on purpose: the semantic layer only aggregates
 what a model declares, which is exactly what keeps "revenue" meaning the same
@@ -141,6 +143,40 @@ answers, and not of rows of the source.
 The rules are the ones of [questions in steps](semantic-layer.md#questions-in-steps). An average is
 not offered as something to add up.
 
+## Join another source
+
+**Join** puts another model, a saved question or, for an editor, a table of the same connection next
+to the question. The list begins with the sources that somebody already said that go together: the
+foreign keys of the database, and the joins of the models. One of them comes with its conditions
+filled in. For any other, say which fields have to match. Each side of a condition is a field or a
+formula, compared with `=`, `≠`, `<`, `≤`, `>` or `≥`, and up to five conditions have to hold.
+
+**Which rows stay** has the four kinds of join, in words: all of the question, only the ones that
+match, all of the other source, or all of both. A step has up to five joins, and they come before
+everything else in it. A later step can join too, for example the target of each month to the total
+that the step before made.
+
+A join can repeat rows, as when an order has many payments. Nothing is counted twice because of
+it: the numbers of each source count each of its rows once, and the page says when rows were
+repeated. The rules are the ones of [joins in a question](semantic-layer.md#joins-in-a-question).
+
+## Ask about a saved question
+
+An analysis over a model is a saved question. It has a page of its own (`/widgets/<ulid>`), and its
+answer can be the source of another one: choose it under **Saved questions**, use **Ask about this
+result** on its page, or join it. There is no second kind of object for that: what a dashboard shows
+and what another question reads are the same thing, so there is one name, one owner and one history.
+
+- The question is read as it is now. Who changes it changes the ones that read it, and the
+  [map](lineage.md) and the warning before a change list them. A published dashboard keeps the one
+  that it was published with.
+- Whoever opens the new question needs access to everything that it reads. Losing the access to one
+  source closes the question, and does not show it with a part missing.
+- A question cannot read its own answer, not even through others. The refusal has the path, by name.
+- The parameters of the saved question have their defaults there.
+- SQL, pivot tables, analyses with calculations over time or with a goal, and cards that are only for
+  a dashboard cannot be read by another question.
+
 ## Filtering before and after summarizing
 
 A filter on a field chooses rows before anything is added up. Under **After summarizing**,
@@ -173,6 +209,10 @@ A **table** question has no model to attach to, so saving it first promotes the
 ad-hoc model into a real one (the same definition the preview ran against) and
 then saves the widget against it. The dialog says so before doing it.
 
+With a dashboard chosen, **Only on this dashboard** keeps the card out of the list of analyses and of
+the search. It goes where its dashboard goes: to its collection, to the trash and back. **Put in the
+library**, in the editor of the card, makes it like any other, and there is no way back.
+
 A question that came from a saved widget (`?widget=`) can be **saved over it**. It changes the
 question and keeps the look, the parameters of the filters and every row: the 100 of the preview
 are not a choice. The full editor changes the look of a question with steps or its own columns, and
@@ -188,7 +228,7 @@ The whole question is serialized into `?q=`, a base64url-encoded UTF-8 JSON
 array with positional members and one-letter step tags:
 
 ```
-[1, [srcKind, datasetUlid, dataSourceUlid, table], viz, [step, …]]
+[1, [srcKind, datasetUlid, dataSourceUlid, table, questionUlid?], viz, [step, …]]
 
 step := ['f', field, fieldType, op, value, value2]   filter
       | ['g', field, bucket]                          group by
@@ -197,6 +237,7 @@ step := ['f', field, fieldType, op, value, value2]   filter
       | ['l', n]                                      limit
       | ['x', column]                                 a column of the question
       | ['m', measure]                                a metric of the question
+      | ['j', join]                                   another source
       | ['n']                                         another step
 ```
 
@@ -220,19 +261,19 @@ model or the connection behind it.
 - the **Explorar** entry in the sidebar, or the command palette;
 - `/explore?model=<ulid>` — start on a saved model;
 - `/explore?datasource=<ulid>&table=<name>` — start on a raw table;
+- `/explore?question=<ulid>` — ask about the answer to a saved question;
 - `/explore?widget=<ulid>` — start from a saved widget's spec (the **Explorar**
   action on a dashboard widget card). A SQL-kind widget has no semantic refs to
   chain steps over and says so instead of opening broken.
 
 ## API
 
-Ad-hoc exploration adds no endpoint. It uses `POST /api/v1/widgets/preview`
-with one additive optional input:
+Ad-hoc exploration uses `POST /api/v1/widgets/preview`, with one more optional input:
 
 ```jsonc
 {
   "dataSourceUlid": "01J…",   // required for a table question
-  "table": "orders",          // NEW: ad-hoc source; ignored when datasetUlid is given
+  "table": "orders",          // ad-hoc source; ignored when datasetUlid is given
   "kind": "model",
   "spec": { "query": { … }, "display": { … } }
 }
@@ -241,4 +282,13 @@ with one additive optional input:
 `table` is only read when no `datasetUlid` is present — a saved dataset always
 wins. Everything else about the endpoint (validation, row caps, audit rows with
 `widget_id` null and source `preview`, and the no-SQL-to-clients guarantee) is
-unchanged.
+unchanged. A question about a saved one names it in `spec.query.source`, with the
+`dataSourceUlid` and no `datasetUlid`.
+
+Two reads tell what can be joined. Both take one of `model`, `widget` or `table`, and a table goes
+with its `dataSource`:
+
+| Route | Answer |
+|---|---|
+| `GET /api/v1/questions/source` | `name`, `dataSource` and the `fields` that a question can use, without the ones that are hidden from the person. `loose` is for a number that does not add up |
+| `GET /api/v1/questions/joins` | the sources that go with it: `source`, `name`, `on`, and `repeats` when one row can match more than one |

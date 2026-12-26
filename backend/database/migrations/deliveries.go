@@ -48,6 +48,7 @@ func deliveryTables(ctx context.Context) error {
 			table.ForeignID("run_as_user_id").Nullable().References("users").NullOnDelete()
 			table.Boolean("execution_bound").Default(false)
 			table.Char("last_value_scope_hash").Length(64).Nullable()
+			table.String("last_state").Length(40).Nullable()
 			table.JSON("last_evaluation").Nullable()
 			table.Timestamps()
 			table.SoftDeletes()

@@ -18,6 +18,9 @@ customer, or the one of the template itself when it is of nobody.
 
 A template that goes to other dashboards when somebody clicks brings them to the copy as well.
 
+A dashboard cannot be a template while one of its cards [joins or asks other data](explore.md): the copy has no place
+for it yet. The studio says so.
+
 ## Change it
 
 What changes in the template does not reach the copies by itself. The page of the template says how many are

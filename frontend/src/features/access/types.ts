@@ -59,6 +59,10 @@ export interface AccessGroup {
   name: string;
   description: string | null;
   downloads?: boolean;
+  /** Questions to the assistant for each person in a month, or null when the group does not say. */
+  assistantMonthly?: number | null;
+  /** The tools that programs of its people may use, or null when the group does not say. */
+  agentTools?: string[] | null;
   /** In the groups of a customer, which change with it. */
   part?: 'team' | 'people';
   members: AccessMember[];
@@ -68,5 +72,7 @@ export interface GroupPayload {
   name: string;
   description: string | null;
   downloads: boolean;
+  assistantMonthly: number | null;
+  agentTools: string[] | null;
   userIds: string[];
 }

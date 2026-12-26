@@ -16,6 +16,8 @@ func accessTables(ctx context.Context) error {
 			table.String("name").Length(160)
 			table.String("description").Length(1000).Nullable()
 			table.Boolean("blocks_downloads").Default(false)
+			table.Integer("assistant_monthly").Nullable()
+			table.JSON("agent_tools").Nullable()
 			// The team of a customer, or its people.
 			table.BigInteger("customer_id").Nullable()
 			table.String("customer_part").Length(8).Nullable()

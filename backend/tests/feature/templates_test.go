@@ -1,4 +1,4 @@
-package feature
+package feature_test
 
 import (
 	"encoding/json/v2"
@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"go.laravel.com/web/webtest"
+	"go.laravel.com/webtest"
 
 	"app/models"
 	"app/tests"
@@ -27,7 +27,7 @@ type copyMade struct {
 // stamp is a dashboard of the organization to copy for the customers.
 type stamp struct {
 	*clientele
-	ulid, dataset, card string
+	ulid, source, dataset, card string
 }
 
 func pattern(t *testing.T, a *clientele) *stamp {
@@ -35,7 +35,7 @@ func pattern(t *testing.T, a *clientele) *stamp {
 	source := connect(t, a.client, a.ana, func(s *models.DataSource) { s.Name = "Pattern base" })
 	run(t, *source.Database, "UPDATE orders SET region = 'house' || region")
 	_, dataset := modeled(t, a.client, a.ana, source, sales())
-	s := &stamp{clientele: a, dataset: dataset.ULID}
+	s := &stamp{clientele: a, source: source.ULID, dataset: dataset.ULID}
 	s.card = a.made(widgets, map[string]any{"name": "By region", "kind": "model", "datasetUlid": dataset.ULID, "spec": tableOf("region", "revenue")})
 	s.ulid = strings.TrimPrefix(arranged(t, a.client, a.ana, "Monthly", s.card), dashboards+"/")
 	a.owner.PutJSON(patterns+"/"+s.ulid, map[string]any{"template": true}).AssertOK()
@@ -282,4 +282,14 @@ func sourceKey(t *testing.T, body string) string {
 	}
 
 	return shown.Data.Sources[0].Key
+}
+
+// TestADashboardThatCannotBeCopiedIsNoTemplate, because a card asks what another one answers.
+func TestADashboardThatCannotBeCopiedIsNoTemplate(t *testing.T) {
+	a := openClientele(t, nil)
+	s := pattern(t, a)
+	reads := a.made(widgets, map[string]any{"name": "Over another", "kind": "model", "dataSourceUlid": s.source, "spec": about(s.card)})
+	ulid := strings.TrimPrefix(arranged(t, a.client, a.ana, "Joined", reads), dashboards+"/")
+	refused(t, a.owner.PutJSON(patterns+"/"+ulid, map[string]any{"template": true}), http.StatusUnprocessableEntity, "validation.failed")
+	lacks(t, a.owner.Get(patterns).AssertOK().Body, "Joined")
 }

@@ -34,6 +34,17 @@ func Of(ctx context.Context, collection *int64) (*models.Customer, error) {
 	return &found, err
 }
 
+// Awake leaves the data sources of the archived customers out: nothing is read from them by itself.
+func Awake(ctx context.Context, sources *model.Builder[models.DataSource]) *model.Builder[models.DataSource] {
+	archived := db.Table("customers").WhereEq("organization_id", tenant.Organization(ctx).ID).WhereNotNull("archived_at").Select("id")
+
+	return sources.WhereGroup(func(q *model.Builder[models.DataSource]) *model.Builder[models.DataSource] {
+		return q.WhereNull("customer_id").OrWhereGroup(func(q *model.Builder[models.DataSource]) *model.Builder[models.DataSource] {
+			return q.WhereNotIn("customer_id", archived)
+		})
+	})
+}
+
 // Visible are the ones that the member works for or is of. Administrators see all.
 func Visible(ctx context.Context) *model.Builder[models.Customer] {
 	query := tenant.Query[models.Customer](ctx)
@@ -453,9 +464,12 @@ func Resume(ctx context.Context, c *models.Customer, chosen []string) error {
 	})
 }
 
-// Closed tells whether a dashboard, or some of its cards, may not go to who has no account: it
-// is of an archived customer, or it is of one and has something of another.
-func Closed(ctx context.Context, collection *int64, cards, sources []string) (bool, error) {
+// Parts are what something is made of, by their ULIDs: also what its questions and its filters read.
+type Parts struct{ Cards, Models, Sources []string }
+
+// Closed tells whether something in a collection may not go to who has no account: it is of an
+// archived customer, or it is of one and has something of another.
+func Closed(ctx context.Context, collection *int64, parts Parts) (bool, error) {
 	organization := tenant.Organization(ctx).ID
 	owner, err := Of(ctx, collection)
 	if err != nil || owner != nil && owner.ArchivedAt != nil {
@@ -470,19 +484,25 @@ func Closed(ctx context.Context, collection *int64, cards, sources []string) (bo
 	of := func(table string) *db.Query {
 		return db.Table(table).WhereEq("organization_id", organization).WhereIn("customer_id", refused)
 	}
-	if len(sources) > 0 {
-		if closed, err := of("data_sources").WhereIn("ulid", sources).Exists(ctx); err != nil || closed {
+	if len(parts.Sources) > 0 {
+		if closed, err := of("data_sources").WhereIn("ulid", parts.Sources).Exists(ctx); err != nil || closed {
 			return closed, err
 		}
 	}
-	if len(cards) == 0 {
-		return false, nil
+	for table, ulids := range map[string][]string{"widgets": parts.Cards, "datasets": parts.Models} {
+		if len(ulids) == 0 {
+			continue
+		}
+		closed, err := db.Table(table).WhereEq("organization_id", organization).WhereIn("ulid", ulids).WhereGroup(func(q *db.Query) *db.Query {
+			return q.WhereIn("collection_id", of("collections").Select("id")).
+				OrWhereGroup(func(q *db.Query) *db.Query { return q.WhereIn("data_source_id", of("data_sources").Select("id")) })
+		}).Exists(ctx)
+		if err != nil || closed {
+			return closed, err
+		}
 	}
 
-	return db.Table("widgets").WhereEq("organization_id", organization).WhereIn("ulid", cards).WhereGroup(func(q *db.Query) *db.Query {
-		return q.WhereIn("collection_id", of("collections").Select("id")).
-			OrWhereGroup(func(q *db.Query) *db.Query { return q.WhereIn("data_source_id", of("data_sources").Select("id")) })
-	}).Exists(ctx)
+	return false, nil
 }
 
 // Chosen is whose something is after a request that may say it. Whoever makes something says it

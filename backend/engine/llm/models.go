@@ -1,6 +1,7 @@
 package llm
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"net/http"
@@ -12,17 +13,21 @@ const maxModels = 2000
 
 // Models are the ones the key can use.
 func (c *Client) Models(asked context.Context, provider *Provider, key string) ([]Model, error) {
-	if provider.Known != nil {
-		return provider.Known, nil
+	if provider.Known != nil || provider.Typed {
+		return append([]Model{}, provider.Known...), nil
 	}
 	ctx, cancel := context.WithTimeout(asked, 10*time.Second)
 	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, provider.Address+"/models", nil)
+	address := provider.Address + "/models"
+	if provider.Name == Anthropic {
+		address += "?limit=1000" // it gives 20
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return nil, &Error{provider.Name, Unavailable, 0}
 	}
 	request.Header.Set("Accept", "application/json")
-	response, err := c.send(request, key)
+	response, err := c.send(request, provider, key)
 	if err != nil {
 		return nil, provider.lost(asked, ctx, err)
 	}
@@ -36,7 +41,10 @@ func (c *Client) Models(asked context.Context, provider *Provider, key string) (
 			ID      string `json:"id"`
 			Name    string `json:"name"`
 			Context int64  `json:"context_length"`
-			Top     struct {
+			// These two are of Anthropic.
+			Shown string `json:"display_name"`
+			Input int64  `json:"max_input_tokens"`
+			Top   struct {
 				Context int64 `json:"context_length"`
 			} `json:"top_provider"`
 		} `json:"data"`
@@ -49,14 +57,7 @@ func (c *Client) Models(asked context.Context, provider *Provider, key string) (
 		if m.ID == "" || len(models) == maxModels {
 			continue
 		}
-		model := Model{m.ID, m.Name, m.Context}
-		if model.Label == "" {
-			model.Label = m.ID
-		}
-		if model.Context == 0 {
-			model.Context = m.Top.Context
-		}
-		models = append(models, model)
+		models = append(models, Model{m.ID, cmp.Or(m.Name, m.Shown, m.ID), cmp.Or(m.Context, m.Input, m.Top.Context)})
 	}
 
 	return models, nil
