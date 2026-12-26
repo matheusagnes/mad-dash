@@ -679,6 +679,9 @@ func own(route *routing.Router) {
 	route.Post("/passkeys/question", accounts.BeginPasskey).Name("passkeys.begin")
 	route.Post("/passkeys", accounts.StorePasskey).Name("passkeys.store")
 	route.Delete("/passkeys/{id}", accounts.RemovePasskey).Name("passkeys.destroy")
+	route.Get("/providers", signon.IndexProviders).Name("providers.index")
+	route.Post("/providers/{provider}", signon.AllowProvider).Name("providers.allow")
+	route.Delete("/providers/{provider}", signon.RefuseProvider).Name("providers.refuse")
 	route.Get("/sessions", accounts.IndexSessions).Name("sessions.index")
 	route.Delete("/sessions", accounts.DestroyOtherSessions).Name("sessions.others")
 	route.Delete("/sessions/{id}", accounts.DestroySession).Name("sessions.destroy")
@@ -739,6 +742,7 @@ func inside(route *routing.Router) {
 		people.Post("/current/api-keys", apikeys.Store).Name("api-keys.store")
 		people.Get("/current/api-keys/{id}/opened", apikeys.Opened).Name("api-keys.opened")
 		people.Get("/current/api-keys/{id}/usage", apikeys.Usage).Name("api-keys.usage")
+		people.Post("/current/api-keys/{id}/secret", apikeys.Renew).Name("api-keys.renew")
 		people.Delete("/current/api-keys/{id}", apikeys.Destroy).Name("api-keys.destroy")
 
 		// Who takes care of a group sees the ones that are theirs.

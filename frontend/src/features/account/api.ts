@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addPasskey } from '@/features/auth/passkey';
+import type { Proof } from '@/features/second-factor/api';
 import { api, http } from '@/lib/http';
 
 export type SignInMethod =
@@ -38,7 +39,10 @@ export interface SignIn {
     | 'factor_off'
     | 'factor_reset'
     | 'passkey_added'
-    | 'passkey_removed';
+    | 'passkey_removed'
+    | 'provider_linked'
+    | 'provider_refused'
+    | 'provider_allowed';
   device: string | null;
   ipAddress: string | null;
   createdAt: string;
@@ -129,6 +133,48 @@ export function useRemovePasskey() {
       await client.invalidateQueries({ queryKey: passkeysKey });
       await client.invalidateQueries({ queryKey: ['account', 'sign-ins'] });
     },
+  });
+}
+
+export interface LinkedProvider {
+  provider: 'google' | 'microsoft' | 'github';
+  /** False after the person refused it. */
+  opens: boolean;
+  /** Of the account there, once one was used. */
+  email: string | null;
+  linkedAt: string | null;
+}
+
+const PROVIDERS = '/api/v1/me/providers';
+const providersKey = ['account', 'providers'] as const;
+
+export function useProviders() {
+  return useQuery({
+    queryKey: providersKey,
+    // Mine is false when the company decides how the person signs in.
+    queryFn: () => api.get<{ mine: boolean; providers: LinkedProvider[] }>(PROVIDERS),
+  });
+}
+
+function useProviderChanged() {
+  const client = useQueryClient();
+  // The list of the sessions too: refusing one ends what it opened.
+  return () => client.invalidateQueries({ queryKey: accountKeys.account });
+}
+
+export function useRefuseProvider() {
+  return useMutation({
+    mutationFn: (provider: LinkedProvider['provider']) =>
+      api.delete<null>(`${PROVIDERS}/${provider}`),
+    onSettled: useProviderChanged(),
+  });
+}
+
+export function useAllowProvider() {
+  return useMutation({
+    mutationFn: ({ provider, ...proof }: { provider: LinkedProvider['provider'] } & Proof) =>
+      api.post<null>(`${PROVIDERS}/${provider}`, proof),
+    onSuccess: useProviderChanged(),
   });
 }
 

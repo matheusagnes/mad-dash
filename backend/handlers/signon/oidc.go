@@ -209,7 +209,7 @@ func account(ctx context.Context, identity oidc.Identity, strangers bool) (*mode
 
 	// Signing up does not check the address, so somebody else could have made the account
 	// and be waiting for its owner. From here on it only opens for who has the address.
-	user.Password = ""
+	user.Password, user.RefusedProviders = "", nil
 	if err := tokens.RevokeAll(ctx, user.ID); err != nil {
 		return nil, err
 	}

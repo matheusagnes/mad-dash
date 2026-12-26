@@ -3,6 +3,7 @@ import { MyProgramsPanel } from '@/features/mcp/components/MyProgramsPanel';
 import { SecondFactorPanel } from '@/features/second-factor/SecondFactorPanel';
 import { PasskeysPanel } from './PasskeysPanel';
 import { PasswordPanel } from './PasswordPanel';
+import { ProvidersPanel } from './ProvidersPanel';
 import { SessionList } from './SessionList';
 import { SignInsPanel } from './SignInsPanel';
 
@@ -14,6 +15,7 @@ export function AccountPanels() {
       <PasswordPanel />
       <SecondFactorPanel />
       <PasskeysPanel />
+      <ProvidersPanel />
       <MyProgramsPanel />
       <section className="flex flex-col gap-4">
         <header>

@@ -5178,7 +5178,8 @@
       "cancelled": "Vous avez annulé la connexion chez le fournisseur.",
       "no_account": "Personne ici n’utilise cette adresse e-mail. Demandez une invitation à un administrateur.",
       "email_unverified": "Le fournisseur ne confirme pas que cette adresse e-mail est la vôtre. Confirmez-la chez lui, ou connectez-vous autrement.",
-      "use_organization": "Votre entreprise décide comment vous vous connectez. Utilisez son bouton."
+      "use_organization": "Votre entreprise décide comment vous vous connectez. Utilisez son bouton.",
+      "provider_refused": "Vous avez dissocié ce fournisseur de votre compte. Connectez-vous autrement et autorisez-le dans Mon compte."
     },
     "semantic": {
       "fanout_key_missing": "Définissez la clé de la table pour que les sommes ne soient pas dupliquées dans les jointures à plusieurs.",
@@ -7090,7 +7091,10 @@
         "factor_off": "Seconde étape désactivée",
         "factor_reset": "Seconde étape réinitialisée",
         "passkey_added": "Clé d’accès ajoutée",
-        "passkey_removed": "Clé d’accès retirée"
+        "passkey_removed": "Clé d’accès retirée",
+        "provider_linked": "Compte associé",
+        "provider_refused": "Fournisseur dissocié",
+        "provider_allowed": "Fournisseur autorisé"
       },
       "methods": {
         "password": "mot de passe",
@@ -7240,6 +7244,24 @@
       "removed": "Clé d’accès retirée.",
       "already": "Cet appareil a déjà une clé d’accès pour votre compte.",
       "stopped": "Rien n’a été confirmé sur l’appareil. Réessayez, ou connectez-vous autrement s’il n’a pas de clé d’accès pour ce site."
+    },
+    "providers": {
+      "title": "Se connecter avec un autre compte",
+      "hint": "Les comptes externes qui ouvrent votre compte ici. Dissociez ceux que vous n’utilisez pas.",
+      "company": "Votre entreprise gère votre mode de connexion : ces comptes sont indisponibles ici.",
+      "linked": "Associé le {{at}}",
+      "byAddress": "Ouvre votre compte quand son adresse e-mail est la même qu’ici.",
+      "refused": "Dissocié : il n’ouvre pas votre compte.",
+      "refuse": "Dissocier",
+      "refuseOne": "Dissocier {{name}}",
+      "refuseTitle": "Dissocier {{name}} ?",
+      "refuseHint": "Il n’ouvrira plus votre compte, et les sessions qu’il a ouvertes prennent fin, sauf celle-ci. Il ne reviendra que si vous l’autorisez de nouveau.",
+      "done": "Fournisseur dissocié.",
+      "onlyWayIn": "C’est votre seul moyen de vous connecter. Choisissez d’abord un mot de passe depuis la page de connexion (Mot de passe oublié) ou ajoutez une clé d’accès.",
+      "allow": "Autoriser de nouveau",
+      "allowOne": "Autoriser {{name}} de nouveau",
+      "allowHint": "Le compte {{name}} qui a votre adresse e-mail ouvrira votre compte ici. Confirmez d’abord que c’est vous.",
+      "allowed": "{{name}} peut de nouveau ouvrir votre compte."
     }
   },
   "apiKeys": {
@@ -7336,7 +7358,22 @@
     },
     "scopeReadsSQL": "Lire et interroger en SQL",
     "usageCommand": "Commande",
-    "usageCommands": "Par commande de la ligne de commande"
+    "usageCommands": "Par commande de la ligne de commande",
+    "renew": "Remplacer",
+    "renewNamed": "Remplacer le secret de la clé {{name}}",
+    "renewHint": "Crée un nouveau secret pour la même clé. Son rôle, ses limites, ses groupes et ce qu’elle a créé restent tels quels.",
+    "keep": "Le secret actuel",
+    "keeps": {
+      "24": "Fonctionne encore 24 heures",
+      "1": "Fonctionne encore 1 heure",
+      "0": "S’arrête maintenant"
+    },
+    "keepHint": "Le temps de mettre le nouveau dans le serveur sans rien interrompre.",
+    "keepNoneHint": "À choisir s’il a pu tomber entre de mauvaises mains. Ce qui l’utilise s’arrête jusqu’à recevoir le nouveau.",
+    "sameEnd": "La même : {{at}}",
+    "previousUntil": "Le secret précédent fonctionne jusqu’au {{at}}",
+    "previousWorks": "Le secret précédent fonctionne aussi jusqu’au {{at}}.",
+    "previousEnded": "Le secret précédent ne fonctionne plus."
   },
   "exports": {
     "open": "Exporter toutes les lignes…",
@@ -7728,7 +7765,9 @@
       "server": "serveur",
       "domains": "domaines",
       "abilities": "aide à administrer",
-      "managers": "responsables"
+      "managers": "responsables",
+      "renewed": "secret remplacé",
+      "keepHours": "le précédent fonctionne pendant (heures)"
     },
     "values": {
       "viewer": "lecteur",

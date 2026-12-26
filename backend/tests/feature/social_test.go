@@ -10,7 +10,10 @@ import (
 	"go.laravel.com/auth/social"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/mail"
+	"go.laravel.com/mailtest"
 
+	"app/mails"
 	"app/models"
 	"app/tests"
 	"app/tokens"
@@ -278,5 +281,110 @@ func TestTheWayToAProviderAndBack(t *testing.T) {
 	}
 	if failure := failed(browser{t, client.NewBrowser().FakeSocialDenied(social.Google)}, callback); failure != "sso.cancelled" {
 		t.Errorf("somebody who gave up: %q", failure)
+	}
+}
+
+const myProviders = "/api/v1/me/providers"
+
+type providers struct {
+	Mine      bool
+	Providers []struct {
+		Provider string
+		Opens    bool
+		Email    *string
+	}
+}
+
+func TestAPersonDecidesWhichProvidersOpenTheirAccount(t *testing.T) {
+	client := tests.New(t, with(withSocial, "MAIL_MAILER", "smtp"))
+	emails := mailtest.New(client)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	bia := tests.Join(t, client, "bia@example.com", models.Viewer, &ana.Organization)
+	if _, err := db.Table("users").Update(client.Context(), db.Values{"email_verified_at": "2026-01-01 00:00:00"}); err != nil {
+		t.Fatal(err)
+	}
+	told := func(part string) {
+		t.Helper()
+		emails.AssertQueued(func(m mails.Account, email mail.QueuedEmail) bool {
+			return email.HasTo("ana@example.com") && strings.Contains(m.Subject, part) && strings.Contains(email.HTML, "Google · ana@example.com")
+		})
+	}
+	mine := func() providers { return data[providers](t, client.WithToken(ana.Token).Get(myProviders)) }
+	if all := mine(); !all.Mine || len(all.Providers) != 2 || !all.Providers[0].Opens || all.Providers[0].Email != nil {
+		t.Errorf("before: %+v", all)
+	}
+
+	what, theirs := arrive(t, client, social.Google, google("1", "ana@example.com", true))
+	if what != "token" {
+		t.Fatalf("%s: %s", what, theirs)
+	}
+	told("was linked")
+	contains(t, client.WithToken(ana.Token).Get("/api/v1/me/sign-ins").AssertOK().Body, `"provider_linked"`)
+	if one := mine().Providers[0]; one.Provider != "google" || one.Email == nil || *one.Email != "ana@example.com" {
+		t.Errorf("linked: %+v", one)
+	}
+	if other := data[providers](t, client.WithToken(bia.Token).Get(myProviders)).Providers[0]; other.Email != nil {
+		t.Errorf("somebody else sees it: %+v", other)
+	}
+	_, onGitHub := arrive(t, client, social.GitHub, &social.Profile{ID: "9", Email: "ana@example.com", EmailVerified: true})
+
+	refused(t, client.WithToken(ana.Token).Delete(myProviders+"/microsoft"), http.StatusNotFound, "resource.not_found")
+	client.WithToken(ana.Token).Delete(myProviders + "/google").AssertNoContent()
+	told("was unlinked")
+	refused(t, client.WithToken(theirs).Get(here), http.StatusUnauthorized, "auth.unauthenticated")
+	client.WithToken(ana.Token).Get(here).AssertOK()
+	client.WithToken(onGitHub).Get(here).AssertOK()
+	// Neither the same account nor another with the address comes back by itself.
+	for _, id := range []string{"1", "2"} {
+		if what, failure := arrive(t, client, social.Google, google(id, "ana@example.com", true)); what != "error" || failure != "sso.provider_refused" {
+			t.Errorf("with id %s: %s %s", id, what, failure)
+		}
+	}
+	if one := mine().Providers[0]; one.Opens || one.Email != nil {
+		t.Errorf("unlinked: %+v", one)
+	}
+	if what, _ := arrive(t, client, social.Google, google("3", "bia@example.com", true)); what != "token" {
+		t.Error("nobody else can enter either")
+	}
+
+	invalid(t, client.WithToken(ana.Token).PostJSON(myProviders+"/google", map[string]any{"currentPassword": "wrong"}), "currentPassword", "current_password")
+	if what, _ := arrive(t, client, social.Google, google("1", "ana@example.com", true)); what != "error" {
+		t.Error("it opens after a wrong password")
+	}
+	client.WithToken(ana.Token).PostJSON(myProviders+"/google", map[string]any{"currentPassword": tests.Password}).AssertNoContent()
+	if what, failure := arrive(t, client, social.Google, google("1", "ana@example.com", true)); what != "token" {
+		t.Errorf("allowed again: %s %s", what, failure)
+	}
+}
+
+func TestNobodyGivesUpTheirLastWayIn(t *testing.T) {
+	client := tests.New(t, withSocial)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	_, token := arrive(t, client, social.Google, google("1", "ana@example.com", true)) // drops the password
+	mine := client.WithToken(token)
+	invalid(t, mine.Delete(myProviders+"/google"), "provider", "only_way_in")
+	arrive(t, client, social.GitHub, &social.Profile{ID: "9", Email: "ana@example.com", EmailVerified: true})
+	mine.Delete(myProviders + "/google").AssertNoContent()
+	mine.Get(here).AssertOK() // who asked stays
+	invalid(t, mine.Delete(myProviders+"/github"), "provider", "only_way_in")
+
+	// What a provider of one organization opens does not decide for the others.
+	narrow, err := tokens.Issue(client.Context(), &ana.User, tokens.Session{Method: models.BySAML, OnlyIn: &ana.Organization.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, method := range []string{http.MethodPost, http.MethodDelete} {
+		request, _ := http.NewRequest(method, myProviders+"/google", strings.NewReader("{}"))
+		refused(t, client.WithToken(narrow).Do(request), http.StatusForbidden, "auth.forbidden")
+	}
+}
+
+// Whoever signs up with the address of somebody else could refuse every provider and wait.
+func TestAFalseOwnerDoesNotCloseTheDoorToTheRealOne(t *testing.T) {
+	client := tests.New(t, withSocial)
+	made := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	client.WithToken(made.Token).Delete(myProviders + "/google").AssertNoContent()
+	if what, failure := arrive(t, client, social.Google, google("1", "ana@example.com", true)); what != "token" {
+		t.Errorf("%s: %s", what, failure)
 	}
 }

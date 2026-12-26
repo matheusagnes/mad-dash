@@ -5178,7 +5178,8 @@
       "cancelled": "Você cancelou a entrada no provedor.",
       "no_account": "Ninguém aqui usa este e-mail. Peça um convite ao administrador.",
       "email_unverified": "O provedor não confirma que este e-mail é seu. Confirme o e-mail lá, ou entre de outro jeito.",
-      "use_organization": "A sua empresa decide como você entra. Use o botão dela."
+      "use_organization": "A sua empresa decide como você entra. Use o botão dela.",
+      "provider_refused": "Você desligou esse provedor da sua conta. Entre de outro jeito e permita-o em Minha conta."
     },
     "semantic": {
       "fanout_key_missing": "Defina a chave da tabela para somar sem duplicar em joins de várias linhas.",
@@ -7090,7 +7091,10 @@
         "factor_off": "Desligou a segunda etapa",
         "factor_reset": "Segunda etapa zerada",
         "passkey_added": "Adicionou uma chave de acesso",
-        "passkey_removed": "Removeu uma chave de acesso"
+        "passkey_removed": "Removeu uma chave de acesso",
+        "provider_linked": "Uma conta foi ligada",
+        "provider_refused": "Desligou um provedor",
+        "provider_allowed": "Permitiu um provedor"
       },
       "methods": {
         "password": "senha",
@@ -7240,6 +7244,24 @@
       "removed": "Chave de acesso removida.",
       "already": "Este aparelho já tem uma chave de acesso da sua conta.",
       "stopped": "Nada foi confirmado no aparelho. Tente de novo, ou entre de outro jeito se ele não tem uma chave daqui."
+    },
+    "providers": {
+      "title": "Entrar com outra conta",
+      "hint": "As contas de fora que abrem a sua conta daqui. Desligue as que você não usa.",
+      "company": "A sua empresa cuida de como você entra, então aqui não dá para usar essas contas.",
+      "linked": "Ligada em {{at}}",
+      "byAddress": "Abre a sua conta quando o e-mail de lá é o mesmo daqui.",
+      "refused": "Desligada: não abre a sua conta.",
+      "refuse": "Desligar",
+      "refuseOne": "Desligar {{name}}",
+      "refuseTitle": "Desligar {{name}}?",
+      "refuseHint": "Deixa de abrir a sua conta, e as sessões que foram abertas por aí terminam, menos esta. Só volta se você permitir de novo.",
+      "done": "Provedor desligado.",
+      "onlyWayIn": "É o único jeito de você entrar. Antes, crie uma senha pela página de entrada (Esqueci a senha) ou adicione uma chave de acesso.",
+      "allow": "Permitir de novo",
+      "allowOne": "Permitir {{name}} de novo",
+      "allowHint": "A conta de {{name}} com o seu e-mail vai abrir a sua conta daqui. Confirme antes que é você.",
+      "allowed": "{{name}} pode abrir a sua conta de novo."
     }
   },
   "apiKeys": {
@@ -7336,7 +7358,22 @@
     },
     "scopeReadsSQL": "Ler, e consultar com SQL",
     "usageCommand": "Comando",
-    "usageCommands": "Por comando da linha de comando"
+    "usageCommands": "Por comando da linha de comando",
+    "renew": "Trocar",
+    "renewNamed": "Trocar o segredo da chave {{name}}",
+    "renewHint": "Cria um segredo novo para a mesma chave. O papel, os limites, os grupos e o que ela criou ficam como estão.",
+    "keep": "O segredo atual",
+    "keeps": {
+      "24": "Vale por mais 24 horas",
+      "1": "Vale por mais 1 hora",
+      "0": "Para agora"
+    },
+    "keepHint": "Tempo para colocar o novo no servidor sem parar nada.",
+    "keepNoneHint": "Escolha se ele pode ter caído em mãos erradas. O que o usa para até receber o novo.",
+    "sameEnd": "A mesma: {{at}}",
+    "previousUntil": "Segredo anterior vale até {{at}}",
+    "previousWorks": "O segredo anterior também funciona até {{at}}.",
+    "previousEnded": "O segredo anterior não funciona mais."
   },
   "exports": {
     "open": "Exportar todas as linhas…",
@@ -7728,7 +7765,9 @@
       "server": "servidor",
       "domains": "domínios",
       "abilities": "ajuda a administrar",
-      "managers": "quem cuida"
+      "managers": "quem cuida",
+      "renewed": "segredo trocado",
+      "keepHours": "o anterior vale por (horas)"
     },
     "values": {
       "viewer": "leitor",

@@ -5178,7 +5178,8 @@
       "cancelled": "Cancelaste la entrada en el proveedor.",
       "no_account": "Nadie aquí usa este correo. Pide una invitación al administrador.",
       "email_unverified": "El proveedor no confirma que este correo es tuyo. Confírmalo allí o entra de otra forma.",
-      "use_organization": "Tu empresa decide cómo entras. Usa su botón."
+      "use_organization": "Tu empresa decide cómo entras. Usa su botón.",
+      "provider_refused": "Desvinculaste este proveedor de tu cuenta. Entra de otra forma y permítelo en Mi cuenta."
     },
     "semantic": {
       "fanout_key_missing": "Define la clave de la tabla para sumar sin duplicar en joins de varias filas.",
@@ -7090,7 +7091,10 @@
         "factor_off": "Desactivó el segundo paso",
         "factor_reset": "Segundo paso restablecido",
         "passkey_added": "Añadió una llave de acceso",
-        "passkey_removed": "Quitó una llave de acceso"
+        "passkey_removed": "Quitó una llave de acceso",
+        "provider_linked": "Se vinculó una cuenta",
+        "provider_refused": "Desvinculó un proveedor",
+        "provider_allowed": "Permitió un proveedor"
       },
       "methods": {
         "password": "contraseña",
@@ -7240,6 +7244,24 @@
       "removed": "Llave de acceso quitada.",
       "already": "Este dispositivo ya tiene una llave de acceso de tu cuenta.",
       "stopped": "No se confirmó nada en el dispositivo. Inténtalo de nuevo, o usa otra forma si no tiene una llave de aquí."
+    },
+    "providers": {
+      "title": "Entrar con otra cuenta",
+      "hint": "Las cuentas de fuera que abren tu cuenta de aquí. Desvincula las que no uses.",
+      "company": "Tu empresa se encarga de cómo entras, así que aquí no se pueden usar estas cuentas.",
+      "linked": "Vinculada {{at}}",
+      "byAddress": "Abre tu cuenta cuando el correo de allí es el mismo que el de aquí.",
+      "refused": "Desvinculada: no abre tu cuenta.",
+      "refuse": "Desvincular",
+      "refuseOne": "Desvincular {{name}}",
+      "refuseTitle": "¿Desvincular {{name}}?",
+      "refuseHint": "Deja de abrir tu cuenta, y las sesiones que abrió terminan, menos esta. Solo vuelve si la permites de nuevo.",
+      "done": "Proveedor desvinculado.",
+      "onlyWayIn": "Es tu única forma de entrar. Antes, crea una contraseña desde la página de entrada (Olvidé mi contraseña) o añade una llave de acceso.",
+      "allow": "Permitir de nuevo",
+      "allowOne": "Permitir {{name}} de nuevo",
+      "allowHint": "La cuenta de {{name}} con tu correo abrirá tu cuenta de aquí. Confirma antes que eres tú.",
+      "allowed": "{{name}} puede abrir tu cuenta de nuevo."
     }
   },
   "apiKeys": {
@@ -7336,7 +7358,22 @@
     },
     "scopeReadsSQL": "Leer, y consultar con SQL",
     "usageCommand": "Comando",
-    "usageCommands": "Por comando de la línea de comandos"
+    "usageCommands": "Por comando de la línea de comandos",
+    "renew": "Cambiar",
+    "renewNamed": "Cambiar el secreto de la clave {{name}}",
+    "renewHint": "Crea un secreto nuevo para la misma clave. El rol, los límites, los grupos y lo que creó quedan como están.",
+    "keep": "El secreto actual",
+    "keeps": {
+      "24": "Vale 24 horas más",
+      "1": "Vale 1 hora más",
+      "0": "Deja de funcionar ahora"
+    },
+    "keepHint": "Tiempo para poner el nuevo en el servidor sin detener nada.",
+    "keepNoneHint": "Elígelo si puede estar en malas manos. Lo que lo usa se detiene hasta recibir el nuevo.",
+    "sameEnd": "La misma: {{at}}",
+    "previousUntil": "El secreto anterior vale hasta {{at}}",
+    "previousWorks": "El secreto anterior también funciona hasta {{at}}.",
+    "previousEnded": "El secreto anterior ya no funciona."
   },
   "exports": {
     "open": "Exportar todas las filas…",
@@ -7728,7 +7765,9 @@
       "server": "servidor",
       "domains": "dominios",
       "abilities": "ayuda a administrar",
-      "managers": "quién cuida"
+      "managers": "quién cuida",
+      "renewed": "secreto cambiado",
+      "keepHours": "el anterior vale por (horas)"
     },
     "values": {
       "viewer": "lector",
