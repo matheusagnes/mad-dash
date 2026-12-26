@@ -68,6 +68,14 @@ func TestPages(t *testing.T) {
 	}
 }
 
+// SQLite reads a name in double quotes that is of no column as a text.
+func TestAColumnThatIsGoneIsNoTextInSQLite(t *testing.T) {
+	table := &Table{Engine: transport.SQLite, Name: "t", Key: []string{"id"}, Columns: []Column{{Name: "id"}, {Name: "total"}}}
+	if query, _ := table.Page(Range{}, nil, 5); strings.Contains(query, `"`) || !strings.Contains(query, "`total`") {
+		t.Error(query)
+	}
+}
+
 func TestAColumnIsReadByTheNameThatItHasNow(t *testing.T) {
 	table := &Table{Engine: transport.Postgres, Name: "t", Key: []string{"id"}, Changed: "at", Columns: []Column{
 		{Name: "id", From: "code"}, {Name: "at", From: "changed at"}, {Name: "name"},

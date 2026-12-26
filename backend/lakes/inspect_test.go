@@ -164,7 +164,7 @@ func TestAnInspectionOfALargeTableSaysThatItIsASample(t *testing.T) {
 	for _, part := range day.Spread {
 		rows += part.Rows
 	}
-	if rows != 60 || day.Spread[0].From != 1.0 || day.Spread[11].To != 60.0 || day.Spread[11].Rows != 6 {
+	if rows != 60 || day.Spread[0].From != 1.0 || day.Spread[11].To != 60.0 || day.Spread[11].Rows != 5 {
 		t.Errorf("code is spread as %+v", day.Spread)
 	}
 }

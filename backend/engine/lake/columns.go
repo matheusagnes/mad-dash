@@ -216,7 +216,8 @@ func value(kind string, cell any) any {
 // quoted is a name in the SQL of a database.
 func quoted(engine, name string) string {
 	mark := `"`
-	if engine == transport.MySQL {
+	// SQLite takes a name in double quotes that is of no column as a text, and would copy that.
+	if engine == transport.MySQL || engine == transport.SQLite {
 		mark = "`"
 	}
 

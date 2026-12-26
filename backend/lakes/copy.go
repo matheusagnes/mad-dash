@@ -739,7 +739,7 @@ func (j *job) publish() (next, error) {
 			return nothing, err
 		}
 		// The other accounts may still have what the table must forget.
-		values["forget_past"] = j.table.ForgetPast && isPart
+		values["forget_past"], values["past_run_id"] = j.table.ForgetPast && isPart, j.run.ID-1
 	}
 	if err := model.Update(j.ctx, j.table, values); err != nil {
 		return nothing, err

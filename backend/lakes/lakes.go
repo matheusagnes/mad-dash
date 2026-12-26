@@ -190,7 +190,11 @@ func otherCodes(ctx context.Context, table *models.LakeTable) bool {
 // Forget is for a source that is not the same database any more: the next copy of its tables is a
 // whole one.
 func Forget(ctx context.Context, source *models.DataSource) error {
-	values := db.Values{"mark": nil, "past_from": date.Now(ctx)}
+	last, err := lastRun(ctx)
+	if err != nil {
+		return err
+	}
+	values := db.Values{"mark": nil, "past_run_id": last}
 	count, err := tenant.Query[models.LakeTable](ctx).WhereEq("data_source_id", source.ID).Update(ctx, values)
 	if err == nil && count > 0 {
 		tell(ctx)

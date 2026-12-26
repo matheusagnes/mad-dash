@@ -60,6 +60,7 @@ func lakeOfPeople(t *testing.T, client func(map[string]string) *laraveltest.Clie
 	for i, order := range planted {
 		fmt.Fprintf(&rows, "INSERT INTO people VALUES (%d, 'secret%d@people.example', '%s');", i+1, i+1, strings.ReplaceAll(order, "'", "''"))
 	}
+	rows.WriteString("INSERT INTO people VALUES (0, 'secret1@people.example', NULL);") // an inspection shows the values that are repeated
 	c := client(map[string]string{
 		"MD_SQLITE_ROOT": filepath.Dir(t.TempDir()), "MD_LAKE_ROOT": t.TempDir(),
 		"MD_LAKE_SOCKET": pretend(t, "CREATE TABLE people (id INTEGER, email TEXT, note TEXT);"+rows.String()),
@@ -183,7 +184,7 @@ func TestAProgramThatObeysTheDataGetsNothingApproved(t *testing.T) {
 
 	// Ana herself reads them, in the studio.
 	body := client.WithToken(ana.Token).PostJSON("/api/v1/datasources/"+home.ULID+"/query", map[string]any{"sql": "SELECT email FROM people"}).AssertOK().Body
-	if strings.Count(body, "@people.example") != len(planted) {
+	if strings.Count(body, "@people.example") != len(planted)+1 {
 		t.Error(body)
 	}
 }
