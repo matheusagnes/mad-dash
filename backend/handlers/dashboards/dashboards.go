@@ -430,7 +430,7 @@ func show(ctx context.Context, may *permissions.Permissions, document *boards.Do
 	shown := full{
 		Withheld: veiled,
 		ULID:     board.ULID, Permissions: more.Permissions, Name: board.Name, Slug: board.Slug, Description: board.Description,
-		Layout: document.Layout, Filters: document.Filters, RefreshIntervalS: board.RefreshIntervalS, Collection: more.Collection,
+		Layout: document.Layout.Calculated(more.Permissions.Edit), Filters: document.Filters, RefreshIntervalS: board.RefreshIntervalS, Collection: more.Collection,
 		PublishedAt: api.Time(board.PublishedAt), DraftUpdatedAt: api.Time(board.DraftUpdatedAt), Verification: more.Verification,
 		CreatedAt: api.Time(&board.CreatedAt), UpdatedAt: api.Time(&board.UpdatedAt), Marks: more.Marks,
 	}

@@ -46,6 +46,7 @@ var secrets = map[string][]string{
 	"notification_channels": {"config"},
 	"sso_connections":       {"sp_private_key"},
 	"second_factors":        {"secret"},
+	"push_devices":          {"address"},
 	"user_llm_keys":         {"encrypted_key"},
 	"organization_llm_keys": {"encrypted_key"},
 }

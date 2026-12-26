@@ -15,6 +15,7 @@ import type { OutboundInput } from '@/shared/bridge/protocol';
 import type { Asked, Choices } from '@/shared/filters/filters';
 import { carried, type ColumnSummary, isPart, type Reading, wholeOf } from '@/shared/table/reading';
 import { type FileInTheMaking, makePdf } from '@/shared/export/follow';
+import type { LiveShown } from '@/shared/layout/LiveCard';
 import type { Block, ThemeConfig } from '@/shared/blocks/types';
 import { setFormats } from '@/shared/formats';
 import { applyPalette } from '@/shared/blocks/palette';
@@ -78,6 +79,8 @@ interface EmbedState {
   ): Promise<Blob>;
   /** One of the pictures in the dashboard. */
   picture(ulid: string): Promise<Blob>;
+  /** The numbers of a live card, by its id. */
+  live(item: string, locale: string): Promise<LiveShown>;
   /** Rejects when the server does not let a file be made. */
   askDownload(format: 'csv' | 'xlsx', widgetUlid?: string): Promise<void>;
   /** Changes some filters together, so each card is asked for once. */
@@ -364,6 +367,11 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
     async picture(ulid) {
       if (!api) throw new Error('There is no dashboard');
       return api.picture(get().dashboardUlid, ulid);
+    },
+
+    async live(item, locale) {
+      if (!api) throw new Error('There is no dashboard');
+      return api.live(get().dashboardUlid, item, locale);
     },
 
     async askDownload(format, widgetUlid) {

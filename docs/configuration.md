@@ -59,6 +59,7 @@ variable that the server reads is in no document, or the other way around.
 | Env | Default | Meaning |
 |---|---|---|
 | `MD_BLOCK_PRIVATE_NETWORKS` | `false` | reject data sources resolving to private/link-local ranges (re-checked after DNS resolution). **Turn on** if untrusted users can create connections on a server inside your network |
+| `MD_LIVE_DATA` | `true` | [quotes and the weather](live-cards.md) in dashboards. The server asks `api.bcb.gov.br` and `api.met.no`, and gives the second one `MD_STUDIO_URL`, as its terms require. Turn off where the server may not reach the internet |
 | `MD_CLOUD_IDENTITY_HOSTS` | *(empty)* | comma-separated databases that connections may enter with the [identity of this server in its cloud](connectors.md#the-identity-of-the-server-in-a-cloud) and no password. Each one says which organization it is for, by its ULID: `01JD8Z6M3V5T7X9A1C3E5G7J9K/shop.abc.eu-west-1.rds.amazonaws.com`. Without one, as in `shop.abc.eu-west-1.rds.amazonaws.com`, it only counts while the installation has a single organization. `*.` at the beginning of the name is for every name under it, and `bigquery.googleapis.com` is for BigQuery |
 | `MD_ALLOW_SQLITE` | `true` | allow SQLite data sources (they read files on the app server — see below) |
 | `MD_SQLITE_ROOT` | — | when set, SQLite data source paths must resolve under this directory. **Set it in production** if SQLite sources are enabled |

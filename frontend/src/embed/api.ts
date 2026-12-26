@@ -10,6 +10,7 @@
 import { type Asked, askedParams, type Choices, choicesFrom } from '@/shared/filters/filters';
 import type { FileInTheMaking } from '@/shared/export/follow';
 import { type ColumnSummary, type Reading, written } from '@/shared/table/reading';
+import type { LiveShown } from '@/shared/layout/LiveCard';
 import { validateBlock } from '@/shared/blocks/contract/validate';
 import type { EmbedDashboard, EmbedRenderResult } from './types';
 
@@ -114,6 +115,11 @@ export class EmbedApi {
     );
     if (!response.ok) throw new EmbedApiError(response.status, 'http.unexpected', 'No picture');
     return response.blob();
+  }
+
+  async live(dashboard: string, item: string, locale: string): Promise<LiveShown> {
+    const path = `/dashboards/${encodeURIComponent(dashboard)}/live/${encodeURIComponent(item)}`;
+    return (await this.get<LiveShown>(`${path}?locale=${encodeURIComponent(locale)}`)).data;
   }
 
   /**

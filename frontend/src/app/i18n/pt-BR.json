@@ -4749,7 +4749,9 @@
       "link": "Link",
       "insertFilter": "Inserir filtro",
       "insertFilterHint": "Mostra no texto o valor atual do filtro",
-      "image": "Imagem"
+      "image": "Imagem",
+      "sheet": "Planilha",
+      "live": "Cotações e clima"
     },
     "tabs": {
       "label": "Abas do dashboard",
@@ -5228,6 +5230,64 @@
     "width": {
       "full": "Largura toda",
       "hint": "Ligado, o dashboard ocupa a tela inteira. Desligado, fica na largura de uma página."
+    },
+    "sheet": {
+      "new": "Nova planilha",
+      "edit": "Editar planilha",
+      "description": "Metas, orçamentos e contas que não estão no banco de dados. Você também pode colar células de outra planilha.",
+      "title": "Título",
+      "cells": "Células",
+      "columnName": "Nome da coluna",
+      "nameOf": "Nome da coluna {{name}}",
+      "formatOf": "Formato da coluna {{name}}",
+      "formulaIn": "{{name}}, fórmula {{formula}}",
+      "formats": {
+        "plain": "Como foi escrito",
+        "number": "Número com 2 decimais",
+        "percent": "Porcentagem",
+        "currency": "Dinheiro ({{code}})"
+      },
+      "rows_one": "{{count}} linha",
+      "rows_other": "{{count}} linhas",
+      "columns_one": "{{count}} coluna",
+      "columns_other": "{{count}} colunas",
+      "fewer": {
+        "rows": "Tirar a última linha",
+        "columns": "Tirar a última coluna"
+      },
+      "more": {
+        "rows": "Mais uma linha",
+        "columns": "Mais uma coluna"
+      },
+      "help": "Uma fórmula começa com =, como =SOMA(B1:B3) ou =B1*1.1, com ponto nos decimais. Há também MÉDIA, MÍNIMO, MÁXIMO, CONTAR, SE, ARRED e ABS. Quem só vê o painel recebe os resultados, sem as fórmulas."
+    },
+    "live": {
+      "new": "Novas cotações e clima",
+      "edit": "Editar cotações e clima",
+      "description": "Números públicos, buscados de quem os publica. O cartão mostra a fonte e a data de cada um.",
+      "title": "Título (opcional)",
+      "kind": "O que mostrar",
+      "quotes": "Cotações e índices",
+      "weather": "Clima de uma cidade",
+      "which": "Quais",
+      "state": "Estado",
+      "chooseState": "Escolha o estado",
+      "city": "Cidade",
+      "cityChosen": "Cidade: {{city}}",
+      "citySearch": "Procurar cidade…",
+      "cityNone": "Nenhuma cidade com este nome.",
+      "citiesLoading": "Carregando as cidades…",
+      "citiesFailed": "As cidades não carregaram.",
+      "quote": {
+        "usd": "Dólar",
+        "eur": "Euro",
+        "gbp": "Libra",
+        "selic": "Selic (meta)",
+        "cdi": "CDI",
+        "ipca": "IPCA no mês",
+        "ipca12": "IPCA em 12 meses",
+        "igpm": "IGP-M no mês"
+      }
     }
   },
   "embed": {
@@ -5543,6 +5603,15 @@
       "permission_denied": "O usuário da conexão não pode ler uma das tabelas.",
       "syntax_error": "O banco não entendeu o SQL. Confira a escrita.",
       "answer_too_large": "A resposta é grande demais. Peça menos colunas ou menos linhas."
+    },
+    "account": {
+      "device_unknown": "Este navegador não tem como receber avisos.",
+      "devices_full": "Você já tem 10 aparelhos. Remova um antes de ligar outro.",
+      "device_silent": "O aviso não chegou ao aparelho. Veja se ele tem internet ou ligue os avisos nele de novo."
+    },
+    "live": {
+      "off": "Esta instalação não busca cotações nem o clima.",
+      "unavailable": "A fonte destes números não respondeu. Tente de novo em alguns minutos."
     }
   },
   "assistant": {
@@ -7445,6 +7514,29 @@
       "removed": "Chave de acesso removida.",
       "already": "Este aparelho já tem uma chave de acesso da sua conta.",
       "stopped": "Nada foi confirmado no aparelho. Tente de novo, ou entre de outro jeito se ele não tem uma chave daqui."
+    },
+    "devices": {
+      "title": "Aplicativo e avisos neste aparelho",
+      "hint": "Os alertas e os resumos que você recebe por e-mail também aparecem na tela do celular ou do computador, mesmo com o estúdio fechado. O aviso mostra o número, então ele fica visível para quem vê a sua tela.",
+      "apple": "No iPhone e no iPad, coloque antes o estúdio na tela de início: no Safari, toque em Compartilhar e em Adicionar à Tela de Início. Depois abra por lá e volte aqui para ligar os avisos.",
+      "unsupported": "Este navegador não mostra avisos, ou esta página não usa https.",
+      "add": "Avisar neste aparelho",
+      "install": "Instalar o aplicativo",
+      "waiting": "Esperando a sua permissão…",
+      "done": "Os avisos vão aparecer neste aparelho.",
+      "blocked": "O navegador não deixou. Libere as notificações deste endereço nas configurações do navegador e tente de novo.",
+      "failed": "Não foi possível ligar os avisos neste aparelho. Tente de novo.",
+      "here": "{{name}} (este aparelho)",
+      "unnamed": "Aparelho sem nome",
+      "added": "Ligado em {{at}}",
+      "sent": "Último aviso em {{at}}",
+      "lastFailed": "O último aviso não chegou",
+      "test": "Testar",
+      "testOne": "Testar os avisos em {{name}}",
+      "tested": "Aviso enviado. Ele aparece em alguns segundos.",
+      "remove": "Remover",
+      "removeOne": "Remover {{name}}",
+      "removed": "Este aparelho não recebe mais avisos."
     }
   },
   "apiKeys": {
@@ -9832,6 +9924,116 @@
       "more_one": "mais {{count}} conta",
       "more_other": "mais {{count}} contas",
       "nothing": "Nenhum serviço com este nome."
+    }
+  },
+  "tools": {
+    "nav": "Ferramentas",
+    "title": "Ferramentas",
+    "subtitle": "Links de campanha e contas de quem anuncia. Tudo acontece no seu navegador: nada do que você escreve é guardado nem enviado.",
+    "wrong": "Escreva um número a partir de zero.",
+    "percent": "{{name}} (%)",
+    "units": {
+      "times": "{{value}}x",
+      "months": "{{value}} meses"
+    },
+    "utm": {
+      "title": "Link com UTM",
+      "hint": "As marcas dizem às suas métricas de onde veio cada visita. Use sempre as mesmas palavras: para o Analytics, \"Instagram\" e \"instagram\" são duas origens.",
+      "addresses": "Endereços, um por linha",
+      "wrong": "Não é endereço de um site: {{addresses}}",
+      "source": "Origem",
+      "medium": "Mídia",
+      "campaign": "Campanha",
+      "term": "Termo",
+      "content": "Conteúdo",
+      "optional": "{{name}} (opcional)",
+      "hints": {
+        "source": "Onde a pessoa estava: google, instagram, boletim.",
+        "medium": "O tipo de tráfego: cpc, email, social.",
+        "campaign": "O nome da ação: natal-2026. As marcas que o anúncio preenche, como {{open}}campaign.name{{close}}, ficam como estão.",
+        "term": "A palavra comprada, em anúncio de busca.",
+        "content": "O que diferencia dois anúncios da mesma campanha."
+      },
+      "tidy": "Padronizar: letras minúsculas, sem acento e com hífen no lugar do espaço",
+      "links": "Links prontos",
+      "copy_one": "Copiar link",
+      "copy_other": "Copiar {{count}} links",
+      "copied": "Copiado",
+      "notCopied": "O navegador não deixou copiar. Selecione o texto e copie.",
+      "waiting": "Preencha um endereço, a origem, a mídia e a campanha para ver o link."
+    },
+    "ads": {
+      "title": "Resultado de anúncios",
+      "hint": "Escreva o que você tem. Cada resultado aparece assim que os números de que ele precisa estiverem preenchidos."
+    },
+    "customer": {
+      "title": "Valor do cliente",
+      "hint": "Quanto custa trazer um cliente e quanto ele deixa enquanto compra de você."
+    },
+    "funnel": {
+      "title": "Funil ao contrário",
+      "hint": "Da receita que você quer até a verba, com as suas próprias taxas."
+    },
+    "limit": {
+      "title": "Limite por venda",
+      "hint": "O máximo que dá para gastar por venda sem ter prejuízo nela."
+    },
+    "fields": {
+      "spend": "Valor gasto",
+      "impressions": "Impressões",
+      "clicks": "Cliques",
+      "conversions": "Conversões",
+      "revenue": "Receita",
+      "investment": "Investimento em marketing e vendas",
+      "customers": "Clientes novos",
+      "ticket": "Valor médio da venda",
+      "purchases": "Compras por mês",
+      "stay": "Meses que o cliente fica",
+      "margin": "Margem",
+      "target": "Receita desejada",
+      "closing": "Leads que viram venda",
+      "leadRate": "Visitas que viram lead",
+      "clickCost": "Custo por clique"
+    },
+    "results": {
+      "cpm": "CPM",
+      "ctr": "CTR",
+      "cpc": "CPC",
+      "conversionRate": "Taxa de conversão",
+      "cpa": "CPA",
+      "roas": "ROAS",
+      "roi": "ROI",
+      "cac": "CAC",
+      "ltv": "LTV",
+      "ratio": "LTV sobre CAC",
+      "payback": "Retorno do CAC",
+      "sales": "Vendas",
+      "leads": "Leads",
+      "visits": "Visitas",
+      "budget": "Verba",
+      "expectedRoas": "ROAS esperado",
+      "maxCpa": "CPA máximo",
+      "minRoas": "ROAS mínimo"
+    },
+    "meanings": {
+      "cpm": "Custo de mil impressões",
+      "ctr": "Impressões que viraram clique",
+      "cpc": "Custo de cada clique",
+      "conversionRate": "Cliques que viraram conversão",
+      "cpa": "Custo de cada conversão",
+      "roas": "Receita para cada 1 gasto",
+      "roi": "Ganho sobre o que foi gasto, só com a verba como custo",
+      "cac": "Custo de trazer um cliente",
+      "ltv": "Margem que um cliente deixa",
+      "ratio": "Quantas vezes o cliente paga o que custou",
+      "payback": "Tempo até o cliente pagar o que custou",
+      "sales": "Para chegar à receita",
+      "leads": "Para chegar às vendas",
+      "visits": "Para chegar aos leads",
+      "budget": "Para pagar as visitas",
+      "expectedRoas": "Receita para cada 1 de verba",
+      "maxCpa": "Acima disso, cada venda dá prejuízo",
+      "minRoas": "Abaixo disso, o anúncio dá prejuízo"
     }
   },
   "metrics": {

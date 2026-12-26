@@ -502,6 +502,9 @@ mad-dash/
 | [notifications](docs/notifications.md) | channels, subscriptions, alerts, insight digests, PDF export |
 | [governance](docs/governance.md) | collections, favorites, pins, recents, verified content |
 | [metrics](docs/metrics.md) | the page of a metric, comparing, the library, the dictionary, records in the search |
+| [spreadsheets in a dashboard](docs/sheets.md) | a small spreadsheet of numbers that are not in the database: cells, formulas and functions |
+| [quotes and weather](docs/live-cards.md) | cards with numbers of the Central Bank of Brazil and the weather of a city |
+| [campaign links and calculators](docs/tools.md) | links with UTM and the math of who buys ads |
 | [timelines](docs/timelines.md) | timelines and events on time charts |
 | [lineage](docs/lineage.md) | the dependency graph and impact analysis |
 | [tutorial recordings](docs/tutorial-recordings.md) | reproduce the guided videos, captions and website trial entry |

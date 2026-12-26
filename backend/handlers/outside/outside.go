@@ -73,7 +73,7 @@ func Dashboard(r *web.Request) *web.Response {
 	published := document.Published()
 	answer := shown{
 		Name: published.Name, Description: published.Description, Version: published.Number, Single: document.Single() != "",
-		Layout: document.Layout, Filters: document.Filters, Widgets: published.Widgets,
+		Layout: document.Layout.Calculated(false), Filters: document.Filters, Widgets: published.Widgets,
 		RefreshIntervalS: visit.Dashboard.RefreshIntervalS, Locale: tenant.Organization(r).Locale(),
 		Timezone: tenant.Organization(r).Timezone, Palette: tenant.Organization(r).Palette(), Formats: tenant.Organization(r).Formats(),
 	}
@@ -131,6 +131,20 @@ func Picture(r *web.Request) *web.Response {
 	layout := document.Layout
 
 	return pictures.Picture(r, &layout, r.PathValue("picture"))
+}
+
+// Live gives the quotes or the weather of a card of the dashboard, and of no other.
+func Live(r *web.Request) *web.Response {
+	document, err := open(r, outside.Of(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+	card := dashboards.LiveIn(&document.Layout, r.PathValue("item"))
+	if card == nil {
+		return web.Fail(api.NotFound())
+	}
+
+	return dashboards.ShowLive(r, card)
 }
 
 // Render draws one card.

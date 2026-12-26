@@ -21,6 +21,7 @@ import (
 	"app/engine/failure"
 	"app/engine/locale"
 	"app/engine/paper"
+	"app/live"
 	"app/services"
 	"app/tenant"
 )
@@ -223,11 +224,26 @@ func (d *drawer) note(ctx context.Context, item dashboard.Item, text chart.Parag
 	if note.Dashboard != "" {
 		place.URL = d.Studio + "/dashboards/" + note.Dashboard
 	}
-	if note.Variant != dashboard.PictureNote {
-		return place, nil
+	switch note.Variant {
+	case dashboard.PictureNote:
+		return place, d.picture(ctx, place, item)
+	case dashboard.SheetNote:
+		place = &paper.Place{Kind: paper.Card, Title: text.Title}
+
+		return place, d.pieces(ctx, place, item, note.Sheet.Table(), 0)
+	case dashboard.LiveNote:
+		place = &paper.Place{Kind: paper.Card, Title: text.Title}
+		shown, err := live.Show(ctx, note.Live, d.Locale)
+		if err != nil {
+			place.Warning = d.words.failed
+
+			return place, ctx.Err()
+		}
+
+		return place, d.pieces(ctx, place, item, shown.Block, 0)
 	}
 
-	return place, d.picture(ctx, place, item)
+	return place, nil
 }
 
 // picture leaves the text in the place of one that is not there any more.
@@ -257,7 +273,7 @@ func (d *drawer) card(ctx context.Context, item dashboard.Item) (*paper.Place, e
 		if drawing.Meta.RowCount == 0 && item.Style != nil && item.Style.HideEmpty {
 			return nil, nil
 		}
-		err = d.pieces(ctx, place, item, drawing)
+		err = d.pieces(ctx, place, item, drawing.Block, rest(drawing))
 	}
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
@@ -287,22 +303,26 @@ func (d *drawer) card(ctx context.Context, item dashboard.Item) (*paper.Place, e
 	return place, nil
 }
 
-func (d *drawer) pieces(ctx context.Context, place *paper.Place, item dashboard.Item, drawing *boards.Drawing) error {
-	drawn, err := services.From(ctx).Charts.Card(ctx, drawing.Block, chart.Look{
+func (d *drawer) pieces(ctx context.Context, place *paper.Place, item dashboard.Item, card block.Block, rest int) error {
+	style := (*dashboard.CardStyle)(nil)
+	if item.Card != nil {
+		style = item.Style
+	}
+	drawn, err := services.From(ctx).Charts.Card(ctx, card, chart.Look{
 		Width:  item.W*boardWide/columns - around,
 		Height: max(item.H*(rowHeight+gap)-gap-around-head, 140),
-		Locale: d.Locale, Dress: d.dress.charts, Style: item.Style, Cells: min(d.left, cardCells), Rest: rest(drawing),
+		Locale: d.Locale, Dress: d.dress.charts, Style: style, Cells: min(d.left, cardCells), Rest: rest,
 	})
 	if err != nil {
 		return err
 	}
 	d.left = max(0, d.left-drawn.Cells)
 	place.Pieces, place.Unit = drawn.Pieces, drawn.Unit
-	if item.Style != nil && item.Style.HideTitle {
+	if style != nil && style.HideTitle {
 		place.Title = drawn.Title
 	}
-	table, isTable := drawing.Block.(*block.Table)
-	_, isPivot := drawing.Block.(*block.Pivot)
+	table, isTable := card.(*block.Table)
+	_, isPivot := card.(*block.Pivot)
 	place.Long = isPivot || isTable && len(table.Rows.Cells) > longRows
 
 	return nil

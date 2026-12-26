@@ -4749,7 +4749,9 @@
       "link": "Lien",
       "insertFilter": "Insérer un filtre",
       "insertFilterHint": "Affiche la valeur actuelle du filtre dans le texte",
-      "image": "Image"
+      "image": "Image",
+      "sheet": "Feuille de calcul",
+      "live": "Cours et météo"
     },
     "tabs": {
       "label": "Onglets du tableau de bord",
@@ -5228,6 +5230,64 @@
     "width": {
       "full": "Pleine largeur",
       "hint": "Activé, le tableau de bord occupe tout l’écran. Désactivé, il a la largeur d’une page."
+    },
+    "sheet": {
+      "new": "Nouvelle feuille de calcul",
+      "edit": "Modifier la feuille de calcul",
+      "description": "Des objectifs, des budgets et des calculs qui ne sont pas dans la base de données. Vous pouvez aussi coller des cellules d’une autre feuille.",
+      "title": "Titre",
+      "cells": "Cellules",
+      "columnName": "Nom de la colonne",
+      "nameOf": "Nom de la colonne {{name}}",
+      "formatOf": "Format de la colonne {{name}}",
+      "formulaIn": "{{name}}, formule {{formula}}",
+      "formats": {
+        "plain": "Tel que saisi",
+        "number": "Nombre avec 2 décimales",
+        "percent": "Pourcentage",
+        "currency": "Montant ({{code}})"
+      },
+      "rows_one": "{{count}} ligne",
+      "rows_other": "{{count}} lignes",
+      "columns_one": "{{count}} colonne",
+      "columns_other": "{{count}} colonnes",
+      "fewer": {
+        "rows": "Supprimer la dernière ligne",
+        "columns": "Supprimer la dernière colonne"
+      },
+      "more": {
+        "rows": "Une ligne de plus",
+        "columns": "Une colonne de plus"
+      },
+      "help": "Une formule commence par =, comme =SOMME(B1:B3) ou =B1*1.1, avec un point pour les décimales. Il y a aussi MOYENNE, MIN, MAX, NB, SI, ARRONDI et ABS. Qui ne fait que consulter le tableau de bord reçoit les résultats, sans les formules."
+    },
+    "live": {
+      "new": "Nouveaux cours et météo",
+      "edit": "Modifier les cours et la météo",
+      "description": "Des chiffres publics, repris de ceux qui les publient. La carte indique la source et la date de chacun.",
+      "title": "Titre (facultatif)",
+      "kind": "Que montrer",
+      "quotes": "Cours et indices",
+      "weather": "Météo d’une ville",
+      "which": "Lesquels",
+      "state": "État",
+      "chooseState": "Choisissez l’État",
+      "city": "Ville",
+      "cityChosen": "Ville : {{city}}",
+      "citySearch": "Rechercher une ville…",
+      "cityNone": "Aucune ville de ce nom.",
+      "citiesLoading": "Chargement des villes…",
+      "citiesFailed": "Les villes n’ont pas pu être chargées.",
+      "quote": {
+        "usd": "Dollar américain",
+        "eur": "Euro",
+        "gbp": "Livre sterling",
+        "selic": "Selic (cible)",
+        "cdi": "CDI",
+        "ipca": "IPCA du mois",
+        "ipca12": "IPCA sur 12 mois",
+        "igpm": "IGP-M du mois"
+      }
     }
   },
   "embed": {
@@ -5543,6 +5603,15 @@
       "permission_denied": "L’utilisateur de la connexion n’a pas le droit de lire l’une des tables.",
       "syntax_error": "La base de données n’a pas compris le SQL. Vérifiez son écriture.",
       "answer_too_large": "La réponse est trop volumineuse. Demandez moins de colonnes ou de lignes."
+    },
+    "account": {
+      "device_unknown": "Ce navigateur ne permet pas de recevoir des notifications.",
+      "devices_full": "Vous avez déjà 10 appareils. Retirez-en un avant d’en activer un autre.",
+      "device_silent": "La notification n’est pas arrivée sur l’appareil. Vérifiez qu’il est connecté, ou réactivez-y les notifications."
+    },
+    "live": {
+      "off": "Cette installation ne récupère ni les cours ni la météo.",
+      "unavailable": "La source de ces chiffres n’a pas répondu. Réessayez dans quelques minutes."
     }
   },
   "assistant": {
@@ -7445,6 +7514,29 @@
       "removed": "Clé d’accès retirée.",
       "already": "Cet appareil a déjà une clé d’accès pour votre compte.",
       "stopped": "Rien n’a été confirmé sur l’appareil. Réessayez, ou connectez-vous autrement s’il n’a pas de clé d’accès pour ce site."
+    },
+    "devices": {
+      "title": "Application et notifications sur cet appareil",
+      "hint": "Les alertes et les résumés que vous recevez par e-mail s’affichent aussi sur l’écran de votre téléphone ou de votre ordinateur, même quand le studio est fermé. La notification montre le chiffre : toute personne qui voit votre écran peut donc le lire.",
+      "apple": "Sur iPhone ou iPad, ajoutez d’abord le studio à l’écran d’accueil : dans Safari, touchez Partager puis Sur l’écran d’accueil. Ouvrez-le ensuite depuis cet écran et revenez ici pour activer les notifications.",
+      "unsupported": "Ce navigateur n’affiche pas de notifications, ou cette page n’utilise pas https.",
+      "add": "Notifier cet appareil",
+      "install": "Installer l’application",
+      "waiting": "En attente de votre autorisation…",
+      "done": "Les notifications s’afficheront sur cet appareil.",
+      "blocked": "Le navigateur a refusé. Autorisez les notifications de cette adresse dans les réglages du navigateur, puis réessayez.",
+      "failed": "Les notifications n’ont pas pu être activées sur cet appareil. Réessayez.",
+      "here": "{{name}} (cet appareil)",
+      "unnamed": "Appareil sans nom",
+      "added": "Activé le {{at}}",
+      "sent": "Dernière notification le {{at}}",
+      "lastFailed": "La dernière notification n’est pas arrivée",
+      "test": "Tester",
+      "testOne": "Tester les notifications sur {{name}}",
+      "tested": "Notification envoyée. Elle s’affiche dans quelques secondes.",
+      "remove": "Retirer",
+      "removeOne": "Retirer {{name}}",
+      "removed": "Cet appareil ne reçoit plus de notifications."
     }
   },
   "apiKeys": {
@@ -9832,6 +9924,116 @@
       "more_one": "{{count}} autre compte",
       "more_other": "{{count}} autres comptes",
       "nothing": "Aucun service avec ce nom."
+    }
+  },
+  "tools": {
+    "nav": "Outils",
+    "title": "Outils",
+    "subtitle": "Des liens de campagne et les calculs de qui achète de la publicité. Tout se passe dans votre navigateur : rien de ce que vous saisissez n’est conservé ni envoyé.",
+    "wrong": "Saisissez un nombre à partir de zéro.",
+    "percent": "{{name}} (%)",
+    "units": {
+      "times": "{{value}}x",
+      "months": "{{value}} mois"
+    },
+    "utm": {
+      "title": "Lien avec UTM",
+      "hint": "Les marqueurs indiquent à votre outil d’analyse d’où vient chaque visite. Employez toujours les mêmes mots : pour l’analyse, « Instagram » et « instagram » sont deux sources.",
+      "addresses": "Adresses, une par ligne",
+      "wrong": "Ce n’est pas l’adresse d’un site : {{addresses}}",
+      "source": "Source",
+      "medium": "Support",
+      "campaign": "Campagne",
+      "term": "Terme",
+      "content": "Contenu",
+      "optional": "{{name}} (facultatif)",
+      "hints": {
+        "source": "Où se trouvait la personne : google, instagram, newsletter.",
+        "medium": "Le type de trafic : cpc, email, social.",
+        "campaign": "Le nom de l’action : noel-2026. Les marqueurs que la publicité remplit, comme {{open}}campaign.name{{close}}, restent tels quels.",
+        "term": "Le mot acheté, dans une annonce de recherche.",
+        "content": "Ce qui distingue deux annonces de la même campagne."
+      },
+      "tidy": "Les uniformiser : minuscules, sans accents, et un tiret à la place d’un espace",
+      "links": "Liens prêts",
+      "copy_one": "Copier le lien",
+      "copy_other": "Copier {{count}} liens",
+      "copied": "Copié",
+      "notCopied": "Le navigateur a refusé. Sélectionnez le texte et copiez-le.",
+      "waiting": "Indiquez une adresse, la source, le support et la campagne pour voir le lien."
+    },
+    "ads": {
+      "title": "Résultats des publicités",
+      "hint": "Saisissez ce que vous avez. Chaque résultat s’affiche dès que les nombres dont il a besoin sont là."
+    },
+    "customer": {
+      "title": "Valeur d’un client",
+      "hint": "Ce que coûte l’arrivée d’un client, et ce qu’il rapporte tant qu’il achète chez vous."
+    },
+    "funnel": {
+      "title": "Entonnoir à rebours",
+      "hint": "Du chiffre d’affaires voulu jusqu’au budget, avec vos propres taux."
+    },
+    "limit": {
+      "title": "Limite par vente",
+      "hint": "Le maximum que vous pouvez dépenser par vente sans y perdre d’argent."
+    },
+    "fields": {
+      "spend": "Montant dépensé",
+      "impressions": "Impressions",
+      "clicks": "Clics",
+      "conversions": "Conversions",
+      "revenue": "Chiffre d’affaires",
+      "investment": "Investissement en marketing et ventes",
+      "customers": "Nouveaux clients",
+      "ticket": "Panier moyen",
+      "purchases": "Achats par mois",
+      "stay": "Mois pendant lesquels un client reste",
+      "margin": "Marge",
+      "target": "Chiffre d’affaires voulu",
+      "closing": "Prospects qui deviennent une vente",
+      "leadRate": "Visites qui deviennent un prospect",
+      "clickCost": "Coût d’un clic"
+    },
+    "results": {
+      "cpm": "CPM",
+      "ctr": "CTR",
+      "cpc": "CPC",
+      "conversionRate": "Taux de conversion",
+      "cpa": "CPA",
+      "roas": "ROAS",
+      "roi": "ROI",
+      "cac": "CAC",
+      "ltv": "LTV",
+      "ratio": "LTV sur CAC",
+      "payback": "Amortissement du CAC",
+      "sales": "Ventes",
+      "leads": "Prospects",
+      "visits": "Visites",
+      "budget": "Budget",
+      "expectedRoas": "ROAS attendu",
+      "maxCpa": "CPA maximal",
+      "minRoas": "ROAS minimal"
+    },
+    "meanings": {
+      "cpm": "Coût de mille impressions",
+      "ctr": "Impressions devenues un clic",
+      "cpc": "Coût de chaque clic",
+      "conversionRate": "Clics devenus une conversion",
+      "cpa": "Coût de chaque conversion",
+      "roas": "Chiffre d’affaires pour chaque 1 dépensé",
+      "roi": "Gain par rapport à la dépense, avec les seules publicités comme coût",
+      "cac": "Coût de l’arrivée d’un client",
+      "ltv": "Marge que laisse un client",
+      "ratio": "Combien de fois un client rembourse son coût",
+      "payback": "Temps qu’il faut à un client pour rembourser son coût",
+      "sales": "Pour atteindre le chiffre d’affaires",
+      "leads": "Pour atteindre les ventes",
+      "visits": "Pour atteindre les prospects",
+      "budget": "Pour payer les visites",
+      "expectedRoas": "Chiffre d’affaires pour chaque 1 de budget",
+      "maxCpa": "Au-dessus, chaque vente perd de l’argent",
+      "minRoas": "En dessous, la publicité perd de l’argent"
     }
   },
   "metrics": {

@@ -120,11 +120,16 @@ interface EditorState {
   addTextItem: (
     variant: TextItem['variant'],
     text: string,
-    more?: Pick<TextItem, 'tone' | 'title' | 'dashboard' | 'url'>,
+    more?: Pick<TextItem, 'tone' | 'title' | 'dashboard' | 'url' | 'sheet' | 'block' | 'live'>,
   ) => void;
   updateTextItem: (
     id: string,
-    patch: Partial<Pick<TextItem, 'text' | 'variant' | 'tone' | 'title' | 'dashboard' | 'url'>>,
+    patch: Partial<
+      Pick<
+        TextItem,
+        'text' | 'variant' | 'tone' | 'title' | 'dashboard' | 'url' | 'sheet' | 'block' | 'live'
+      >
+    >,
   ) => void;
   removeTextItem: (id: string) => void;
 
@@ -416,11 +421,11 @@ export const useEditorStore = create<EditorState>((set, get) => {
         if (item.kind !== 'text' || item.id !== id) return item;
         touched = true;
         const merged = { ...item, ...patch };
-        // tone is of a callout, and title of a link too. The sanitizer would drop them anyway;
+        // tone is of a callout, and title of a link, a sheet and a live card too. The sanitizer would drop them anyway;
         // dropping them here too keeps the draft byte-identical to what a
         // reload returns, so the dirty check does not flap.
         if (merged.variant !== 'callout') delete merged.tone;
-        if (merged.variant !== 'callout' && merged.variant !== 'link') delete merged.title;
+        if (!['callout', 'link', 'sheet', 'live'].includes(merged.variant)) delete merged.title;
         if (merged.dashboard === undefined) delete merged.dashboard;
         if (merged.url === undefined) delete merged.url;
         if (merged.picture === undefined) delete merged.picture;

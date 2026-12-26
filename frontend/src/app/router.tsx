@@ -373,6 +373,12 @@ export const router = createBrowserRouter([
             }),
           },
           {
+            path: '/tools',
+            lazy: async () => ({
+              Component: (await import('@/features/calculators/ToolsPage')).ToolsPage,
+            }),
+          },
+          {
             // Trash. A Portuguese path because it is a destination users type
             // and bookmark, like the rest of the studio's user-facing routes.
             path: '/trash',
