@@ -35,6 +35,8 @@ export interface ApiKey {
   /** Of the last 30 days. */
   requests: number;
   expiresAt: string | null;
+  /** Until when the secret before this one also works. */
+  previousUntil: string | null;
   createdAt: string;
   createdBy: string | null;
 }
@@ -56,6 +58,17 @@ export function useCreateApiKey() {
       ttlDays: number | null;
       scopes?: string[];
     }) => api.post<ApiKey & { key: string }>(path, payload),
+    gcTime: 0,
+    onSuccess: () => client.invalidateQueries({ queryKey: apiKeysKey }),
+  });
+}
+
+/** Without ttlDays the key ends when it already did. */
+export function useRenewApiKey() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...payload }: { id: number; keepHours: number; ttlDays?: number | null }) =>
+      api.post<ApiKey & { key: string }>(`${path}/${id}/secret`, payload),
     gcTime: 0,
     onSuccess: () => client.invalidateQueries({ queryKey: apiKeysKey }),
   });
