@@ -10,25 +10,19 @@
  * Only our own iframe is heard, from its own origin, and every message names that origin.
  */
 import {
-  PROTOCOL_VERSION,
   TOKEN_EXPIRED_CODE,
-  parseInbound,
+  type InboundMessage,
   type MadDashClick,
   type MadDashFilters,
   type MadDashHooks,
   type MadDashTheme,
-  type OutboundInput,
-  type OutboundMessage,
 } from './protocol';
+import { addressOf, FrameHost, frameUrl, type FrameOptions, type MadDashError } from './frame';
 import { normalizeToken, refreshDelayMs, type MadDashTokenProvider } from './token';
 
-export interface MadDashError {
-  code: string;
-  message: string;
-}
+export type { MadDashError };
 
-export interface HostOptions {
-  baseUrl: string;
+export interface HostOptions extends FrameOptions {
   dashboard: string;
   token: string | MadDashTokenProvider;
   params?: Record<string, string>;
@@ -38,7 +32,6 @@ export interface HostOptions {
   hooks?: MadDashHooks;
   onReady?: () => void;
   onLoad?: (loaded: { name: string }) => void;
-  onError?: (error: MadDashError) => void;
   onFilterChange?: (filters: Record<string, unknown>) => void;
   onNavigate?: (target: {
     dashboard?: string;
@@ -49,25 +42,10 @@ export interface HostOptions {
   onHeight?: (height: number) => void;
 }
 
-/** How long the iframe may take to say that it is there. */
-export const ANSWER_MS = 20_000;
 /** A token that was just made and is refused again would go round without a pause. */
 const RECOVERY_MS = 5_000;
 
-const trimmed = (baseUrl: string): string => baseUrl.replace(/\/+$/, '');
-
-function originOf(url: string): string | null {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return null;
-  }
-}
-
-/** The address of the iframe. The server lets only the sites that it knows show it. */
-export function embedUrl(baseUrl: string): string {
-  return `${trimmed(baseUrl)}/embed.html?host=${encodeURIComponent(window.location.origin)}`;
-}
+export const embedUrl = (baseUrl: string): string => frameUrl(baseUrl, 'embed.html');
 
 /** What an object says, whatever the order of its keys. */
 function textOf(value: object | undefined): string {
@@ -75,41 +53,17 @@ function textOf(value: object | undefined): string {
   return JSON.stringify(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
-export class EmbedHost {
-  private options: HostOptions;
-  private readonly frame: () => HTMLIFrameElement | null;
-  private isConnected = false;
-  private isReady = false;
+export class EmbedHost extends FrameHost<HostOptions> {
   private asked = 0;
   private recoveredAt = -Infinity;
   private refresh: ReturnType<typeof setTimeout> | undefined;
-  private answer: ReturnType<typeof setTimeout> | undefined;
-
-  constructor(frame: () => HTMLIFrameElement | null, options: HostOptions) {
-    this.frame = frame;
-    this.options = options;
-  }
-
-  /** Starts listening. Call it before the iframe has an address. */
-  connect(): void {
-    if (this.isConnected) return;
-    this.isConnected = true;
-    window.addEventListener('message', this.onMessage);
-    this.await();
-  }
-
-  disconnect(): void {
-    this.isConnected = false;
-    window.removeEventListener('message', this.onMessage);
-    this.forget();
-  }
 
   /** Takes the new options, and sends what changed in them. */
   update(options: HostOptions): void {
     const before = this.options;
     this.options = options;
     if (before.baseUrl !== options.baseUrl) {
-      if (this.isConnected) this.await();
+      this.again();
       return;
     }
     if (!this.isReady) return;
@@ -140,43 +94,10 @@ export class EmbedHost {
     if (typeof options.token === 'string' && before.token !== options.token) void this.rotate();
   }
 
-  private forget(): void {
-    this.isReady = false;
+  protected override forget(): void {
+    super.forget();
     this.asked += 1;
     clearTimeout(this.refresh);
-    clearTimeout(this.answer);
-  }
-
-  private await(): void {
-    this.forget();
-    if (!originOf(this.options.baseUrl)) {
-      this.report(
-        'sdk.invalid_base_url',
-        `baseUrl is not an absolute URL: ${this.options.baseUrl}`,
-      );
-      return;
-    }
-    this.answer = setTimeout(
-      () =>
-        this.report(
-          'sdk.no_answer',
-          'The embed did not answer. Check baseUrl, and that the dashboard allows this site.',
-        ),
-      ANSWER_MS,
-    );
-  }
-
-  private report(code: string, message: string): void {
-    this.options.onError?.({ code, message });
-  }
-
-  private post(message: OutboundInput): void {
-    const origin = originOf(this.options.baseUrl);
-    if (!origin) return;
-    this.frame()?.contentWindow?.postMessage(
-      { v: PROTOCOL_VERSION, ...message } as OutboundMessage,
-      origin,
-    );
   }
 
   /** Asks for a token, and gives it to use unless something newer was asked for since. */
@@ -216,7 +137,7 @@ export class EmbedHost {
         type: 'host:init',
         session: {
           // Its page may only talk to its own server.
-          apiBase: `${trimmed(baseUrl)}/api/embed/v1`,
+          apiBase: addressOf(baseUrl, 'api/embed/v1'),
           dashboardUlid: dashboard,
           token,
           ttl,
@@ -235,16 +156,9 @@ export class EmbedHost {
     );
   }
 
-  private readonly onMessage = (event: MessageEvent): void => {
-    const own = this.frame()?.contentWindow;
-    if (!own || event.source !== own || event.origin !== originOf(this.options.baseUrl)) return;
-    const message = parseInbound(event.data);
-    if (!message) return;
-
+  protected hear(message: InboundMessage): void {
     switch (message.type) {
       case 'embed:ready':
-        clearTimeout(this.answer);
-        this.isReady = true;
         void this.init().then((isSent) => {
           if (isSent) this.options.onReady?.();
         });
@@ -283,5 +197,5 @@ export class EmbedHost {
         break;
       }
     }
-  };
+  }
 }
