@@ -7843,7 +7843,7 @@
     "remove": {
       "button": "Stop copying",
       "title": "Stop copying “{{table}}”?",
-      "description": "The copy leaves the lake, and the models and widgets that use it stop working. Your database does not change.",
+      "description": "The copy leaves the lake, and the models and analyses that use it stop working. Your database does not change.",
       "done": "The copy left the lake."
     },
     "edit": {

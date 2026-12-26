@@ -86,6 +86,18 @@ describe('the folded lineage', () => {
     expect(show([], { chosen: 'alone' }).lit).toContain(LOOSE);
   });
 
+  it('draws a line to the copy of a table, which is in the same column', () => {
+    const copied = nest(
+      [...nodes, source('lake'), table('copy')],
+      [...edges, edge('lake', 'copy', { kind: 'defines' }), edge('orders', 'copy')],
+    );
+    const drawn = (open: string[]) =>
+      seen(copied, { open: new Set(open) }).lines.map((line) => `${line.from}>${line.to}`);
+    expect(drawn([])).toContain('db>lake');
+    expect(drawn(['db', 'lake'])).toContain('orders>copy');
+    expect(drawn(['db', 'lake'])).not.toContain('db>orders');
+  });
+
   it('finds what is folded, with what it is inside of', () => {
     expect(show([], { term: 'COUNTRY' }).ids).toEqual([['sales', 'country']]);
     expect(show([], { term: 'nothing' }).ids).toEqual([]);
