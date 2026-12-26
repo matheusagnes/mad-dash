@@ -12,14 +12,15 @@
 import { create } from 'zustand';
 import type { HostFilterValues, HostInit } from '@/shared/bridge/protocol';
 import type { OutboundInput } from '@/shared/bridge/protocol';
-import type { Asked, Choices } from '@/shared/filters/filters';
+import type { Asked, Choices, Figures } from '@/shared/filters/filters';
 import { carried, type ColumnSummary, isPart, type Reading, wholeOf } from '@/shared/table/reading';
 import { type FileInTheMaking, makePdf } from '@/shared/export/follow';
 import type { Block, ThemeConfig } from '@/shared/blocks/types';
 import { applyPalette } from '@/shared/blocks/palette';
+import { figureParams, lastOnly, type Told } from '@/shared/notes/figures';
 import { fontCss, lookCss, writeStyle } from '@/shared/look';
 import { EmbedApi, EmbedApiError } from './api';
-import { widgetItems } from './lib/layout';
+import { normalizeDoc, widgetItems } from './lib/layout';
 import {
   paramsForWidget,
   dashboardFiltersForWidget,
@@ -55,6 +56,8 @@ interface EmbedState {
   dashboard: EmbedDashboard | null;
   cells: Record<string, CellState>;
   filterValues: FilterValues;
+  /** The numbers in the texts. Undefined until they come. */
+  figures?: Figures;
   fullscreenId: string | null;
   error: { code: string; message: string } | null;
 
@@ -64,6 +67,8 @@ interface EmbedState {
   applyToken(token: string): void;
   loadDashboard(): Promise<void>;
   renderCell(widgetUlid: string): Promise<void>;
+  /** Brings the numbers in the texts, for the filters as they are. */
+  tellFigures(locale: string): Promise<void>;
   /** Sort, filter or turn the page of a table. */
   readTable(widgetUlid: string, reading: Reading): void;
   summarize(widgetUlid: string, column: string): Promise<ColumnSummary>;
@@ -96,6 +101,10 @@ interface EmbedState {
 // the api's internals and tests can bind fakes.
 let api: EmbedApi | null = null;
 let emit: (msg: OutboundInput) => void = () => {};
+
+/** The language that the numbers in the texts were asked in. */
+let figuresIn = '';
+const takeFigures = lastOnly<Told>();
 
 /** Wired by the app once the host bridge exists (embed:error / embed:filter). */
 export function bindBridge(send: (msg: OutboundInput) => void): void {
@@ -209,6 +218,7 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
         dashboard: null,
         cells: {},
         filterValues: {},
+        figures: undefined,
         fullscreenId: null,
         error: null,
         apiBase,
@@ -249,6 +259,7 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
         status: 'connecting',
         dashboard: null,
         cells: {},
+        figures: undefined,
         fullscreenId: null,
         error: null,
       });
@@ -341,6 +352,22 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
       }
     },
 
+    async tellFigures(locale) {
+      const { dashboard, filterValues } = get();
+      if (!api || !dashboard) return;
+      figuresIn = locale;
+      if (!normalizeDoc(dashboard.layout).figures?.length) {
+        set({ figures: {} });
+        return;
+      }
+      const asked = figureParams(dashboard.filters, filterValues, locale);
+      await takeFigures(
+        // Without them the texts say that there is no number, and the cards are still right.
+        api.figures(get().dashboardUlid, asked).catch(() => ({ figures: {}, failed: {} })),
+        ({ figures }) => set({ figures }),
+      );
+    },
+
     readTable(widgetUlid, reading) {
       set((s) => ({
         cells: { ...s.cells, [widgetUlid]: { ...s.cells[widgetUlid], reading } },
@@ -429,6 +456,7 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
       // same 401 on every tick.
       if (!dashboard || status !== 'ready') return;
       for (const item of widgetItems(dashboard.layout)) void get().renderCell(item.widget);
+      void get().tellFigures(figuresIn);
     },
   };
 });

@@ -10,6 +10,8 @@ interface Props<I extends LayoutGeometry> {
   keyOf: (item: I) => string;
   /** Of the layout. Absent on a phone, which has two. */
   columns?: number;
+  /** One column of text, where only a chart or a table has a height of its own. */
+  isDocument?: boolean;
   children: (item: I) => ReactNode;
 }
 
@@ -25,16 +27,17 @@ export function StaticGrid<I extends LayoutGeometry>({
   cells,
   keyOf,
   columns,
+  isDocument = false,
   children,
 }: Props<I>) {
-  const isPhone = columns === undefined;
+  const isPhone = columns === undefined || isDocument;
   const rows = [...new Set(cells.map(({ y }) => y))];
   const place = ({ item, x, y, w, h }: ResolvedItem<I>) =>
     isPhone
       ? {
           className: isFitted(item) ? 'phone-cell phone-fitted' : 'phone-cell',
           style: {
-            gridColumn: `${x + 1} / span ${w}`,
+            gridColumn: isDocument ? '1 / -1' : `${x + 1} / span ${w}`,
             gridRow: rows.indexOf(y) + 1,
             '--phone-tall': `${rowsToPx(h)}px`,
           } as CSSProperties,
@@ -42,7 +45,7 @@ export function StaticGrid<I extends LayoutGeometry>({
       : { style: { gridColumn: `${x + 1} / span ${w}`, gridRow: `${y + 1} / span ${h}` } };
   return (
     <div
-      className={isPhone ? 'phone-grid' : 'embed-grid'}
+      className={isDocument ? 'phone-grid document' : isPhone ? 'phone-grid' : 'embed-grid'}
       style={isPhone ? undefined : ({ '--embed-cols': columns } as CSSProperties)}
     >
       {cells.map((cell) => (
