@@ -27,6 +27,10 @@ import (
 // did not tell from the others.
 var places = regexp.MustCompile(`,"missing":\[[0-9,]+\]`)
 
+// plain is the format of a number that nobody chose one for, which PHP only sent when the
+// model had it.
+var plain = regexp.MustCompile(`,"format":\{"kind":"number"\}`)
+
 // dates are the formats of labels and columns with dates, which PHP left as the database
 // wrote them.
 var dates = regexp.MustCompile(`,"(labelFormat|format)":\{"kind":"date"[^}]*\}|,"(row|col)Formats":\[[^\]]*\]`)
@@ -46,7 +50,7 @@ func TestEveryRecordedBlock(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		equal(t, jsontext.Value(dates.ReplaceAll(places.ReplaceAll(marshal(t, asPHP(block)), nil), nil)), c.Out)
+		equal(t, jsontext.Value(dates.ReplaceAll(plain.ReplaceAll(places.ReplaceAll(marshal(t, asPHP(block)), nil), nil), nil)), jsontext.Value(plain.ReplaceAll(c.Out, nil)))
 	})
 }
 
@@ -359,6 +363,9 @@ func TestEveryRecordedFormat(t *testing.T) {
 		var want []struct{ Format *model.Format }
 		read(t, c.Out, &want)
 		for i, column := range data.Columns {
+			if column.Type == result.String && column.Format != nil && column.Format.Kind == "date" {
+				continue // PHP left the dates in texts as the database wrote them
+			}
 			if !reflect.DeepEqual(column.Format, want[i].Format) {
 				t.Errorf("%s: got %+v, want %+v", column.Name, column.Format, want[i].Format)
 			}

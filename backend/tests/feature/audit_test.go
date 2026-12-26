@@ -47,7 +47,8 @@ func lines(t *testing.T, client *laraveltest.Client, as tests.Person, query stri
 // elsewhere are the actions that this test does not make: the tests of each one look for its
 // line.
 var elsewhere = []models.AuditAction{
-	models.SentAction, models.LakeAdded, models.LakeEdited, models.LakeRemoved, models.LakeLetIn, models.LakeTurnedAway,
+	models.SentAction, models.ConversationRead, models.AgentActed,
+	models.LakeAdded, models.LakeEdited, models.LakeRemoved, models.LakeLetIn, models.LakeTurnedAway,
 }
 
 func TestTheTrailHasEveryActionAndNoSecret(t *testing.T) {
@@ -148,6 +149,7 @@ func TestTheTrailHasEveryActionAndNoSecret(t *testing.T) {
 	did("DELETE", "/api/v1/mcp/tokens/"+agent, nil)
 	did("PUT", "/api/v1/ai/org-keys/openrouter", map[string]any{"key": "sk-qxsecret-1234"})
 	did("DELETE", "/api/v1/ai/org-keys/openrouter", nil)
+	did("PUT", "/api/v1/ai/settings", map[string]any{"name": "Nina"})
 	scim := idOf(secret(did("POST", "/api/v1/sso/scim/tokens", map[string]any{"name": "Directory"}), "token"))
 	did("DELETE", "/api/v1/sso/scim/tokens/"+scim, nil)
 
@@ -504,7 +506,8 @@ var (
 	POST /api/v1/auth/login POST /api/v1/auth/login/code POST /api/v1/auth/passkey POST /api/v1/auth/register
 	POST /api/v1/auth/password/reset POST /api/v1/auth/saml/{connection}/acs POST /api/v1/invitations/{token}/accept
 	PUT /api/v1/ai/org-keys/{provider} DELETE /api/v1/ai/org-keys/{provider}
-	POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id} DELETE /api/v1/mcp/tokens/{id}
+	PUT /api/v1/ai/settings
+	POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id} PUT /api/v1/mcp/config POST /api/v1/mcp/authorization DELETE /api/v1/mcp/tokens/{id}
 	POST /api/v1/organizations/current/api-keys DELETE /api/v1/organizations/current/api-keys/{id}
 	POST /api/v1/organizations/current/groups PUT /api/v1/organizations/current/groups/{ulid} DELETE /api/v1/organizations/current/groups/{ulid}
 	POST /api/v1/organizations/current/invitations DELETE /api/v1/organizations/current/invitations/{ulid}
@@ -526,15 +529,15 @@ var (
 	POST /api/v1/dashboards/{ulid}/embed-token DELETE /api/v1/embed-tokens/{jti} POST /api/v1/dashboards/{ulid}/integration-preview`)
 	unrecorded = []string{
 		"/api/v1/auth/logout", "/api/v1/auth/passkey/question", "/api/v1/auth/password/forgot", "/api/v1/me/", "/api/v1/demo/", "/api/v1/onboarding/",
-		"/api/v1/organizations/switch", "/api/v1/organizations/current/invitations/{ulid}/resend", "/api/v1/ai/chat", "/api/v1/ai/conversations",
+		"/api/v1/organizations/switch", "/api/v1/organizations/current/invitations/{ulid}/resend", "/api/v1/ai/chat", "/api/v1/ai/conversations", "/api/v1/ai/org-keys/{provider}/test",
 		"/api/v1/organizations/current/brand/files", "/api/v1/organizations/current/themes/check", "/api/v1/organizations/current/pictures",
 		"/api/v1/sso/connection/metadata", "/api/v1/sso/connection/test",
 		"/api/v1/datasources/{ulid}/row-policy/review", "/api/v1/datasources/{ulid}/row-policy/preview",
 		// When a table is copied, and how fast: not what is in it, and each copy is in its history.
 		"/api/v1/lake/tables/{ulid}/runs", "/api/v1/lake/datasources/{ulid}/pace",
 		// The content.
-		"/api/v1/browse/", "/api/v1/cache/", "/api/v1/collections", "/api/v1/dashboards", "/api/v1/datasets", "/api/v1/datasources",
-		"/api/v1/exports/", "/api/v1/glossary", "/api/v1/governance/", "/api/v1/metadata/", "/api/v1/notification-channels", "/api/v1/semantic-code/",
+		"/api/v1/browse/", "/api/v1/cache/", "/api/v1/collections", "/api/v1/connectors", "/api/v1/dashboards", "/api/v1/datasets", "/api/v1/datasources",
+		"/api/v1/exports/", "/api/v1/glossary", "/api/v1/goals", "/api/v1/letterheads", "/api/v1/governance/", "/api/v1/metadata/", "/api/v1/notification-channels", "/api/v1/semantic-code/",
 		"/api/v1/snippets", "/api/v1/solution-packages/", "/api/v1/timelines", "/api/v1/trash/", "/api/v1/uploads/", "/api/v1/widgets",
 	}
 )

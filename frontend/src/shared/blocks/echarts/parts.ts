@@ -45,7 +45,7 @@ export const catAxis = (t: ResolvedTheme, labels: string[], horizontal = false, 
 });
 
 export const valAxis = (t: ResolvedTheme, format?: BlockFormat, axes?: Axes) => ({
-  type: axes?.log ? ('log' as const) : ('value' as const),
+  type: axes?.scale === 'log' ? ('log' as const) : ('value' as const),
   ...axisBase(t),
   ...titleOf(t, axes?.y),
   min: axes?.min,

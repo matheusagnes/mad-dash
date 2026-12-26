@@ -119,8 +119,8 @@ func lakeMarket(t *testing.T) *market {
 		"MD_NOTIFY_BACKOFF_MS": "1", "MD_NOTIFY_ATTEMPTS": "1", "MD_SQLITE_ROOT": filepath.Dir(t.TempDir()), "MD_LAKE_ROOT": t.TempDir(),
 		"MD_LAKE_SOCKET": pretend(t, `CREATE TABLE sales (id INTEGER, place TEXT, total INTEGER, day TEXT);
 			INSERT INTO sales VALUES (1, 'harbour', 1200, '2026-01-02'), (2, 'station', 3400, '2026-01-03');
-			CREATE TABLE qxsalaries (id INTEGER, qxperson TEXT, qxwage INTEGER);
-			INSERT INTO qxsalaries VALUES (1, 'Qxavier', 990099)`),
+			CREATE TABLE qxsalaries (id INTEGER, qxperson TEXT, qxwage INTEGER, day TEXT);
+			INSERT INTO qxsalaries VALUES (1, 'Qxavier', 990099, '2026-01-02')`),
 	})
 	m.ana = tests.Join(t, m.client, "ana@example.com", models.Owner, nil)
 	m.eva = tests.Join(t, m.client, "eva@example.com", models.Editor, &m.ana.Organization)
@@ -144,7 +144,7 @@ func lakeMarket(t *testing.T) *market {
 		return table.ULID
 	}
 	keep(shop, "sales", lake.Field{Name: "id", Type: lake.Integer}, lake.Field{Name: "place", Type: lake.Text}, lake.Field{Name: "total", Type: lake.Integer}, lake.Field{Name: "day", Type: lake.Date})
-	copied := keep(payroll, "qxsalaries", lake.Field{Name: "id", Type: lake.Integer}, lake.Field{Name: "qxperson", Type: lake.Text}, lake.Field{Name: "qxwage", Type: lake.Integer})
+	copied := keep(payroll, "qxsalaries", lake.Field{Name: "id", Type: lake.Integer}, lake.Field{Name: "qxperson", Type: lake.Text}, lake.Field{Name: "qxwage", Type: lake.Integer}, lake.Field{Name: "day", Type: lake.Date})
 
 	owner := m.client.WithToken(m.ana.Token)
 	home := tenant.WithOrganization(m.client.Context(), &m.ana.Organization)
@@ -162,6 +162,7 @@ func lakeMarket(t *testing.T) *market {
 			"fields": []any{
 				map[string]any{"name": dimension, "type": "string", "table": "t", "column": dimension},
 				map[string]any{"name": value, "label": label, "type": "number", "table": "t", "column": value},
+				map[string]any{"name": "day", "type": "date", "table": "t", "column": "day"},
 			},
 			"metrics": []any{map[string]any{"name": value + "_sum", "label": label, "agg": "sum", "field": value}},
 		}})
@@ -176,8 +177,10 @@ func lakeMarket(t *testing.T) *market {
 	m.board = arranged(t, m.client, m.ana, "Everything", m.cards["open"], m.cards["closed"], m.cards["raw"])
 	owner.PostJSON(m.board+"/publish", nil).AssertOK()
 	board := strings.TrimPrefix(m.board, dashboards+"/")
+	goal := made(goals, map[string]any{"name": "Wanted", "dataset": m.boxes, "metric": "qxwage_sum", "field": "day"})
+	owner.PutJSON(goals+"/"+goal+"/values", amounts("year", "2026-01-01", 990099)).AssertOK()
 	channel := made(channels, map[string]any{"type": "webhook", "name": "Ops", "config": map[string]any{"url": m.hook.url}})
-	m.places = map[string]string{"dashboard": board, "channel": channel, "copy": copied, "shop": shop.ULID, "payroll": payroll.ULID}
+	m.places = map[string]string{"dashboard": board, "channel": channel, "copy": copied, "shop": shop.ULID, "payroll": payroll.ULID, "goal": goal}
 	// Ana reads everything first, so what is kept has it all.
 	for _, one := range m.cards {
 		contains(t, owner.Get(widgets+"/"+one+"/render").AssertOK().Body, `"rows":[{`)
@@ -218,7 +221,7 @@ func TestNoChannelGivesATableOfTheLakeThatIsForOthers(t *testing.T) {
 			"/api/v1/widgets/{ulid}/summary":                  {"reading={}&column=qxwage_sum"},
 			"/api/v1/dashboards/{ulid}/filters/{key}/options": {}, // it has no filters
 		}, strings.Fields(`/api/v1/lake/tables /api/v1/lake/tables/{ulid} /api/v1/browse/tables /api/v1/browse/tables/preview /api/v1/browse/tables/profile
-			/api/v1/datasets/{ulid} /api/v1/datasources /api/v1/datasources/{ulid}/schema /api/v1/lineage/graph
+			/api/v1/datasets/{ulid} /api/v1/datasources /api/v1/datasources/{ulid}/schema /api/v1/goals /api/v1/goals/{goal} /api/v1/lineage/graph
 			/api/v1/metadata/datasources/{ulid}/tables /api/v1/metadata/datasources/{ulid}/columns /api/v1/widgets/{ulid} /api/v1/widgets/{ulid}/render`))
 	})
 

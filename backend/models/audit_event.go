@@ -50,6 +50,9 @@ const (
 	ThemeChanged AuditAction = "theme_changed"
 	ThemeDeleted AuditAction = "theme_deleted"
 
+	AssistantChanged AuditAction = "assistant_changed"
+	ConversationRead AuditAction = "conversation_read"
+
 	LakeAdded      AuditAction = "lake_table_added"
 	LakeEdited     AuditAction = "lake_table_changed"
 	LakeRemoved    AuditAction = "lake_table_removed"
@@ -59,6 +62,7 @@ const (
 	KeyCreated AuditAction = "key_created"
 	KeyChanged AuditAction = "key_changed"
 	KeyRevoked AuditAction = "key_revoked"
+	AgentActed AuditAction = "agent_acted" // a program that came through MCP changed something
 )
 
 // AuditActions are all of them, in the order that people read them.
@@ -68,8 +72,9 @@ var AuditActions = []AuditAction{
 	MemberInvited, InviteCancelled, MemberAdded, MemberRole, MemberRemoved, MemberAttributed, MemberMonitoring, SessionsEnded, FactorWasReset,
 	GroupCreated, GroupChanged, GroupDeleted, AccessChanged, DataRulesChanged, ProtectionChanged, SignInRulesChanged, SignOnChanged,
 	BrandChanged, ThemeCreated, ThemeChanged, ThemeDeleted,
+	AssistantChanged, ConversationRead,
 	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway,
-	KeyCreated, KeyChanged, KeyRevoked,
+	KeyCreated, KeyChanged, KeyRevoked, AgentActed,
 }
 
 // AuditEvent is one line of the trail. It is only ever added: package audit writes it, and

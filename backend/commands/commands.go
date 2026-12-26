@@ -18,6 +18,7 @@ var All = []laravel.Command{
 	&ExportModels{}, &ImportModels{}, &ValidateModels{}, &SetPassword{}, &ResetFactor{}, &AllowAnyAddress{}, &DisableSSO{}, &PruneTrash{}, &PruneExports{}, &PrunePictures{},
 	&CheckAlerts{}, &SendSubscriptions{}, &PruneQueryRuns{}, &PruneUsage{}, &PruneAgentCalls{}, &PruneAudit{}, &PruneSignIns{},
 	&MaterializeDatasets{}, &RefreshRollups{}, &WarmCache{}, &SyncSchemas{}, &PruneDemos{},
+	&SyncAccounts{}, &PruneReadings{},
 	&CopyTables{}, &TidyLakes{},
 }
 

@@ -3,6 +3,7 @@ package jobs
 
 import (
 	"app/boards"
+	"app/connectors"
 	"app/deliveries"
 	"app/exports"
 	"app/lakes"
@@ -17,4 +18,4 @@ var All = []any{
 }
 
 // Workflows are what goes on for hours, in many short jobs.
-var Workflows = []any{lakes.Copy{}}
+var Workflows = []any{connectors.Sync{}, lakes.Copy{}}

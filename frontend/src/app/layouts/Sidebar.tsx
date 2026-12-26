@@ -19,7 +19,9 @@ import {
   Network,
   PanelLeft,
   PanelLeftClose,
+  Plug,
   Settings,
+  Target,
   Trash2,
   Waves,
 } from 'lucide-react';
@@ -52,11 +54,13 @@ const DATA_ITEMS: NavigationItem[] = [
   { to: '/models', labelKey: 'common:nav.models', icon: Boxes },
   { to: '/connections', labelKey: 'common:nav.connections', icon: Cable },
   { to: '/lake', labelKey: 'lake:nav', icon: Waves },
+  { to: '/connectors', labelKey: 'connectors:nav', icon: Plug },
   { to: '/glossary', labelKey: 'glossary:nav', icon: BookA },
+  { to: '/metas', labelKey: 'goals:nav', icon: Target },
   { to: '/linhagem', labelKey: 'lineage:nav', icon: Network },
 ];
 /** A visitor of the demonstration cannot write in them, and there is nothing to read. */
-const CLOSED_IN_DEMO = new Set(['/connections', '/glossary', '/lake']);
+const CLOSED_IN_DEMO = new Set(['/connections', '/connectors', '/glossary', '/lake', '/metas']);
 const MORE_ITEMS: NavigationItem[] = [
   { to: '/linhas-do-tempo', labelKey: 'timelines:nav', icon: CalendarClock },
   { to: '/lixeira', labelKey: 'trash:nav', icon: Trash2 },

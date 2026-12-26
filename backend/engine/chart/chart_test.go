@@ -15,7 +15,10 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/image/font/gofont/gomono"
+
 	"app/engine/block"
+	"app/engine/font"
 )
 
 func open(t testing.TB, limits Limits) *Painter {
@@ -105,7 +108,7 @@ func TestEveryChart(t *testing.T) {
 	p := open(t, usual)
 	for kind, chart := range charts {
 		t.Run(kind, func(t *testing.T) {
-			image, err := p.image(t.Context(), of(kind, chart.body), Look{Width: 640, Locale: "pt-BR", Palette: []string{"#123456"}})
+			image, err := p.image(t.Context(), of(kind, chart.body), Look{Width: 640, Locale: "pt-BR", Dress: Dress{Palette: []string{"#123456"}}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -123,7 +126,7 @@ func TestEveryChart(t *testing.T) {
 			}
 		})
 	}
-	image, err := p.image(t.Context(), of("bar", `"data":[{"label":"a","value":1234567.8}],"format":{"kind":"currency","currency":"BRL"}`), Look{Width: 640, Height: 200, Locale: "es", Palette: []string{"#123456"}})
+	image, err := p.image(t.Context(), of("bar", `"data":[{"label":"a","value":1234567.8}],"format":{"kind":"currency","currency":"BRL"}`), Look{Width: 640, Height: 200, Locale: "es", Dress: Dress{Palette: []string{"#123456"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,6 +211,35 @@ func TestTheWordsOfADashboard(t *testing.T) {
 	}
 	if len(words.Texts) != 1 || words.Texts[0].Title != "Em São Paulo" || !strings.Contains(string(words.Texts[0].Paragraphs), `"bold":true`) {
 		t.Errorf("got %+v", words.Texts)
+	}
+}
+
+func TestEachOneHasTheirOwnColorsAndFont(t *testing.T) {
+	one := usual
+	one.AtOnce = 1 // the same engine for both
+	p := open(t, one)
+	letters, err := font.Read("Go Mono", gomono.TTF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	theirs := Dress{Font: letters, Palette: []string{"#123456"}}
+	image, err := p.image(t.Context(), of("line", charts["line"].body), Look{Width: 640, Locale: "en", Dress: theirs})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(image.SVG, "Go Mono") || !strings.Contains(image.SVG, "#123456") {
+		t.Errorf("%s", image.SVG)
+	}
+	asking := Asking{Locale: "en", Today: "2026-12-26", Filters: []any{}, Texts: []Text{{Text: "a", Tone: "info"}}}
+	for color, dress := range map[string]Dress{"#123456": theirs, "#3565e8": {}} {
+		asking.Dress = dress
+		words, err := p.Words(t.Context(), asking)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if words.Texts[0].Color != color {
+			t.Errorf("got %s, want %s", words.Texts[0].Color, color)
+		}
 	}
 }
 
@@ -317,7 +349,7 @@ func inUse() float64 {
 
 func TestOnlyColorsGoIntoADrawing(t *testing.T) {
 	p, bar := open(t, usual), of("bar", charts["bar"].body)
-	image, err := p.image(t.Context(), bar, Look{Width: 640, Locale: "en", Palette: []string{`#123456"/><script>`, "url(//evil.example)", "red"}})
+	image, err := p.image(t.Context(), bar, Look{Width: 640, Locale: "en", Dress: Dress{Palette: []string{`#123456"/><script>`, "url(//evil.example)", "red"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

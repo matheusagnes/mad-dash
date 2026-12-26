@@ -119,6 +119,12 @@ function usesIntegerDefaults(f: BlockFormat): boolean {
   return !(f.kind === 'currency' && Boolean(f.currency));
 }
 
+/** How a number that stands for a day of the week or a month is written. */
+export const NAME_OPTIONS = {
+  weekday: { weekday: 'long' },
+  month: { month: 'long' },
+} satisfies Record<string, Intl.DateTimeFormatOptions>;
+
 type NameFormat = BlockFormat & { kind: 'weekday' | 'month' | 'hour' | 'range' };
 
 /** Numbers that stand for a name are labels, and never amounts. */
@@ -138,10 +144,7 @@ function formatName(value: number, f: NameFormat): string {
   if (!Number.isInteger(value) || value < 1 || value > (isMonth ? 12 : 7)) return String(value);
   // January 2024 began on a Monday.
   const date = new Date(Date.UTC(2024, isMonth ? value - 1 : 0, isMonth ? 1 : value));
-  return new Intl.DateTimeFormat(locale, {
-    ...(isMonth ? { month: 'long' } : { weekday: 'long' }),
-    timeZone: 'UTC',
-  }).format(date);
+  return new Intl.DateTimeFormat(locale, { ...NAME_OPTIONS[f.kind], timeZone: 'UTC' }).format(date);
 }
 
 /**
@@ -160,6 +163,29 @@ export function formatNumber(value: number, f?: BlockFormat): string {
   const scaled = f.scale === undefined ? value : tidy(value * f.scale);
   const text = f.kind === 'duration' ? duration(scaled, f) : written(scaled, numericOf(f));
   return `${f.prefix ?? ''}${text}${f.suffix ?? ''}`;
+}
+
+/** How many decimals a number takes when it is alone, or null when its format always has the same. */
+function decimalsOf(value: number, f: BlockFormat | undefined): number | null {
+  if (typeof f?.decimals === 'number' || f?.compact) return null;
+  const scaled = f?.scale === undefined ? value : tidy(value * f.scale);
+  if (f?.kind === 'percent') return Math.round(tidy(scaled * 1000)) % 10 === 0 ? 0 : 1;
+  if (f && !(f.kind === 'number' || (f.kind === 'currency' && !f.currency))) return null;
+  return Number.isInteger(scaled) ? 0 : 2;
+}
+
+/**
+ * The format of numbers that are read one under the other: where nobody chose the decimals, all
+ * have as many as the one that needs the most. 3.583 under 4.414,98 is read as three and a half.
+ * The server does the same in the files and messages (engine/sheet/decimals.go).
+ */
+export function columnFormat(values: Iterable<unknown>, f?: BlockFormat): BlockFormat | undefined {
+  let decimals = 0;
+  for (const value of values) {
+    if (typeof value === 'number' && Number.isFinite(value))
+      decimals = Math.max(decimals, decimalsOf(value, f) ?? 0);
+  }
+  return decimals === 0 ? f : { ...(f ?? { kind: 'number' }), decimals };
 }
 
 /** A number with at most two decimals, whatever it counts. */

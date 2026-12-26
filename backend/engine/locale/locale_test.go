@@ -224,3 +224,31 @@ func TestDates(t *testing.T) {
 		}
 	}
 }
+
+// The texts are the ones of Intl.DateTimeFormat, through formatDate of the frontend.
+func TestTheDatesOfATableAreAsOnTheScreen(t *testing.T) {
+	for style, want := range map[model.DateStyle][3]string{
+		"":           {"09/01/2026", "01/09/2026", "01/09/2026"},
+		"medium":     {"Sep 1, 2026", "1 set 2026", "1 sept 2026"},
+		"long":       {"September 1, 2026", "1 de setembro de 2026", "1 de septiembre de 2026"},
+		"weekday":    {"Tue, 09/01", "ter., 01/09", "mar, 01/09"},
+		"day_month":  {"Sep 01", "01 set", "01 sept"},
+		"month":      {"Sep 2026", "set 2026", "sept 2026"},
+		"month_long": {"September 2026", "setembro de 2026", "septiembre de 2026"},
+		"quarter":    {"Q3 2026", "T3 2026", "T3 2026"},
+		"year":       {"2026", "2026", "2026"},
+	} {
+		for i, language := range []string{"en", "pt-BR", "es"} {
+			if got := Of(language).Styled("2026-09-01", style); got != want[i] {
+				t.Errorf("%s %s: got %q instead of %q", language, style, got, want[i])
+			}
+		}
+	}
+	for text, want := range map[string]string{
+		"2026-09": "01/09/2026", "2026-09-01 10:30:59": "01/09/2026 10:30", "2026-09-01T00:00:00": "01/09/2026", "Norte": "Norte", "": "", "2026-13-01": "2026-13-01",
+	} {
+		if got := Of("pt-BR").Styled(text, "short"); got != want {
+			t.Errorf("got %q instead of %q", got, want)
+		}
+	}
+}

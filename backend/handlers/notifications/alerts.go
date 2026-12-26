@@ -163,7 +163,7 @@ func saveAlert(r *web.Request, row *models.WidgetAlert, to destinations, presenc
 	}
 	if deliveries.RuleOf(row) != before {
 		// They are of the other condition: a percentage would be read as a value.
-		row.LastValue, row.LastValueScopeHash, row.LastTriggeredAt = nil, nil, nil
+		row.LastValue, row.LastValueScopeHash, row.LastTriggeredAt, row.LastState = nil, nil, nil, nil
 	}
 	row.RunAsUserID, row.ExecutionBound, row.LastEvaluation = tenant.Author(r), true, nil
 	err = db.Transaction(r, func(ctx context.Context) error {
@@ -240,8 +240,11 @@ func changeRule(data input.Data, row *models.WidgetAlert) error {
 			return err
 		}
 	}
-	if row.Aggregation == string(insight.Rows) {
+	switch row.Aggregation {
+	case string(insight.Rows):
 		row.MetricPath = string(insight.Rows)
+	case string(insight.Goal):
+		row.MetricPath, row.Operator, row.Threshold = string(insight.Goal), string(insight.Equal), 0
 	}
 	if (row.Aggregation == string(insight.AgeHours) || row.Aggregation == string(insight.Rows)) && row.Threshold < 0 {
 		failures := &ordered.Map{}

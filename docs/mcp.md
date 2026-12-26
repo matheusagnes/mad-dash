@@ -14,47 +14,73 @@ specs, assemble a dashboard, publish it and hand back a shareable link — the s
 operations a human performs in the studio, through the same services, with the
 same permissions.
 
-## 1. Mint a token
+## 1. Connect a program
 
-Settings › **MCP**, as an organization admin.
-
-A token is **bound to one organization**, so the client never has to say which
-one it means. It also runs **as the person who created it**: the same access
-grants, the same role. A token can never do something its owner could not, and it
-stops working the moment that person leaves the organization or their account is
-deactivated.
-
-The secret is shown **exactly once**. The server keeps only its SHA-256, so a
-lost token is re-minted, never recovered.
-
-### The allowlist
-
-Every token carries the list of tools it may call. It starts at the safe set —
-everything that cannot destroy work. `delete_widget`, `delete_dashboard` and
-`delete_dataset` are unticked until you tick them, and a token that reaches for
-one it was not granted gets a plain refusal:
-
-```json
-{ "error": { "code": "auth.forbidden",
-             "details": { "tool": "delete_widget", "reason": "tool_not_allowed" } } }
-```
-
-Deletes also require an explicit `confirm: true` argument on top of the
-allowlist. Two locks, because an agent that misunderstands is not rare. What it
-deletes goes to the trash, where a person can bring it back.
-
-The agent only sees the tools that both the token and the role of its owner allow.
-
-## 2. Connect the client
-
-The settings screen prints both forms with the real endpoint filled in.
+Give the program one address, the one that Settings › Integrations › **MCP** and
+Settings › **My account** show:
 
 ```bash
-claude mcp add --transport http mad-dash https://your-host/mcp/v1 \
-  --header "Authorization: Bearer mdmcp_…"
+claude mcp add --transport http mad-dash https://your-host/mcp/v1
 ```
 
-Or in `.mcp.json`:
+It asks for access by itself: the browser opens the studio, the person signs in as they
+always do, and a page says which program asks, where the answer goes, in which organization
+and account it will work, and what it may do. The name is what the program says of itself, so
+allow it only when you were connecting it.
+
+| It may | Tools |
+|---|---|
+| Read | Always there |
+| Create and change | Dashboards, cards, models, collections, timelines and the glossary |
+| Publish and send | Publishing, links, embeds, what each collection holds, alerts and subscriptions |
+| Delete | To the trash |
+
+The program asks for the first two. The person may take the second away or add the others, and
+none of them gives more than their role does. When a program calls a tool that was not allowed, it
+hears `insufficient_scope` and may ask the person again.
+
+**Who may connect one**: administrators, until one of them turns on *Everybody may connect
+programs* in Settings › Integrations › MCP. When it is turned off again, the programs of the
+others stop with it. The public demonstration connects none.
+
+A connection works as the person, in one organization, and stops when they leave it, when their
+account is deactivated or when they or an administrator disconnect it. It also ends after 60
+days without use.
+
+### How it works
+
+It is OAuth 2.1 as MCP asks for it, for programs that cannot keep a secret:
+
+| | |
+|---|---|
+| `GET /.well-known/oauth-protected-resource` | Who gives the tokens. The `401` of `/mcp/v1` points to it |
+| `GET /.well-known/oauth-authorization-server` | The addresses below |
+| `POST /oauth/register` | Registers a program ([RFC 7591](https://www.rfc-editor.org/rfc/rfc7591)). Only public ones, with addresses to return to in `https`, in the computer of the person, or with the scheme of a known editor |
+| `/conectar`, in the studio | Where the person agrees |
+| `POST /oauth/token` | `authorization_code`, with PKCE (`S256`), and `refresh_token` |
+| `POST /oauth/revoke` | Ends the connection |
+
+A code works once, for five minutes, for the program and the address that asked for it. A token
+lasts an hour, and each renewal changes both secrets. When a code or an old secret is used
+again, two have it, and the connection ends. An old secret that comes back within a minute is
+only refused, because a program with two windows may send it twice. The server keeps only the
+SHA-256 of all of them.
+A program that nobody connected is forgotten after a day.
+
+Set `MD_MCP_URL` when the API is served from a different origin than the studio. It defaults to
+`APP_URL`, and it is the name that a token is for. The studio is at `MD_STUDIO_URL`.
+
+### What each group may use
+
+A [group](access-groups.md) can choose the tools of the programs of its people. Whoever is in
+more than one has the tools of all of them, and a group that does not choose changes nothing. It
+does not apply to administrators, nor to the assistant of the studio, which asks the person before
+each change.
+
+## 2. A token, for scripts
+
+A program that has no browser takes a token that an administrator creates in Settings ›
+Integrations › **MCP**, with the list of tools it may call.
 
 ```json
 {
@@ -68,24 +94,37 @@ Or in `.mcp.json`:
 }
 ```
 
-Set `MD_MCP_URL` when the API is served from a different origin than the studio
-SPA; it defaults to `APP_URL`. (`MD_STUDIO_URL` is deliberately **not** used here
-— that one is where a human clicks.)
+It works as the person who created it, in the organization where it was created, and stops when
+they leave. The secret is shown once, and the server keeps only its SHA-256.
+
+The list starts with everything that does not delete. A tool that is not in it is refused:
+
+```json
+{ "error": { "code": "auth.forbidden",
+             "details": { "tool": "delete_widget", "reason": "tool_not_allowed" } } }
+```
+
+A program sees only the tools that its token, the groups and the role of the person allow.
+Deleting also needs `confirm: true` in the call. What is deleted goes to the trash, where a
+person can bring it back.
 
 ## 3. What the agent can do
 
-33 tools. Roles are enforced per tool, so a `viewer` token reads and a token
-whose owner is an `editor` can build and publish.
+61 tools. Each one asks for a role too: a `viewer` reads, and an `editor` builds and publishes.
 
 | Group | Tools |
 |---|---|
-| Orientation | `whoami`, `search`, `get_glossary` |
-| Connections | `list_data_sources`, `get_data_source_schema`, `run_sql`, `test_data_source` |
-| Semantic models | `list_datasets`, `get_dataset`, `create_dataset`, `update_dataset`, `delete_dataset`, `get_dataset_usage` |
+| Orientation | `whoami`, `search`, `get_glossary`, `list_goals`, `get_goal_progress` |
+| Connections | `list_data_sources`, `get_data_source_schema`, `run_sql`, `test_data_source`, `list_connected_accounts`, `sync_connected_account` |
+| Semantic models | `list_datasets`, `get_dataset`, `create_dataset`, `update_dataset`, `delete_dataset`, `get_dataset_usage`. The segments of a model are in its definition |
+| Glossary | `create_term`, `update_term`, `delete_term` |
 | Widgets | `list_widgets`, `get_widget`, `preview_widget`, `create_widget`, `update_widget`, `render_widget`, `delete_widget` |
 | History | `list_versions`, `restore_version` |
 | Dashboards | `list_dashboards`, `get_dashboard`, `create_dashboard`, `update_dashboard`, `publish_dashboard`, `list_dashboard_versions`, `rollback_dashboard`, `delete_dashboard` |
+| Collections | `list_collections`, `create_collection`, `update_collection`, `move_to_collection`, `delete_collection` |
+| Timelines | `list_timelines`, `list_events`, `create_timeline`, `create_event`, `update_event`, `delete_event` |
 | Sharing | `share_dashboard`, `revoke_public_link`, `create_embed_token` |
+| Alerts and subscriptions | `list_notification_channels`, `list_alerts`, `preview_alert`, `create_alert`, `update_alert`, `delete_alert`, `list_subscriptions`, `create_subscription`, `update_subscription`, `delete_subscription` |
 
 Three of these carry most of the weight:
 
@@ -97,8 +136,17 @@ Three of these carry most of the weight:
 - **`share_dashboard`** publishes if needed and returns the `/p/{token}` URL —
   "send me a test link" in one call.
 
-Creating or editing a **database connection is deliberately absent**: credentials
-do not travel through an agent. Set connections up once in the UI.
+An agent does not create or edit a **connection**, nor a **channel** of notifications: they have
+secrets, which do not travel through an agent. A person makes them once in the studio.
+
+### Charts inside the program
+
+`render_widget` and `preview_widget` also answer with the chart as a picture, marked as being for
+the person. In a program with
+[MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), the page
+`ui://mad-dash/chart` shows it in the conversation. The page has no address to call: the picture
+comes in the answer. The others show the picture or keep only the numbers, which are always in the
+text. Where the installation cannot [draw charts](configuration.md), there is no picture.
 
 ### Resources
 
@@ -111,6 +159,10 @@ Listed for the client, so the model does not have to guess:
   cards, per-card style, filters.
 - `mad-dash://reference/errors` — the stable error catalog and what to do about
   each code.
+- `mad-dash://reference/embed` — how to put a dashboard inside another product, from the key to
+  the test with two customers. It is the same text of the skill in
+  [`skills/embed-mad-dash`](../skills/embed-mad-dash/SKILL.md), for an agent that works in the
+  code of that product without this server.
 
 ### Prompt
 
@@ -125,7 +177,11 @@ create → lay out → publish. It shares only when the brief asks for a link.
 
 ## 4. Audit
 
-Every call is recorded against the token that made it: tool, outcome, duration,
+What an agent creates, changes, publishes, sends or deletes is in the
+[audit trail](audit.md) of the organization, with the name of the program and of the person. So is
+connecting a program.
+
+Every call, reading too, is also recorded against the token that made it: tool, outcome, duration,
 error code and a redacted argument summary. Read it in Settings › MCP under
 **Log**. Secrets are stripped and large documents collapse to their size — the
 question it answers is "which widget did it touch", not "replay the session".
@@ -142,6 +198,8 @@ count in the history and in the limits of the person.
 
 ## Security model
 
+- The name of a program is only what it says of itself. The page where the person agrees shows
+  where the answer goes, and nobody is sent to an address before it is known to be of the program.
 - The token is the credential **and** the tenant. There is no `X-Organization`
   header to spoof.
 - Every failure to authenticate is the same undifferentiated 401 — unknown,

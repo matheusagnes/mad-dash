@@ -22,6 +22,8 @@ type writer struct {
 	mark string
 	// all is where the metrics inside a total(...) are put together.
 	all *level
+	// outer are the tables that leave no row out, whatever the model says.
+	outer []string
 }
 
 // operand is a value and the tables it is read from.

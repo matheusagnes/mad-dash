@@ -42,6 +42,7 @@ var semantic = []Tool{{
 		"{\"segment\": \"active_customer\"}. Fields, metrics and segments may have a description. " +
 		"To see how a definition is written, read one with get_dataset.",
 	Minimum: models.Editor,
+	Writes:  true,
 	Arguments: []Argument{
 		{Name: "name", Type: text, Required: true},
 		{Name: "dataSourceUlid", Type: text, Description: "The connection the model reads from.", Required: true},
@@ -57,6 +58,7 @@ var semantic = []Tool{{
 		"read it with get_dataset, edit it, and send it whole. Before you take away, rename or redefine a part, " +
 		"get_dataset_usage says what it would change.",
 	Minimum: models.Editor,
+	Writes:  true,
 	Arguments: []Argument{
 		dataset, {Name: "name", Type: text}, description,
 		{Name: "definition", Type: object, Description: "The whole new definition."},

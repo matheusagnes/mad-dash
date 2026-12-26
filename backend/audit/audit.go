@@ -99,16 +99,16 @@ func Change(ctx context.Context, action models.AuditAction, subject Subject, det
 
 // Viewed adds that somebody saw something, once for a while. Visitor tells apart the ones
 // without an account. Not being able to is no reason to refuse what they came to see.
-func Viewed(ctx context.Context, subject Subject, visitor string) {
+func Viewed(ctx context.Context, subject Subject, visitor string, details Details) {
 	ctx = context.WithoutCancel(ctx)
 	from, _ := ctx.Value(key{}).(origin)
 	if window := services.From(ctx).Settings.Usage.Window; window > 0 {
-		who := fmt.Sprintf("audit:%d:%s:%s:%d:%s", tenant.Organization(ctx).ID, subject.Ref, from.channel, tenant.UserID(ctx), visitor)
+		who := fmt.Sprintf("audit:%d:%s:%t:%s:%d:%s", tenant.Organization(ctx).ID, subject.Ref, details != nil, from.channel, tenant.UserID(ctx), visitor)
 		if first, err := cache.Add(ctx, who, true, window); err == nil && !first {
 			return
 		}
 	}
-	if err := Record(ctx, models.ViewedAction, subject, nil); err != nil {
+	if err := Record(ctx, models.ViewedAction, subject, details); err != nil {
 		slog.ErrorContext(ctx, "Something somebody saw is missing from the audit trail.", "error", err)
 	}
 }

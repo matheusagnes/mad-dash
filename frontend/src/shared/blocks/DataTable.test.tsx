@@ -166,7 +166,7 @@ describe('DataTable — link cells', () => {
 
     // …but the row itself still drills.
     await userEvent.click(screen.getByRole('link').closest('td')!);
-    expect(onRowClick).toHaveBeenCalledWith(0);
+    expect(onRowClick).toHaveBeenCalledWith(0, 'site');
   });
 
   it('leaves a column without a link intent as plain text', () => {
@@ -204,5 +204,28 @@ describe('DataTable — link cells', () => {
       screen.getAllByRole('row', { name }).map((row) => row.textContent);
     expect(cells(/^Subtotal/)).toEqual(['Subtotal302', 'Subtotal10']);
     expect(cells(/^Total/)).toEqual(['Total403']);
+  });
+
+  it('shows the dates of a query to the reader, and copies the ones of the query', () => {
+    const { container } = renderTable(
+      table({
+        columns: [
+          { key: 'month', label: 'Month', format: { kind: 'date', date: 'month' } },
+          { key: 'day', label: 'Day', format: { kind: 'date' } },
+          { key: 'sales', label: 'Sales', format: { kind: 'number', noSum: true } },
+        ],
+        rows: [
+          { month: '2026-11', day: '2026-12-27', sales: 10 },
+          { month: '2026-11', day: '2026-12-28', sales: 5 },
+        ],
+        groupBy: 'month',
+        totals: ['sales'],
+        subtotalRows: [{ group: '2026-11', values: { sales: 12 } }],
+      }),
+    );
+    expect(container.querySelector('.tbl-group')).toHaveTextContent('nov 2026');
+    expect(screen.getByRole('row', { name: /^Subtotal/ })).toHaveTextContent('12');
+    const day = screen.getByRole('cell', { name: '27/12/2026' });
+    expect(day).toHaveAttribute('data-label', '2026-12-27');
   });
 });

@@ -96,7 +96,7 @@ func (d *Databases) Check(ctx context.Context, source *models.DataSource) error 
 		return err
 	}
 
-	if err := d.leaveOthersAlone(ctx, to); err != nil {
+	if err := d.leaveOthersAlone(ctx, source, to); err != nil {
 		return err
 	}
 	if to.TLS == (transport.TLS{}) {
@@ -159,7 +159,7 @@ func invalid(message string) error { return failure.New(failure.InvalidDatasourc
 // connection is how to connect to a source, with its secrets in the clear.
 func (d *Databases) connection(ctx context.Context, source *models.DataSource) (transport.Source, error) {
 	to := address(source)
-	if err := d.leaveOthersAlone(ctx, to); err != nil {
+	if err := d.leaveOthersAlone(ctx, source, to); err != nil {
 		return to, err
 	}
 	switch source.Engine {
