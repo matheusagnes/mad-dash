@@ -1647,7 +1647,13 @@
       "opens": {
         "everybody": "There, everybody in the organization will be able to see this. Today the access is restricted.",
         "people_one": "There, {{count}} more person will be able to see this.",
-        "people_other": "There, {{count}} more people will be able to see this."
+        "people_other": "There, {{count}} more people will be able to see this.",
+        "customer_one": "There, {{count}} more person of the customer {{name}} will be able to see what is published.",
+        "customer_other": "There, {{count}} more people of the customer {{name}} will be able to see what is published.",
+        "customers_one": "There, {{count}} more person of a customer will be able to see what is published.",
+        "customers_other": "There, {{count}} more people of customers will be able to see what is published.",
+        "shared": "No rule limits what the people of the customer read: they would see every row of {{sources}}, those of other customers too.",
+        "sharedUnknown": "No rule limits what the people of the customer read in a connection that others use too: they would see every row of it."
       },
       "path": "Path of the collection",
       "seeAll": "See in Collections",
@@ -5079,7 +5085,8 @@
       "types_changed": "The columns changed and no longer fit in the table that was copied.",
       "engine_off": "The engine of the lake did not answer. Try again in a few minutes.",
       "engine_memory": "The engine of the lake had too little memory for this copy.",
-      "engine_failed": "The engine of the lake could not finish the copy."
+      "engine_failed": "The engine of the lake could not finish the copy.",
+      "other_customer": "There is data here that came from another customer through the lake. It can only go out in dashboards of that customer."
     },
     "repository": {
       "invalid": "The repository cannot be used like this.",
@@ -7490,6 +7497,12 @@
     "connecting": "Connecting…",
     "login": "Sign in to {{service}}",
     "loginHint": "You go to the page of {{service}} and come back here. We only ask to read, and your password never goes through here.",
+    "loginHintWrites": "You go to the page of {{service}} and come back here. Your password never goes through here.",
+    "writesToo": {
+      "ads": "This service only offers a permission that also lets campaigns be changed. We only read.",
+      "other": "This service only offers a permission that also lets things be changed there. We only read.",
+      "understood": "I understand"
+    },
     "next": "Continue",
     "chosenAccounts_one": "{{count}} account chosen",
     "chosenAccounts_other": "{{count}} accounts chosen",

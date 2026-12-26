@@ -374,6 +374,9 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 	if err := stillOf(ctx, board.CollectionID, parts, s.Customers.V); err != nil {
 		return nil, err
 	}
+	if err := a.board.MayGoOut(ctx); err != nil {
+		return nil, err
+	}
 	if s.Filters != nil {
 		a.filters = map[string]any{}
 		for key, value := range s.Filters.V {
@@ -503,8 +506,8 @@ func (a *allowance) report(ctx context.Context, s *models.DashboardSubscription,
 }
 
 // ShowSubscription is for a subscription of the current member's organization.
-func ShowSubscription(ctx context.Context, enforced bool, s *models.DashboardSubscription) *models.DeliveryOutcome {
-	return show(ctx, enforced, s.RunAsUserID, s.LastDelivery, nil, func() string {
+func ShowSubscription(ctx context.Context, closed bool, s *models.DashboardSubscription) *models.DeliveryOutcome {
+	return show(ctx, closed, s.RunAsUserID, s.LastDelivery, nil, func() string {
 		allowed, err := allowSubscription(ctx, s)
 		if err != nil {
 			return hidden(ctx, err)

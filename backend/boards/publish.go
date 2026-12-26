@@ -333,6 +333,22 @@ func problems(ctx context.Context, filters []dashboard.Filter, bindings map[stri
 	return issues, nil
 }
 
+func (s *snapshot) reads(source *models.DataSource) bool {
+	_, read := s.DataSources[source.ULID]
+
+	return read
+}
+
+// ReadsFrom tells whether a version of a dashboard has something of a data source.
+func ReadsFrom(version *models.DashboardVersion, source *models.DataSource) (bool, error) {
+	var stored snapshot
+	if err := json.Unmarshal([]byte(version.Snapshot), &stored); err != nil {
+		return false, fmt.Errorf("the version %d of a dashboard: %w", version.ID, err)
+	}
+
+	return stored.reads(source), nil
+}
+
 // Summary is what a version tells to who compares it with another one. The definitions of
 // the models are most of its size, and stay out, as what the questions read besides their
 // models, which who sees the dashboard may not see. Only editors read what the widgets ask.
@@ -345,11 +361,18 @@ func Summary(ctx context.Context, may *permissions.Permissions, version *models.
 	for _, dataset := range stored.Datasets {
 		dataset.Definition = nil
 	}
-	limited, err := rowaccess.Limited(ctx)
+	closed, err := rowaccess.Ruled(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if limited {
+	if !closed {
+		lake, err := rowaccess.LakeOfOthers(ctx)
+		if err != nil {
+			return nil, err
+		}
+		closed = lake != nil && stored.reads(lake)
+	}
+	if closed {
 		return stored, stored.blank()
 	}
 	if !tenant.Role(ctx).Includes(models.Editor) {
