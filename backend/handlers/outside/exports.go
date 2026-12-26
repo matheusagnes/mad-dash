@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/engine/sheet"
 	"app/exports"
 	files "app/handlers/exports"
 	"app/input"
@@ -38,12 +39,13 @@ func StoreFile(r *web.Request) *web.Response {
 		input.F("locale", "sometimes|nullable|string", input.In(files.Locales...)),
 		input.F("params", "sometimes|nullable"),
 		input.F("filters", "sometimes|nullable"),
+		input.F("sorts", "sometimes|nullable"),
 	)
 	if err != nil {
 		return web.Fail(err)
 	}
 	visit := outside.Of(r)
-	export, err := exports.AskBoard(r, exports.Visitor(visit), visit.Dashboard.ULID, data, *files.Reader(r, data))
+	export, err := exports.AskBoard(r, exports.Visitor(visit), visit.Dashboard.ULID, data, string(sheet.PDF), *files.Reader(r, data))
 	if err != nil {
 		return web.Fail(err)
 	}

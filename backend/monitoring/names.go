@@ -9,6 +9,7 @@ import (
 	"app/models"
 	"app/permissions"
 	"app/tenant"
+	"app/timelines"
 )
 
 // Subject is something of the organization.
@@ -60,6 +61,12 @@ func (n Names) Find(ctx context.Context) error {
 			found, failed := inPlace(tenant.WithTrash[models.Dataset](ctx), may, true).WhereIn("id", ids).Get(ctx)
 			for i := range found {
 				wanted[found[i].ID] = &Subject{kind, found[i].ULID, found[i].Name, found[i].DeletedAt != nil}
+			}
+			err = failed
+		case models.TimelineKind: // one in the trash opens nothing
+			found, failed := timelines.Query(ctx, may).WhereIn("id", ids).Get(ctx)
+			for i := range found {
+				wanted[found[i].ID] = &Subject{kind, found[i].ULID, found[i].Name, false}
 			}
 			err = failed
 		case models.SourceKind:

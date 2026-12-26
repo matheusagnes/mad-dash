@@ -31,6 +31,7 @@ import { addOwnTexts } from '@/shared/own/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
 import { addPointTexts } from '@/shared/points/texts';
 import { addTableTexts } from '@/shared/table/texts';
+import { addTimelineTexts } from '@/shared/timeline/texts';
 import { setEventMarkerStrings } from '@/shared/blocks/annotations';
 import { setBlockLocale } from '@/shared/blocks/format';
 import { interpolation, textNumbers } from '@/shared/text-numbers';
@@ -38,8 +39,8 @@ import { interpolation, textNumbers } from '@/shared/text-numbers';
 const resources = {
   'pt-BR': {
     pub: {
-      loading: 'Carregando dashboard…',
-      error: 'Não foi possível carregar o dashboard.',
+      loading: 'Carregando…',
+      error: 'Não foi possível carregar esta página.',
       retry: 'Tentar novamente',
       canvas: { empty: 'Este dashboard ainda não tem análises.' },
       widget: {
@@ -72,7 +73,7 @@ const resources = {
       state: {
         goneTitle: 'Link indisponível',
         goneDesc:
-          'Este link público não existe mais ou foi revogado. Peça um novo a quem compartilhou o dashboard.',
+          'Este link público não existe mais ou foi revogado. Peça um novo a quem compartilhou.',
       },
       password: {
         title: 'Este link tem senha',
@@ -122,8 +123,8 @@ const resources = {
   },
   en: {
     pub: {
-      loading: 'Loading dashboard…',
-      error: 'Could not load the dashboard.',
+      loading: 'Loading…',
+      error: 'Could not load this page.',
       retry: 'Try again',
       canvas: { empty: 'This dashboard has no analyses yet.' },
       widget: {
@@ -156,7 +157,7 @@ const resources = {
       state: {
         goneTitle: 'Link unavailable',
         goneDesc:
-          'This public link no longer exists or has been revoked. Ask whoever shared the dashboard for a new one.',
+          'This public link no longer exists or has been revoked. Ask whoever shared it for a new one.',
       },
       password: {
         title: 'This link has a password',
@@ -205,8 +206,8 @@ const resources = {
   },
   es: {
     pub: {
-      loading: 'Cargando dashboard…',
-      error: 'No se pudo cargar el dashboard.',
+      loading: 'Cargando…',
+      error: 'No se pudo cargar esta página.',
       retry: 'Intentar de nuevo',
       canvas: { empty: 'Este dashboard todavía no tiene análisis.' },
       widget: {
@@ -239,7 +240,7 @@ const resources = {
       state: {
         goneTitle: 'Enlace no disponible',
         goneDesc:
-          'Este enlace público ya no existe o fue revocado. Pídele uno nuevo a quien compartió el dashboard.',
+          'Este enlace público ya no existe o fue revocado. Pídele uno nuevo a quien lo compartió.',
       },
       password: {
         title: 'Este enlace tiene contraseña',
@@ -288,8 +289,8 @@ const resources = {
   },
   fr: {
     pub: {
-      loading: 'Chargement du tableau de bord…',
-      error: 'Impossible de charger le tableau de bord.',
+      loading: 'Chargement…',
+      error: 'Impossible de charger cette page.',
       retry: 'Réessayer',
       canvas: { empty: 'Ce tableau de bord n’a pas encore d’analyses.' },
       widget: {
@@ -322,7 +323,7 @@ const resources = {
       state: {
         goneTitle: 'Lien indisponible',
         goneDesc:
-          'Ce lien public n’existe plus ou a été révoqué. Demandez-en un nouveau à la personne qui a partagé le tableau de bord.',
+          'Ce lien public n’existe plus ou a été révoqué. Demandez-en un nouveau à la personne qui l’a partagé.',
       },
       password: {
         title: 'Ce lien a un mot de passe',
@@ -444,6 +445,7 @@ void publicI18n
     interpolation,
   });
 addPeriodTexts(publicI18n);
+addTimelineTexts(publicI18n);
 addTableTexts(publicI18n);
 addPointTexts(publicI18n);
 addFilterTexts(publicI18n);

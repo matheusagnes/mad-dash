@@ -19,6 +19,7 @@ import { type FormEvent, useEffect, useId, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { TableProperties } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { tableRegionLabel } from '@/shared/blocks/accessibility';
 import { debounce } from '@/lib/debounce';
 import { ApiError } from '@/lib/http';
 import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
@@ -249,7 +250,12 @@ export function PreviewDataTab({ preview }: { preview: TierAPreview }) {
   }
 
   return (
-    <div className="min-h-0 overflow-auto rounded-md border border-border">
+    <div
+      role="region"
+      tabIndex={0}
+      aria-label={tableRegionLabel('table')}
+      className="min-h-0 overflow-auto rounded-md border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+    >
       <table className="w-full min-w-max border-collapse text-sm">
         <thead className="sticky top-0 bg-muted">
           <tr>

@@ -17,7 +17,8 @@ func policyOf(r *http.Request, name string) (string, error) {
 	const own = "'self'"
 	scripts, styles, frames, connections := own, own+" 'unsafe-inline'", ownPage(r, framed), own
 	ancestors := own
-	pictures := strings.Join(append([]string{own, "data:", "blob:"}, services.From(r.Context()).Settings.Sites...), " ")
+	sites := services.From(r.Context()).Settings.Sites
+	pictures := strings.Join(append([]string{own, "data:", "blob:"}, sites...), " ")
 	if name == home {
 		frames += " " + ownPage(r, embedded) // the studio shows how it looks in another site
 		// Whoever signs in may have to answer a captcha, which is of another company.
@@ -34,11 +35,14 @@ func policyOf(r *http.Request, name string) (string, error) {
 		}
 	}
 
+	frames = strings.Join(append([]string{frames}, sites...), " ")
+
 	return strings.Join([]string{
 		"default-src 'none'",
 		"script-src " + scripts,
 		"style-src " + styles,
 		"img-src " + pictures,
+		"media-src 'self' blob:", // the videos of the posts
 		"font-src 'self'",
 		"connect-src " + connections,
 		"worker-src 'self'",
@@ -50,35 +54,48 @@ func policyOf(r *http.Request, name string) (string, error) {
 	}, "; "), nil
 }
 
-// frame has the headers of the page where the code of a card runs. It has no network, and the sandbox
-// gives it an origin of its own, also when somebody opens its address: no cookie, no storage and no
-// answer of ours is for it.
-func frame(header http.Header) {
-	header.Set("Content-Security-Policy", strings.Join([]string{
+// codePolicy is of the page where the code of a card runs, and of the one that holds it. They have no
+// network, and the sandbox gives them an origin of their own, also when somebody opens the address: no
+// cookie, no storage and no answer of ours is for them.
+func codePolicy(r *http.Request, name string) string {
+	policy := []string{
 		"sandbox allow-scripts",
 		"default-src 'none'",
 		"script-src 'unsafe-inline'",
 		"style-src 'unsafe-inline'",
+		"base-uri 'none'",
+		"form-action 'none'",
+	}
+	if name == framed {
+		// The code could take its frame somewhere else, with what it read in the address.
+		return strings.Join(append(policy, "frame-src "+ownPage(r, coded)), "; ")
+	}
+
+	return strings.Join(append(policy,
 		"img-src data: blob:",
 		"font-src data:",
 		"media-src data: blob:",
-		"base-uri 'none'",
-		"form-action 'none'",
 		"webrtc 'block'", // not every browser knows it
-		// The page itself decides what may become HTML: see createHTML in frontend/public/frame.html.
+		// The page itself decides what may become HTML: see createHTML in frontend/public/code.html.
 		"require-trusted-types-for 'script'",
 		"trusted-types default",
-	}, "; "))
+	), "; ")
+}
+
+func closed(header http.Header, policy string) {
+	header.Set("Content-Security-Policy", policy)
 	header.Set("X-DNS-Prefetch-Control", "off")
 	header.Set("Referrer-Policy", "no-referrer")
 	header.Set("Permissions-Policy", "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), clipboard-write=(), display-capture=(), "+
 		"fullscreen=(), geolocation=(), gyroscope=(), hid=(), identity-credentials-get=(), microphone=(), midi=(), payment=(), "+
-		"publickey-credentials-get=(), screen-wake-lock=(), serial=(), usb=(), web-share=(), xr-spatial-tracking=()")
+		"publickey-credentials-get=(), screen-wake-lock=(), serial=(), usb=(), web-share=(), xr-spatial-tracking=(), "+
+		// These send what a page did to others.
+		"attribution-reporting=(), browsing-topics=(), join-ad-interest-group=(), private-aggregation=(), run-ad-auction=(), "+
+		"shared-storage=(), unload=()")
 	header.Set("Cache-Control", "no-cache")
 }
 
-// ownPage names one page of ours and no other. Code in a frame can take the frame somewhere else, and
-// the address would carry what it read: the page around it only lets it stay where it is.
+// ownPage names one page of ours and no other.
 func ownPage(r *http.Request, name string) string {
 	var places []string
 	hosts := []string{r.Host} // which a proxy in front may have changed

@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
+import { RememberFocus, useReturnFocus } from '@/shared/ui/return-focus';
 
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
@@ -28,8 +29,9 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 export const DialogContent = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => {
+>(({ className, children, onCloseAutoFocus, ...props }, ref) => {
   const { t } = useTranslation();
+  const { openers, giveBack } = useReturnFocus(onCloseAutoFocus);
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -46,7 +48,9 @@ export const DialogContent = React.forwardRef<
           className,
         )}
         {...props}
+        onCloseAutoFocus={giveBack}
       >
+        <RememberFocus openersRef={openers} />
         {children}
         <DialogPrimitive.Close className="absolute right-4 top-4 grid place-items-center rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none max-sm:right-2 max-sm:top-2 max-sm:h-11 max-sm:w-11">
           <X className="h-4 w-4" />
@@ -94,3 +98,23 @@ export const DialogDescription = React.forwardRef<
   />
 ));
 DialogDescription.displayName = DialogPrimitive.Description.displayName;
+
+/** What is written in a dialog, which Enter sends with its button of type `submit`. */
+export function DialogForm({
+  onSubmit,
+  ...props
+}: { onSubmit: () => void } & Omit<React.ComponentPropsWithoutRef<'form'>, 'onSubmit'>) {
+  return (
+    <form
+      className="contents"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        // React takes it to the form that opened the dialog, too.
+        event.stopPropagation();
+        onSubmit();
+      }}
+      {...props}
+    />
+  );
+}

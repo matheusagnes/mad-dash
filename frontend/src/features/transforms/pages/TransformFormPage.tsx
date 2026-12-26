@@ -19,10 +19,18 @@ import { Label } from '@/shared/ui/label';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
 import { CodeFields, FIRST_CODE } from '../components/CodeFields';
+import { ChecksFields, isWhole } from '../components/ChecksFields';
 import { ErrorBox, useProblem } from '../components/ErrorBox';
 import { HowFields, type How, type Known } from '../components/HowFields';
+import { TagsField } from '../components/TagsField';
 import { tableNameOf } from '../lib/state';
-import { useCreateTransform, useLimits, useTransform, useUpdateTransform } from '../queries';
+import {
+  useCreateTransform,
+  useLimits,
+  useTransform,
+  useTransforms,
+  useUpdateTransform,
+} from '../queries';
 import type { AskedQuestion, Transform, Wish } from '../types';
 
 export function NewTransformPage() {
@@ -130,6 +138,10 @@ function Form({
   const [language, setLanguage] = useState<'sql' | 'python'>(made?.code ? 'python' : 'sql');
   const [code, setCode] = useState(made?.code ?? FIRST_CODE);
   const [reads, setReads] = useState<string[]>(made?.code ? made.reads : []);
+  const [tried, setTried] = useState<Known[]>([]);
+  const [tags, setTags] = useState(made?.tags ?? []);
+  const [checks, setChecks] = useState(made?.checks ?? []);
+  const others = useTransforms();
   const [how, setHow] = useState<How>({
     mode: made?.mode ?? 'whole',
     changedColumn: made?.changedColumn ?? '',
@@ -146,6 +158,7 @@ function Form({
     label.trim() !== '' &&
     table !== '' &&
     (ofModel !== null || (python ? code.trim() !== '' && reads.length > 0 : sql.trim() !== '')) &&
+    checks.every(isWhole) &&
     (python || how.mode === 'whole' || (how.changedColumn !== '' && how.key.length > 0));
 
   const save = () => {
@@ -157,6 +170,8 @@ function Form({
       changedColumn: changed ? how.changedColumn : null,
       overlap: changed ? how.overlap : 0,
       key: changed ? how.key : [],
+      tags,
+      checks,
       ...(ofModel !== null
         ? { datasetUlid: ofModel, question: made?.question ?? question?.spec }
         : python
@@ -243,6 +258,7 @@ function Form({
               if (code === exampleOf(reads)) setCode(exampleOf(next));
             }}
             onCode={setCode}
+            onColumns={setTried}
           />
         ) : ofModel !== null ? (
           <p className="rounded-lg border border-border p-4 text-sm">{t('ofQuestion')}</p>
@@ -266,7 +282,20 @@ function Form({
         )}
       </section>
 
+      <TagsField
+        id="transform-tags"
+        label={t('tags.label')}
+        hint={t('tags.hint')}
+        value={tags}
+        known={(others.data ?? []).flatMap((one) => one.tags)}
+        onChange={setTags}
+      />
       {ofModel === null && !python && <HowFields how={how} columns={columns} onChange={setHow} />}
+      <ChecksFields
+        checks={checks}
+        columns={(python ? tried : columns).map((column) => column.name)}
+        onChange={setChecks}
+      />
       <p className="text-sm text-muted-foreground">
         {t('whoSees')}{' '}
         {limits.data &&

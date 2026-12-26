@@ -2,6 +2,7 @@
  * What the filter bars of the studio, of an embed and of a public link do the same: the
  * options that come from the data, the filters that depend on others, and what a value says.
  */
+import type { Scenario } from '../layout/sources';
 import type { i18n as I18n } from 'i18next';
 import { type Place, sayPlace } from './places';
 import { sayingIn, sayValue, sayWithDates } from '@/shared/period/describe';
@@ -70,6 +71,18 @@ export function defaultValueOf(def: FilterLike): string {
 
 export const valueIn = (values: FilterValues, def: FilterLike): string =>
   values[def.key] ?? defaultValueOf(def);
+
+/** The one whose values are all in effect. */
+export function scenarioIn(
+  scenarios: Scenario[],
+  defs: FilterLike[],
+  values: FilterValues,
+): Scenario | undefined {
+  const now = new Map(defs.map((def) => [def.key, valueIn(values, def)]));
+  return scenarios.find((one) =>
+    Object.entries(one.values).every(([key, v]) => now.get(key) === v),
+  );
+}
 
 export const isSourced = (def: FilterLike): boolean =>
   !def.options?.length && (def.optionsSource !== undefined || def.choices !== undefined);

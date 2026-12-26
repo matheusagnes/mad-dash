@@ -22,6 +22,7 @@ export function CodeFields({
   code,
   onReads,
   onCode,
+  onColumns,
 }: {
   source: string;
   tables: string[];
@@ -29,6 +30,8 @@ export function CodeFields({
   code: string;
   onReads: (reads: string[]) => void;
   onCode: (code: string) => void;
+  /** The ones of what the code gave back when somebody tried it. */
+  onColumns: (columns: Trial['columns']) => void;
 }) {
   const { t } = useTranslation('transforms');
   const id = useId();
@@ -86,7 +89,12 @@ export function CodeFields({
           size="sm"
           variant="outline"
           disabled={reads.length === 0 || code.trim() === '' || attempt.isPending}
-          onClick={() => attempt.mutate({ dataSourceUlid: source, code, reads })}
+          onClick={() =>
+            attempt.mutate(
+              { dataSourceUlid: source, code, reads },
+              { onSuccess: (trial) => trial.failure === null && onColumns(trial.columns) },
+            )
+          }
         >
           {attempt.isPending ? (
             <Loader2 aria-hidden className="h-4 w-4 animate-spin" />

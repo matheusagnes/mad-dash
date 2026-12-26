@@ -46,8 +46,8 @@ export function RevokeKeyDialog({ apiKey, onClose }: { apiKey: ApiKey; onClose: 
                 aria-labelledby="opened-links"
                 className="mt-2 max-h-40 divide-y divide-border overflow-y-auto rounded-md border"
               >
-                {links.map((link) => (
-                  <li key={link.dashboard} className="flex flex-wrap gap-x-3 px-3 py-2">
+                {links.map((link, i) => (
+                  <li key={i} className="flex flex-wrap gap-x-3 px-3 py-2">
                     <span className="min-w-0 truncate">{link.name}</span>
                     <time
                       dateTime={link.createdAt}

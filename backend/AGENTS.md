@@ -99,7 +99,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   `../lake` is the program that keeps them, with a module of its own.
 - `transforms/`: the tables that are made of a query. `lakes/generated.go` puts them in the lake, and `engine/transform`
   knows what a query reads and in which order they are made. Whoever may see one is in `rowaccess/lake.go`.
-- `deliveries/`: alerts and subscriptions: who is due, with whose access each one is drawn,
+- `deliveries/`: alerts, subscriptions and the tables kept at other services: who is due, with whose access each one is drawn,
   and that nothing is sent twice. `notify/`: what a message says in each channel.
 - `mailroom/`: from whom, through which server and to which addresses an organization sends its
   reports and alerts. The emails about accounts do not go through it.
@@ -129,6 +129,13 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `uploads/`: tables made of the spreadsheets that people send, which `engine/intake` reads.
 - `connectors/`: the accounts of other services: the credentials, and the readings that put rows in
   tables of `uploads/`. `engine/connector` has one file for each service and never sees the database.
+  The services that take rows are its `Destinations`.
+- `adchanges/`: pausing campaigns and ads, turning them on, changing their creative and boosting posts. As in `posting/`, only
+  a person confirms one, and what spends is checked against the most of the month. `engine/advertising` has the networks.
+- `posting/`: the posts for the social networks. Only `Confirm` lets one go out, and only a person in the
+  studio may call it; only `publish.go` sends one, once. A lost answer is asked about, never sent again.
+  `links.go` lets a customer review some of them without an account.
+  `engine/social` has one file for each network, and its logins are not the ones of `connectors/`.
 - `ready/`: the dashboard that each service has, as a package of `solutions/`. `engine/connector/guides.go`
   is what the assistants know of how each one counts.
 - `engine/`: SQL, semantic layer, transports, guards, charts.
@@ -142,6 +149,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
     list of parts is refused.
   - `chart/`: the charts of the studio as SVG, from the code of the frontend itself
     (`frontend/src/server`). `paper/`: PDF files, with Typst. `font/`: the letters of both.
+  - `adhealth/`: the score of an ad account, by fixed rules. `connectors/health.go` gives it the days.
   - `lake/`: reads a table in parts, hides what is personal and talks to the engine of `../lake`.
   - `runner/`: gives rows to the Python that somebody wrote, in the program of `../runner`, and takes its table.
   - `target/`: how a number is doing against what is wanted of it in a period.
@@ -162,7 +170,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `MD_TEST_POSTGRES`, `MD_TEST_MYSQL`, `MD_TEST_MARIADB`, `MD_TEST_CLICKHOUSE` and
   `MD_TEST_SQLSERVER`, or `MD_TEST_ORACLE`, `MD_TEST_ORACLE23`, `MD_TEST_FIREBIRD25`,
   `MD_TEST_FIREBIRD`, `MD_TEST_FIREBIRD5`, `MD_TEST_REDSHIFT`, `MD_TEST_TRINO`,
-  `MD_TEST_SPARK` and `MD_TEST_MONGODB`, each `scheme://user:password@host:port/database`, make
+  `MD_TEST_DRUID`, `MD_TEST_VERTICA`, `MD_TEST_SYBASE`, `MD_TEST_SPARK` and `MD_TEST_MONGODB`, each `scheme://user:password@host:port/database`, make
   `go test ./engine/transport ./engine/sqltext ./engine/sqlgen` try those databases too.
   SQLite needs none. CI has all but SQL Server. BigQuery, Snowflake, Athena, Databricks and
   MotherDuck are servers inside the test.

@@ -4,7 +4,6 @@ package content
 
 import (
 	"context"
-	"net/http"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"

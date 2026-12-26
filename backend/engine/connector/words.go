@@ -10,6 +10,19 @@ var words = map[string][4]string{
 	"read_at":      {"Read at", "Lido em", "Leído el", "Lu le"},
 	"is_complete":  {"Complete data", "Dado completo", "Dato completo", "Données complètes"},
 
+	"health":          {"Account health", "Saúde da conta", "Salud de la cuenta", "Santé du compte"},
+	"health_findings": {"What to look at", "O que olhar", "Qué revisar", "À vérifier"},
+	"health_score":    {"Health score", "Nota de saúde", "Nota de salud", "Note de santé"},
+	"health_grade":    {"Grade", "Conceito", "Calificación", "Appréciation"},
+	"findings":        {"Findings", "Achados", "Hallazgos", "Constats"},
+	"severe_findings": {"Severe findings", "Achados graves", "Hallazgos graves", "Constats graves"},
+	"severity":        {"Severity", "Gravidade", "Gravedad", "Gravité"},
+	"finding":         {"Finding", "Achado", "Hallazgo", "Constat"},
+	"finding_code":    {"Rule", "Regra", "Regla", "Règle"},
+	"evidence":        {"Numbers", "Números", "Números", "Chiffres"},
+	"advice":          {"What to do", "O que fazer", "Qué hacer", "Que faire"},
+	"points":          {"Points lost", "Pontos perdidos", "Puntos perdidos", "Points perdus"},
+
 	"campaign_id":        {"Campaign ID", "ID da campanha", "ID de la campaña", "ID de la campagne"},
 	"campaign":           {"Campaign", "Campanha", "Campaña", "Campagne"},
 	"ad_group_id":        {"Ad set or group ID", "ID do conjunto ou grupo de anúncios", "ID del conjunto o grupo de anuncios", "ID de l’ensemble ou du groupe d’annonces"},
@@ -325,6 +338,7 @@ var notes = map[string][4]string{
 	"accounts_engaged": people,
 	"users":            people,
 	"active_users":     people,
+	"health_score":     score,
 	"session_seconds": {
 		"Already an average. For a period, weigh each day by its sessions, and do not add up the days.",
 		"Já é uma média. Para um período, pondere cada dia pelas sessões e não some os dias.",
@@ -383,6 +397,12 @@ var (
 		"Cada pessoa conta uma vez, então os números de dois dias ou de duas linhas não podem ser somados nem entrar em média.",
 		"Cada persona cuenta una vez, así que los números de dos días o de dos filas no se pueden sumar ni promediar.",
 		"Chaque personne compte une seule fois : on ne peut donc ni additionner les nombres de deux jours ou de deux lignes, ni en faire la moyenne.",
+	}
+	score = [4]string{
+		"From 0 to 100, for each account and day. The score of a period is the one of its last day, and not the sum nor the average.",
+		"De 0 a 100, para cada conta e dia. A nota de um período é a do último dia dele, e não a soma nem a média.",
+		"De 0 a 100, para cada cuenta y día. La nota de un período es la de su último día, y no la suma ni el promedio.",
+		"De 0 à 100, pour chaque compte et chaque jour. La note d’une période est celle de son dernier jour, ni la somme ni la moyenne.",
 	}
 	position = [4]string{
 		"Lower is better, and it is empty for a word that was not found. For an average, divide the sum by the words with a position on that day.",

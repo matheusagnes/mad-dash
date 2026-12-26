@@ -457,19 +457,23 @@ var quiet = strings.Fields(`
 	/api/v1/organizations/members/{userUlid}/sessions /api/v1/notification-channels/{channel}/whatsapp
 	/api/v1/organizations/current/translations/{locale}
 	/api/v1/collections/{ulid} /api/v1/collections/{ulid}/access /api/v1/customers/{ulid} /api/v1/templates/{ulid} /api/v1/governance/verifications/{type}/{ulid}
-	/api/v1/dashboards/{ulid}/pictures/{picture}
+	/api/v1/dashboards/{ulid}/pictures/{picture} /api/v1/dashboards/{ulid}/live/{item}
 	/api/v1/browse/xray/{ulid} /api/v1/timelines/{ulid} /api/v1/snippets/{ulid}
-	/api/v1/transforms/{ulid} /api/v1/transforms/{ulid}/runs
-
-	/api/v1/writes/{ulid} /api/v1/writes/{ulid}/records /api/v1/writes/{ulid}/changes`)
+	/api/v1/transforms/{ulid} /api/v1/transforms/{ulid}/runs /api/v1/transforms/{ulid}/inspection
+	/api/v1/timelines/{ulid}/links /api/v1/timelines/{ulid}/embed/sites
+	/api/v1/writes/{ulid} /api/v1/writes/{ulid}/records /api/v1/writes/{ulid}/changes
+	/api/v1/connectors/accounts/{account}/health /api/v1/campaigns/changes/{change} /api/v1/campaigns/accounts/{account}/campaigns /api/v1/campaigns/accounts/{account}/creatives /api/v1/campaigns/logins/{login}/accounts
+	/api/v1/posts/{post} /api/v1/posts/files/{file}/content /api/v1/posts/logins/{login}/profiles /api/v1/posts/logins/{login}/files /api/v1/posts/profiles/{profile}/choices
+	/api/v1/transforms/{ulid}/versions`)
 
 // refusing are the ones that have no answer here: nobody can be let out of the organization
-// to read what has rules, nor copy it, a card in SQL asks nothing that the explorer knows, and
+// to read what has rules, nor copy it or expect one number of it, a card in SQL asks nothing that the explorer knows, and
 // the rest is not turned on.
 var refusing = strings.Fields(`
 	/api/v1/dashboards/{ulid}/public-link /api/v1/dashboards/{ulid}/integration /api/v1/metrics /api/v1/metrics/processes /api/v1/mcp/authorization
 	/api/v1/auth/oidc/redirect /api/v1/organizations/current/operational-diagnostics /api/v1/widgets/{ulid}/question
-	/api/v1/lake/datasources/{ulid}/table /api/v1/lake/datasources/{ulid}/pace /api/v1/ai/reviews /api/v1/referrals`)
+	/api/v1/lake/datasources/{ulid}/table /api/v1/lake/datasources/{ulid}/pace /api/v1/ai/reviews /api/v1/referrals
+	/api/v1/datasets/{ulid}/tests`)
 
 // queries are what some routes need to be asked for.
 func (m *market) queries() map[string][]string {
@@ -758,12 +762,12 @@ var writes = strings.Fields(`
 	POST /api/v1/ai/studies POST /api/v1/ai/studies/{ulid}/start POST /api/v1/ai/studies/{ulid}/stop
 	PUT /api/v1/ai/org-keys/{provider} PUT /api/v1/me/llm-keys/{provider} POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id}
 	PUT /api/v1/mcp/config POST /api/v1/mcp/authorization
-	POST /api/v1/me/passkeys POST /api/v1/me/passkeys/question PUT /api/v1/me/password PUT /api/v1/me/emails POST /api/v1/me/second-factor
+	POST /api/v1/me/passkeys POST /api/v1/me/passkeys/question POST /api/v1/me/providers/{provider} PUT /api/v1/me/password PUT /api/v1/me/emails POST /api/v1/me/second-factor
 	POST /api/v1/me/second-factor/confirm POST /api/v1/me/second-factor/recovery-codes POST /api/v1/me/second-factor/remove
 	POST /api/v1/onboarding/intent POST /api/v1/onboarding/reset POST /api/v1/onboarding/sample-data POST /api/v1/onboarding/skip
 	POST /api/v1/browse/business-kits/example
 	POST /api/v1/onboarding/start POST /api/v1/onboarding/steps/{step}
-	PATCH /api/v1/organizations/current POST /api/v1/organizations/current/api-keys POST /api/v1/organizations/current/groups
+	PATCH /api/v1/organizations/current POST /api/v1/organizations/current/api-keys POST /api/v1/organizations/current/api-keys/{id}/secret POST /api/v1/organizations/current/groups
 	PUT /api/v1/organizations/current/groups/{ulid} PUT /api/v1/organizations/current/groups/{ulid}/members POST /api/v1/organizations/current/invitations
 	POST /api/v1/organizations/current/invitations/{ulid}/resend PUT /api/v1/organizations/current/sign-in-rules
 	PUT /api/v1/organizations/current/own-code POST /api/v1/organizations/current/own-code/asked POST /api/v1/organizations/current/own-code/allowed
@@ -786,17 +790,29 @@ var writes = strings.Fields(`
 	POST /api/v1/glossary PATCH /api/v1/glossary/{ulid} POST /api/v1/goals POST /api/v1/goals/spreadsheet PATCH /api/v1/goals/{goal} PUT /api/v1/goals/{goal}/values
 	POST /api/v1/regions PATCH /api/v1/regions/{ulid} POST /api/v1/letterheads PATCH /api/v1/letterheads/{ulid} POST /api/v1/snippets PATCH /api/v1/snippets/{ulid} POST /api/v1/snippets/{ulid}/write POST /api/v1/timelines PATCH /api/v1/timelines/{ulid}
 	POST /api/v1/timelines/{ulid}/events POST /api/v1/timelines/{ulid}/import PATCH /api/v1/timelines/events/{ulid}
+	POST /api/v1/timelines/{ulid}/links/public PUT /api/v1/timelines/{ulid}/embed/sites POST /api/v1/timelines/{ulid}/embed/token
 	POST /api/v1/notification-channels/whatsapp/templates
 	POST /api/v1/notification-channels PATCH /api/v1/notification-channels/{channel} POST /api/v1/notification-channels/{channel}/test
 	POST /api/v1/me/devices PUT /api/v1/me/devices/{id} POST /api/v1/me/devices/{id}/test POST /api/v1/sheets/calculate
 	POST /api/v1/uploads/csv POST /api/v1/uploads/preview POST /api/v1/uploads/spreadsheet
 
+	POST /api/v1/posts PATCH /api/v1/posts/{post} POST /api/v1/posts/caption POST /api/v1/posts/snippets PATCH /api/v1/posts/snippets/{snippet}
+	POST /api/v1/posts/files POST /api/v1/posts/logins POST /api/v1/posts/logins/finish POST /api/v1/posts/logins/{login}/files PUT /api/v1/posts/apps/{app}
+	POST /api/v1/posts/profiles PATCH /api/v1/posts/profiles/{profile} POST /api/v1/posts/{post}/cancel POST /api/v1/posts/{post}/confirm
+	POST /api/v1/campaigns/changes POST /api/v1/campaigns/changes/{change}/refresh POST /api/v1/campaigns/changes/{change}/confirm
+	POST /api/v1/campaigns/changes/{change}/look POST /api/v1/campaigns/changes/{change}/resolve
+	POST /api/v1/campaigns/boosts POST /api/v1/campaigns/accounts PATCH /api/v1/campaigns/accounts/{account}
+	POST /api/v1/posts/links PATCH /api/v1/posts/links/{link}
+	POST /api/v1/posts/{post}/notes POST /api/v1/posts/{post}/places/{place}/look POST /api/v1/posts/{post}/places/{place}/resolve
 	PUT /api/v1/connectors/apps/{app} POST /api/v1/connectors/links POST /api/v1/connectors/connections POST /api/v1/connectors/logins POST /api/v1/connectors/logins/finish
 	PUT /api/v1/lake/datasources/{ulid}/pace POST /api/v1/lake/tables PUT /api/v1/lake/tables/{ulid} POST /api/v1/lake/tables/{ulid}/runs
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/cancel POST /api/v1/lake/tables/{ulid}/runs/{run}/publish
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/discard
 	PUT /api/v1/organizations/current/python
 	POST /api/v1/transforms PUT /api/v1/transforms/{ulid} POST /api/v1/transforms/{ulid}/runs POST /api/v1/transforms/{ulid}/runs/{run}/cancel POST /api/v1/transforms/try
+	POST /api/v1/transforms/from-model POST /api/v1/transforms/{ulid}/model POST /api/v1/transforms/{ulid}/versions/{version}/restore PUT /api/v1/transforms/{ulid}/opening
+	POST /api/v1/transform-schedules PUT /api/v1/transform-schedules/{ulid} POST /api/v1/transform-schedules/{ulid}/runs
+	POST /api/v1/datasets/{ulid}/tests PUT /api/v1/datasets/{ulid}/tests/{test} POST /api/v1/datasets/{ulid}/tests/{test}/runs
 	POST /api/v1/lake/plans/{ulid}/refuse POST /api/v1/lake/plans/{ulid}/approve
 	POST /api/v1/lake/people/search POST /api/v1/lake/erasures POST /api/v1/lake/erasures/{ulid}/again
 	POST /api/v1/datasources PATCH /api/v1/datasources/{ulid} PUT /api/v1/datasources/{ulid}/access
@@ -817,6 +833,7 @@ var writes = strings.Fields(`
 	POST /api/v1/content-code/repository/plan POST /api/v1/content-code/repository/import POST /api/v1/content-code/repository/propose
 	POST /api/v1/solution-packages/apply POST /api/v1/solution-packages/inspect POST /api/v1/solution-packages/plan
 
+	PATCH /api/v1/widgets/{widget}/outlets/{outlet} POST /api/v1/widgets/{widget}/outlets POST /api/v1/widgets/{widget}/outlets/{outlet}/send
 	PATCH /api/v1/widgets/{widget}/alerts/{alert} PATCH /api/v1/dashboards/{dashboard}/subscriptions/{subscription}
 	PUT /api/v1/dashboards/{dashboard}/notices/subscription POST /api/v1/dashboards/{dashboard}/notices/alerts PATCH /api/v1/dashboards/{dashboard}/notices/alerts/{alert}
 	POST /api/v1/widgets/{widget}/alerts POST /api/v1/dashboards/{dashboard}/subscriptions POST /api/v1/widgets/{ulid}/exports POST /api/v1/exports/{ulid}/close
@@ -1179,69 +1196,72 @@ func (m *market) agents(t *testing.T) {
 	alert := made(widgets+"/"+m.cards["open"]+"/alerts", condition(map[string]any{"recipients": []string{"ops@example.com"}}))
 	subscription := made(m.board+"/subscriptions", map[string]any{"scheduleKind": "daily", "hour": 11, "recipients": []string{"ops@example.com"}})
 	arguments := map[string][]map[string]any{
-		"whoami":                  {{}},
-		"list_customers":          {{}},
-		"compare_customers":       {{}, {"days": "7", "totals": true}},
-		"search":                  {{"q": "customers"}, {"q": "qxpay"}},
-		"list_data_sources":       {{}},
-		"get_data_source_schema":  {{"dataSourceUlid": source}, {"dataSourceUlid": source, "tableFilter": "qx"}, {"dataSourceUlid": source, "refresh": true}},
-		"run_sql":                 {{"dataSourceUlid": source, "sql": "SELECT * FROM customers"}},
-		"test_data_source":        {{"dataSourceUlid": source}},
-		"list_connected_accounts": {{}},
-		"sync_connected_account":  {{"accountUlid": m.account}},
-		"list_dashboards":         {{}},
-		"get_dashboard":           {{"dashboardUlid": board}},
-		"create_dashboard":        {{"name": "By an agent"}},
-		"duplicate_dashboard":     {{"dashboardUlid": board, "name": "By an agent"}, {"dashboardUlid": board, "name": "By an agent", "copyCards": true}},
-		"update_dashboard":        {{"dashboardUlid": board, "name": "Customers"}},
-		"publish_dashboard":       {{"dashboardUlid": board}},
-		"list_dashboard_versions": {{"dashboardUlid": board}},
-		"rollback_dashboard":      {{"dashboardUlid": board, "version": 1}},
-		"share_dashboard":         {{"dashboardUlid": board}},
-		"create_embed_token":      {{"dashboardUlid": board}},
-		"list_datasets":           {{}},
-		"get_glossary":            {{}, {"search": "a"}},
-		"list_comments":           {{"dashboardUlid": board}, {"dashboardUlid": board, "widgetUlid": m.cards["open"]}},
-		"add_comment":             {{"dashboardUlid": board, "text": "Look at this"}, {"dashboardUlid": board, "text": "Look at this", "widgetUlid": m.cards["open"]}},
-		"list_figures":            {{"widgetUlid": m.cards["persons"]}},
-		"list_goals":              {{}},
-		"list_metrics":            {{}, {"search": "qx"}},
-		"search_records":          {{"q": "ern"}, {"q": "paper"}},
-		"get_goal":                {{"goalUlid": m.places["goal"]}},
-		"get_goal_progress":       {{"goalUlid": m.places["goal"]}},
-		"create_goal":             {{"datasetUlid": m.dataset, "name": "By an agent", "metric": "revenue", "field": "day"}},
-		"update_goal":             {{"goalUlid": m.places["goal"], "name": "Wanted"}},
-		"set_goal_values":         {{"goalUlid": m.places["goal"], "values": []any{}}},
-		"list_webhooks":           {{}},
-		"create_webhook":          {{"name": "By an agent", "url": "http://127.0.0.1:9/", "events": []string{"member.added"}}},
-		"update_webhook":          {{"webhookUlid": webhook, "enabled": false}},
-		"test_webhook":            {{"webhookUlid": webhook}},
-		"get_dataset_usage":       {{"datasetUlid": m.dataset}},
-		"list_versions":           {{"datasetUlid": m.dataset}, {"datasetUlid": m.dataset, "name": "qxpay"}, {"widgetUlid": m.cards["changed"]}},
-		"restore_version":         {{"datasetUlid": m.dataset, "version": 1}, {"widgetUlid": m.cards["persons"], "version": 1}},
-		"get_dataset":             {{"datasetUlid": m.dataset}},
-		"create_dataset":          {{"name": "Agent", "dataSourceUlid": source, "definition": visible}},
-		"update_dataset":          {{"datasetUlid": m.dataset, "name": "Customers"}},
-		"list_widgets":            {{}},
-		"read_content_files":      {{}, {"paths": []string{"models/"}}},
-		"plan_content_files":      {{"files": map[string]string{"collections/agent.yaml": "version: 1\ncollection: agent\nname: Agent\n"}}},
-		"apply_content_files":     {{"files": map[string]string{"collections/agent.yaml": "version: 1\ncollection: agent\nname: Agent\n"}, "review": strings.Repeat("0", 64)}},
-		"propose_content_changes": {{"message": "By an agent"}},
-		"preview_widget":          {{"kind": "model", "datasetUlid": m.dataset, "spec": sheet}, {"kind": "model", "datasetUlid": m.dataset, "spec": tableOf("qxpay", "revenue")}},
-		"create_term":             {{"name": "By an agent", "definition": "Something."}},
-		"update_term":             {{"termUlid": term, "definition": "Where they sell."}},
-		"list_templates":          {{}},
-		"get_template":            {{"dashboardUlid": board}},
-		"apply_template":          {{"dashboardUlid": board, "customers": []any{}, "dryRun": true}},
-		"list_collections":        {{}},
-		"create_collection":       {{"name": "By an agent"}},
-		"update_collection":       {{"collectionUlid": folder, "name": "Of agents"}},
-		"move_to_collection":      {{"collectionUlid": folder, "widgetUlid": m.cards["rich"]}, {"collectionUlid": "", "widgetUlid": m.cards["rich"]}},
-		"list_timelines":          {{}},
-		"list_events":             {{}, {"timelineUlid": timeline}},
-		"create_timeline":         {{"name": "By an agent", "datasetUlid": m.dataset}},
-		"create_event":            {{"timelineUlid": timeline, "title": "Another", "at": "2026-01-04"}},
-		"update_event":            {{"eventUlid": event, "title": "The store"}},
+		"whoami":                      {{}},
+		"list_customers":              {{}},
+		"compare_customers":           {{}, {"days": "7", "totals": true}},
+		"search":                      {{"q": "customers"}, {"q": "qxpay"}},
+		"list_data_sources":           {{}},
+		"get_data_source_schema":      {{"dataSourceUlid": source}, {"dataSourceUlid": source, "tableFilter": "qx"}, {"dataSourceUlid": source, "refresh": true}},
+		"run_sql":                     {{"dataSourceUlid": source, "sql": "SELECT * FROM customers"}},
+		"test_data_source":            {{"dataSourceUlid": source}},
+		"list_connected_accounts":     {{}},
+		"check_ad_account":            {{"accountUlid": m.account}},
+		"sync_connected_account":      {{"accountUlid": m.account}},
+		"list_dashboards":             {{}},
+		"get_dashboard":               {{"dashboardUlid": board}},
+		"create_dashboard":            {{"name": "By an agent"}},
+		"duplicate_dashboard":         {{"dashboardUlid": board, "name": "By an agent"}, {"dashboardUlid": board, "name": "By an agent", "copyCards": true}},
+		"update_dashboard":            {{"dashboardUlid": board, "name": "Customers"}},
+		"publish_dashboard":           {{"dashboardUlid": board}},
+		"list_dashboard_versions":     {{"dashboardUlid": board}},
+		"rollback_dashboard":          {{"dashboardUlid": board, "version": 1}},
+		"share_dashboard":             {{"dashboardUlid": board}},
+		"create_embed_token":          {{"dashboardUlid": board}},
+		"list_datasets":               {{}},
+		"get_glossary":                {{}, {"search": "a"}},
+		"list_comments":               {{"dashboardUlid": board}, {"dashboardUlid": board, "widgetUlid": m.cards["open"]}},
+		"add_comment":                 {{"dashboardUlid": board, "text": "Look at this"}, {"dashboardUlid": board, "text": "Look at this", "widgetUlid": m.cards["open"]}},
+		"list_figures":                {{"widgetUlid": m.cards["persons"]}},
+		"list_goals":                  {{}},
+		"list_metrics":                {{}, {"search": "qx"}},
+		"search_records":              {{"q": "ern"}, {"q": "paper"}},
+		"get_goal":                    {{"goalUlid": m.places["goal"]}},
+		"get_goal_progress":           {{"goalUlid": m.places["goal"]}},
+		"create_goal":                 {{"datasetUlid": m.dataset, "name": "By an agent", "metric": "revenue", "field": "day"}},
+		"update_goal":                 {{"goalUlid": m.places["goal"], "name": "Wanted"}},
+		"set_goal_values":             {{"goalUlid": m.places["goal"], "values": []any{}}},
+		"list_webhooks":               {{}},
+		"create_webhook":              {{"name": "By an agent", "url": "http://127.0.0.1:9/", "events": []string{"member.added"}}},
+		"update_webhook":              {{"webhookUlid": webhook, "enabled": false}},
+		"test_webhook":                {{"webhookUlid": webhook}},
+		"get_dataset_usage":           {{"datasetUlid": m.dataset}},
+		"list_versions":               {{"datasetUlid": m.dataset}, {"datasetUlid": m.dataset, "name": "qxpay"}, {"widgetUlid": m.cards["changed"]}},
+		"restore_version":             {{"datasetUlid": m.dataset, "version": 1}, {"widgetUlid": m.cards["persons"], "version": 1}},
+		"get_dataset":                 {{"datasetUlid": m.dataset}},
+		"create_dataset":              {{"name": "Agent", "dataSourceUlid": source, "definition": visible}},
+		"update_dataset":              {{"datasetUlid": m.dataset, "name": "Customers"}},
+		"list_widgets":                {{}},
+		"read_content_files":          {{}, {"paths": []string{"models/"}}},
+		"plan_content_files":          {{"files": map[string]string{"collections/agent.yaml": "version: 1\ncollection: agent\nname: Agent\n"}}},
+		"apply_content_files":         {{"files": map[string]string{"collections/agent.yaml": "version: 1\ncollection: agent\nname: Agent\n"}, "review": strings.Repeat("0", 64)}},
+		"propose_content_changes":     {{"message": "By an agent"}},
+		"preview_widget":              {{"kind": "model", "datasetUlid": m.dataset, "spec": sheet}, {"kind": "model", "datasetUlid": m.dataset, "spec": tableOf("qxpay", "revenue")}},
+		"create_term":                 {{"name": "By an agent", "definition": "Something."}},
+		"update_term":                 {{"termUlid": term, "definition": "Where they sell."}},
+		"list_templates":              {{}},
+		"get_template":                {{"dashboardUlid": board}},
+		"apply_template":              {{"dashboardUlid": board, "customers": []any{}, "dryRun": true}},
+		"list_collections":            {{}},
+		"create_collection":           {{"name": "By an agent"}},
+		"update_collection":           {{"collectionUlid": folder, "name": "Of agents"}},
+		"move_to_collection":          {{"collectionUlid": folder, "widgetUlid": m.cards["rich"]}, {"collectionUlid": "", "widgetUlid": m.cards["rich"]}},
+		"list_timelines":              {{}},
+		"list_events":                 {{}, {"timelineUlid": timeline}},
+		"create_timeline":             {{"name": "By an agent", "datasetUlid": m.dataset}},
+		"create_event":                {{"timelineUlid": timeline, "title": "Another", "at": "2026-01-04"}, {"timelineUlid": timeline, "title": "Sold", "at": "2026-01-05", "widgetUlid": m.cards["rich"]}},
+		"share_timeline":              {{"timelineUlid": timeline, "numbers": true}},
+		"update_event":                {{"eventUlid": event, "title": "The store"}},
+		"create_timeline_embed_token": {{"timelineUlid": timeline, "numbers": true}},
 
 		"list_notification_channels":   {{}},
 		"list_recipient_groups":        {{}},
@@ -1250,6 +1270,13 @@ func (m *market) agents(t *testing.T) {
 		"preview_subscription_summary": {{"dashboardUlid": board}, {"dashboardUlid": board, "summary": "{{revenue}}"}},
 		"create_subscription":          {{"dashboardUlid": board, "scheduleKind": "daily", "hour": 11, "recipients": []string{"ops@example.com"}}},
 		"update_subscription":          {{"dashboardUlid": board, "subscriptionUlid": subscription, "hour": 12}},
+
+		"list_ads": {{}, {"accountUlid": board}}, "list_ad_creatives": {{"accountUlid": board}}, "list_ad_changes": {{}},
+		"propose_ad_boost":  {{"accountUlid": board, "place": board, "amount": 1, "days": 1, "countries": []string{"BR"}}},
+		"propose_ad_change": {{"accountUlid": board, "kind": "pause", "level": "campaign", "id": "1"}},
+
+		"list_post_profiles": {{}}, "list_posts": {{}}, "list_post_snippets": {{}}, "create_post": {{"text": "By an agent"}}, "list_post_choices": {{"profileUlid": board}},
+		"get_post": {{"postUlid": board}}, "update_post": {{"postUlid": board, "text": "By an agent"}}, "comment_on_post": {{"postUlid": board, "kind": "comment", "text": "Hi"}},
 
 		"create_widget": {{"name": "Agent", "kind": "model", "datasetUlid": m.dataset, "spec": sheet}},
 	}
@@ -1264,9 +1291,9 @@ func (m *market) agents(t *testing.T) {
 	}
 	// They take things away, and say no more than that.
 	silent := []string{
-		"delete_dashboard", "delete_dataset", "delete_widget", "revoke_public_link",
+		"delete_dashboard", "delete_dataset", "delete_widget", "revoke_public_link", "revoke_timeline_link",
 		"delete_term", "delete_collection", "delete_event", "delete_alert", "delete_subscription",
-		"delete_goal", "delete_webhook",
+		"delete_goal", "delete_webhook", "delete_post",
 	}
 	heard := map[string]bool{}
 	for _, person := range m.people() {
@@ -1276,8 +1303,9 @@ func (m *market) agents(t *testing.T) {
 		agent := connected(t, m.client, *person)
 		m.becomes(person, now)
 		for _, tool := range everything() {
-			// The lake has a test of its own: TestAProgramThatObeysTheDataGetsNothingApproved.
-			if slices.Contains(silent, tool) || strings.Contains(tool, "lake") {
+			// The lake has tests of its own: TestAProgramThatObeysTheDataGetsNothingApproved, and
+			// TestAnAgentMakesTablesOnlyWithThePermission for the tables that are made of it.
+			if slices.Contains(silent, tool) || strings.Contains(tool, "lake") || strings.Contains(tool, "transform") {
 				continue
 			}
 			if arguments[tool] == nil {

@@ -42,8 +42,11 @@ def transform(orders, customers):
 
 ## Looking into a run
 
-**Inspect**, in the history of the table, has for each run how many rows each table had, what came out, how long it took and
-what the code printed. When it fails, the error and its line are there too, and what was published before stays.
+The history of the table has what the code printed in each run. When one fails, the error and its line are there too,
+and what was published before stays. **Inspect** tells what went in and how each column came out, as for
+[any other table](lake.md#tables-made-of-others); only of joins it says nothing, because they are in the code.
+
+A check of a column that the code did not make fails the run, and says that the column is missing.
 
 What a code prints and the text of its errors may have values of your rows. Only who may see the generated table reads them:
 they are not in the audit, in the logs nor in the emails about what failed. All of them are deleted when somebody is
@@ -52,7 +55,9 @@ they are not in the audit, in the logs nor in the emails about what failed. All 
 ## Who may
 
 - To make, change or start one: a person, in the studio, with the permission to make generated tables. An API key
-  cannot, nor can an agent or the assistant, which neither write Python nor start a table that has it.
+  cannot, nor can an agent or the assistant: they neither write Python, nor start a table or a schedule that has it, nor go back to
+  a version of it.
+- When the time of a [schedule](lake.md#tables-made-of-others) comes, it runs by itself, as somebody left it.
 - To see one: whoever sees everything that it is made of, as in any generated table.
 - A table that is made by Python is read like any other: in dashboards, in an embed, in a public link, in a
   subscription and by an agent.

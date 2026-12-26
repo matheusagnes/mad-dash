@@ -101,6 +101,7 @@ deliberate — they are the only ones that need a resource CI does not have:
 | `MD_TEST_ORACLE`, `MD_TEST_ORACLE23`, `MD_TEST_FIREBIRD25`, `MD_TEST_FIREBIRD`, `MD_TEST_FIREBIRD5` | the same for an old and a new version of each. CI has them in a [workflow of their own](.github/workflows/databases.yml), which a draft only runs with the label `databases` |
 | `MD_TEST_TRINO`, `MD_TEST_SPARK`, `MD_TEST_REDSHIFT` | the same, in that workflow too. Redshift is a PostgreSQL with `backend/engine/dbtest/redshift.sql` in it, for there is no image of the real one |
 | `MD_TEST_MONGODB` | the same for MongoDB, in that workflow too |
+| `MD_TEST_DRUID`, `MD_TEST_VERTICA`, `MD_TEST_SYBASE` | the same, in that workflow too. The scripts in `backend/engine/dbtest` start each one on a machine of CI |
 | `MD_TEST_DUCKDB` | the path of the command line of DuckDB, which says whether it takes the SQL that is made for MotherDuck. CI has it in that workflow |
 | `MD_TEST_SQLSERVER` | the same for SQL Server, which CI does not have |
 

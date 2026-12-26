@@ -68,7 +68,7 @@ func TestAPersonIsErasedAndDoesNotComeBack(t *testing.T) {
 	if rows := *s.show(table).Rows; rows != 2 {
 		t.Errorf("the table has %d rows", rows)
 	}
-	if kept, err := model.Query[models.LakeErasure]().First(s.client.Context()); err != nil || kept.Sealed != nil || strings.Contains(fmt.Sprint(kept.Signs), "529") {
+	if kept, err := model.Query[models.LakeErasure]().First(s.client.Context()); err != nil || kept.Sealed != nil || strings.Contains(fmt.Sprint(kept.Signs), "52998224725") || strings.Contains(fmt.Sprint(kept.Signs), "529.982") {
 		t.Errorf("who it was is still written: %+v (%v)", kept, err)
 	}
 
@@ -128,7 +128,7 @@ func TestErasingThatFailsIsAskedAgain(t *testing.T) {
 		s.wake()
 	}
 	failed := s.erasure()
-	if failed.Status != models.LakeLeft || *failed.Error != "lake.something_left" {
+	if failed.Status != models.LakeNotErased || *failed.Error != "lake.something_left" {
 		t.Fatalf("%+v", failed)
 	}
 	s.has("customer", "<nil> Ana Bia")

@@ -184,7 +184,7 @@ func Put(ctx context.Context, table *models.LakeTable, delivery *lake.Delivery, 
 	if err != nil {
 		return nil, err
 	}
-	all := slices.Clone(origins)
+	all, before := slices.Clone(origins), table.Origins
 	if table.Origins != nil {
 		all = append(all, table.Origins.V...)
 		slices.Sort(all)
@@ -198,6 +198,9 @@ func Put(ctx context.Context, table *models.LakeTable, delivery *lake.Delivery, 
 	receipt, err := engine.Deliver(ctx, home, delivery)
 	if err != nil {
 		return nil, err
+	}
+	if !receipt.Published { // a check holds it, and the table has the rows from before
+		return receipt, model.Update(ctx, table, db.Values{"origins": before})
 	}
 	j := &job{ctx: ctx, table: table}
 	values := db.Values{
@@ -240,8 +243,8 @@ func Remove(ctx context.Context, table *models.LakeTable) {
 }
 
 // Queue leaves a run of a transform for when its turn comes. It belongs in a transaction with the
-// lock of the organization.
-func Queue(ctx context.Context, made *models.Transform, by *int64, kind string) error {
+// lock of the organization. Round is of the ones that are asked for together, or nil.
+func Queue(ctx context.Context, made *models.Transform, by *int64, kind string, round *string) error {
 	open, err := tenant.Query[models.TransformRun](ctx).WhereEq("open_transform_id", made.ID).Exists(ctx)
 	if err != nil {
 		return err
@@ -249,7 +252,7 @@ func Queue(ctx context.Context, made *models.Transform, by *int64, kind string) 
 	if open {
 		return api.Fail(http.StatusConflict, api.TransformRunning, "This table is already being made.")
 	}
-	run := &models.TransformRun{TransformID: made.ID, Kind: kind, RequestedBy: by, Status: models.TransformWaiting, OpenTransformID: &made.ID}
+	run := &models.TransformRun{TransformID: made.ID, Kind: kind, RequestedBy: by, Round: round, Status: models.TransformWaiting, OpenTransformID: &made.ID}
 	if err := tenant.Create(ctx, run); err != nil {
 		return err
 	}
@@ -363,6 +366,7 @@ func remake(ctx context.Context, tables []int64) error {
 		if err != nil {
 			return err
 		}
+		together := models.NewULID(ctx)
 		for _, name := range order {
 			open, err := tenant.Query[models.TransformRun](ctx).WhereEq("open_transform_id", byName[name].ID).Exists(ctx)
 			if err != nil {
@@ -371,7 +375,7 @@ func remake(ctx context.Context, tables []int64) error {
 			if open {
 				continue // from another try of this
 			}
-			if err := Queue(ctx, byName[name], nil, models.TransformWhole); err != nil {
+			if err := Queue(ctx, byName[name], nil, models.TransformWhole, &together); err != nil {
 				return err
 			}
 		}

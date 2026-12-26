@@ -30,6 +30,8 @@ import {
   RadarComponent,
   CalendarComponent,
   DataZoomComponent,
+  // The names of the panels. As above, without it they are gone in silence.
+  TitleComponent,
 } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
 
@@ -54,6 +56,7 @@ echarts.use([
   RadarComponent,
   CalendarComponent,
   DataZoomComponent,
+  TitleComponent,
   SVGRenderer,
 ]);
 

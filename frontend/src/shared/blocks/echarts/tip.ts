@@ -36,3 +36,23 @@ export function tooltipOf<P>(
     formatter: (params: P) => write(params)[written],
   };
 }
+
+/** The same tooltip of one point, with more lines. */
+export function extended<P extends { name: string; value: number }>(
+  tooltip: Record<string, unknown>,
+  more: (params: P) => Tip[],
+): Record<string, unknown> {
+  const { formatter, valueFormatter, ...rest } = tooltip as {
+    formatter?: (params: P) => string;
+    valueFormatter?: (value: number) => string;
+  };
+  return {
+    ...rest,
+    formatter: (params: P) => {
+      const own = formatter
+        ? { [written]: formatter(params) }
+        : tip`${params.name}<br/><b>${valueFormatter?.(params.value) ?? params.value}</b>`;
+      return lines(own, ...more(params))[written];
+    },
+  };
+}

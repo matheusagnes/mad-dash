@@ -151,7 +151,7 @@ function CatalogChip({
       <FieldTypeIcon type={item.type} />
       <span className="truncate">{item.label}</span>
       {item.kind === 'metric' && (
-        <span className="ml-auto rounded bg-primary/15 px-1 font-mono text-[10px] font-semibold text-primary">
+        <span className="ml-auto rounded bg-primary/15 px-1 font-mono text-[10px] font-semibold text-foreground">
           fx
         </span>
       )}

@@ -65,13 +65,20 @@ function embedElement(): Plugin {
 function closedFrame(): Plugin {
   const policy =
     "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; " +
-    "img-src data: blob:; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'; " +
+    "base-uri 'none'; form-action 'none'";
+  const code =
+    '; img-src data: blob:; font-src data:; media-src data: blob:; ' +
     "require-trusted-types-for 'script'; trusted-types default";
   return {
     name: 'md-closed-frame',
     configureServer(server) {
-      server.middlewares.use('/frame.html', (_req, res, next) => {
-        res.setHeader('Content-Security-Policy', policy);
+      server.middlewares.use('/frame.html', (req, res, next) => {
+        const own = `${req.headers.host}/code.html`;
+        res.setHeader('Content-Security-Policy', `${policy}; frame-src ${own}`);
+        next();
+      });
+      server.middlewares.use('/code.html', (_req, res, next) => {
+        res.setHeader('Content-Security-Policy', policy + code);
         next();
       });
     },

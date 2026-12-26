@@ -2,15 +2,18 @@
 package jobs
 
 import (
+	"app/adchanges"
 	"app/boards"
 	"app/comments"
 	"app/connectors"
+	"app/datatests"
 	"app/deliveries"
 	"app/exports"
 	"app/lakes"
 	"app/metrics"
 	"app/outside"
 	"app/passwords"
+	"app/posting"
 	"app/schemas"
 	"app/slack"
 	"app/studies"
@@ -20,7 +23,9 @@ import (
 
 var All = []any{
 	deliveries.CheckAlert{}, deliveries.SendSubscription{}, boards.WarmDashboard{}, exports.Write{}, studies.Work{},
-	schemas.Sync{}, metrics.Beat{}, passwords.SendLink{}, webhooks.Deliver{}, outside.TellClosed{}, comments.Tell{}, slack.Answer{},
+	schemas.Sync{}, metrics.Beat{}, passwords.SendLink{}, webhooks.Deliver{}, outside.TellClosed{}, comments.Tell{}, slack.Answer{}, posting.Publish{},
+	adchanges.Apply{}, datatests.Check{},
+	deliveries.SendOutlet{}, deliveries.MarkGoal{},
 }
 
 // Workflows are what goes on for hours, in many short jobs.

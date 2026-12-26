@@ -115,6 +115,20 @@ func TestBlocks(t *testing.T) {
 			Spec{Type: widget.Gauge, Map: &widget.Map{ValueCol: "total", MaxCol: "quota"}, Style: widget.Style{Max: new(5.0)}},
 			`{"type":"gauge","value":10,"max":99}`,
 		},
+		"bands of a part of the end and of a column": {
+			answer("total quota floor", []any{int64(10), int64(80), int64(20)}),
+			Spec{Type: widget.Gauge, Map: &widget.Map{ValueCol: "total", MaxCol: "quota"}, Style: widget.Style{Zones: []widget.Zone{
+				{Col: "floor", Tone: widget.Negative}, {UpTo: new(5.0), Tone: widget.Warning}, {Share: new(1.0), Tone: widget.Positive},
+			}}},
+			`{"type":"gauge","value":10,"max":80,"zones":[{"upTo":20,"tone":"neg"},{"upTo":20,"tone":"warn"},{"upTo":80,"tone":"pos"}]}`,
+		},
+		"a band that is not known takes the others": {
+			answer("total quota floor", []any{int64(10), int64(80), nil}),
+			Spec{Type: widget.Gauge, Map: &widget.Map{ValueCol: "total", MaxCol: "quota"}, Style: widget.Style{Zones: []widget.Zone{
+				{Col: "floor", Tone: widget.Negative}, {Share: new(1.0), Tone: widget.Positive},
+			}}},
+			`{"type":"gauge","notices":[{"reason":"no_goal","count":1}],"value":10,"max":80}`,
+		},
 		"colors of the rows": {
 			answer("a:string n c:string", []any{"x", int64(1), "#fff"}, []any{"y", int64(2), "red;background:url(x)"}, []any{"z", int64(3), nil}),
 			Spec{Type: widget.Bar, Map: &widget.Map{LabelCol: "a", ValueCol: "n", ColorCol: "c"}, Style: widget.Style{Colors: []string{"red", "blue"}}},

@@ -88,7 +88,7 @@ export abstract class FrameHost<O extends FrameOptions> {
       () =>
         this.report(
           'sdk.no_answer',
-          'The embed did not answer. Check baseUrl, and that the dashboard allows this site.',
+          'The embed did not answer. Check baseUrl, and that this site may show it.',
         ),
       ANSWER_MS,
     );

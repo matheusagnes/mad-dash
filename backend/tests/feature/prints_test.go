@@ -1,8 +1,11 @@
 package feature_test
 
 import (
+	"archive/zip"
 	"encoding/json/v2"
 	"fmt"
+	"io"
+	stdmaps "maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -379,5 +382,165 @@ func TestTheFileHasOnlyWhatTheLinkOpens(t *testing.T) {
 	}
 	if stopped, err := db.Table("exports").WhereEq("status", models.ExportFailed).Count(client.Context()); err != nil || stopped != 1 {
 		t.Errorf("%d files stopped waiting: %v", stopped, err)
+	}
+}
+
+// words are all the texts of a workbook, one after the other.
+func (w *told) words(made models.ExportSummary, as string) string {
+	w.t.Helper()
+	file := w.client.WithToken(as).Get(files + "/" + made.ULID + "/file").AssertOK()
+	if got := file.Header.Get("Content-Disposition"); !strings.Contains(got, ".xlsx") {
+		w.t.Errorf("it is sent as %q", got)
+	}
+	book, err := zip.NewReader(strings.NewReader(file.Body), int64(len(file.Body)))
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	var all strings.Builder
+	for _, part := range book.File {
+		opened, err := part.Open()
+		if err != nil {
+			w.t.Fatal(err)
+		}
+		if _, err := io.Copy(&all, opened); err != nil {
+			w.t.Fatal(err)
+		}
+		opened.Close()
+	}
+
+	return all.String()
+}
+
+func TestADashboardInAWorkbook(t *testing.T) {
+	// It needs none of the programs that make pages.
+	w := tell(t, map[string]string{"MD_TYPST_PATH": "no-such-file", "MD_CHARTS_PATH": "no-such-file"})
+	w.toPrint()
+	owner := w.client.WithToken(w.ana.Token)
+	ask := func(token string, more map[string]any) models.ExportSummary {
+		t.Helper()
+		asking := map[string]any{"format": "xlsx", "locale": "en"}
+		stdmaps.Copy(asking, more)
+
+		return summaryOf(t, w.client.WithToken(token).PostJSON(w.board+"/exports", asking).AssertStatus(http.StatusAccepted).Body)
+	}
+	made := ask(w.ana.Token, map[string]any{"filters": map[string]string{"place": "north"}})
+	if made.Status != models.ExportReady || made.Format != "xlsx" || made.Rows != 2 || made.Truncated || made.DashboardULID == nil {
+		t.Fatalf("got %+v", made)
+	}
+	book := w.words(made, w.ana.Token)
+	for _, want := range []string{`name="Filters"`, "place: north", `name="Revenue"`, ">north<"} {
+		contains(t, book, want)
+	}
+	for _, unwanted := range []string{"south", "Without rows"} {
+		lacks(t, book, unwanted)
+	}
+	contains(t, w.words(ask(w.ana.Token, nil), w.ana.Token), ">south<")
+	refused(t, owner.PostJSON(w.board+"/exports", map[string]any{"format": "csv"}), http.StatusUnprocessableEntity, "validation.failed")
+
+	// Another organization has no such dashboard, nor the file.
+	bia := w.client.WithToken(tests.Join(t, w.client, "bia@example.com", models.Owner, nil).Token)
+	bia.PostJSON(w.board+"/exports", map[string]any{"format": "xlsx"}).AssertStatus(http.StatusNotFound)
+	bia.Get(files + "/" + made.ULID + "/file").AssertStatus(http.StatusNotFound)
+
+	// Who loses the connection has neither the old file nor a new one.
+	leo := tests.Join(t, w.client, "leo@example.com", models.Viewer, &w.ana.Organization).Token
+	before := ask(leo, nil)
+	contains(t, w.words(before, leo), ">south<")
+	owner.PutJSON("/api/v1/datasources/"+w.source.ULID+"/access", map[string]any{"restricted": true}).AssertOK()
+	refused(t, w.client.WithToken(leo).Get(files+"/"+before.ULID+"/file"), http.StatusForbidden, "export.outdated")
+	if after := ask(leo, nil); after.Status != models.ExportFailed || after.Error == nil || *after.Error != "auth.forbidden" {
+		t.Errorf("got %+v", after)
+	}
+
+	// A visitor has the pages, and not the numbers behind them.
+	_, address := w.link()
+	refused(t, w.client.WithToken("").PostJSON(address, map[string]any{"format": "xlsx"}), http.StatusUnprocessableEntity, "export.no_pdf")
+}
+
+// ordered puts the 2500 tickets on the dashboard, in a table for each way of reading them, and in
+// one whose author does not show the revenue. It gives the order of all of them by it.
+func (w *told) ordered() map[string]any {
+	w.t.Helper()
+	w.exec(tickets)
+	_, stored := modeled(w.t, w.client, w.ana, w.source, ticketModel())
+	tables := ticketTables(w.source.ULID, stored.ULID)
+	tables["hidden"] = ticketTables(w.source.ULID, stored.ULID)["sql"]
+	tables["hidden"]["name"] = "Hidden"
+	tables["hidden"]["spec"].(map[string]any)["map"] = map[string]any{"columns": []any{map[string]any{"key": "id", "label": "Id"}}}
+	cards, sorts := []string{}, map[string]any{}
+	for _, kind := range []string{"sql", "model", "steps", "hidden"} {
+		card := w.make(tables[kind])
+		cards, sorts[card] = append(cards, card), map[string]any{"column": "revenue", "dir": "desc"}
+	}
+	owner := w.client.WithToken(w.ana.Token)
+	owner.PatchJSON(w.board, map[string]any{"layout": showing(cards...)}).AssertOK()
+	owner.PostJSON(w.board+"/publish", nil).AssertOK()
+
+	return sorts
+}
+
+func TestAWorkbookKeepsTheOrderOfTheReader(t *testing.T) {
+	w := tell(t, map[string]string{"MD_SQLITE_ROOT": filepath.Dir(t.TempDir()), "MD_RENDER_ROWS": "1000"})
+	sorts := w.ordered()
+	owner := w.client.WithToken(w.ana.Token)
+	ask := func(sorts any) models.ExportSummary {
+		return summaryOf(t, owner.PostJSON(w.board+"/exports", map[string]any{"format": "xlsx", "locale": "en", "sorts": sorts}).AssertStatus(http.StatusAccepted).Body)
+	}
+	made := ask(sorts)
+	if made.Status != models.ExportReady || made.Rows != 4 || !made.Truncated {
+		t.Fatalf("got %+v", made)
+	}
+	sheets := strings.Split(w.words(made, w.ana.Token), "<sheetData>")[1:]
+	if len(sheets) != 4 {
+		t.Fatalf("%d sheets", len(sheets))
+	}
+	for i, sheet := range sheets[:3] {
+		// The order is of every row, and not only of the ones that came first.
+		first, second := strings.Index(sheet, "<v>2502</v>"), strings.Index(sheet, "<v>2501</v>")
+		if first < 0 || second < first || strings.Contains(sheet, "<v>3</v></c></row>") {
+			t.Errorf("the table %d is in another order: %d, %d", i, first, second)
+		}
+	}
+	// What the author does not show gives no order, and says nothing of itself.
+	contains(t, sheets[3], "This card could not be drawn.")
+	lacks(t, sheets[3], "revenue")
+
+	if another := ask(nil); another.ULID == made.ULID {
+		t.Error("the file in another order is the same one")
+	}
+	for _, wrong := range []any{"revenue", map[string]any{"x": "revenue"}, map[string]any{"x": map[string]any{"column": "revenue", "dir": "down"}}} {
+		refused(t, owner.PostJSON(w.board+"/exports", map[string]any{"format": "xlsx", "sorts": wrong}), http.StatusUnprocessableEntity, "params.invalid")
+	}
+	// The order of a card that is not there is of nobody.
+	if made := ask(map[string]any{"01JZZZZZZZZZZZZZZZZZZZZZZ1": map[string]any{"column": "id", "dir": "asc"}}); made.Status != models.ExportReady {
+		t.Errorf("got %+v", made)
+	}
+}
+
+func TestThePagesKeepTheOrderOfTheReader(t *testing.T) {
+	settings, seen := printer(t)
+	settings["MD_SQLITE_ROOT"] = filepath.Dir(t.TempDir())
+	w := tell(t, settings)
+	sorts := w.ordered()
+	board := strings.TrimPrefix(w.board, dashboards+"/")
+	_, address := w.link()
+	token, _ := issued(t, w.client, w.ana, board, map[string]any{"downloads": true})
+	for name, ask := range map[string]func(){
+		"the studio": func() {
+			w.client.WithToken(w.ana.Token).PostJSON(w.board+"/exports", map[string]any{"locale": "en", "sorts": sorts}).AssertStatus(http.StatusAccepted)
+		},
+		"a public link": func() {
+			w.client.WithToken("").PostJSON(address, map[string]any{"locale": "en", "sorts": sorts}).AssertStatus(http.StatusAccepted)
+		},
+		"an embed": func() {
+			w.client.WithToken(token).PostJSON("/api/embed/v1/exports", map[string]any{"locale": "en", "sorts": sorts}).AssertStatus(http.StatusAccepted)
+		},
+	} {
+		ask()
+		page := seen()
+		if first, second := strings.Index(page, "2,502"), strings.Index(page, "2,501"); first < 0 || second < first {
+			t.Errorf("%s has another order: %d, %d", name, first, second)
+		}
+		contains(t, page, "This card could not be drawn.")
 	}
 }

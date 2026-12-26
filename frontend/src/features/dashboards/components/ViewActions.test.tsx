@@ -18,15 +18,14 @@ function renderActions(overrides: Partial<Parameters<typeof ViewActions>[0]> = {
       onShare={noop}
       onSubscribe={noop}
       onEmbed={noop}
-      onExportXlsx={noop}
-      onExportPdf={noop}
+      onExport={noop}
       onPresent={noop}
       onTv={noop}
       onCopyAddress={noop}
       onRefresh={noop}
       refreshing={false}
-      pdfProgress={null}
-      onCancelPdf={noop}
+      fileProgress={null}
+      onCancelFile={noop}
       {...overrides}
     />,
   );
@@ -57,7 +56,7 @@ describe('dashboard reading actions', () => {
       'Modo TV',
       'Versões',
     ]);
-    expect(screen.getByText('Baixar resultados carregados')).toBeInTheDocument();
+    expect(screen.getByText('Baixar o painel')).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Versões' })).toHaveAttribute(
       'href',
       '/dashboards/dashboard/versions',
@@ -83,28 +82,31 @@ describe('dashboard reading actions', () => {
   });
   it('hides embedding until a publication exists and supports keyboard export', async () => {
     const user = userEvent.setup();
-    const onExportXlsx = vi.fn();
-    renderActions({ published: false, onExportXlsx });
+    const onExport = vi.fn();
+    renderActions({ published: false, onExport });
     screen.getByRole('button', { name: 'Mais ações' }).focus();
     await user.keyboard('{Enter}');
     expect(screen.queryByRole('menuitem', { name: 'Incorporar' })).not.toBeInTheDocument();
     await user.keyboard('{ArrowDown}{Enter}');
-    expect(onExportXlsx).toHaveBeenCalledOnce();
+    expect(onExport).toHaveBeenCalledExactlyOnceWith('xlsx');
     expect(screen.getByRole('button', { name: 'Mais ações' })).toHaveFocus();
   });
-  it('prevents duplicate refresh and keeps PDF cancellation outside the menu', async () => {
+  it('prevents duplicate refresh, makes one file at a time and keeps its cancellation outside the menu', async () => {
     const user = userEvent.setup();
-    const onCancelPdf = vi.fn();
-    renderActions({ refreshing: true, pdfProgress: { done: 2, total: 5 }, onCancelPdf });
+    const onCancelFile = vi.fn();
+    renderActions({
+      refreshing: true,
+      fileProgress: { kind: 'Excel', done: 2, total: 5 },
+      onCancelFile,
+    });
     expect(screen.getByRole('button', { name: 'Atualizando resultados…' })).toBeDisabled();
-    expect(screen.getByRole('status')).toHaveTextContent('2 de 5');
+    expect(screen.getByRole('status')).toHaveTextContent('Gerando Excel… 2 de 5');
     await user.click(within(screen.getByRole('status')).getByRole('button'));
-    expect(onCancelPdf).toHaveBeenCalledOnce();
+    expect(onCancelFile).toHaveBeenCalledOnce();
     await user.click(screen.getByRole('button', { name: 'Mais ações' }));
-    expect(screen.getByRole('menuitem', { name: 'Exportar PDF' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    for (const name of ['Exportar PDF', 'Exportar Excel']) {
+      expect(screen.getByRole('menuitem', { name })).toHaveAttribute('aria-disabled', 'true');
+    }
   });
   it('keeps the editor inside of the menu on a phone', async () => {
     const user = userEvent.setup();

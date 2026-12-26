@@ -42,6 +42,7 @@ func lakeTables(ctx context.Context) error {
 			table.Boolean("forget_past").Default(false)
 			table.Boolean("generated").Default(false)
 			table.JSON("origins").Nullable()
+			table.JSON("opened").Nullable()
 			table.String("coded_with").Length(32).Nullable()
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.Timestamps()
@@ -63,6 +64,8 @@ func lakeTables(ctx context.Context) error {
 			table.JSON("receipt").Nullable()
 			table.String("error").Length(64).Nullable()
 			table.Boolean("anyway").Default(false)
+			table.String("account").Nullable()
+			table.BigInteger("arrival_id").Nullable()
 			table.Timestamp("ready_at")
 			table.Timestamp("started_at").Nullable()
 			table.Timestamp("finished_at").Nullable()
@@ -74,6 +77,17 @@ func lakeTables(ctx context.Context) error {
 			table.Index("status", "ready_at")
 			table.Index("lake_table_id", "id")
 			table.Index("organization_id", "status")
+		}},
+		table{"lake_arrivals", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("lake_table_id").Constrained().CascadeOnDelete()
+			table.String("account")
+			table.Boolean("gone").Default(false)
+			table.Timestamp("ready_at").Index()
+			table.Timestamps()
+
+			table.Unique("lake_table_id", "account")
 		}},
 		table{"lake_plans", func(table *schema.Blueprint) {
 			table.ID()

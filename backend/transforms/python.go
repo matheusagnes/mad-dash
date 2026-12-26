@@ -42,13 +42,23 @@ func MayRunPython(ctx context.Context) (installed, on bool) {
 	return services.From(ctx).Runner != nil, tenant.Organization(ctx).Python
 }
 
-// mustRunPython refuses the code where it may not run, and to whoever is not a person in the studio: no
-// key and no agent brings code, changes it nor makes it run.
+// mustBePerson refuses whoever is not a person in the studio: no key and no agent brings code, changes
+// it nor makes it run.
+func mustBePerson(ctx context.Context, byService bool) error {
+	if byService || audit.Channel(ctx) != models.StudioChannel {
+		return api.Fail(http.StatusForbidden, api.AuthForbidden, "Only a person, in the studio, may write or run Python.", map[string]string{"reason": "person_only"})
+	}
+
+	return nil
+}
+
+// mustRunPython refuses the code where it may not run, and to whoever may not bring it.
 func mustRunPython(ctx context.Context, byService bool) error {
+	if err := mustBePerson(ctx, byService); err != nil {
+		return err
+	}
 	installed, on := MayRunPython(ctx)
 	switch {
-	case byService || audit.Channel(ctx) != models.StudioChannel:
-		return api.Fail(http.StatusForbidden, api.AuthForbidden, "Only a person, in the studio, may write or run Python.", map[string]string{"reason": "person_only"})
 	case !installed:
 		return refused("code", "python_missing", "This installation has nowhere to run Python.")
 	case !on:
@@ -79,12 +89,14 @@ func (w *Wish) ofCode(ctx context.Context, source *models.DataSource, made *mode
 	if slices.Contains(reads, made.Name) {
 		return refused("reads", "cycle", "This table would be made of itself.")
 	}
-	if _, err := inputs(ctx, source, reads, 1); err != nil {
+	_, err := inputs(ctx, source, reads, 1)
+	if err != nil {
 		return err
 	}
 	made.Code, made.Reads = w.Code, *listed(reads)
+	made.Checks, err = checksOf(w.Checks, nil)
 
-	return nil
+	return err
 }
 
 // inputs are the tables that a code gets, without what is hidden or says something of a person. The code

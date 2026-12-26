@@ -1,5 +1,5 @@
 /**
- * Runs the code that somebody wrote for a card, in public/frame.html: a page with an origin of its
+ * Runs the code that somebody wrote for a card, in public/code.html: a page with an origin of its
  * own, without network and without the session of who reads. All that it gets is what is in the
  * state, and all that it can ask is to change a filter.
  */
@@ -92,6 +92,10 @@ function Running({
   }, [told]);
 
   useEffect(() => {
+    if (port.current) frame.current?.contentWindow?.postMessage({ theme: told.theme }, '*');
+  }, [told.theme]);
+
+  useEffect(() => {
     const change = () => setLook({ theme: themeOf(), colors: frameColors() });
     const watcher = new MutationObserver(change);
     watcher.observe(document.documentElement, {
@@ -142,7 +146,10 @@ function Running({
       else filter?.(data.filter, valueOf(data.value));
     };
     // Its origin has no name to say here.
-    frame.current?.contentWindow?.postMessage({ code, state: now.current.told }, '*', [port2]);
+    const { told: first } = now.current;
+    frame.current?.contentWindow?.postMessage({ code, state: first, theme: first.theme }, '*', [
+      port2,
+    ]);
   };
 
   return (

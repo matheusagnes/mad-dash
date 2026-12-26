@@ -1,6 +1,9 @@
 package ready
 
-import "app/engine/widget"
+import (
+	"app/engine/connector"
+	"app/engine/widget"
+)
 
 // card is a chart of a ready dashboard: numbers of a table, by something. A number is a column, or
 // one of the ratios.
@@ -13,6 +16,7 @@ type card struct {
 	height  int
 	on      string // the column with the day of the row, when it is not the date
 	only    string // a column that says which rows count
+	current bool   // it is about now, whatever the period of the dashboard
 }
 
 // at takes another column for the period, and for the days.
@@ -125,6 +129,12 @@ func campaigns(more ...card) []card {
 		daily("totals", 8, "spend"), share("by_campaign", "campaign", 4, "spend"),
 		top("by_campaign", "campaign", 6, "clicks"), daily("totals", 6, "clicks"),
 	}, more...)
+}
+
+// health is at the end of the dashboard of every service whose accounts have a score.
+var health = []card{
+	each(connector.Health, 12, "health_score"),
+	{table: connector.Findings, as: widget.Table, numbers: []string{"points"}, by: []string{account, "severity", "finding", "campaign", "evidence", "advice"}, width: 12, height: 5, current: true},
 }
 
 // recipes are the dashboards, by the name of the connector. A service without one has none to

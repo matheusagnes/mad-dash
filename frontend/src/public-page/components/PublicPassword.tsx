@@ -1,10 +1,15 @@
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PublicApiError } from '../api';
-import { usePublicStore } from '../store';
 
-/** What a link with a password shows before it: not even the name of the dashboard. */
-export function PublicPassword() {
+/** What a link with a password shows before it: not even the name of what is there. */
+export function PublicPassword({
+  unlock,
+  onGone,
+}: {
+  unlock: (password: string) => Promise<void>;
+  onGone: () => void;
+}) {
   const { t } = useTranslation('pub');
   const [password, setPassword] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -15,12 +20,12 @@ export function PublicPassword() {
     setBusy(true);
     setProblem(null);
     try {
-      await usePublicStore.getState().unlock(password);
+      await unlock(password);
     } catch (error) {
       const status = error instanceof PublicApiError ? error.status : 0;
       if (status === 404) {
         // It ended while they were typing.
-        usePublicStore.setState({ status: 'gone' });
+        onGone();
         return;
       }
       setProblem(

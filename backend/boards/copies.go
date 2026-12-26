@@ -179,9 +179,9 @@ func readNew(w *models.Widget, made map[string]string) error {
 	for name := range ordered.Entries(cards) {
 		change(cards, name)
 	}
-	if lines, ok := at(at(display, "style"), "goals").([]any); ok {
-		for _, line := range lines {
-			change(line, "card")
+	for _, name := range []string{"goals", "zones", "conditions"} {
+		for _, limit := range ordered.Entries(at(at(display, "style"), name)) {
+			change(limit, "card")
 		}
 	}
 	written, err := ordered.Canonical(tree)

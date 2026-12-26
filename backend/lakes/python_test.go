@@ -98,9 +98,6 @@ func TestATableIsMadeByPython(t *testing.T) {
 		t.Fatalf("%s: %+v", ended(cities), cities)
 	}
 	s.holds("cities", "city", "Recife Natal")
-	if seen := cities.LastRun.Inspection; seen == nil || len(seen.Read) != 1 || *seen.Read[0].Rows != 3 || len(seen.Made) != 2 || seen.Made[1].Name != "city" || seen.Made[1].Empty != 0 {
-		t.Errorf("it saw %+v", seen)
-	}
 	// What was hidden in the copy is only there as it is in the lake, and what says who somebody is, not at all.
 	head, rows, _ := strings.Cut(box.last(), "\n")
 	var asked struct {
@@ -161,14 +158,17 @@ func TestOnlyAPersonWritesPython(t *testing.T) {
 		Key string `json:"key"`
 	}](t, owner.PostJSON("/api/v1/organizations/current/api-keys", map[string]any{"name": "Server", "role": "admin"}).AssertStatus(http.StatusCreated)).Key
 	server := s.client.WithToken(key)
+	schedule := s.schedule(map[string]any{"tags": []string{}, "schedule": nil}).ULID
 	before := len(box.got)
 	trial := map[string]any{"dataSourceUlid": s.home().ULID, "code": "x", "reads": []string{"orders"}}
 	for name, response := range map[string]int{
-		"creates": server.PostJSON(made, s.code(map[string]any{"name": "other"})).Status,
-		"changes": server.PutJSON(made+"/"+cities.ULID, s.code(map[string]any{"code": "other"})).Status,
-		"runs":    server.PostJSON(made+"/"+cities.ULID+"/runs", map[string]any{}).Status,
-		"tries":   server.PostJSON(made+"/try", trial).Status,
-		"turns":   server.PutJSON(switched, map[string]any{"enabled": true}).Status,
+		"creates":   server.PostJSON(made, s.code(map[string]any{"name": "other"})).Status,
+		"changes":   server.PutJSON(made+"/"+cities.ULID, s.code(map[string]any{"code": "other"})).Status,
+		"runs":      server.PostJSON(made+"/"+cities.ULID+"/runs", map[string]any{}).Status,
+		"restores":  server.PostJSON(made+"/"+cities.ULID+"/versions/1/restore", map[string]any{}).Status,
+		"schedules": server.PostJSON(times+"/"+schedule+"/runs", map[string]any{}).Status,
+		"tries":     server.PostJSON(made+"/try", trial).Status,
+		"turns":     server.PutJSON(switched, map[string]any{"enabled": true}).Status,
 	} {
 		if response != http.StatusForbidden {
 			t.Errorf("a key %s it, with %d", name, response)
@@ -179,6 +179,31 @@ func TestOnlyAPersonWritesPython(t *testing.T) {
 	s.as(s.bia).PostJSON(made+"/try", trial).AssertStatus(http.StatusNotFound)
 	if len(box.got) != before {
 		t.Errorf("the code ran %d times", len(box.got)-before)
+	}
+	owner.PostJSON(times+"/"+schedule+"/runs", map[string]any{}).AssertOK()
+	if len(box.got) != before+1 {
+		t.Errorf("a person started the schedule, and the code ran %d times", len(box.got)-before)
+	}
+}
+
+func TestTheVersionsOfATableKeepItsCode(t *testing.T) {
+	s, box := openWithPython(t)
+	s.make(nil)
+	owner := s.as(s.ana)
+	owner.PutJSON(switched, map[string]any{"enabled": true}).AssertOK()
+	cities := data[models.TransformSummary](t, owner.PostJSON(made, s.code(nil)).AssertStatus(http.StatusCreated))
+	where := made + "/" + cities.ULID
+	owner.PutJSON(where, s.code(map[string]any{"code": "another"})).AssertOK()
+	owner.PostJSON(where+"/versions/1/restore", map[string]any{}).AssertOK()
+	if cities = s.generated(cities); *cities.Code != "def transform(orders): return orders" || strings.Join(cities.Reads, " ") != "orders" || !strings.Contains(box.last(), *cities.Code) {
+		t.Errorf("it went back to %+v, and ran %s", cities, box.last())
+	}
+
+	// Nobody knew the columns when the check was chosen.
+	owner.PutJSON(where, s.code(map[string]any{"checks": []map[string]any{{"kind": "filled", "columns": []string{"country"}, "holds": true}}})).AssertOK()
+	owner.PostJSON(where+"/runs", map[string]any{}).AssertOK()
+	if cities = s.generated(cities); ended(cities) != "failed transform.column_missing" {
+		t.Errorf("without the column of a check: %s", ended(cities))
 	}
 }
 

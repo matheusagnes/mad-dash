@@ -15,11 +15,14 @@ import (
 
 var All = []laravel.Command{
 	&Start{}, &Healthy{}, &CheckRecovery{},
-	&ExportModels{}, &ImportModels{}, &ValidateModels{}, &ExportContent{}, &ImportContent{}, &Setup{}, &SetPassword{}, &ResetFactor{}, &AllowAnyAddress{}, &DisableSSO{}, &PruneTrash{}, &PruneExports{}, &PrunePictures{},
-	&CheckAlerts{}, &SendSubscriptions{}, &PruneQueryRuns{}, &PruneUsage{}, &PruneAgentCalls{}, &PruneAudit{}, &PruneSignIns{}, &SendWebhooks{}, &TellComments{}, &PruneWebhooks{}, &PruneTasks{},
+	&ExportModels{}, &ImportModels{}, &ValidateModels{}, &ExportContent{}, &ImportContent{}, &Setup{}, &SetPassword{}, &ResetFactor{}, &AllowAnyAddress{}, &DisableSSO{}, &CheckDirectory{}, &PruneTrash{}, &PruneExports{}, &PrunePictures{},
+	&CheckAlerts{}, &SendSubscriptions{}, &MarkGoals{}, &PruneQueryRuns{}, &PruneUsage{}, &PruneAgentCalls{}, &PruneAudit{}, &PruneSignIns{}, &SendWebhooks{}, &TellComments{}, &PruneWebhooks{}, &PruneTasks{},
+	&SendOutlets{},
 	&MaterializeDatasets{}, &RefreshRollups{}, &WarmCache{}, &SyncSchemas{}, &PruneDemos{},
 	&SyncAccounts{}, &PruneReadings{}, &ListReferrals{},
 	&CopyTables{}, &TidyLakes{}, &MakeTables{}, &PruneTables{}, &ListErasures{}, &RepeatErasures{},
+	&PublishPosts{}, &ApplyAdChanges{}, &PrunePosts{},
+	&CheckModels{},
 }
 
 // misused is the status of a command that was not told right what to do.

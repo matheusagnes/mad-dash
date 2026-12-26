@@ -18,6 +18,7 @@ import (
 	"app/customers"
 	"app/engine/connector"
 	"app/engine/transport"
+	"app/lakes"
 	"app/models"
 	"app/permissions"
 	"app/rowaccess"
@@ -210,6 +211,9 @@ func mayRead(ctx context.Context, name string, hours int) (connector.Connector, 
 	if err != nil {
 		return nil, err
 	}
+	if _, takes := service.(connector.Destination); takes {
+		return nil, api.Fail(http.StatusUnprocessableEntity, api.ConnectorNotSource, "This service takes rows, and gives none.")
+	}
 	if !slices.Contains(Rhythms, hours) || hours < service.Spec().Hours {
 		return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "This service cannot be read so often.", map[string][]string{"hours": {"in"}})
 	}
@@ -295,7 +299,7 @@ func want(ctx context.Context, service connector.Connector, connection *models.C
 			}
 			w.account.Options = w.chosen.Options
 		}
-		tables, err := service.Tables(&w.account)
+		tables, err := connector.Tables(service, &w.account)
 		if err != nil {
 			return nil, Explain(err)
 		}
@@ -482,7 +486,7 @@ func Described(account *models.ConnectorAccount) (map[string]connector.Table, er
 	if err != nil {
 		return nil, err
 	}
-	tables, err := service.Tables(engineOf(account))
+	tables, err := connector.Tables(service, engineOf(account))
 	if err != nil {
 		return nil, Explain(err)
 	}
@@ -607,7 +611,7 @@ func (c *Change) Apply(ctx context.Context, account *models.ConnectorAccount) er
 		kept := db.Values{"personal": db.NewJSON(personal), "enabled": enabled}
 		if changed {
 			// The rows from before do not have what is new.
-			kept["mark"], kept["whole_at"] = nil, nil
+			kept["mark"], kept["whole_at"], kept["version"] = nil, nil, nil
 			again = append(again, *table)
 		}
 		if err := model.Update(ctx, table, kept); err != nil {
@@ -659,9 +663,15 @@ func (c *Change) rewrite(ctx context.Context, service connector.Connector, accou
 			if err := store.Forget(ctx, &source, uploads.Forgotten{Table: tables[i].Name, Column: column, Of: of}); err != nil {
 				return err
 			}
+			if err := lakes.ColumnGone(ctx, source.ID, tables[i].Name, column); err != nil {
+				return err
+			}
 		}
 		if c.Name != nil && of != nil {
 			if err := store.Rename(ctx, &source, tables[i].Name, accountName, account.Name, of); err != nil {
+				return err
+			}
+			if err := lakes.AccountRead(ctx, source.ID, tables[i].Name, account.Reference); err != nil {
 				return err
 			}
 		}
@@ -675,7 +685,7 @@ func (c *Change) rewrite(ctx context.Context, service connector.Connector, accou
 
 // The columns that say whose a row is, in the tables that accounts share.
 const (
-	accountID   = "account_id"
+	accountID   = lakes.AccountColumn
 	accountName = "account_name"
 )
 
@@ -732,6 +742,9 @@ func Remove(ctx context.Context, account *models.ConnectorAccount) error {
 			of = nil // the whole table
 		}
 		if err := store.Forget(ctx, &source, uploads.Forgotten{Table: tables[i].Name, Of: of}); err != nil {
+			return err
+		}
+		if err := lakes.AccountGone(ctx, source.ID, tables[i].Name, owner(service, account)[accountID]); err != nil {
 			return err
 		}
 	}

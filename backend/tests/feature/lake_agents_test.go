@@ -247,6 +247,7 @@ func TestAnAgentMakesTablesOnlyWithThePermission(t *testing.T) {
 	hers.fails("auth.forbidden", "list_transforms", map[string]any{})
 	hers.fails("auth.forbidden", "create_transform", table)
 	hers.fails("auth.forbidden", "run_transform", map[string]any{"transformUlid": "01J00000000000000000000000"})
+	hers.fails("auth.forbidden", "inspect_transform", map[string]any{"transformUlid": "01J00000000000000000000000"})
 
 	owner := connected(t, client, ana, everything()...)
 	table["sql"] = "SELECT id, email FROM people" // which does not exist for a program
@@ -257,4 +258,34 @@ func TestAnAgentMakesTablesOnlyWithThePermission(t *testing.T) {
 		t.Errorf("got %v", all)
 	}
 	connected(t, client, ana).fails("auth.forbidden", "create_transform", table)
+}
+
+func TestAnInspectionHasNothingPersonalForAProgram(t *testing.T) {
+	client, ana, _, table := lakeOfPeople(t, func(variables map[string]string) *laraveltest.Client { return tests.New(t, variables) })
+	people, err := model.Query[models.LakeTable]().WhereEq("ulid", table).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	home, err := model.Query[models.DataSource]().WhereEq("engine", models.LakeEngine).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	made := models.Transform{
+		OrganizationID: ana.Organization.ID, DataSourceID: home.ID, Name: "people", Label: "People", SQL: new("SELECT id, email, note FROM people"), Mode: models.TransformWhole,
+		Key: db.NewJSON([]string{}), Reads: db.NewJSON([]string{}), LakeTableID: &people.ID, Tags: db.NewJSON([]string{}), Checks: db.NewJSON([]lake.Check{}),
+	}
+	if err := model.Create(client.Context(), &made); err != nil {
+		t.Fatal(err)
+	}
+	person := client.WithToken(ana.Token).Get("/api/v1/transforms/" + made.ULID + "/inspection").AssertOK().Body
+	if !strings.Contains(person, "secret1@people.example") {
+		t.Fatalf("whoever chose to keep them does not see them: %s", person)
+	}
+	answer, err := json.Marshal(connected(t, client, ana, everything()...).must("inspect_transform", map[string]any{"transformUlid": made.ULID}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if said := string(answer); strings.Contains(said, "@people.example") || strings.Contains(said, `"email"`) || !strings.Contains(said, `"hiddenColumns":1`) || !strings.Contains(said, `"note"`) {
+		t.Errorf("got %s", said)
+	}
 }

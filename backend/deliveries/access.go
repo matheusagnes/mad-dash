@@ -146,8 +146,8 @@ func become(ctx context.Context, user *int64, bound, personal bool) (*permit, er
 	return p, err
 }
 
-// AlertIsOf are the customers that an alert on a card has something of.
-func AlertIsOf(ctx context.Context, w *models.Widget) ([]int64, error) {
+// CardIsOf are the customers that what is sent of a card has something of.
+func CardIsOf(ctx context.Context, w *models.Widget) ([]int64, error) {
 	parts, err := boards.PartsOf(ctx, w.ULID)
 	if err != nil {
 		return nil, err

@@ -32,7 +32,7 @@ type Customer struct {
 // Pause is something that was sent by itself until the customer was archived. Somebody has to
 // say that it goes on.
 type Pause struct {
-	Kind string `json:"kind"` // alert or subscription
+	Kind string `json:"kind"` // alert, outlet or subscription
 	ULID string `json:"ulid"`
 }
 

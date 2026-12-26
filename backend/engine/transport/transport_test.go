@@ -33,7 +33,8 @@ func servers(t *testing.T) map[string]Source {
 		"clickhouse": {ClickHouse, "MD_TEST_CLICKHOUSE"},
 		"oracle":     {Oracle, "MD_TEST_ORACLE"}, "oracle23": {Oracle, "MD_TEST_ORACLE23"},
 		"redshift": {Redshift, "MD_TEST_REDSHIFT"}, "trino": {Trino, "MD_TEST_TRINO"}, "spark": {Spark, "MD_TEST_SPARK"},
-		"mongodb":    {MongoDB, "MD_TEST_MONGODB"},
+		"mongodb": {MongoDB, "MD_TEST_MONGODB"},
+		"druid":   {Druid, "MD_TEST_DRUID"}, "vertica": {Vertica, "MD_TEST_VERTICA"}, "sybase": {Sybase, "MD_TEST_SYBASE"},
 		"firebird25": {Firebird, "MD_TEST_FIREBIRD25"},
 		"firebird":   {Firebird, "MD_TEST_FIREBIRD"}, "firebird5": {Firebird, "MD_TEST_FIREBIRD5"},
 	} {
@@ -89,8 +90,11 @@ func run(t *testing.T, pools *Pools, source Source, query string, args ...any) *
 // table creates one with a name nobody else uses, since the tests share a server.
 func table(t *testing.T, pools *Pools, source Source, columns string) string {
 	t.Helper()
-	if source.Engine == MongoDB {
+	if source.Engine == MongoDB || source.Engine == Druid {
 		t.Skip("nothing can be written in it, and it has tests of its own")
+	}
+	if source.Engine == Sybase {
+		columns = strings.ReplaceAll(columns, ", ", " NULL, ") + " NULL"
 	}
 	name := "t" + strconv.FormatInt(time.Now().UnixNano(), 36)
 	create := "CREATE TABLE " + name + " (" + columns + ")"
@@ -246,6 +250,46 @@ func TestCellsKeepWhatTheDatabaseWrote(t *testing.T) {
 			{"CAST(NULL AS INT)", "INT", nil},
 			{"array(1, 2)", "ARRAY", "[1,2]"},
 		},
+		"vertica": {
+			{"9007199254740993", "INTEGER", int64(9007199254740993)},
+			{"CAST('12345678901234567890.10' AS NUMERIC(30,2))", "NUMERIC", "12345678901234567890.10"},
+			{"CAST(0.1 AS FLOAT)", "FLOAT", 0.1},
+			{"CAST('NaN' AS FLOAT)", "FLOAT", "NaN"},
+			{"true", "BOOLEAN", true},
+			{"CAST('ção' AS VARCHAR(10))", "VARCHAR", "ção"},
+			{"DATE '2026-12-25'", "DATE", "2026-12-25"},
+			{"TIMESTAMP '2026-12-25 10:20:30.5'", "TIMESTAMP", "2026-12-25 10:20:30.5"},
+			{"CAST('6f9619ff-8b86-d011-b42d-00c04fc964ff' AS UUID)", "UUID", "6f9619ff-8b86-d011-b42d-00c04fc964ff"},
+			{"CAST(NULL AS DATE)", "DATE", nil},
+		},
+		"sybase": {
+			{"CAST(9007199254740993 AS bigint)", "BIGINT", int64(9007199254740993)},
+			{"CAST(12345678901234567890.10 AS numeric(30,2))", "NUMERIC", "12345678901234567890.10"},
+			{"CAST(-1.05 AS money)", "MONEY", "-1.0500"},
+			{"CAST(0.1 AS float)", "FLOAT", 0.1},
+			{"CAST(0.1 AS real)", "REAL", 0.1},
+			{"CAST(1 AS bit)", "BIT", true},
+			{"CAST(200 AS tinyint)", "TINYINT", int64(200)},
+			{"'ção'", "VARCHAR", "ção"},
+			{"CAST('ção' AS univarchar(5))", "UNIVARCHAR", "ção"},
+			{"CAST('2026-12-25' AS date)", "DATE", "2026-12-25"},
+			{"CAST('1899-12-25' AS date)", "DATE", "1899-12-25"},
+			{"CAST('10:20:30' AS time)", "TIME", "10:20:30"},
+			{"CAST('2026-12-25 10:20:30.5' AS datetime)", "DATETIME", "2026-12-25 10:20:30.5"},
+			{"CAST('2026-12-25 10:20:00' AS smalldatetime)", "SMALLDATETIME", "2026-12-25 10:20:00"},
+			{"CAST('2026-12-25 10:20:30.123456' AS bigdatetime)", "BIGDATETIME", "2026-12-25 10:20:30.123456"},
+			{"CAST(NULL AS date)", "DATE", nil},
+		},
+		"druid": {
+			{"9007199254740993", "BIGINT", int64(9007199254740993)},
+			{"CAST(2 AS DOUBLE)", "DOUBLE", 2.0},
+			{"true", "BOOLEAN", true},
+			{"'ção'", "CHAR", "ção"},
+			{"CAST('ção' AS VARCHAR)", "VARCHAR", "ção"},
+			{"DATE '2026-12-25'", "DATE", "2026-12-25"},
+			{"TIMESTAMP '2026-12-25 10:20:30.5'", "TIMESTAMP", "2026-12-25 10:20:30.5"},
+			{"CAST(NULL AS BIGINT)", "BIGINT", nil},
+		},
 		"sqlite": {
 			{"9007199254740993", "", int64(9007199254740993)},
 			{"0.1", "", 0.1},
@@ -328,6 +372,10 @@ func texts(engine string, rows int) string {
 		return fmt.Sprintf("SELECT lpad('x', 10000, 'x') FROM UNNEST(sequence(1, %d))", rows)
 	case Spark:
 		return fmt.Sprintf("SELECT %s FROM range(%d)", text, rows)
+	case Vertica:
+		return fmt.Sprintf("SELECT %s FROM (SELECT 1 FROM system_columns a CROSS JOIN system_columns b LIMIT %d) z", text, rows)
+	case Sybase:
+		return fmt.Sprintf("SELECT TOP %d replicate('x', 5000), replicate('x', 5000) FROM syscolumns a, syscolumns b", rows)
 	case Firebird:
 		return fmt.Sprintf("SELECT FIRST %d rpad('x', 8000, 'x') FROM rdb$types a, rdb$types b", rows)
 	}
@@ -374,6 +422,9 @@ func columns(count int) string {
 
 func TestAnAnswerCannotTakeAllTheMemory(t *testing.T) {
 	each(t, func(t *testing.T, source Source) {
+		if source.Engine == Druid {
+			t.Skip("it has nothing to make rows of, and a test of its own")
+		}
 		settings := quick
 		settings.Open, settings.Answer = 1, 1<<20
 		source.ReadOnly = true // ClickHouse only stops what does not write
@@ -397,7 +448,13 @@ func TestAnAnswerCannotTakeAllTheMemory(t *testing.T) {
 		case Firebird:
 			one = "SELECT LIST(rpad('x', 4000, 'x')) FROM (SELECT FIRST 1200 1 AS n FROM rdb$types a, rdb$types b) z"
 		}
+		if source.Engine == Vertica {
+			one = "SELECT repeat(CAST('x' AS LONG VARCHAR), 5000000)"
+		}
 		for name, large := range map[string]string{"rows": texts(source.Engine, many), "one value": one} {
+			if source.Engine == Sybase && name == "one value" {
+				continue // nothing there makes a text that large
+			}
 			started := time.Now()
 			result, err := pools.Run(t.Context(), source, large)
 			if took := time.Since(started); took > 3*time.Second {
@@ -571,7 +628,8 @@ func TestAReadOnlySourceRefusesToWrite(t *testing.T) {
 
 		source.ReadOnly = true
 		for _, write := range writes {
-			if _, err := pools.Run(t.Context(), source, write); err == nil && write != "COMMIT" {
+			// SQL Server takes it and undoes it.
+			if _, err := pools.Run(t.Context(), source, write); err == nil && write != "COMMIT" && source.Engine != SQLServer {
 				t.Errorf("%s was accepted", write)
 			}
 			if got := run(t, pools, source, "SELECT id FROM "+name).Rows; !reflect.DeepEqual(got, [][]any{{int64(1)}}) {
@@ -639,17 +697,24 @@ var slow = map[string]string{
 	Redshift: "SELECT pg_sleep(30)",
 	Trino: "SELECT count(*) FROM UNNEST(sequence(1, 10000)) x (a) CROSS JOIN UNNEST(sequence(1, 10000)) y (b) CROSS JOIN UNNEST(sequence(1, 10000)) z (c)" +
 		" WHERE (a + b * c) % 7 = 3",
-	Spark:      "SELECT count(*) FROM range(100000) a, range(100000) b, range(100000) c WHERE (a.id + b.id * c.id) % 7 = 3",
+	// It looks for who gave up between the rows of a table, and never inside of a join.
+	Spark:      "SELECT count(*) FROM range(100000000000000) WHERE (id % 1000) * (id % 7) = 5",
 	SQLServer:  "WAITFOR DELAY '00:00:30'",
 	ClickHouse: "SELECT sum(cityHash64(number)) FROM numbers(1000000000000)",
 	SQLite:     "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n",
 	MongoDB:    "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n",
-	Oracle:     "SELECT count(*) FROM (SELECT LEVEL n FROM dual CONNECT BY LEVEL <= 9000) a, (SELECT LEVEL n FROM dual CONNECT BY LEVEL <= 9000) b, (SELECT LEVEL n FROM dual CONNECT BY LEVEL <= 9000) c WHERE mod(a.n + b.n * c.n, 7) = 3",
-	Firebird:   "SELECT count(*) FROM rdb$types a, rdb$types b, rdb$types c, rdb$types d WHERE mod(a.rdb$type + b.rdb$type, 7) = 3",
+	Vertica: "SELECT count(*) FROM (SELECT row_number() OVER () AS n FROM system_columns a CROSS JOIN system_columns b) x" +
+		" CROSS JOIN (SELECT row_number() OVER () AS n FROM system_columns) y WHERE (x.n * y.n) % 7 = 3",
+	Sybase:   "SELECT count(*) FROM syscolumns a, syscolumns b, syscolumns c, syscolumns d WHERE (a.colid + b.colid * c.colid + d.colid) % 7 = 3",
+	Oracle:   "SELECT count(*) FROM (SELECT LEVEL n FROM dual CONNECT BY LEVEL <= 9000) a, (SELECT LEVEL n FROM dual CONNECT BY LEVEL <= 9000) b, (SELECT LEVEL n FROM dual CONNECT BY LEVEL <= 9000) c WHERE mod(a.n + b.n * c.n, 7) = 3",
+	Firebird: "SELECT count(*) FROM rdb$types a, rdb$types b, rdb$types c, rdb$types d WHERE mod(a.rdb$type + b.rdb$type, 7) = 3",
 }
 
 func TestASlowQueryIsStopped(t *testing.T) {
 	each(t, func(t *testing.T, source Source) {
+		if slow[source.Engine] == "" {
+			t.Skip("it has a test of its own")
+		}
 		settings := quick
 		settings.Statement, settings.Open = 300*time.Millisecond, 1
 		pools := open(t, settings)
@@ -667,6 +732,9 @@ func TestASlowQueryIsStopped(t *testing.T) {
 
 func TestAQueryNobodyWaitsForIsStopped(t *testing.T) {
 	each(t, func(t *testing.T, source Source) {
+		if slow[source.Engine] == "" {
+			t.Skip("it has a test of its own")
+		}
 		source.ReadOnly = true // ClickHouse only stops what does not write
 		pools := open(t, quick)
 		ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
@@ -745,7 +813,11 @@ func TestADatabaseThatCannotBeEntered(t *testing.T) {
 		wrong, closed := source, source
 		wrong.Password = "not-the-password"
 		closed.Port = 1
-		for name, source := range map[string]Source{"wrong password": wrong, "nothing there": closed} {
+		sources := map[string]Source{"wrong password": wrong, "nothing there": closed}
+		if source.Engine == Druid || source.Engine == Spark { // which take any here
+			delete(sources, "wrong password")
+		}
+		for name, source := range sources {
 			_, err := open(t, quick).Ping(t.Context(), source)
 			if failure := (*ConnectError)(nil); !errors.As(err, &failure) {
 				t.Errorf("%s gave %v", name, err)
@@ -802,7 +874,7 @@ func TestVersionAndPlan(t *testing.T) {
 			t.Errorf("%+v, %v", status, err)
 		}
 		plan, err := pools.Explain(t.Context(), source, one(source.Engine))
-		silent := source.Engine == SQLServer || source.Engine == Oracle || source.Engine == Firebird
+		silent := source.Engine == SQLServer || source.Engine == Oracle || source.Engine == Firebird || source.Engine == Sybase
 		if err != nil || len(plan.Rows) == 0 && !silent {
 			t.Errorf("%+v, %v", plan, err)
 		}

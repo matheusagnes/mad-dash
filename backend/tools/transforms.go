@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"net/url"
 
@@ -69,6 +70,17 @@ var transformTools = []Tool{{
 		return untrusted(answer, map[string]any{"transform": found.Data, "runs": runs.Data})
 	},
 }, {
+	Name: "inspect_transform",
+	Description: "Tells whether a table that is made of a query came out right, without writing SQL: the tables that it is made of beside it, how each column is filled " +
+		"(empty, distinct, lowest and highest, most common values) and how it was where it came from, and how many rows of each join found a pair. " +
+		"`many` above zero means that a join repeats rows. What cannot be known for certain says so in `unknown`.",
+	Minimum:   models.Editor,
+	Counts:    true,
+	Arguments: []Argument{transform},
+	run: func(c *call) (any, error) {
+		return c.madeOf(c.transform(request{handler: transforms.Inspect, limits: []web.Middleware{access.ThrottleQueries{}}, path: at(c.text("transformUlid"))}))
+	},
+}, {
 	Name: "create_transform",
 	Description: "Make a table of the lake out of a SELECT in DuckDB's SQL over its tables, and keep the query to make it again. Try the query with query_lake first. " +
 		"Only who sees everything that the table is made of sees it. For a table with many rows, `mode` \"changed\" reads only the ones from the last change on.",
@@ -84,6 +96,7 @@ var transformTools = []Tool{{
 		{Name: "key", Type: list, Description: "The columns of the answer that tell one row from another."},
 		{Name: "changedColumn", Type: text, Description: "The column of the answer with the date, or the number, that only grows."},
 		{Name: "overlap", Type: integer, Description: "How much is read again before the last change: hours for a date, or how many for a number."},
+		{Name: "tags", Type: list, Description: "The labels that the schedules go by: each schedule makes the tables with its labels."},
 	},
 	run: func(c *call) (any, error) {
 		found, err := c.send(c, request{handler: lakes.Show})
@@ -91,12 +104,12 @@ var transformTools = []Tool{{
 			return nil, err
 		}
 		var home struct {
-			Source *string `json:"dataSourceUlid"`
+			Source jsontext.Value `json:"dataSourceUlid"`
 		}
 		if err := json.Unmarshal(found.Data, &home); err != nil {
 			return nil, err
 		}
-		body := c.only("name", "label", "description", "sql", "mode", "key", "changedColumn", "overlap")
+		body := c.only("name", "label", "description", "sql", "mode", "key", "changedColumn", "overlap", "tags")
 		body["dataSourceUlid"] = home.Source
 
 		return c.madeOf(c.transform(request{handler: transforms.Store, limits: []web.Middleware{access.ThrottleQueries{}}, body: body}))

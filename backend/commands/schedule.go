@@ -22,6 +22,8 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	// The schedule of a subscription says the hour, so a quarter of an hour is often enough, and
 	// one that was missed is caught up.
 	s.Command((&SendSubscriptions{}).Name()).EveryFifteenMinutes().OnOneRunner()
+	s.Command((&MarkGoals{}).Name()).Hourly().OnOneRunner()
+	s.Command((&SendOutlets{}).Name()).EveryFifteenMinutes().OnOneRunner()
 	answersAhead(s)
 	s.Command((&SendWebhooks{}).Name()).EveryMinute().OnOneRunner()
 	s.Command((&TellComments{}).Name()).EveryMinute().OnOneRunner()
@@ -40,9 +42,16 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Command((&PruneTrash{}).Name()).DailyAt("03:20").OnOneRunner()
 
 	s.Command((&SyncAccounts{}).Name()).EveryMinute().OnOneRunner().WithoutOverlappingFor(10 * time.Minute)
+	if services.From(ctx).LDAP.Enabled() {
+		s.Command((&CheckDirectory{}).Name()).Hourly().OnOneRunner().WithoutOverlappingFor(time.Hour)
+	}
 	s.Command((&PruneReadings{}).Name()).DailyAt("03:50").OnOneRunner()
 	s.Command((&PruneTables{}).Name()).DailyAt("03:55").OnOneRunner()
 	s.Command((&MakeTables{}).Name()).EveryMinute().OnOneRunner().WithoutOverlappingFor(10 * time.Minute)
+	s.Command((&PublishPosts{}).Name()).EveryMinute().OnOneRunner()
+	s.Command((&ApplyAdChanges{}).Name()).EveryMinute().OnOneRunner()
+	s.Command((&PrunePosts{}).Name()).DailyAt("03:55").OnOneRunner()
+	s.Command((&CheckModels{}).Name()).EveryMinute().OnOneRunner().WithoutOverlappingFor(10 * time.Minute)
 	if services.From(ctx).Lake != nil {
 		s.Command((&CopyTables{}).Name()).EveryMinute().OnOneRunner().WithoutOverlappingFor(10 * time.Minute)
 		s.Command((&TidyLakes{}).Name()).DailyAt("04:00").OnOneRunner().WithoutOverlappingFor(6 * time.Hour)

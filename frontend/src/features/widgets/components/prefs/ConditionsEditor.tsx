@@ -1,16 +1,20 @@
 /** Colors for the numbers of a column: by a rule, by their size, or with a bar in the cell. */
 import { ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/shared/ui/button';
 import type { Tone } from '@/shared/blocks/types';
 import { useBuilderStore } from '../../builder-store';
+import { canBorrow } from '../../lib/lenders';
 import type { ShownColumn } from '../../lib/shown-columns';
 import { RULE_OPS, type Condition, type RuleOp, type ScaleKind } from '../../types';
+import { CardPicker } from './CardPicker';
 import { ChoiceField, NumberField, Section, SwitchField, TextField } from './fields';
 
 const TONES: Tone[] = ['pos', 'warn', 'neg', 'neutral'];
 const WITH_VALUE = new Set<RuleOp>(['=', '!=', '>', '>=', '<', '<=', 'contains']);
 const FIXED = '__fixed';
+const CARD = '__card';
 
 /** A new one is complete, because the server refuses the ones that are not. */
 function begin(col: ShownColumn, kind: Condition['kind']): Condition {
@@ -96,6 +100,9 @@ function ConditionCard({
 }) {
   const { t } = useTranslation('builder');
   const endCoalesce = useBuilderStore((s) => s.endCoalesce);
+  const hasRoom = useBuilderStore((s) => canBorrow(s.draft.display.style));
+  // Nothing changes in the rule until somebody chooses the card.
+  const [isPicking, setPicking] = useState(false);
   const patch = (change: Partial<Condition>) => onChange({ ...condition, ...change });
   const column = columns.find((c) => c.name === condition.col);
   const others = columns.filter((c) => c.name !== condition.col);
@@ -104,16 +111,18 @@ function ConditionCard({
     isNumber ? op !== 'contains' : !['>', '>=', '<', '<=', 'between'].includes(op),
   );
   const { kind, op = '=' } = condition;
+  const isCard = condition.card !== undefined || isPicking;
 
   const chooseOp = (next: RuleOp) => {
-    const { col, tone, label, value = isNumber ? 0 : '', valueCol, to } = condition;
+    const { col, tone, label, value = isNumber ? 0 : '', valueCol, card, to } = condition;
+    setPicking(false);
     onChange({
       col,
       kind: 'rule',
       op: next,
       tone,
       ...(label ? { label } : {}),
-      ...(WITH_VALUE.has(next) ? (valueCol ? { valueCol } : { value }) : {}),
+      ...(WITH_VALUE.has(next) ? (valueCol ? { valueCol } : card ? { card } : { value }) : {}),
       ...(next === 'between' ? { value: Number(value) || 0, to: to ?? 100 } : {}),
     });
   };
@@ -184,24 +193,36 @@ function ConditionCard({
             onChange={chooseOp}
             options={ops.map((value) => ({ value, label: t(`conditions.ops.${value}`) }))}
           />
-          {WITH_VALUE.has(op) && others.length > 0 && (
+          {WITH_VALUE.has(op) && (isNumber || others.length > 0) && (
             <ChoiceField
               label={t('conditions.than')}
-              value={condition.valueCol ?? FIXED}
-              onChange={(col) =>
-                patch(
-                  col === FIXED
-                    ? { value: isNumber ? 0 : '', valueCol: undefined }
-                    : { value: undefined, valueCol: col },
-                )
-              }
+              value={isCard ? CARD : (condition.valueCol ?? FIXED)}
+              onChange={(from) => {
+                setPicking(from === CARD);
+                if (from === FIXED)
+                  patch({ value: isNumber ? 0 : '', valueCol: undefined, card: undefined });
+                else if (from !== CARD)
+                  patch({ value: undefined, valueCol: from, card: undefined });
+              }}
               options={[
                 { value: FIXED, label: t('conditions.fixed') },
                 ...others.map((c) => ({ value: c.name, label: c.label })),
+                ...(isNumber && (isCard || hasRoom)
+                  ? [{ value: CARD, label: t('goals.cardSource') }]
+                  : []),
               ]}
             />
           )}
-          {(WITH_VALUE.has(op) || op === 'between') && !condition.valueCol && (
+          {isCard && (
+            <CardPicker
+              value={condition.card}
+              onChange={(card) => {
+                setPicking(false);
+                patch({ value: undefined, valueCol: undefined, card });
+              }}
+            />
+          )}
+          {(WITH_VALUE.has(op) || op === 'between') && !condition.valueCol && !isCard && (
             <div className="grid grid-cols-2 gap-2">
               {isNumber ? (
                 <NumberField

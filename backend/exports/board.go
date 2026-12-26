@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 
 	"go.laravel.com/db"
 
@@ -12,6 +13,7 @@ import (
 	"app/boards"
 	"app/content"
 	"app/engine/dashboard"
+	"app/engine/sheet"
 	"app/input"
 	"app/models"
 	"app/outside"
@@ -81,14 +83,21 @@ func (s *seen) tellVisitor(access dashboard.Access) error {
 	return nil
 }
 
-func (o Owner) open(ctx context.Context, ulid string, data input.Data) (*seen, error) {
+// open reads a dashboard as the owner does, with the rows that a file of the format has room for.
+func (o Owner) open(ctx context.Context, ulid string, data input.Data, format sheet.Format) (*seen, error) {
 	request := boards.Request{Origin: "export"}
 	if err := request.Read(data); err != nil {
 		return nil, err
 	}
-	request.Table = prints.Reading() // and not the order of one table
-	board := &seen{Board: &prints.Board{Values: request.Sent.Filters}}
-	var err error
+	request.Table = nil // each table has its own
+	if format == sheet.PDF {
+		request.Table = prints.Reading()
+	}
+	sorts, err := boards.ParseSorts(data)
+	if err != nil {
+		return nil, err
+	}
+	board := &seen{Board: &prints.Board{Values: request.Sent.Filters, Sorts: sorts}}
 	if o.isVisitor() {
 		board.Document, err = visited(ctx, ulid)
 		if err != nil {
@@ -134,12 +143,20 @@ func (o Owner) open(ctx context.Context, ulid string, data input.Data) (*seen, e
 	}
 	request.Board, request.Dashboard = document.Board, document.Dashboard
 	board.request = request
-	board.Card = func(ctx context.Context, ulid string) (string, *boards.Drawing, error) {
+	board.Card = func(ctx context.Context, ulid string, sort *boards.Sorted) (string, *boards.Drawing, error) {
 		card, err := board.card(ctx, ulid)
 		if err != nil {
 			return "", nil, err
 		}
-		drawing, err := card.Draw(ctx, new(request))
+		request := request
+		if sort != nil {
+			reading := boards.Reading{Page: 1, Size: math.MaxInt32} // as many as there may be
+			if request.Table != nil {
+				reading = *request.Table
+			}
+			reading.Sort, request.Table = sort, &reading
+		}
+		drawing, err := card.Draw(ctx, &request)
 		if err != nil {
 			return card.Name, nil, err
 		}
@@ -171,7 +188,7 @@ func fillBoard(ctx context.Context, owner Owner, export *models.Export, path str
 	if err != nil {
 		return nil, err
 	}
-	board, err := owner.open(ctx, *export.DashboardULID, data)
+	board, err := owner.open(ctx, *export.DashboardULID, data, sheet.Format(export.Format))
 	if err != nil {
 		return nil, err
 	}
@@ -193,12 +210,16 @@ func fillBoard(ctx context.Context, owner Owner, export *models.Export, path str
 	}
 	defer file.Close()
 	size := &counted{to: file}
-	made, err := prints.Write(ctx, board.Board, size, func(done, total int) error {
+	write := prints.Write
+	if export.Format == string(sheet.XLSX) {
+		write = prints.Workbook
+	}
+	made, err := write(ctx, board.Board, size, func(done, total int) error {
 		return tell(ctx, export, db.Values{"status": models.ExportRunning, "row_count": done, "total": total})
 	})
 	if err := errors.Join(err, file.Close()); err != nil {
-		return nil, fmt.Errorf("a dashboard in PDF: %w", err)
+		return nil, fmt.Errorf("a dashboard in %s: %w", export.Format, err)
 	}
 
-	return ready(ctx, export, db.Values{"scope": scope, "row_count": made.Cards, "bytes": size.bytes.Load()}), nil
+	return ready(ctx, export, db.Values{"scope": scope, "row_count": made.Cards, "truncated": made.Cut, "bytes": size.bytes.Load()}), nil
 }

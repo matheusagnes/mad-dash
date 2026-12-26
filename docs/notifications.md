@@ -11,6 +11,7 @@ message is delivered to; the last two are for who is looking at the dashboard.
 | Subscriptions | a dashboard → **Assinaturas** | the published dashboard, on a schedule |
 | Alerts | a widget → **Alertas** | a message when one number crosses a threshold |
 | PDF export | a dashboard → **Exportar PDF** | the whole dashboard on pages, made by the server |
+| Excel export | a dashboard → **Exportar Excel** | the whole dashboard in one workbook, made by the server: the filters in the first sheet, and one sheet for each card. Each table is in the order that the person gave to it on the screen |
 | CSV / XLSX | a widget → fullscreen → **Exportar** | that widget's table, right now, in your browser |
 | Every row of a table | a widget → fullscreen → **Exportar todas as linhas** | a file that the queue makes, see [reading a table](analysis-editor.md#all-the-rows-in-a-file) |
 
@@ -558,6 +559,16 @@ are sent: behind the pace, about to pass a limit, over it, missed or below the m
 nobody could be told of, because the delivery failed, is tried again in the next check. Without a
 goal in the period, the check is unavailable (`goal_unavailable`).
 
+### When a number is below its goal
+
+Choose **part of the goal** in Aggregation (`"aggregation": "of_goal"`): 100 is all of the goal, so *less than
+100* is below it and *less than 80* is far from it. The goal is the one that the card has when the alert
+looks, wherever it comes from: typed, of a column, of the organization or of [another
+card](charts.md#goals-and-trend-lines). It works over a scorecard, a trend, a gauge and a progress bar, whose end is
+their goal; for `value` of many bars it is the one that is the farthest from its own. A table has the same
+number in its column **%**. When whoever made the alert does not see the other card any more, the check is
+unavailable (`goal_unavailable`).
+
 ### Test a condition before saving
 
 Opening an alert form discovers numeric metrics and date columns from the **saved
@@ -800,7 +811,7 @@ administrative process before rolling back. It never silently changes their mean
       "threshold": 1000,
       "value": 1234.5,
       "display": "1,234.5",             // in the language of the organization, as every text here
-      "aggregation": "max",             // first | max | min | sum | percent_change | age_hours | rows | goal
+      "aggregation": "max",             // first | max | min | sum | percent_change | age_hours | rows | goal | of_goal
       "text": "1,234.5 > 1,000"
     },
     "filters": { "regiao": "sul" },     // only when the subscription has values of its own
@@ -925,6 +936,8 @@ the page tells how many cards are done and may stop it.
 - The cards keep their places and say what the screen says: the same charts, colors, goals,
   marks, totals and notices, because the same code draws them (`frontend/src/server`). Texts,
   headings and callouts are there too. A card that hides without rows is hidden here.
+- A table is in the order that its reader gave to it on the screen. The conditions of its header stay
+  out: exporting the table has them.
 - The text can be searched and copied. A table goes on over the next pages with its header, up
   to 250 rows and 30 columns; what stays out is written under it, and
   [exporting the table](analysis-editor.md#all-the-rows-in-a-file) gives everything.
@@ -941,18 +954,27 @@ in the list of files; the one of a visitor for an hour. Visitors who ask for the
 time get the same file. One link or token has at most ten in the making, and one network, or one
 token, asks for at most six in a minute.
 
-The language is the one of the page, `pt-BR`, `en` or `es`.
+The language is the one of the page, `pt-BR`, `en`, `es` or `fr`.
+
+Members and API keys may ask for `"format":"xlsx"` too: a workbook with a sheet for each card, and
+one before them that says the filters in effect. It has the rows that the cards draw, up to
+`MD_RENDER_ROWS`, and `truncated` tells when a card has more. It needs neither Typst nor the compiled frontend.
+Visitors only have the PDF.
+
+`sorts` is the order of some of the tables, by the ULIDs of their widgets, over all of their rows. A
+column that the card does not show leaves the card with a warning, as any other failure.
 
 ```text
-POST /api/v1/dashboards/{dashboard}/exports        {"locale":"pt-BR","filters":{"country":"BR"}}
+POST /api/v1/dashboards/{dashboard}/exports        {"format":"pdf","locale":"pt-BR","filters":{"country":"BR"},
+                                                    "sorts":{"01K…":{"column":"total","dir":"desc"}}}
 GET  /api/v1/exports/{export}                      {"status":"running","rows":4,"total":9,…}
 GET  /api/v1/exports/{export}/file
 
-POST /api/public/v1/dashboards/{token}/exports     {"locale":"pt-BR","filters":{…}}
+POST /api/public/v1/dashboards/{token}/exports     {"locale":"pt-BR","filters":{…},"sorts":{…}}
 GET  /api/public/v1/dashboards/{token}/exports/{export}
 GET  /api/public/v1/dashboards/{token}/exports/{export}/file
 
-POST /api/embed/v1/exports                         {"locale":"pt-BR","filters":{…}}
+POST /api/embed/v1/exports                         {"locale":"pt-BR","filters":{…},"sorts":{…}}
 GET  /api/embed/v1/exports/{export}
 GET  /api/embed/v1/exports/{export}/file
 ```

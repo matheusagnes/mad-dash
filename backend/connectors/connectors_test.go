@@ -23,6 +23,7 @@ import (
 	"go.laravel.com/console"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
@@ -30,6 +31,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"app/connectors"
+	"app/engine/lake"
 	"app/mails"
 	"app/models"
 	"app/services"
@@ -344,12 +346,45 @@ func TestTheAccountsOfOneServiceShareItsTables(t *testing.T) {
 	refused(t, a.as(a.ana).PostJSON(accounts, map[string]any{"connection": connection.ULID, "hours": 24, "dataSourceUlid": both[0].DataSource.ULID, "accounts": []any{map[string]any{"reference": "111"}}}), 409, "connector.duplicate")
 	refused(t, a.as(a.ana).PostJSON(accounts, map[string]any{"connection": connection.ULID, "hours": 24, "accounts": []any{map[string]any{"reference": "999"}}}), 422, "connector.missing")
 
+	// A table of the lake that is copied from them is told of each change. Nothing begins here: there is no lake.
+	ctx := a.client.Context()
+	source, err := model.Query[models.DataSource]().WhereEq("ulid", both[0].DataSource.ULID).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	table := models.LakeTable{
+		OrganizationID: a.ana.Organization.ID, DataSourceID: source.ID, SourceTable: "fake_ads_days", Name: "days", Label: "Days", Mode: models.LakeWhole,
+		Columns: db.NewJSON([]lake.Column{{Name: "account_id", Treatment: lake.Keep}, {Name: "email", Treatment: lake.Keep}}),
+		Rhythm:  new(db.NewJSON(lake.Rhythm{Kind: "daily"})),
+	}
+	if err := model.Create(ctx, &table); err != nil {
+		t.Fatal(err)
+	}
+	told := func(want string) {
+		t.Helper()
+		found, err := model.Query[models.LakeArrival]().OrderBy("account").Get(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var all []string
+		for _, one := range found {
+			all = append(all, fmt.Sprintf("%s/%t", one.Account, one.Gone))
+		}
+		if got := strings.Join(all, " "); got != want {
+			t.Errorf("the lake was told %q, and not %q", got, want)
+		}
+	}
+	a.tick(25 * time.Hour)
+	told("111/false 222/false")
+
 	a.as(a.eva).PatchJSON(accounts+"/"+both[0].ULID, map[string]any{"name": "Boots"}).AssertOK()
 	a.as(a.eva).PatchJSON(accounts+"/"+both[1].ULID, map[string]any{"personal": map[string]any{"days": []any{}}}).AssertOK()
+	told("/true 111/false 222/false")
 	if got := count(); got != "111/Boots/6/0 222/Bakery/6/0" {
 		t.Error(got)
 	}
 	a.as(a.eva).Delete(accounts + "/" + both[1].ULID).AssertNoContent()
+	told("/true 111/false 222/true")
 	if got := count(); got != "111/Boots/6/0" {
 		t.Error(got)
 	}
@@ -361,6 +396,31 @@ func TestTheAccountsOfOneServiceShareItsTables(t *testing.T) {
 	a.as(a.ana).Delete(connections + "/" + connection.ULID).AssertNoContent()
 	if len(a.service.revoked) != 1 {
 		t.Error("nobody told the service", a.service.revoked)
+	}
+}
+
+// A service may take back all that a person gave to an app, so it is only told with the last connection.
+func TestTheServiceIsToldWithTheLastConnectionOfAPerson(t *testing.T) {
+	a := open(t, nil)
+	a.register(a.ana)
+	a.register(a.bia) // the same app, as with the one of the installation
+	first, second, away := a.connect(a.ana), a.connect(a.ana), a.connect(a.bia)
+	a.service.set(func() { a.service.who = "eva" })
+	other := a.connect(a.ana)
+	for _, one := range []struct {
+		person     tests.Person
+		connection string
+		told       int
+	}{{a.ana, first.ULID, 0}, {a.ana, other.ULID, 1}, {a.ana, second.ULID, 1}, {a.bia, away.ULID, 2}} {
+		a.as(one.person).Delete(connections + "/" + one.connection).AssertNoContent()
+		told := 0
+		a.service.set(func() { told = len(a.service.revoked) })
+		if told != one.told {
+			t.Errorf("the service was told %d times, and not %d", told, one.told)
+		}
+	}
+	if left, err := model.Query[models.ConnectorConnection]().Count(a.client.Context()); err != nil || left != 0 {
+		t.Error(left, err)
 	}
 }
 
@@ -823,3 +883,65 @@ func run(t *testing.T, client *laraveltest.Client, command string) {
 }
 
 func at(address string) *httptest.Server { return &httptest.Server{URL: address} }
+
+func TestASpreadsheetAtAnAddress(t *testing.T) {
+	a := open(t, nil)
+	emails := mailtest.New(a.client)
+	body := "Cidade,Valor\nRecife,20\nNatal,30\n"
+	server := start(t)
+	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, body) })
+	connection := data[models.ConnectorConnectionSummary](t, a.as(a.eva).PostJSON(connections, map[string]any{
+		"connector": "file", "fields": map[string]any{"url": server.URL + "/sales.csv"},
+	}).AssertStatus(http.StatusCreated))
+	column := func(name, from, is string) map[string]any {
+		return map[string]any{"name": name, "from": from, "type": is}
+	}
+	options := map[string]any{"table": "sales", "columns": []any{column("city", "Cidade", "text"), column("amount", "Valor", "integer")}}
+	account := a.add(a.eva, connection.ULID, map[string]any{"accounts": []any{map[string]any{"name": "Sales", "options": options}}})[0]
+	last := func() string {
+		run := a.show(account.ULID).Tables[0].LastRun
+		text := run.Status + " " + strings.Join(run.Notes, ",")
+		if run.Error != nil {
+			text += *run.Error + " " + *run.ErrorReason
+		}
+
+		return text + ": " + rows(t, a.shelf(account), "SELECT * FROM sales ORDER BY amount")
+	}
+	if got := last(); got != "done : Recife/20 Natal/30" {
+		t.Fatal(got)
+	}
+	a.tick(24 * time.Hour)
+	if got := last(); got != "done same: Recife/20 Natal/30" {
+		t.Error(got)
+	}
+
+	// A column is gone, and what there is stays until somebody confirms the ones that are there.
+	body = "Cidade,Total\nRecife,21\n"
+	for range 3 {
+		a.tick(24 * time.Hour)
+	}
+	if got := last(); got != "failed connector.columns amount: Recife/20 Natal/30" {
+		t.Error(got)
+	}
+	emails.AssertQueuedTimes[mails.Account](2) // Eva, who connected it, and Ana, who is the owner
+	emails.AssertQueued(func(m mails.Account, email mail.QueuedEmail) bool {
+		return email.HasTo("eva@example.com") && m.Subject == "Not updated: Sales" && len(m.Text) == 2
+	})
+	options["columns"] = []any{column("city", "Cidade", "text"), column("total", "Total", "integer")}
+	a.as(a.eva).PatchJSON(accounts+"/"+account.ULID, map[string]any{"options": options}).AssertOK()
+	if got := rows(t, a.shelf(account), "SELECT * FROM sales"); got != "Recife/21" {
+		t.Error(got)
+	}
+
+	// It is said again when it stops another time.
+	a.tick(24 * time.Hour)
+	body = "Cidade,Total\nRecife,many\n"
+	a.tick(24 * time.Hour)
+	emails.AssertQueuedTimes[mails.Account](4)
+	if got := rows(t, a.shelf(account), "SELECT * FROM sales"); got != "Recife/21" {
+		t.Error(got)
+	}
+
+	refused(t, a.as(a.bia).PatchJSON(accounts+"/"+account.ULID, map[string]any{"options": options}), http.StatusNotFound, "resource.not_found")
+	refused(t, a.as(a.leo).PostJSON(connections, map[string]any{"connector": "file", "fields": map[string]any{"url": server.URL}}), http.StatusForbidden, "auth.forbidden")
+}

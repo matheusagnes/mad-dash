@@ -237,7 +237,8 @@ func Read(ctx context.Context, may *permissions.Permissions) (*Content, error) {
 	}
 
 	happened := map[int64][]models.TimelineEvent{}
-	err = each(ctx, tenant.Query[models.TimelineEvent](ctx).OrderBy("occurred_at"), func(one *models.TimelineEvent) {
+	// The ones that goals write stay out: goals are not in the files, and the titles say how they ended.
+	err = each(ctx, tenant.Query[models.TimelineEvent](ctx).WhereNull("goal_id").OrderBy("occurred_at"), func(one *models.TimelineEvent) {
 		happened[one.TimelineID] = append(happened[one.TimelineID], *one)
 	})
 	if err != nil {

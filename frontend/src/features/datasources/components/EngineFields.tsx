@@ -77,6 +77,7 @@ export function EngineFields({ form, engine }: Props) {
   switch (engine) {
     case 'pgsql':
     case 'redshift':
+    case 'vertica':
       return text('schema', t('fields.schema'), t('form.postgresSchemaHint'));
     case 'oracle':
       return (

@@ -16,20 +16,20 @@ the values that you locked. This is for a **person**: what they see is what the
 
 An administrator connects it in **Settings › People of your system** and chooses:
 
-| What | It lets the people of this system |
-|---|---|
+| What                              | It lets the people of this system                                                                                  |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | Go through the folders (`browse`) | see the list of dashboards, search and mark favorites. Without it, only the dashboard that the page asks for opens |
-| Download files (`downloads`) | make PDF and spreadsheets of what they see, if they may already download here |
-| Get notices (`notices`) | ask for [a dashboard or a number by email](notifications.md#what-a-reader-asks-for), only to their own address |
-| Ask their own questions (`ask`) | choose a model and make a table or a chart of it, and keep nothing. Never for the people of a customer |
-| Change dashboards (`edit`) | [change, publish and create dashboards](#editing-in-your-page), only for who is already an editor here |
-| Adds whoever has no account yet | enter the first time. A new person only reads |
-| Opens the studio | enter the studio too, with the role that they have here |
+| Download files (`downloads`)      | make PDF and spreadsheets of what they see, if they may already download here                                      |
+| Get notices (`notices`)           | ask for [a dashboard or a number by email](notifications.md#what-a-reader-asks-for), only to their own address     |
+| Ask their own questions (`ask`)   | choose a model and make a table or a chart of it, and keep nothing. Never for the people of a customer             |
+| Change dashboards (`edit`)        | [change, publish and create dashboards](#editing-in-your-page), only for who is already an editor here             |
+| Adds whoever has no account yet   | enter the first time. A new person only reads                                                                      |
+| Opens the studio                  | enter the studio too, with the role that they have here                                                            |
 
 Everything starts turned off, and the server refuses what is not on. The secret is shown once.
 
 > **Keep the secret in your server, never in the page.** Whoever has it says who they are. With
-> *Opens the studio* on, that is anybody of the organization but its owners, **administrators
+> _Opens the studio_ on, that is anybody of the organization but its owners, **administrators
 > too, and without a second step here**. The [security center](operation-center.md#security-center)
 > lists the systems that open the studio.
 >
@@ -42,13 +42,18 @@ In your server, with the person that **your** session has, and never with what t
 It is a JWT signed with HS256. In Node, with nothing to install:
 
 ```js
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from "node:crypto";
 
-const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+const part = (value) =>
+  Buffer.from(JSON.stringify(value)).toString("base64url");
 
-export function signIn(person, audience = 'embed') {
+export function signIn(person, audience = "embed") {
   const now = Math.floor(Date.now() / 1000);
-  const head = part({ alg: 'HS256', typ: 'JWT', kid: process.env.MAD_DASH_SYSTEM });
+  const head = part({
+    alg: "HS256",
+    typ: "JWT",
+    kid: process.env.MAD_DASH_SYSTEM,
+  });
   const body = part({
     aud: audience,
     jti: randomUUID(),
@@ -57,11 +62,11 @@ export function signIn(person, audience = 'embed') {
     email: person.email,
     name: person.name,
     customer: person.company, // only for the people of a customer
-    can: ['browse', 'downloads'],
+    can: ["browse", "downloads"],
   });
-  const signature = createHmac('sha256', process.env.MAD_DASH_SECRET)
+  const signature = createHmac("sha256", process.env.MAD_DASH_SECRET)
     .update(`${head}.${body}`)
-    .digest('base64url');
+    .digest("base64url");
   return `${head}.${body}.${signature}`;
 }
 ```
@@ -77,17 +82,17 @@ $jwt = JWT::encode([
 ], config('services.mad_dash.secret'), 'HS256', config('services.mad_dash.system'));
 ```
 
-| Part | |
-|---|---|
-| `kid`, in the header | the code of the system, that the settings show |
-| `aud` | `embed` for a page, `studio` for the studio. One does not work for the other |
-| `jti` | anything that is new each time. A second use is refused |
-| `iat`, `exp` | in seconds. At most 5 minutes apart, and the two clocks may differ by 30 seconds |
-| `email` | who it is |
-| `name` | only used for a new person |
-| `customer` | which [customer](customers.md) the person came for: its `ulid`, or the code that you gave it. The people of a customer need it, and whoever works here may not have it |
-| `can` | what this session may do, of what the system may. Without it, nothing. For a page only |
-| `attributes` | [what is known about the person](studio-row-security.md) for the data access rules, as `{"region": ["south"]}`. What an administrator or a directory wrote wins over it |
+| Part                 |                                                                                                                                                                         |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kid`, in the header | the code of the system, that the settings show                                                                                                                          |
+| `aud`                | `embed` for a page, `studio` for the studio. One does not work for the other                                                                                            |
+| `jti`                | anything that is new each time. A second use is refused                                                                                                                 |
+| `iat`, `exp`         | in seconds. At most 5 minutes apart, and the two clocks may differ by 30 seconds                                                                                        |
+| `email`              | who it is                                                                                                                                                               |
+| `name`               | only used for a new person                                                                                                                                              |
+| `customer`           | which [customer](customers.md) the person came for: its `ulid`, or the code that you gave it. The people of a customer need it, and whoever works here may not have it  |
+| `can`                | what this session may do, of what the system may. Without it, nothing. For a page only                                                                                  |
+| `attributes`         | [what is known about the person](studio-row-security.md) for the data access rules, as `{"region": ["south"]}`. What an administrator or a directory wrote wins over it |
 
 ## 3. Inside your page
 
@@ -95,7 +100,10 @@ With the element, and a route of yours that answers `{"jwt": "…"}` for whoever
 
 ```html
 <script src="https://dash.example.com/embed.js" async></script>
-<mad-dash-pages base-url="https://dash.example.com" sign-in-url="/analytics/sign-in"></mad-dash-pages>
+<mad-dash-pages
+  base-url="https://dash.example.com"
+  sign-in-url="/analytics/sign-in"
+></mad-dash-pages>
 ```
 
 The route is asked by `POST`, with the cookies of the page and its CSRF token. The element also
@@ -107,7 +115,9 @@ With the [React SDK](../packages/mad-dash-react/README.md#the-pages-of-a-person)
 ```tsx
 <MadDashPages
   baseUrl="https://dash.example.com"
-  signIn={async () => (await fetch('/analytics/sign-in', { method: 'POST' })).json()}
+  signIn={async () =>
+    (await fetch("/analytics/sign-in", { method: "POST" })).json()
+  }
 />
 ```
 
@@ -125,8 +135,8 @@ With the [React SDK](../packages/mad-dash-react/README.md#the-pages-of-a-person)
 ### Editing in your page
 
 With `ask`, there is a button for a new question. When a session has `ask` and not `browse`, and
-you name no dashboard, the page is only the question builder. With `edit`, a dashboard has *Edit*,
-and the folders have *New dashboard*. With both, a question goes to a dashboard, and the question
+you name no dashboard, the page is only the question builder. With `edit`, a dashboard has _Edit_,
+and the folders have _New dashboard_. With both, a question goes to a dashboard, and the question
 of a card may be changed.
 
 - `edit` gives nobody more than they have: whoever only reads here, and the people of a customer,
@@ -139,6 +149,9 @@ of a card may be changed.
 - Whatever decides who sees something is only in the studio: sharing, public links, embed tokens,
   subscriptions of others, moving to another collection, the owner, and deleting. So are the
   connections, the people, the groups and the keys. The server answers 404 to those routes.
+- Pictures, small spreadsheets and the cards of [quotes and weather](live-cards.md) are shown there,
+  moved and removed, and only made or changed in the studio. So are comments, and a new
+  [document](documents.md): one that exists may be edited there.
 - Publishing is part of editing: what is published there is what everybody who has the dashboard
   sees, with its public links too, as in the studio.
 
@@ -162,17 +175,17 @@ The answer is always the same, `401 embed.invalid_token` in a page and `sso.fail
 whoever sent it is told nothing. The administrators see the reason of the last refusal in
 **Settings › People of your system**:
 
-| Reason | |
-|---|---|
-| `unsigned` | the signature is not of the secret. When not even the system is known, nothing is written |
-| `expired`, `too_long`, `clock` | the times of the JWT |
-| `used` | the same `jti` came before |
-| `incomplete` | `jti`, `iat`, `exp` or a valid `email` is missing |
-| `not_allowed` | another `aud`, something in `can` that the system may not do, or the studio when it does not open it |
-| `customer` | there is no such customer, it is archived, or the person is not of it |
-| `unknown` | nobody has this address here, and the system does not add people |
-| `elsewhere` | the address already has an account that is not of this organization. Your system does not decide for it: [invite the person](access-groups.md) |
-| `refused` | an owner, a deactivated person, or somebody who works here sent with a customer |
+| Reason                         |                                                                                                                                                |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unsigned`                     | the signature is not of the secret. When not even the system is known, nothing is written                                                      |
+| `expired`, `too_long`, `clock` | the times of the JWT                                                                                                                           |
+| `used`                         | the same `jti` came before                                                                                                                     |
+| `incomplete`                   | `jti`, `iat`, `exp` or a valid `email` is missing                                                                                              |
+| `not_allowed`                  | another `aud`, something in `can` that the system may not do, or the studio when it does not open it                                           |
+| `customer`                     | there is no such customer, it is archived, or the person is not of it                                                                          |
+| `unknown`                      | nobody has this address here, and the system does not add people                                                                               |
+| `elsewhere`                    | the address already has an account that is not of this organization. Your system does not decide for it: [invite the person](access-groups.md) |
+| `refused`                      | an owner, a deactivated person, or somebody who works here sent with a customer                                                                |
 
 A person who was deactivated, or a customer who was archived, is out at once, also in the sessions
 that are open.

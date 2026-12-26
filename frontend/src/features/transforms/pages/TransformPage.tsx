@@ -1,5 +1,5 @@
 /** /transforms/:ulid: a generated table, what it is made of and every time that it was made. */
-import { ArrowLeft, Pencil, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowLeft, Pencil, ScanSearch, RefreshCw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -19,9 +19,12 @@ import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
 import { Output } from '../components/CodeFields';
-import { RunInspector } from '../components/RunInspector';
 import { ErrorBox, useProblem } from '../components/ErrorBox';
+import { ModelOffer } from '../components/ModelOffer';
+import { Opening } from '../components/Opening';
 import { StateBadge } from '../components/StateBadge';
+import { Tags } from '../components/TagsField';
+import { Versions } from '../components/Versions';
 import { isRunning, stateOf } from '../lib/state';
 import {
   useCancelTransform,
@@ -75,6 +78,7 @@ function Generated({ made }: { made: Transform }) {
         </Button>
         <h1 className="min-w-0 break-words text-xl font-semibold text-foreground">{made.label}</h1>
         <StateBadge state={stateOf(made)} />
+        <Tags tags={made.tags} />
         <div className="ml-auto flex flex-wrap gap-2">
           {running && run ? (
             <Button
@@ -127,10 +131,25 @@ function Generated({ made }: { made: Transform }) {
         </p>
       )}
       {run?.status === 'failed' && <WhatFailed made={made} run={run} />}
+      {run?.status === 'published' && run.checks.some((check) => !check.ok) && (
+        <section
+          role="status"
+          className="flex flex-col gap-2 rounded-lg border border-border p-4 text-sm"
+        >
+          <h2 className="font-semibold">{t('checks.warns')}</h2>
+          <Found run={run} />
+        </section>
+      )}
 
       {made.publishedAt && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-4 text-sm">
-          <p className="min-w-0 flex-1">{t('ready')}</p>
+          <p className="min-w-0 flex-1 basis-52">{t('ready')}</p>
+          <Button asChild variant="outline" size="sm">
+            <Link to={`/transforms/${made.ulid}/inspect`}>
+              <ScanSearch aria-hidden className="h-4 w-4" />
+              {t('inspect.open')}
+            </Link>
+          </Button>
           <Button asChild size="sm">
             <Link
               to={`/browse?datasource=${made.dataSourceUlid}&table=${encodeURIComponent(made.name)}`}
@@ -140,6 +159,8 @@ function Generated({ made }: { made: Transform }) {
           </Button>
         </div>
       )}
+
+      {made.converts && <ModelOffer made={made} model={made.converts} />}
 
       <dl className="grid grid-cols-2 gap-4 rounded-lg border border-border p-4 text-sm sm:grid-cols-3">
         <Fact name={t('name')} value={made.name} />
@@ -167,7 +188,7 @@ function Generated({ made }: { made: Transform }) {
           </dd>
         </div>
       </dl>
-      <p className="text-sm text-muted-foreground">{t('whoSees')}</p>
+      <Opening made={made} />
 
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold">{made.code === null ? t('query') : 'Python'}</h2>
@@ -193,6 +214,7 @@ function Generated({ made }: { made: Transform }) {
         )}
       </section>
       <Runs made={made} />
+      <Versions made={made} />
     </>
   );
 }
@@ -202,6 +224,8 @@ function WhatFailed({ made, run }: { made: Transform; run: TransformRun }) {
   const { t: tErrors } = useTranslation('errors');
   const say = useSay();
   const limits = useLimits();
+  const start = useStartTransform();
+  const problem = useProblem();
   const code = run.error ?? '';
   const tooMuch = code === 'transform.too_many_rows' || code === 'query.timeout';
 
@@ -218,6 +242,7 @@ function WhatFailed({ made, run }: { made: Transform; run: TransformRun }) {
           defaultValue: tErrors(code, { defaultValue: t('failed.other') }),
         })}
       </p>
+      <Found run={run} />
       {tooMuch && made.mode === 'whole' && <p>{t('failed.tryChanged')}</p>}
       {run.driverMessage && (
         <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded bg-muted p-2 font-mono text-xs">
@@ -228,7 +253,44 @@ function WhatFailed({ made, run }: { made: Transform; run: TransformRun }) {
       <p className="text-muted-foreground">
         {t(made.publishedAt ? 'failed.stays' : 'failed.nothing')}
       </p>
+      {code === 'transform.check_failed' && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
+          disabled={start.isPending}
+          onClick={() =>
+            start.mutate(
+              { ulid: made.ulid, anyway: true },
+              { onError: (error) => toast.error(problem(error)) },
+            )
+          }
+        >
+          {t('checks.letIn')}
+        </Button>
+      )}
     </section>
+  );
+}
+
+/** The checks that were not true, with what they found. */
+function Found({ run }: { run: TransformRun }) {
+  const { t } = useTranslation('transforms');
+  const say = useSay();
+  const wrong = run.checks.filter((check) => !check.ok);
+  if (wrong.length === 0) return null;
+  return (
+    <ul className="flex list-disc flex-col gap-0.5 pl-5">
+      {wrong.map((check) => (
+        <li key={check.kind} className="break-words">
+          {t(`checks.found.${check.kind}`, {
+            columns: check.columns.join(', '),
+            limit: say.count(check.limit),
+            found: say.count(check.found),
+          })}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -315,7 +377,14 @@ function Runs({ made }: { made: Transform }) {
                   })}
                 </span>
               )}
-              <RunInspector run={run} />
+              {run.output && (
+                <details className="text-xs">
+                  <summary className="w-fit cursor-pointer rounded py-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    {t('python.printed')}
+                  </summary>
+                  <Output text={run.output} />
+                </details>
+              )}
             </li>
           ))}
         </ul>

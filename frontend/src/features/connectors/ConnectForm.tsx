@@ -43,7 +43,10 @@ export function ConnectForm({
       />
       {byPage && (
         <p className="text-sm text-muted-foreground">
-          {t(service.writesToo ? 'loginHintWrites' : 'loginHint', { service: service.title })}
+          {t(
+            service.takes ? 'loginHintTakes' : service.writesToo ? 'loginHintWrites' : 'loginHint',
+            { service: service.title },
+          )}
         </p>
       )}
       {service.writesToo && (
