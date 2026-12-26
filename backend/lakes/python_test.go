@@ -97,7 +97,7 @@ func TestATableIsMadeByPython(t *testing.T) {
 	if ended(cities) != "published" || *cities.Rows != 2 || cities.Code == nil || cities.LastRun.Output == nil || *cities.LastRun.Output != "two rows" {
 		t.Fatalf("%s: %+v", ended(cities), cities)
 	}
-	s.holds("cities", "city", "Recife Natal")
+	s.holds("cities", "city", "Natal Recife")
 	// What was hidden in the copy is only there as it is in the lake, and what says who somebody is, not at all.
 	head, rows, _ := strings.Cut(box.last(), "\n")
 	var asked struct {
@@ -128,7 +128,7 @@ func TestATableIsMadeByPython(t *testing.T) {
 	if cities = s.generated(cities); ended(cities) != "failed transform.code_failed" || cities.LastRun.Output == nil || *cities.LastRun.Output != "3: KeyError: 'Ana'\n\nlooking at Ana" {
 		t.Errorf("%s: %+v", ended(cities), cities.LastRun)
 	}
-	s.holds("cities", "city", "Recife Natal")
+	s.holds("cities", "city", "Natal Recife")
 	trail := s.as(s.ana).Get("/api/v1/organizations/current/audit").AssertOK().Body
 	if strings.Contains(trail, "KeyError") || strings.Contains(trail, "broken") || !strings.Contains(trail, "python_changed") {
 		t.Errorf("the trail has %s", trail)
