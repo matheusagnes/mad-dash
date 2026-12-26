@@ -1,5 +1,5 @@
 /**
- * Two-well model ⇄ spec.map (the per-type mapping BlockBuilder consumes).
+ * Two-well model ⇄ spec.map (the per-type mapping engine/block consumes).
  *
  * The builder keeps a single, viz-independent mapping — one dimension column
  * + N metric columns — and derives the backend's per-type map shape from it
@@ -55,14 +55,14 @@ export function deriveMap(type: BlockType, mapping: WellMapping): WidgetMap | un
       // No `role` here: the builder writes roles into display.style.comboRoles
       // so the SAME control works for kind=model, whose spec carries no map at
       // all (the server auto-maps). A hand-written map.series[].role still
-      // wins server-side — see BlockBuilder's resolution order.
+      // wins server-side — see the order of engine/block.
       if (!label || values.length < 2) return undefined;
       return { labelCol: label, series };
     case 'trend':
       if (!label || values.length === 0) return undefined;
       return { xCol: label, valueCol: values[0] };
     case 'table':
-      // Auto: every result column (BlockBuilder fallback).
+      // Auto: every result column (engine/block fallback).
       return undefined;
   }
 }

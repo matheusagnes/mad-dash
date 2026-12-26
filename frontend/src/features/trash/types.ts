@@ -1,6 +1,5 @@
 /**
- * Frontend mirror of the trash contract
- * (App\Http\Controllers\Api\V1\TrashController):
+ * Frontend mirror of the trash contract:
  *
  *   GET    /api/v1/trash                         list, paginated
  *   POST   /api/v1/trash/{type}/{ulid}/restore   restore

@@ -121,7 +121,7 @@ Concretely:
 * annotations are attached **after** the render result cache, never stored in it (the
   cached numbers come back untouched, with today's markers beside them);
 * a widget's **data payload is byte-identical** with and without events — they are never
-  a series and never a data point (`TimelineRenderTest` asserts this key by key);
+  a series and never a data point;
 * the per-dashboard timeline selection (`dashboards.timelines_json`) is a **live
   setting**, like the refresh interval, and is **not part of the version snapshot** — so
   ticking a timeline on or off never churns the version diff and never makes a published
@@ -231,25 +231,18 @@ its index — on a category axis a number would be read as a category named "3".
 
 | Situation | Cost |
 | --- | --- |
-| Organization has never created a timeline | **0 queries.** `organizations.timelines_epoch` is `null` and the row is already in the request's `TenantContext`, so the resolver answers without touching the database. |
-| Timelines exist, cache warm | 0 queries — the organization's event index is cached under `(organization, epoch)`. |
-| Timelines exist, cache cold | 1 batched query (a single join, ordered by date) + 1 for the dashboard's timeline selection. |
-| Per widget, per series | **0.** The index is memoized per request and sliced in PHP. |
+| Organization has never created a timeline | **0 queries.** `organizations.timelines_epoch` is `null`, and the row was read to know who is calling. |
+| The chart has no axis of dates | 0 queries. |
+| Any other chart | 1 query, for the events between its first and last date, and 1 for their timelines. Its series share them. |
 
-The **epoch** is the whole trick: every timeline/event write bumps
-`organizations.timelines_epoch`, which is both the "has this organization ever used
-timelines?" gate and the cache key of the event index — so a write invalidates that cache
-by construction and nobody has to remember to forget it.
-
-`TimelineRenderTest::test_a_render_in_an_organization_with_no_timelines_touches_no_timeline_table`
-pins the zero-cost claim; `TimelineAnnotationTest::test_one_batched_query_serves_every_widget_of_a_render`
-pins the batching.
+Every timeline or event write bumps `organizations.timelines_epoch`. Nothing keeps the
+events, so there is nothing to forget after a change.
 
 ---
 
 ## Trash
 
-Both objects are registered in the `TrashRegistry` like every other soft-deleting model
+Both objects go to the trash like everything else
 (`timeline`, `event`; restore requires **editor**, the same role deleting them does).
 
 * Deleting a timeline soft-deletes **its events with it**, rather than cascading them

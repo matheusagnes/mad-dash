@@ -1,6 +1,5 @@
 /**
- * Frontend mirror of the /api/v1/browse endpoints (BrowseController,
- * BrowseTableController, BrowseModelController, XrayController).
+ * Frontend mirror of the /api/v1/browse endpoints.
  *
  * A table is addressed by the PAIR (connection ulid, table name) — never by a
  * path segment, because table names legitimately contain characters a URL path
@@ -131,7 +130,7 @@ export interface XrayRunInfo {
   sourceTable: string | null;
   widgets: string[];
   createdAt: string | null;
-  /** Only who made it, or an administrator, may; the PHP server does not say. */
+  /** Only who made it, or an administrator, may. */
   canDiscard?: boolean;
 }
 

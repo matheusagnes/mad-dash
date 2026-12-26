@@ -34,7 +34,7 @@ export interface OrganizationPayload {
 }
 
 /**
- * Cache policies — the frontend mirror of App\Services\Query\CachePolicy.
+ * Cache policies — the frontend mirror of models.CachePolicy.
  *
  * A policy is `{mode, ttlS, schedule?}` and lives at three levels
  * (organization, data source, dashboard) on top of the per-widget TTL. NULL at

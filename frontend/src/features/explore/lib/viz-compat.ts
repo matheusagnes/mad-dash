@@ -3,7 +3,7 @@
  *
  * The arity rules are NOT re-invented here: `table`, `bar`, `line` and `kpis`
  * go through the widget builder's viz registry, which already mirrors the
- * server's display matrix (WidgetDisplay + WidgetSpecValidator). Only `pivot`
+ * server's display matrix (engine/block and engine/widget). Only `pivot`
  * needs a rule of its own — it is a different widget kind, so the registry
  * has no entry for it.
  *

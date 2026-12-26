@@ -1,4 +1,4 @@
-// First-run setup — mirrors App\Services\Onboarding\OnboardingService::snapshot().
+// First-run setup — mirrors GET /api/v1/onboarding.
 
 /** Steps the flow walks, in order. `invite` is explicitly optional. */
 export const ONBOARDING_STEPS = ['connect', 'dashboard', 'invite'] as const;

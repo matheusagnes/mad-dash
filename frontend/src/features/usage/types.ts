@@ -1,6 +1,5 @@
 /**
- * Frontend mirror of the usage analytics contract
- * (App\Http\Controllers\Api\V1\UsageController):
+ * Frontend mirror of the usage analytics contract:
  *
  *   GET /api/v1/usage/summary?days=30   — admin only (org.role:admin)
  *

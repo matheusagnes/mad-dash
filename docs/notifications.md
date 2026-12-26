@@ -23,7 +23,7 @@ Delivery for the first two happens on the **queue**, dispatched by the **schedul
 both must be running. `mad-dash:check-alerts` and `mad-dash:send-subscriptions` do by
 hand what the scheduler does, and `--dry-run` only lists what they would queue. See [self-hosting](self-hosting.md#scheduled-tasks).
 
-## Execution access and upgrades
+## Execution access
 
 Saving an alert or subscription binds future runs to the authenticated person who
 saved it most recently, including a change to its destinations or enabled state.
@@ -31,8 +31,9 @@ The original creator remains attribution only. The API does not accept a client-
 selected execution identity. Each run requires that person to remain an active
 owner, administrator or editor with current access to the relevant resources.
 
-The notice also appears when the bound person is deleted, deactivated, removed
-from the organization or loses their editor role. A missing notice is not a
+The list shows a notice when that person is deleted, deactivated, removed from the
+organization or loses their editor role: somebody who may edit it has to check it and save
+it again. A missing notice is not a
 delivery-health guarantee: unavailable sources, resource permissions and other
 execution failures are checked by the job and reported through existing job errors.
 

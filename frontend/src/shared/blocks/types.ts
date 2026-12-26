@@ -1,7 +1,7 @@
 // Shared rendering contract — the rich-block types + theme value types.
 //
-// This is the declarative block shape emitted by the backend (BlockBuilder /
-// PivotBuilder) and rendered by BOTH frontend entries (studio and embed).
+// This is the declarative block shape emitted by the backend (engine/block)
+// and rendered by BOTH frontend entries (studio and embed).
 // Keep it stable; server emitter and runtime validator depend on it
 // byte-for-byte.
 
@@ -10,7 +10,7 @@ export type Tone = 'pos' | 'warn' | 'neg' | 'neutral';
 /**
  * Presentation descriptor for ONE rendered value.
  *
- * Two sources produce it, both server-side (BlockBuilder): the widget's own
+ * Two sources produce it, both server-side (engine/block): the widget's own
  * `display.style.format`, and — failing that — the dataset field's semantic
  * type (currency/percent/quantity over numbers, url/email over strings).
  * `url` and `email` are LINK intents rather than number formats; they share
@@ -72,7 +72,7 @@ export interface BlockEvent {
   allDay?: boolean;
   /** Marker color — `var(--c-N)` preferred so dark mode follows. */
   color?: string;
-  /** Glyph name from the marker set (App\Models\Timeline::ICONS). */
+  /** Glyph name from the marker set (engine/timeline). */
   icon?: string;
   /** Name of the timeline the event belongs to (the card's caption). */
   timeline?: string;
@@ -270,7 +270,7 @@ export interface FunnelBlock extends BlockMeta { type: 'funnel'; title?: string;
 // Annotations are computed SERVER-SIDE from consecutive step values, the same
 // rule TrendBlock.deltaPct follows: the number on screen is the number the
 // backend measured, and the client never re-derives a ratio. The server does
-// NOT format it (BlockBuilder never locale-formats) — hence {kind, value,
+// NOT format it (engine/block never locale-formats) — hence {kind, value,
 // note, dir, format} rather than a baked string.
 
 export interface StageStep {
@@ -362,7 +362,7 @@ export interface ScatterPoint {
   label?: string;
   /** Bubble weight — normalized against the largest point by the renderer. */
   size?: number;
-  /** Category color (BlockBuilder assigns one palette slot per distinct value). */
+  /** Category color (engine/block assigns one palette slot per distinct value). */
   color?: string;
 }
 export interface ScatterBlock extends BlockMeta {
@@ -400,7 +400,7 @@ export interface ComboBlock extends BlockMeta {
 
 // ---- trend (big number + delta vs the previous period + sparkline) ----
 // The delta is computed SERVER-SIDE from the two most recent buckets of a
-// temporal series (BlockBuilder) — the client never re-derives it, so the
+// temporal series (engine/block) — the client never re-derives it, so the
 // number on screen always matches the number the backend measured.
 export interface TrendBlock extends BlockMeta {
   type: 'trend';
@@ -477,7 +477,7 @@ export interface DashboardBlock {
   widgets: DashboardWidget[];
 }
 
-// ---- pivot (dense matrix emitted by the backend PivotBuilder) ----
+// ---- pivot (dense matrix emitted by backend-go/engine/block) ----
 // The backend is the emitter and owns this shape: aggregation, subtotals and
 // totals are all computed server-side (weighted avg etc. — the client NEVER
 // re-aggregates). pivot-model.ts adapts this matrix into header/body/footer

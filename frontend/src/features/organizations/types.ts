@@ -1,7 +1,7 @@
 /**
  * Frontend mirror of the organization membership contract:
- * - OrganizationMember  = OrganizationMemberController::index() row
- * - OrganizationSummary = one entry of AuthController::me()'s `organizations`
+ * - OrganizationMember  = a row of the members
+ * - OrganizationSummary = one entry of `organizations` in /auth/me
  *
  * `role` drives admin-only affordances in the studio. It is NEVER a security
  * boundary — every gated route is enforced server-side by the `org.role`
@@ -11,7 +11,7 @@
 export const ORGANIZATION_ROLES = ['viewer', 'editor', 'admin', 'owner'] as const;
 export type OrganizationRole = (typeof ORGANIZATION_ROLES)[number];
 
-/** Roles that manage access grants (AccessPolicy's PRIVILEGED_ROLES). */
+/** Roles that manage access grants (permissions). */
 export const ADMIN_ROLES: readonly OrganizationRole[] = ['admin', 'owner'];
 
 export interface OrganizationMember {

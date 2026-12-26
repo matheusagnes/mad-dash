@@ -56,7 +56,7 @@ preview and creation rather than truncated.
 
 ## Result and access
 
-Creation uses `DatasetWriter`, `WidgetWriter` and `DashboardService` in one app-database
+Creation uses the same checks as the editors do, in one app-database
 transaction. Every card is a normal model widget; every generated object can be edited
 with the existing builders. The result is a draft and is not automatically published,
 shared or scheduled. No new kind of widget or dashboard is introduced.
@@ -68,7 +68,7 @@ sync the connection before mapping again. Unsupported table/column names follow 
 same rules as creating a semantic model from the table.
 
 All endpoints require authentication, current organization and editor-or-higher role.
-Every source lookup uses `BrowseCatalog` and its access policy.
+Every source lookup goes through `catalog` and its permissions.
 An inaccessible or foreign-organization connection returns 404. Viewer access returns
 403. A failed write rolls back the model, widgets and dashboard together.
 
@@ -119,7 +119,7 @@ errors use `validation.failed`, with a field detail for incompatible mappings.
 
 ## Verification
 
-`BusinessKitTest` renders every generated card against a real SQLite fixture,
+`backend-go/engine/kit` and the recorded answers render every generated card against a real SQLite fixture,
 checks totals, null treatment, status filtering and currency, rejects incompatible
 mappings, verifies rollback, and exercises viewer, restricted-source and cross-tenant
 boundaries. Frontend tests cover validation before saving, invalidating review when

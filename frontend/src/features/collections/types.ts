@@ -1,8 +1,8 @@
 import type { ResourcePermissions } from '@/features/access/permissions';
 /**
  * Frontend mirror of the collections contract:
- * - Collection     = App\Models\Collection::toApiArray()
- * - CollectionRef  = App\Models\Collection::toRefArray(), embedded in every
+ * - Collection     = a collection of the API
+ * - CollectionRef  = its summary, embedded in every
  *                    dashboard / widget / dataset payload as `collection`
  *
  * `color` is a TOKEN NAME, never a hex value — the backend stores the token
@@ -53,7 +53,7 @@ export interface Collection extends CollectionRef {
   pinned?: boolean;
 }
 
-/** POST/PATCH body (camelCase, per CollectionController::validated()). */
+/** POST/PATCH body (camelCase). */
 export interface CollectionPayload {
   name: string;
   description?: string | null;

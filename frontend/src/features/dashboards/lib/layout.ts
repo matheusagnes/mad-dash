@@ -1,5 +1,5 @@
 // Mapping between the persisted layout document (backend shape — see
-// LayoutSanitizer / LayoutDoc) and the react-grid-layout Layout ({i,x,y,w,h}),
+// backend-go/engine/dashboard) and the react-grid-layout Layout ({i,x,y,w,h}),
 // plus the shape normalization every reader goes through.
 //
 // The server sends ONE of two shapes and both must keep working forever:
@@ -38,7 +38,7 @@ export const MAX_TAB_TITLE = 60;
 export const MAX_TEXT_LENGTH = 4000;
 export const MAX_TEXT_TITLE = 120;
 
-/** Mirror of LayoutSanitizer::TEXT_TONES (= the block contract's CalloutIntent). */
+/** Mirror of the tones of the server (= the block contract's CalloutIntent). */
 export const TEXT_TONES = ['info', 'pos', 'warn', 'neg'] as const;
 
 export const EMPTY_LAYOUT: LayoutDoc = { tabs: [], items: [] };
@@ -201,7 +201,7 @@ export function appendTextItem(
 
 /**
  * Client-minted id for a tab or a text card. Must match the server's
- * `[A-Za-z0-9_-]{1,64}` (LayoutSanitizer) — base36 time + randomness keeps it
+ * `[A-Za-z0-9_-]{1,64}` — base36 time + randomness keeps it
  * short, sortable and collision-free within one document.
  */
 export function newItemId(prefix: string): string {

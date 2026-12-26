@@ -370,7 +370,7 @@ describe('updateWidgetStyle (per-placement override)', () => {
     useEditorStore.getState().updateWidgetStyle('w1', { accent: undefined });
     expect(s().style).toEqual({ hideTitle: true });
 
-    // Emptying it must leave NO key: LayoutSanitizer omits an empty style too,
+    // Emptying it must leave NO key: the server omits an empty style too,
     // so the dashboard's content hash returns to its pre-override value.
     useEditorStore.getState().updateWidgetStyle('w1', { hideTitle: undefined });
     expect('style' in s()).toBe(false);

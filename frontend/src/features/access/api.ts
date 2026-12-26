@@ -1,7 +1,7 @@
 import { api } from '@/lib/http';
 import type { AccessPayload, AccessState, AccessSubject } from './types';
 
-/** The subject kind IS the path segment — see routes/api/{datasources,collections}.php. */
+/** The subject kind IS the path segment. */
 const path = (subject: AccessSubject, ulid: string) => `/api/v1/${subject}/${ulid}/access`;
 
 export const accessApi = {

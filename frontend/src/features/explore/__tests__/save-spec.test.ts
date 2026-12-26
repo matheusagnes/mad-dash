@@ -4,7 +4,7 @@
  * The assertions compare against the shape the widgets feature's own
  * fixtures/validator work with — a spec explore produces must be
  * indistinguishable from one the builder produces, because the server runs
- * the same WidgetSpecValidator over both.
+ * the same engine/widget over both.
  */
 import { describe, expect, it } from 'vitest';
 import { hydrateModelDraft } from '@/features/widgets/lib/model-spec';

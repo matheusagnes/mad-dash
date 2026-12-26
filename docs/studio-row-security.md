@@ -17,26 +17,25 @@ the separate View / Edit / Manage controls already available.
 
 ## Implemented foundation
 
-`TableRowScope` is an internal input to `SqlBuilder::build` and
-`PivotQueryPlanner::plan`. Callers supply already-resolved restrictions through a
-separate PHP argument, never through a widget/query/pivot spec. The internal
-`RowAccessResolver` now supplies it to model/pivot rendering, model previews and
-dataset field-value queries when a connection has the internal flag enabled.
+A `sqlgen.RowScope` is an internal option of `sqlgen.Build` and of `pivot.New`. Callers
+supply already-resolved restrictions beside the question, never through a
+widget/query/pivot spec. `rowaccess.Scope` supplies it to model/pivot rendering, model
+previews and dataset field-value queries when a connection has the internal flag
+enabled.
 
-Each entry identifies an exact physical table by `name` and optional `schema`:
+Each entry identifies an exact physical table by `Name` and optional `Schema`:
 
-```php
-$scope = new TableRowScope([
-    ['name' => 'orders', 'schema' => null, 'mode' => 'filter',
-        'column' => 'seller_id', 'values' => [17, 24]],
-    ['name' => 'countries', 'schema' => null, 'mode' => 'all'],
-]);
+```go
+rows, err := sqlgen.NewRowScope([]sqlgen.TableRows{
+	{Name: "orders", Column: "seller_id", Values: []any{int64(17), int64(24)}},
+	{Name: "countries", All: true},
+})
 ```
 
 This is a compiler example, **not an API payload or a policy configuration**.
 The compiler has no user, organization or connection identity and cannot decide
-who is allowed to supply these values. `ResolvedRowAccess` binds its resolved
-input to the current organization, connection and person before execution.
+who is allowed to supply these values: `rowaccess` resolves them for the current
+organization, connection and person.
 
 - Every physical table actually read needs an explicit `all` or `filter` entry.
   Missing entries fail with HTTP 403 when compiled. Unused joins are still pruned.
@@ -58,9 +57,8 @@ input to the current organization, connection and person before execution.
 - Model and pivot compilation share the mechanism, including pivot average
   companion sums/counts. Scoped values participate in the compiled fingerprint.
   The memoized dataset definition itself is never modified.
-- `QueryCache::key` accepts a separate optional scope fingerprint. Existing keys
-  remain identical when it is absent. WidgetRenderer and the separate field-value
-  cache now include the resolved identity/scope fingerprint before lookup.
+- The key of a kept answer has the fingerprint of the scope, so nobody gets the one of
+  somebody else.
 
 The first contract permits one column/value set per table. It does not implement
 attribute management, cross-column policy unions, relation-based rules, column masking,
@@ -74,12 +72,11 @@ Composite foreign keys keep rules and assignments in the same organization.
 Removing a membership or group deletes its assignments. SSO deactivation also
 deletes direct row assignments so reactivation does not restore them.
 
-`RowAccessResolver` reads the persisted flag and active membership each time.
+`rowaccess.Scope` reads the persisted flag and active membership each time.
 It combines the person's direct and current group values. No matching assignment
 means an empty set. Owner/admin roles retain unrestricted access; resource Manage
 does not confer that bypass. Neither audit `user_id` nor request parameters select
-the principal. An explicit internal User object cannot replace a different
-authenticated user. The scoped fingerprint includes organization, connection,
+the principal. The scoped fingerprint includes organization, connection,
 person, reviewed connection settings and the resolved table restrictions. Managed
 uploads also include the latest import revisions, so replacement invalidates
 scoped caches and permits through every connection alias.
@@ -95,24 +92,21 @@ DNS names, tunnels or paths identify the same database.
 
 `row_security_connection_hash` binds that decision to all connection settings and
 stored encrypted credentials. Changes to the target, account, options or secrets
-invalidate the review; a name or status change does not. The resolver compares
-the persisted settings with the in-memory connection before using a cache or
-executing SQL, and the permit fingerprint changes after settings are reapproved.
+invalidate the review; a name or status change does not.
 The hash is internal and not returned by the connection serializer. Ordinary CRUD
 cannot set either row-security field. In an enforced organization, HTTP and
-assistant connection writes require a current administrator, including service
-calls with an explicit User context. Resource Manage grants do not bypass this.
+assistant connection writes require a current administrator. Resource Manage grants do not bypass this.
 
 An explicit unrestricted review is an authorization to read the whole connection;
 it does not inherit another connection's table rules. The future administration
 flow must make that decision and its effects clear, especially for shared data.
 The rule-writing endpoint below does not approve connections or activate protection.
 
-`QueryRunner` re-resolves access immediately before executing SQL. Restricted
-execution requires an in-process `RowQueryPermit` issued from a query compiled
-with that scope. Changing the statement, positional bindings, connection,
-principal or effective values invalidates the permit. The SQL guard and ordinary
-resource permissions remain in force. This is an application authorization
+`sources` is the only door to the databases, and `Read` in it resolves the access again
+for every question: the function that writes the SQL gets the scope, and a query without
+one is a mistake that the compiler of SQL refuses. A statement that somebody typed takes
+`rowaccess.MustReadAll`, because rules cannot be written into it. The SQL guard and
+ordinary resource permissions remain in force. This is an application authorization
 boundary, not a native database security barrier.
 
 The current integration supports real model/pivot rendering, unsaved model
@@ -121,7 +115,7 @@ profiles and foreign-key labels. Scope changes produce different cache keys
 without waiting for old entries to expire. Restricted renders skip global
 materialization and rollup routing.
 
-`ScopedTableCompiler` applies table restrictions before preview limits and before
+The queries of `catalog` apply table restrictions before preview limits and before
 the sample used for column statistics. Profiles have identity/scope-specific
 cache keys. Related labels use their target table's own restriction; an unavailable
 label falls back to the already-visible raw identifier. Missing table rules refuse
@@ -129,9 +123,7 @@ table previews/profiles before cache access, even when an administrator previous
 warmed a global profile.
 
 Schema reads expose structural metadata, including all table and column names,
-but no global row counts. `SchemaMetadata` positively selects supported structural
-fields and removes unknown statistics from both cached and newly introspected
-schemas. A warm read does not mutate the administrator's cached snapshot. A cold
+but no global row counts, neither from cached nor from newly introspected schemas. A warm read does not mutate the administrator's cached snapshot. A cold
 read or explicit refresh introspects without counts and stores the complete shared
 structure with null counts; the browse index remains complete. An administrator
 can refresh with counts again. Row security does not implement schema or column
@@ -140,7 +132,7 @@ masking. Direct introspection requests for global counts remain forbidden.
 Several paths currently refuse access instead of returning global data:
 arbitrary SQL, SQL-based models, EXPLAIN, global-count introspection,
 external embed/public rendering and jobs without an authorized
-User context. The shared managed upload file requires a reviewed restricted
+person. The shared managed upload file requires a reviewed restricted
 connection for non-admins; an unrestricted review cannot open it. A table enters
 its scope only when it has import history bound to the same organization and
 canonical file path and uses an ordinary upload name. Symlink aliases resolve to
@@ -168,8 +160,6 @@ renaming and dependent-model updates. There is no automatic adoption or migratio
 flow yet; policy activation must explain these cases instead of treating every
 existing table as an upload. Existing disabled installations retain ordinary
 editor imports, apart from the namespace reservation that protects stored copies.
-The additive `storage_fingerprint` migration leaves old history unbound rather
-than guessing whether its source connection still points to the original file.
 
 ## Administrator planning inventory
 
@@ -239,15 +229,15 @@ Both respond with 409 on a conflict. Missing baselines or tokens are refused. Th
 writer's internal callers may omit the load baseline when no interactive load step
 exists, but still require a valid review token to replace rules.
 
-`RowPolicyWriter::load()`, `review()` and `replace()` back these endpoints. None
+`handlers/rowpolicies` answers these endpoints. None
 enables a connection, approves its settings or changes organization enforcement.
 No activation command is exposed. Saving rules on a disabled source leaves them
 inactive; replacing rules on an internally enabled source changes its next resolved
 scope. Corrupt assignments that cannot be represented are flagged in the load
 response; the editor permits only an explicit removal of all rules in that case.
 
-HTTP whitespace trimming and empty-string-to-null conversion are disabled only on
-these policy endpoints so stored access keys match the review. Existing large
+These endpoints take texts as they come, with their spaces, so stored access keys match
+the review. Existing large
 integer keys are serialized as strings before reaching JavaScript. Unedited values
 retain scalar types and embedded newlines/empty strings; edited input accepts one
 exact value per nonempty line, preserving spaces and leading zeros. Boolean columns
@@ -311,7 +301,7 @@ The endpoint requires an active administrator. It revalidates the actor-bound
 review against the rules, source settings, live structural metadata and current
 membership before executing. The selected person only determines which reviewed
 assignments apply; it cannot replace the authenticated principal. The shared typed
-union helper and `ScopedTableCompiler` apply a bound predicate before the limit.
+union helper and the compiler apply a bound predicate before the limit.
 No arbitrary SQL or table name comes from the preview request. The administrator
 remains the query audit actor (`policy_preview`), and no result cache is read
 or populated. Results contain no SQL or connection settings. Long cells use the
@@ -340,8 +330,7 @@ SQL-text search applies that same fingerprint/review condition before matching;
 otherwise result ids or pagination counts could disclose hidden literal values.
 Connection-name search remains available. Trashed, purged and missing connections
 cannot reopen the details, and approving a changed connection does not authorize
-old history from its previous target. The additive history migration leaves legacy
-runs unbound. No bound parameter values or connection fingerprint are returned by
+old history from its previous target. No bound parameter values or connection fingerprint are returned by
 history responses; existing audit retention still applies.
 
 The UI explains restricted details, displays unknown counts as a dash and disables
@@ -349,22 +338,10 @@ restore/insert for those records. List/detail opens revalidate against the serve
 previously cached server statements are concealed during refresh or after an error.
 This does not erase text already received, copied or saved in a user's local editor.
 
-HTTP ad-hoc SQL, the assistant's SQL-model probe and MCP `run_sql` all reach
-QueryRunner's live principal/permit guard. Arbitrary SQL remains unsupported for
-restricted people; previous administrator queries do not authorize it. SqlProbeRunner
-now forwards the explicit service User as well as its audit id, so an authenticated
-administrator cannot silently replace a different editor identity. An explicit
-administrator can still run a legitimate service probe without a browser session.
-The rule-preview audit source is `policy_preview`, within the audit table's
-16-character limit on engines that enforce column lengths.
-
-`QueryRunHistoryTest` verifies masked details, activity retention, search side
-channels, current unrestricted reviews, setting changes, legacy rows, managed
-storage, deletion, real execution fingerprints and administrator behavior.
-`ScopedSqlToolsTest` exercises real SQLite HTTP/assistant probes, the actual MCP
-JSON-RPC/token route, conflicting principals and an explicit admin service context.
-These checks close the audited history/probe cases; export, stored-query and
-acceleration surfaces still require the wider audit below.
+HTTP ad-hoc SQL, the probe of the assistant and the `run_sql` of MCP all go through the
+same door, as the person. Arbitrary SQL remains unsupported for restricted people;
+previous administrator queries do not authorize it. The rule-preview audit source is
+`policy_preview`.
 
 ## Global materializations and pre-aggregations
 
@@ -389,7 +366,7 @@ on the model's collection permits inspection but cannot configure, refresh or
 delete its copies. Source View still permits otherwise-authorized model work; it
 is not interchangeable with editing the connection configuration.
 
-Materializer and rollup builder refreshes also enforce the governed-organization
+Refreshes of copies and rollups also enforce the governed-organization
 administrator boundary internally, before failure handling can overwrite the
 state of a healthy copy. Userless governed scheduled runs are refused: no owner
 identity is inferred. Adding a reviewed execution identity and operational recovery
@@ -397,12 +374,6 @@ for those jobs remains required before activation. Internal cleanup of copies wh
 models change, are removed, or lose their storage remains available; that cleanup
 must not be mistaken for a new global read authorization.
 
-`DatasetMaterializationTest` and `DatasetRollupTest` build real SQLite copies,
-warm their render caches as an administrator and then query as an editor after the
-source changes. They verify execution against the original source, new values,
-masked metadata, unchanged copies after refused actions, collection View denial
-and refusal of an unidentified governed refresh before run-state writes. Existing
-scoped model/pivot tests continue to exercise row-filtered source execution.
 This does not implement per-person acceleration or finish external-engine,
 export, delivery-job and activation checks.
 
@@ -418,16 +389,12 @@ These are release requirements, not optional refinements to an enabled feature:
 | Render and cache | Model/pivot and field-value paths are integrated. Complete versioned dashboard, export, materialization and tool regression with warmed caches; ensure every cached result has the correct scope. |
 | Accelerated models | Scoped renders skip global routing. Managed reads permit only importer-recorded ordinary tables with reviewed restrictions; reserved/unknown copies stay blocked. Global-copy metadata/control access and non-admin source fallback are audited. Complete legacy-upload adoption, delegated scheduled-refresh identities and the remaining metadata/statistics audit. |
 | Browse and field values | Field values, scoped table previews/profiles, target-scoped foreign-key labels and metadata-only schema reads are integrated. Complete the audit of every other schema/index estimate and materialized-result statistic. |
-| SQL tools | QueryRunner and SQL rendering refuse unprepared restricted calls. HTTP ad-hoc SQL, assistant probes, MCP run_sql and historical details/search are audited with live identity checks. Complete stored SQL entry-point and acceleration audits, and expose unsupported-operation explanations before users enter those flows. |
+| SQL tools | Restricted people are refused where the SQL cannot carry their rules. HTTP ad-hoc SQL, assistant probes, MCP run_sql and historical details/search are audited with live identity checks. Complete stored SQL entry-point and acceleration audits, and expose unsupported-operation explanations before users enter those flows. |
 | Exports and delivery | Alert/subscription jobs, attachments and insight drill queries now use the last configuration editor's current identity and revalidate before dispatch/narration. Legacy schedules require review and a new save. Complete scoped synchronous-export regression and operational failure/recovery UX. |
 | Public links and embed | Issuance, public-link retrieval, bootstrap, rendering and assistant scope creation now refuse protected/unreviewed/managed sources using the actual frozen graph. Explicitly reviewed unrestricted sources remain usable. Complete activation-impact UX for existing credentials; delegation of Studio row policies remains unsupported. |
 | Administration and UX | Show affected tables and unsupported existing SQL analyses before activation. Missing assignments should explain why no rows are available. The reviewed table preview uses the shared scope compiler and checks current resource access; extend validation across the full model/dashboard graph. Translate controls and errors in all three locales. |
 
-Important code paths for this work include `WidgetRenderer`, `QueryRunner`,
-`TableProbe`, `BrowseCatalog`, `SchemaCache`, `FkLabelResolver`,
-`DatasetFieldValuesController`, `DatasetPreviewController`,
-`DataSourceQueryController`, `CheckWidgetAlert`, `SendDashboardSubscription`,
-`InsightDriller`, `MaterializationRouter` and `RollupRouter`.
+The code to look at is in `rowaccess`, `sources`, `catalog`, `prepared` and `deliveries`.
 
 Before activation, verify two identities against the same source and warm caches:
 charts, pivots, filter choices, drill-through, browse statistics, exports, AI/MCP,
@@ -438,76 +405,21 @@ old request may widen the newly resolved scope.
 
 ## Evidence for this stage
 
-`tests/Feature/Semantic/TableRowScopeTest.php` executes generated queries against
-the real SQLite sales fixture. It verifies restricted aggregate values, empty
-assignments, missing-table denial, left/inner/self joins, schema identity,
-fan-out totals, binding order, SQL-looking values, SQL-base refusal and pivot
-average companions. It also verifies cache-key separation/invalidation and
-rejects malformed scope inputs.
+In `backend-go/`:
 
-`tests/Feature/StudioRowAccessTest.php` exercises the real API with two people,
-warm render/field-value caches, assignment changes, group removal, offboarding,
-pivots, previews and unsupported SQL. It checks exact permit binding, stale
-principal/source objects, cross-organization denial, global-router avoidance,
-managed-file reads and refusal of userless/external rendering. It is runtime
-evidence for these paths, not an activation or complete-security certification.
+| Test | What it proves |
+| --- | --- |
+| `engine/sqlgen` (`RowScopes`, `AForgottenRowScopeIsAMistakeOfTheServer`, `TheKeyOfAScopeTellsItsRowsApart`, `EveryDatabaseGivesTheSameAnswers`) | scopes before aggregation, joins, fan-out and pivots, in the SQL of every engine and with the same answers on the real databases of CI |
+| `rowaccess` (`ValuesAreTheOnesTheColumnCanHave`, `UnionKeepsTheTypes`) | native type categories and integer boundaries |
+| `tests/feature/rowpolicies_test.go` | stale reviews, refused rules, two people reading only their rows, and the preview |
+| `tests/feature/browse_test.go`, `datasets_test.go`, `datasources_test.go`, `copies_test.go` | tables, profiles, kept answers, copies, and connections that nobody reviewed |
+| `tests/feature/history_test.go`, `inventory_test.go`, `deliveries_test.go`, `outside_test.go`, `uploads_test.go` | the history, the inventory, alerts and reports, links and embeds, spreadsheets |
+| `tests/contract` | the answers recorded for each of these routes |
 
-`tests/Feature/RowConnectionPolicyTest.php` verifies editor write denial, existing
-alias caches and estimates, explicit unrestricted review, settings/secret changes,
-stale permits, in-memory connection changes, sticky enforcement after source
-purge, service principals and ordinary editor behavior outside enforced
-organizations.
+The browser journey `e2e/row-policy.spec.ts` selects a real table, saves a reviewed rule,
+reloads it and confirms that protection stays disabled.
 
-`tests/Feature/ScopedBrowseTest.php` verifies two people's previews and profiles,
-warm global/scoped caches, assignment revocation, empty sets, missing rules and
-restriction before sampling. It verifies related-label revocation and fallback,
-positive metadata filtering, cold schema indexing, explicit refresh, and direct
-global-count denial. Generated preview/profile/label queries pass compilation and
-binding checks for all seven dialects; actual database execution uses SQLite.
-
-`tests/Feature/ScopedUploadsTest.php` covers real CSV/XLSX imports, scoped model
-previews and browsing, import-provenance revocation, alias review and storage
-revisions, changed roots and canonical file identity, old/reserved copy denial, administrator-only import/history, stale
-review submission, legacy reimport and separation of the two writer namespaces.
-
-`tests/Feature/ExternalRowDelegationTest.php` covers credential issuance and
-retrieval, old credentials and warm caches, bootstrap and assistant guards,
-explicit unrestricted review, connection changes, frozen versus draft sources,
-pinned/latest versions, rollback, mixed-source publications, deleted sources,
-managed storage and MCP sharing without a failed-publication side effect.
-
-`tests/Feature/ScopedDeliveryTest.php` covers two-person alert results and warm
-caches, destination-edit ownership, published/tabbed digests and CSV/XLSX
-attachments, deprovisioning, role/resource/review loss, legacy resave, atomic
-channel validation, stale jobs/publications and mid-run configuration or grant
-changes. It also checks historical-reading masking and actual scoped insight
-drill queries, including refusal before narration when access changes.
-
-`tests/Feature/RowSecurityInventoryTest.php` checks the read-only administrator
-boundary, tenant isolation, secret omission, current/alias review status, actual
-model sources, frozen table references, pinned/latest destination counts and missing
-dependencies. The browser inventory journey searches live published dependencies,
-opens their version history and checks phone-width containment.
-
-`tests/Feature/RowPolicyWriterTest.php` exercises reviewed replacement against real
-SQLite tables, two people, direct/group unions, revocation, exact large integer and
-text identifiers, stale reviews, schema changes, a mutation during metadata loading,
-rollback, active-principal checks, tenant foreign keys, offline revocation and
-managed-table provenance. `tests/Unit/Semantic/RowPolicyValuesTest.php` covers native
-type categories and integer boundaries without claiming external-engine execution.
-
-`tests/Feature/RowPolicyApiTest.php` covers HTTP role/tenant boundaries, exact
-whitespace and empty keys, large integer serialization, inactive-member visibility,
-required load baselines, stale edits/reviews and offline removal. Frontend tests
-exercise staged review, exact payloads, actionable errors, conflict recovery and
-value preservation. The live `e2e/row-policy.spec.ts` journey selects a real SQLite
-table, saves a reviewed rule, reloads it and confirms protection stays disabled,
-including desktop/mobile visual checks.
-
-The compiler suite compiles plain and fan-out queries for all seven existing dialects and
-runs the read-only guard over the generated SQL. That is compilation coverage;
-this stage does not claim execution of scoped queries against six external
-database engines, or complete Studio isolation.
+This is evidence for these paths, not an activation or a complete-security certification.
 
 ## External-channel behavior
 

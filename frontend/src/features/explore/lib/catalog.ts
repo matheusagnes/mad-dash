@@ -3,7 +3,7 @@
  *
  * - dataset: the saved model's own definition (reuses the builder's projection).
  * - table:   the ad-hoc model the server synthesizes for `?table=`. Its naming
- *   rule is a documented contract (backend AdhocDatasetFactory), so the client
+ *   rule is a documented contract (backend-go/engine/sqlgen), so the client
  *   derives the identical catalog from the introspection it already holds —
  *   no extra round trip, and every ref the UI offers is one the server will
  *   resolve.
@@ -21,16 +21,16 @@ import {
 import type { Dataset } from '@/features/datasets/types';
 import type { ResultColumn } from '@/features/widgets/types';
 
-/** Mirror of DatasetValidator::IDENTIFIER — the ref grammar of a spec. */
+/** Mirror of engine/model — the ref grammar of a spec. */
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 
-/** Mirror of AdhocDatasetFactory::COUNT_METRIC_NAMES. */
+/** Mirror of engine/sqlgen. */
 const COUNT_METRIC_NAMES = ['rows', 'row_count', 'md_row_count'] as const;
 
-/** Mirror of AdhocDatasetFactory::NUMERIC_AGGS. */
+/** Mirror of engine/sqlgen. */
 const NUMERIC_AGGS = ['sum', 'avg', 'min', 'max'] as const;
 
-/** Mirror of AdhocDatasetFactory::fieldType(). */
+/** Mirror of engine/sqlgen. */
 export function adhocFieldType(rawType: string): FieldType {
   const type = rawType.toLowerCase();
   if (type.includes('bool')) return 'boolean';
@@ -40,7 +40,7 @@ export function adhocFieldType(rawType: string): FieldType {
   return 'string';
 }
 
-/** Mirror of AdhocDatasetFactory::humanize(). */
+/** Mirror of engine/sqlgen. */
 export function humanize(name: string): string {
   const spaced = name.replace(/_+/g, ' ').trim();
   return spaced === '' ? name : spaced.charAt(0).toUpperCase() + spaced.slice(1);
@@ -54,7 +54,7 @@ export function isExplorableTable(table: Pick<SchemaTable, 'name'>): boolean {
 
 /**
  * The catalog of a raw table — the exact fields and metrics
- * AdhocDatasetFactory synthesizes for it.
+ * engine/sqlgen synthesizes for it.
  */
 export function catalogFromTable(table: SchemaTable): CatalogItem[] {
   const fields = table.columns

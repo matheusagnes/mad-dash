@@ -58,7 +58,7 @@ function useMetricNames(): string[] {
 
 /**
  * combo: which well each metric lands in. Roles ride in style.comboRoles
- * (see spec-map/BlockBuilder) — the ONLY channel that works for kind=model,
+ * (see spec-map/engine/block) — the ONLY channel that works for kind=model,
  * whose spec carries no map. Defaults mirror the server's positional rule:
  * the first metric bars, the rest lines.
  *
@@ -164,7 +164,7 @@ function GaugeZones() {
 
 /**
  * table: grouping, subtotals and alignment. All three already existed end to
- * end (BlockBuilder → contract → DataTable) with no way to reach them; they
+ * end (engine/block → contract → DataTable) with no way to reach them; they
  * ride in `style`, never in `map`, so every one of these is Tier B — `map` is
  * part of the query hash and would refetch on a presentation toggle.
  *
@@ -251,7 +251,7 @@ function TablePrefs({ columns }: { columns: ResultColumn[] }) {
         <div className="flex flex-col gap-1">
           {columns.map((c) => {
             const align = isAlignMap(style.align) ? style.align : {};
-            // No stored override → show what BlockBuilder defaults to.
+            // No stored override → show what engine/block defaults to.
             const current = align[c.name] ?? (c.type === 'number' ? 'right' : 'left');
             return (
               <div key={c.name} className="flex items-center justify-between gap-2">
@@ -314,7 +314,7 @@ function SeriesColors({ preview }: { preview: Block | null }) {
     const next = [...colors];
     next[i] = color as string;
     // A trailing hole is just a shorter palette; an inner one falls back to
-    // the default on every side (PHP filters non-strings, stableStringify and
+    // the default on every side (the server filters non-strings, stableStringify and
     // the JSON round-trip in clean() prune undefined).
     while (next.length && next[next.length - 1] === undefined) next.pop();
     store.patchStyle({ colors: next.length ? next : undefined } as Partial<DisplayStyle>, 'colors');

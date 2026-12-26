@@ -25,7 +25,7 @@ import type { ResourcePermissions } from '@/features/access/permissions';
 import type { CollectionRef } from '@/features/collections/types';
 import type { Verification } from '@/features/governance/types';
 
-// Mirror of the backend DatasetValidator::JOIN_TYPES — `right` is not
+// Mirror of backend-go/engine/model — `right` is not
 // supported by the canon (rewrite the join direction instead).
 export const JOIN_TYPES = ['inner', 'left'] as const;
 export type JoinType = (typeof JOIN_TYPES)[number];
@@ -35,7 +35,7 @@ export const FIELD_TYPES = ['string', 'number', 'date', 'datetime', 'boolean'] a
 export type FieldType = (typeof FIELD_TYPES)[number];
 
 /**
- * Optional display semantics (mirror of the backend DatasetValidator).
+ * Optional display semantics (mirror of backend-go/engine/model).
  * The two families are bound to the field's storage `type`: the numeric ones
  * are only valid on `number` fields, the textual ones only on `string`.
  */
@@ -79,7 +79,7 @@ export interface FieldSemantics {
 export const METRIC_AGGS = ['sum', 'avg', 'count', 'min', 'max', 'countDistinct'] as const;
 export type MetricAgg = (typeof METRIC_AGGS)[number];
 
-/** FilterCompiler op allowlist (client mirror). */
+/** engine/sqlgen op allowlist (client mirror). */
 export const FILTER_OPS = [
   '=',
   '!=',
@@ -98,7 +98,7 @@ export const FILTER_OPS = [
 ] as const;
 export type FilterOp = (typeof FILTER_OPS)[number];
 
-/** Wire operators follow FilterCompiler; labels keep their existing locale keys. */
+/** Wire operators follow engine/sqlgen; labels keep their existing locale keys. */
 export const FILTER_OP_LABELS: Record<FilterOp, string> = {
   '=': 'eq',
   '!=': 'neq',
@@ -118,7 +118,7 @@ export const FILTER_OP_LABELS: Record<FilterOp, string> = {
 
 /**
  * How many rows of a join's RIGHT table exist per row of its LEFT one — the
- * fan-out declaration (mirror of DatasetValidator::CARDINALITIES). Absent
+ * fan-out declaration (mirror of engine/model). Absent
  * means "never declared": the server keeps the historical behaviour and
  * warns instead of deduplicating.
  */

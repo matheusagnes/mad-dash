@@ -61,7 +61,7 @@ export function syncDashboardEditor(queryClient: QueryClient, dashboardUlid: str
 /**
  * Same reconciliation, for writes that changed dashboard drafts WITHOUT
  * naming one — deleting a widget prunes it from every draft that referenced
- * it (WidgetWriter::delete). The open editor is the only one we can fix, and
+ * it (backend-go/boards). The open editor is the only one we can fix, and
  * it is the only one that matters: its in-memory layout would otherwise keep
  * the orphan item and fail the next autosave with layout.unknown_widget.
  */

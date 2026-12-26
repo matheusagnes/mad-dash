@@ -32,7 +32,7 @@ What you expected instead.
 ## Environment
 
 - mad-dash version/commit:
-- PHP version:
+- Installation: one container / `compose.prod.yml` / Helm / from the source
 - Node version (if frontend/dev related):
 - Browser (if UI related):
 - Deployment: local dev / Docker / other

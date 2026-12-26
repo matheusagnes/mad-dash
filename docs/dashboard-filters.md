@@ -86,11 +86,10 @@ for a credential to restrict its data.
 
 ## Verification
 
-`DashboardFieldBindingTest` covers real SQL/model/pivot results, canonical and
-legacy inputs, defaults, optional clearing, published/draft resolution, cache
+`backend-go/engine/dashboard/resolve_test.go` and the recorded answers cover real
+SQL/model/pivot results, canonical and legacy inputs, defaults, optional clearing, published/draft resolution, cache
 separation, required values, calendar ranges, aliases, locked destinations and
-public parameter isolation. `DashboardFilterResolverTest` covers shared targets,
-conflicts, separate field/SQL namespaces and fixed-value metadata. Existing assistant
+public parameter isolation, shared targets, conflicts, separate field/SQL namespaces and fixed-value metadata. Existing assistant
 isolation tests run through the same resolver. Materialization/rollup cases compare
 filtered results against source queries.
 

@@ -54,7 +54,7 @@ in the organization, in an order the team drags.
 ## Recents — derived
 
 *Vistos recentemente* is **derived from the usage instrumentation that already exists**
-(`usage_events`, written after the response by `UsageRecorder`). There is no second
+(`usage_events`, written after the response by `usage`). There is no second
 write path, and nothing is added to the render hot path.
 
 - Deduplicated (a hundred views of one dashboard are one card), capped, and limited to a

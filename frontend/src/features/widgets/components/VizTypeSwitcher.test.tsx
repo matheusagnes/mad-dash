@@ -88,7 +88,7 @@ describe('VizTypeSwitcher', () => {
   it('offers every supported type in the full gallery', () => {
     renderGallery(<VizTypeSwitcher columns={columns} />);
     // Derived from the registry so a new type can never be silently missing
-    // from the picker; BLOCK_TYPES mirrors BlockBuilder::TYPES.
+    // from the picker; BLOCK_TYPES mirrors engine/block.
     expect(VIZ_REGISTRY.map((v) => v.id).sort()).toEqual([...BLOCK_TYPES].sort());
     for (const viz of VIZ_REGISTRY) {
       expect(document.querySelector(`[data-viz="${viz.id}"]`)).toBeInTheDocument();

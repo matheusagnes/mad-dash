@@ -58,7 +58,7 @@ export function specHash(value: unknown): string {
 /**
  * The server-side build shape of a display type. Types inside the same shape
  * share an identical spec.map contract AND are mutually convertible client
- * side (WidgetDisplay matrix), so switching between them is display-only.
+ * side (engine/block matrix), so switching between them is display-only.
  */
 export function blockShape(type: BlockType): string {
   switch (type) {

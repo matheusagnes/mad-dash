@@ -1,7 +1,7 @@
 // Trend: one big number + its delta against the PREVIOUS period + a mini
 // sparkline of the whole series.
 //
-// The delta is NOT computed here — BlockBuilder derives it server-side from
+// The delta is NOT computed here — engine/block derives it server-side from
 // the two most recent buckets and ships value/previousValue/deltaPct, so the
 // figure on screen is always the one the backend measured. An absent deltaPct
 // means "undefined" (no previous bucket, or a zero baseline) and renders as a

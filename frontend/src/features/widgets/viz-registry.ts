@@ -1,6 +1,6 @@
 /**
  * Declarative viz registry — one VizMeta per backend-supported block type
- * (BlockBuilder::TYPES). Drives the VizTypeSwitcher recommendations and complete gallery, the
+ * (engine/block). Drives the VizTypeSwitcher recommendations and complete gallery, the
  * mapping wells arity and the display-type defaults.
  *
  * Family switching (same `shape`) is Tier B: pure client-side conversion via
@@ -67,7 +67,7 @@ function arityAccepts(meta: Pick<VizMeta, 'dims' | 'metrics' | 'temporalDim'>) {
       return { ok: false, reasonKey: 'builder:viz.reasons.singleMetric' };
     }
     if (meta.temporalDim === true) {
-      // Mirror of WidgetSpecValidator::validateTrendDisplay — the picker must
+      // Mirror of engine/widget — the picker must
       // not offer a type the server would reject at save time. Columns are
       // unknown for a not-yet-run SQL query: stay permissive there.
       const dim = columns.find((c) => c.name === mapping.labelCol);

@@ -19,7 +19,7 @@ import { ShareModal } from '../components/ShareModal';
 import { DASH_ULID } from './fixtures';
 import { renderWithProviders } from './test-utils';
 
-/** Exactly what DashboardShareController::payload() answers. */
+/** Exactly what the server answers. */
 const SERVER_PAYLOAD = {
   orgShare: false,
   embedOrigins: ['https://app.example.com'],

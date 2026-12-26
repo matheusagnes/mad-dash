@@ -117,7 +117,7 @@ create → lay out → publish. It shares only when the brief asks for a link.
 > **Dev note.** `share_dashboard` builds its URL from `MD_STUDIO_URL` (falling
 > back to `APP_URL`), which is where a HUMAN opens the page. Under `dev.sh` the
 > studio runs on `:8300` while `APP_URL` is `:8000`, so set
-> `MD_STUDIO_URL=http://localhost:8300` in `backend/.env` or the links the agent
+> `MD_STUDIO_URL=http://localhost:8300` in `backend-go/.env` or the links the agent
 > hands you will not open.
 
 ## 4. Audit

@@ -1,6 +1,6 @@
 /**
  * Settings › MCP — the gateway an external agent (Claude Code, an IDE) uses to
- * drive this organization. Mirrors backend/app/Http/Controllers/Api/V1/McpTokenController.
+ * drive this organization.
  */
 
 export interface McpConfig {

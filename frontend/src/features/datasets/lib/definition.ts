@@ -246,7 +246,7 @@ export function suggestTableKey(
  * Aliases that a to-many join repeats and that carry no key — exactly the
  * ones the server refuses to aggregate (semantic.fanout_key_missing).
  *
- * Mirrors JoinPlanner: the graph is a tree rooted at `primary`, an edge is
+ * Mirrors engine/sqlgen: the graph is a tree rooted at `primary`, an edge is
  * only trusted in its declared direction, and an alias is multiplied by every
  * to-many edge whose child is not on its own path from the root.
  */

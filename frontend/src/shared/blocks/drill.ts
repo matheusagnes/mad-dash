@@ -1,8 +1,8 @@
 // Drill-down contract helpers (no deps, no DOM).
 //
-// Mirrors the server side (App\Services\Dashboards\DrillDownResolver):
+// Mirrors the server side (engine/dashboard):
 //   meta.drill = {mode, emit: [{as}], autoBind, href?, params?, urlTemplate?, newTab?}
-// and the block-level drill keys attached by BlockBuilder/PivotBuilder:
+// and the block-level drill keys attached by engine/block:
 //   per-item `k` (bar/donut/funnel), block-level `k[]` (bars/line/area/table),
 //   `kRowKeys`/`kColKeys` (pivot — header tuples already carry the values).
 //
@@ -109,7 +109,7 @@ export function tableRowHit(block: TableBlock, rowIndex: number): DrillHit | nul
   return toHit(block.k?.[rowIndex]);
 }
 
-/** PivotBuilder's sentinel for a NULL dimension value inside header tuples. */
+/** The sentinel of engine/block for a NULL dimension value inside header tuples. */
 const PIVOT_NULL = '∅';
 
 /**
