@@ -193,6 +193,11 @@ export function ProtectionDialog({
                               {t('protection.uploads')}
                             </span>
                           )}
+                          {other.engine === 'lake' && (
+                            <span className="block text-xs text-muted-foreground">
+                              {t('protection.lake')}
+                            </span>
+                          )}
                         </span>
                       </label>
                     ))}

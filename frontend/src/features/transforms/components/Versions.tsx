@@ -63,13 +63,13 @@ export function Versions({ made }: { made: Transform }) {
                   </Button>
                 )}
               </div>
-              {one.content.sql && (
+              {(one.content.sql ?? one.content.code) && (
                 <details className="text-xs">
                   <summary className="w-fit cursor-pointer rounded text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     {t('versions.see')}
                   </summary>
                   <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-2 font-mono">
-                    {one.content.sql}
+                    {one.content.sql ?? one.content.code}
                   </pre>
                 </details>
               )}

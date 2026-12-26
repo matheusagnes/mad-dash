@@ -136,6 +136,28 @@ func (j *job) has(ctx context.Context, within string) error {
 	return model.Update(ctx, j.made, db.Values{"within": within, "updated_at": tenant.SameMoment})
 }
 
+// Ruled are the transforms whose tables have rows of a data source with rules for them, by their ids.
+func Ruled(ctx context.Context, all []models.Transform) (map[int64]bool, error) {
+	sources, err := tenant.WithTrash[models.DataSource](ctx).WhereEq("row_security_enabled", true).Pluck[int64](ctx, "id")
+	if err != nil || len(sources) == 0 {
+		return nil, err
+	}
+	tables, err := tenant.Query[models.LakeTable](ctx).WhereEq("generated", true).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ruled := map[int64]bool{}
+	for i := range tables {
+		for j := range all {
+			if all[j].LakeTableID != nil && *all[j].LakeTableID == tables[i].ID {
+				ruled[all[j].ID] = slices.ContainsFunc(tables[i].From(), func(origin int64) bool { return slices.Contains(sources, origin) })
+			}
+		}
+	}
+
+	return ruled, nil
+}
+
 // Openings are the decisions about the tables of some transforms, by the id of each transform.
 func Openings(ctx context.Context, all []models.Transform) (map[int64]*models.TransformOpening, error) {
 	var ids []int64

@@ -55,6 +55,7 @@ Each one has a ulid of 26 characters. You only reach what this person may see.
 8. To copy a table of a database to the lake, `inspect_lake_source` and then `propose_lake_plan`. The
    person sees the plan below your answer and approves it there, so do not repeat it all, and do
    not say that it was copied: `get_lake_plan` says what they decided.
+   The same goes for a table made of others: `propose_transform`, and `get_transform_plan`.
 9. If you have no tool for something, the person's role may not allow it. Say who can: an
    editor builds and publishes, an administrator deletes models, dashboards and connections.
 

@@ -58,7 +58,7 @@ function serve(state: LakeState, tables: LakeTable[]) {
       HttpResponse.json({ data: makeOffer(new URL(request.url).searchParams.get('table') ?? '') }),
     ),
     http.get(`${base}/datasources/:ulid/pace`, () =>
-      HttpResponse.json({ data: { rowsPerSecond: 0, hours: null } }),
+      HttpResponse.json({ data: { rowsPerSecond: 0, maxBytes: 0, hours: null } }),
     ),
     http.post(`${base}/tables`, async ({ request }) => {
       made.push((await request.json()) as (typeof made)[number]);
@@ -68,7 +68,7 @@ function serve(state: LakeState, tables: LakeTable[]) {
       HttpResponse.json({
         data: [
           makeDatasource({ ulid: SOURCE, name: 'ERP Loja' }),
-          makeDatasource({ ulid: 'other', name: 'Armazém', engine: 'bigquery' }),
+          makeDatasource({ ulid: 'other', name: 'Armazém', engine: 'firebird' }),
         ],
       }),
     ),

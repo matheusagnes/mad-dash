@@ -14,6 +14,8 @@ import type {
   JoinCardinality,
 } from '../types';
 
+import { typeAndReading, type ReadAs } from './readings';
+
 export const IDENTIFIER_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /** Raw client-DB column type → semantic field type (best effort). */
@@ -53,7 +55,7 @@ export function humanizeLabel(name: string): string {
  */
 export function fieldsForTable(
   alias: string,
-  columns: ReadonlyArray<{ name: string; type: string; label?: string }>,
+  columns: ReadonlyArray<{ name: string; type: string; label?: string; readAs?: ReadAs }>,
   takenNames: readonly string[],
 ): ColumnField[] {
   const taken = [...takenNames];
@@ -68,7 +70,7 @@ export function fieldsForTable(
       // A curated display name from the table metadata wins over the
       // humanized physical name — the modelling step starts correct.
       label: column.label ?? humanizeLabel(column.name),
-      type: guessFieldType(column.type),
+      ...typeAndReading(guessFieldType(column.type), column.readAs),
       table: alias,
       column: column.name,
     };
@@ -81,7 +83,9 @@ export function fieldsForTable(
  * driver types too, falling back to the same guess used for schema columns.
  */
 export function fieldTypeFromColumnType(raw: string): FieldType {
-  return (FIELD_TYPES as readonly string[]).includes(raw) ? (raw as FieldType) : guessFieldType(raw);
+  return (FIELD_TYPES as readonly string[]).includes(raw)
+    ? (raw as FieldType)
+    : guessFieldType(raw);
 }
 
 /**
@@ -225,7 +229,9 @@ export function suggestCardinality(
   const schema = schemaTables?.find((table) => table.name === name);
   if (!schema) return 'many';
 
-  const matched = new Set(join.on.map((condition) => condition.right).filter((column) => column !== ''));
+  const matched = new Set(
+    join.on.map((condition) => condition.right).filter((column) => column !== ''),
+  );
   if (matched.size === 0) return 'many';
 
   const covered = uniqueColumnSets(schema).some((columns) =>

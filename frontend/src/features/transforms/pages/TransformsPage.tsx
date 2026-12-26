@@ -11,6 +11,7 @@ import { ErrorBox } from '../components/ErrorBox';
 import { StateBadge } from '../components/StateBadge';
 import { SchedulesSection } from '../components/SchedulesSection';
 import { Tags } from '../components/TagsField';
+import { WaitingTransformPlans } from '../components/WaitingTransformPlans';
 import { stateOf } from '../lib/state';
 import { useTransforms } from '../queries';
 
@@ -41,6 +42,7 @@ export function TransformsPage() {
         )}
       </header>
 
+      <WaitingTransformPlans />
       {failed && <ErrorBox error={failed.error} retry={failed.refetch} />}
       {!failed && (all.isPending || lake.isPending) && <Skeleton className="h-40" />}
       {all.isSuccess && lake.isSuccess && !has && (

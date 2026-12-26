@@ -102,6 +102,22 @@ describe('copying again', () => {
     ]);
   });
 
+  it('ends in the day that it is where the organization is', async () => {
+    server.use(
+      http.get('*/api/v1/organizations/current', () =>
+        HttpResponse.json({ data: { timezone: 'America/Sao_Paulo' } }),
+      ),
+    );
+    vi.useFakeTimers({ now: new Date('2026-12-27T01:00:00Z'), toFake: ['Date'] });
+    try {
+      again();
+      await waitFor(() => expect(screen.getByLabelText('Ao dia')).toHaveValue('2026-12-26'));
+      expect(screen.getByLabelText('Do dia')).toHaveValue('2026-12-19');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('reads all of it when no column has a date', async () => {
     const { asked } = again({ columns: [] });
     expect(screen.getByRole('radio', { name: 'Só alguns dias' })).toBeDisabled();

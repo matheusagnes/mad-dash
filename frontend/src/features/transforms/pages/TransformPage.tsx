@@ -18,6 +18,7 @@ import {
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
+import { Output } from '../components/CodeFields';
 import { ErrorBox, useProblem } from '../components/ErrorBox';
 import { ModelOffer } from '../components/ModelOffer';
 import { Opening } from '../components/Opening';
@@ -190,8 +191,10 @@ function Generated({ made }: { made: Transform }) {
       <Opening made={made} />
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold">{t('query')}</h2>
-        {made.sql === null ? (
+        <h2 className="text-sm font-semibold">{made.code === null ? t('query') : 'Python'}</h2>
+        {made.code !== null ? (
+          <Output text={made.code} />
+        ) : made.sql === null ? (
           <p className="text-sm">
             {t('ofQuestion')}{' '}
             {made.datasetUlid && (
@@ -246,6 +249,7 @@ function WhatFailed({ made, run }: { made: Transform; run: TransformRun }) {
           {run.driverMessage}
         </pre>
       )}
+      {run.output && <Output text={run.output} />}
       <p className="text-muted-foreground">
         {t(made.publishedAt ? 'failed.stays' : 'failed.nothing')}
       </p>
@@ -372,6 +376,14 @@ function Runs({ made }: { made: Transform }) {
                     defaultValue: tErrors(run.error, { defaultValue: t('failed.other') }),
                   })}
                 </span>
+              )}
+              {run.output && (
+                <details className="text-xs">
+                  <summary className="w-fit cursor-pointer rounded py-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    {t('python.printed')}
+                  </summary>
+                  <Output text={run.output} />
+                </details>
               )}
             </li>
           ))}

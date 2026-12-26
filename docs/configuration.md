@@ -321,6 +321,12 @@ These are for the program of the lake, and not for mad-dash, which never has the
 | `MD_LAKE_S3_TAKE_FROM` | — | the name of an installation that does not exist any more, whose folder this one goes on with, as after [restoring a backup](lake.md#backup) |
 | `MD_LAKE_NETWORK` | `none` | in Compose, in `docker/.env.prod`: the network of the lake. It needs `bridge`, or the name of another one, for a bucket |
 
+### Python in the tables of the lake
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_RUNNER_SOCKET` | — | where the program that runs [Python](python.md) answers, as `/run/mad-runner/runner.sock`. Empty, nobody can write any |
+
 ### Retention
 
 Five tables are swept on a schedule (see [Scheduled tasks](self-hosting.md#scheduled-tasks)). The

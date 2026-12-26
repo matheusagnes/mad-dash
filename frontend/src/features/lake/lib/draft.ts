@@ -17,6 +17,8 @@ export interface Draft {
   columns: LakeColumn[];
   left: string[];
   key: string[];
+  keyChoices: string[];
+  charge: Offer['charge'];
   marks: string[];
   notes: Offer['notes'];
   mode: Mode;
@@ -44,6 +46,8 @@ export function draftOf(offer: Offer): Draft {
     columns: offer.columns,
     left: offer.left,
     key: offer.key,
+    keyChoices: offer.keyChoices,
+    charge: offer.charge,
     marks: offer.marks,
     notes: offer.notes,
     mode: offer.key.length > 0 && changed ? 'changed' : 'whole',
@@ -71,6 +75,7 @@ function inLake(table: LakeTable, offer: Offer): Offer {
       .filter((column) => free(column.name))
       .map((column) => ({ ...column, name: named(column.name) })),
     key: offer.key.filter(free).map(named),
+    keyChoices: offer.keyChoices.filter(free).map(named),
     marks: offer.marks.filter(free).map(named),
     notes: Object.fromEntries(
       Object.entries(offer.notes)
@@ -92,6 +97,7 @@ export function draftFrom(table: LakeTable, at: Offer): Draft {
   return {
     ...draftOf(offer),
     label: table.label,
+    key: offer.keyChoices.length > 0 ? table.key : offer.key,
     columns: [
       ...offer.columns.map((column): LakeColumn => {
         const chosen = before.get(column.name);
@@ -189,6 +195,7 @@ export function wishOf(draft: Draft, schedule: Rhythm | null): Wish {
     })),
     mode: changedColumn ? 'changed' : 'whole',
     changedColumn,
+    key: draft.keyChoices.length > 0 ? key : null,
     checks,
     schedule,
   };

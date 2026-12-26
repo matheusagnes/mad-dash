@@ -921,3 +921,35 @@ func TestLarge(t *testing.T) {
 	t.Logf("the reader had %d MB", p.peak())
 	together(t, p, byMonth)
 }
+
+// Nobody but the rows says whether a key that a person chose is one.
+func TestAStrictKeyIsProved(t *testing.T) {
+	lake := lakeOf(t)
+	columns := []Field{{"id", "BIGINT"}, {"at", "TIMESTAMP"}}
+	runs := 0
+	send := func(d Delivery, rows string) (*Receipt, error) {
+		runs++
+		d.Run, d.Table, d.Key, d.Columns, d.Files, d.Strict = strconv.Itoa(runs), "t", []string{"id"}, columns, []string{"1.json.gz"}, true
+		arrive(t, lake, d.Run, d.Files[0], "SELECT * FROM (VALUES "+rows+") t (id, \"at\")")
+
+		return deliver(t, lake, d)
+	}
+	if _, err := send(Delivery{Mode: Replace}, "(1, '2026-01-01'), (2, '2026-01-02')"); err != nil {
+		t.Fatal(err)
+	}
+	for _, rows := range []string{"(3, '2026-01-01'), (3, '2026-01-02')", "(3, '2026-01-01'), (NULL, '2026-01-02')"} {
+		if receipt, err := send(Delivery{Mode: Replace}, rows); !errors.Is(err, ErrRepeated) {
+			t.Errorf("%s: %+v, %v", rows, receipt, err)
+		}
+	}
+	shows(t, lake, "SELECT id FROM t ORDER BY id", "[[1] [2]]")
+
+	// 3 was written after the last copy, and 4 and 5 should have been in it.
+	receipt, err := send(Delivery{Mode: Keep, Newest: "at", Missing: "rows"}, "(1, '2026-01-01'), (3, '2026-01-03'), (4, '2026-01-01'), (5, NULL)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if receipt.Missing != 2 || receipt.Removed != 1 {
+		t.Errorf("got %+v", receipt)
+	}
+}

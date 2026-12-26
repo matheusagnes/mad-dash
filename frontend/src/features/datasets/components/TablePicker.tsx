@@ -123,6 +123,7 @@ export function TablePicker({ schemaTables, loading, error, metadata }: TablePic
                         (column) => ({
                           name: column.name,
                           type: column.type,
+                          readAs: column.readAs,
                           label: columnDisplayName(metadata, table.name, column.name),
                         }),
                       ),
@@ -174,7 +175,9 @@ export function TablePicker({ schemaTables, loading, error, metadata }: TablePic
                     alias={table.alias}
                     tableName={table.name}
                     value={table.key ?? []}
-                    columns={schemaTables?.find((entry) => entry.name === table.name)?.columns ?? []}
+                    columns={
+                      schemaTables?.find((entry) => entry.name === table.name)?.columns ?? []
+                    }
                     suggestion={suggestTableKey(table.name, schemaTables)}
                     onChange={(key) => setTableKey(table.alias, key)}
                   />

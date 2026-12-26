@@ -16,6 +16,8 @@ export interface TransformRun {
   error: string | null;
   /** What the database said, for who may read it. */
   driverMessage: string | null;
+  /** What the code printed, and its error. It may have rows of the tables. */
+  output: string | null;
   startedAt: string | null;
   finishedAt: string | null;
   createdAt: string | null;
@@ -33,6 +35,8 @@ export interface Transform {
   label: string;
   description: string | null;
   sql: string | null;
+  /** The Python that makes the table of the ones in reads. */
+  code: string | null;
   datasetUlid: string | null;
   question: Record<string, unknown> | null;
   mode: Mode;
@@ -47,6 +51,8 @@ export interface Transform {
   checks: Check[];
   /** Somebody decided to show the table to more people than the ones who see its origins. */
   opening: { by: string | null; at: string | null; whole: boolean } | null;
+  /** It has rows of a connection with rules for them, which are not followed here. */
+  ruled: boolean;
   /** The model that can read this table in place of what it reads now. */
   converts: Named | null;
   rows: number | null;
@@ -123,6 +129,8 @@ export interface Wish {
   label: string;
   description: string | null;
   sql?: string;
+  code?: string;
+  reads?: string[];
   datasetUlid?: string;
   question?: object;
   mode: Mode;
@@ -131,6 +139,48 @@ export interface Wish {
   key: string[];
   tags: string[];
   checks: Check[];
+}
+
+/** How many rows go in and out of a block. */
+export interface BlockCounts {
+  in: { block: string; rows: number }[];
+  out: number;
+  /** How many keys of a join are more than once on its second side. */
+  repeated: number | null;
+}
+
+/** What a plan says of a table. */
+export interface PlannedTable {
+  name: string;
+  label: string;
+  description: string | null;
+  /** Without it the table is made of a question over a model, which a plan does not change. */
+  sql: string | null;
+  datasetUlid: string | null;
+  mode: Mode;
+  changedColumn: string | null;
+  overlap: number;
+  key: string[];
+  tags: string[];
+  checks: Check[];
+}
+
+/** A table that a program asked for, and that waits for a person. */
+export interface TransformPlan {
+  ulid: string;
+  status: 'waiting' | 'approved' | 'refused' | 'expired';
+  changes: boolean;
+  transformUlid: string | null;
+  wish: PlannedTable;
+  before: PlannedTable | null;
+  columns: string[];
+  /** Of what the person reads: the server approves that, or says that it is another. */
+  seal: string;
+  proposedBy: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  expiresAt: string | null;
+  createdAt: string | null;
 }
 
 /** When the tables with some labels are made, or all of them when there are none. */
@@ -154,7 +204,7 @@ export interface Version {
   restoredFrom: number | null;
   createdBy: { ulid: string; name: string } | null;
   createdAt: string | null;
-  content: { sql: string | null; mode: Mode; tags: string[] };
+  content: { sql: string | null; code: string | null; mode: Mode; tags: string[] };
 }
 
 /** What the explorer sends to /transforms/new, in the state of the navigation. */
@@ -163,7 +213,25 @@ export interface AskedQuestion {
   spec: object;
 }
 
+export interface Python {
+  /** The installation has where to run it. */
+  installed: boolean;
+  /** An administrator turned it on. */
+  enabled: boolean;
+}
+
 export interface Limits {
   rows: number;
   seconds: number;
+  python: Python;
+}
+
+/** What a code did with the first rows of its tables. */
+export interface Trial {
+  columns: { name: string; type: string }[];
+  rows: (string | number | boolean | null)[][];
+  count: number;
+  ms: number;
+  said: string;
+  failure: { code: string; message: string; line: number } | null;
 }

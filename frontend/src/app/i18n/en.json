@@ -152,7 +152,8 @@
       "fkLabelFor": "Displayed column for {{column}}",
       "fkHint": "Left empty, the target table's label column is used. With no label at all, the id is shown.",
       "readAs": "Read as",
-      "readAsFor": "Read {{column}} as"
+      "readAsFor": "Read {{column}} as",
+      "found": "{{type}} (found in the values)"
     },
     "preview": {
       "title": "Live preview",
@@ -1614,14 +1615,14 @@
       "removeTitle": "Stop sending {{name}}?",
       "removeHint": "Nothing else is sent. What is already in {{service}} stays there.",
       "reasons": {
-        "unauthorized": "The service refused the access. Reconnect it in Data > Connected accounts.",
         "access": "Whoever saved this may no longer see all of it. Review it and save it again.",
         "query": "The table could not be read. Open the analysis and check it.",
         "too_many": "The table has more rows than can be sent. Filter the analysis: a part is never sent as if it were everything.",
         "cells": "The table does not fit in a Google spreadsheet. Filter it, take columns out or use BigQuery.",
         "spreadsheet": "The spreadsheet was deleted, or the access to it was taken away. Edit this and ask for another one.",
         "dataset": "The dataset does not exist, or the service account does not reach it.",
-        "table_taken": "BigQuery already has a table with this name that does not come from here. Choose another name."
+        "table_taken": "BigQuery already has a table with this name that does not come from here. Choose another name.",
+        "unauthorized": "The service refused the access. Reconnect it in Data > Connected accounts."
       },
       "access": "The rows are read with the access of whoever saved it last. If they lose it, nothing else is sent."
     }
@@ -3480,6 +3481,7 @@
         "confirm": "Open all of it"
       },
       "uploads": "This connection holds everybody's spreadsheets, so it can only be opened by rules.",
+      "lake": "Each copied table follows the rules of the connection that it came from, also after it is opened here.",
       "tables": "Tables with a rule",
       "noRules": "No table has a rule. If you protect it now, only administrators keep seeing this connection.",
       "effects": "The other tables are closed. SQL analyses stop opening for people who are not administrators, and public links and embeds stop showing this data.",
@@ -5902,6 +5904,7 @@
         "columns": "Review the columns: at least one has to be copied, and some cannot be copied as you chose.",
         "mode": "To copy only what changed, copy the columns that tell the rows apart too.",
         "changedColumn": "Choose a date that is copied as it is.",
+        "key": "Choose columns of the table that can tell its rows apart.",
         "checks": "A check uses a column that is not copied.",
         "schedule": "Review when to update.",
         "hours": "Review the hours.",
@@ -5921,6 +5924,10 @@
       "too_long": "The copy took longer than it may and stopped.",
       "no_space": "There is no room to copy this table.",
       "out_of_order": "The database gave the rows out of order, and the copy stopped so as not to be wrong.",
+      "too_alike": "Too many rows have the same values in the columns that the table is sorted by. Choose what tells one row from another.",
+      "key_repeated": "Two rows have the same values in the columns that should tell them apart, or one of them is empty. Choose other columns.",
+      "too_costly": "This copy would read more than its limit, and the database charges for it.",
+      "answer_expired": "The database did not keep the answer until all of it was read.",
       "types_changed": "The columns changed and no longer fit in the table that was copied.",
       "engine_off": "The engine of the lake did not answer. Try again in a few minutes.",
       "store_off": "The place where the files of the lake are kept did not answer. Try again in a few minutes.",
@@ -6098,6 +6105,12 @@
         "engine": "Tables are only made in the lake.",
         "per_customer": "In this connection each customer has their own database, and a table cannot be made in all of them yet.",
         "mark": "The column that shows what changed has to be a date or a whole number. Choose another one.",
+        "python_missing": "This installation has nowhere to run Python.",
+        "python_off": "Python is off in this organization. An administrator turns it on in Settings, Security.",
+        "python_whole": "A table that Python makes is made whole each time.",
+        "reads": "Choose from 1 to 20 tables for the code to read.",
+        "table": "One of the tables is not in the lake, is hidden or has no data yet.",
+        "nothing": "Every column of one of the tables is hidden or has personal data.",
         "tags": "Use at most 20 labels, of up to 40 letters each.",
         "schedules": "This organization has as many schedules as it may.",
         "schedule": "This schedule is not possible. Look at the fields again.",
@@ -6116,6 +6129,13 @@
       "column_type": "A column of the result has a type that cannot be kept. Turn it into text in the query.",
       "no_space": "The lake of the organization is full. An administrator can remove what nobody uses.",
       "column_mark": "The column that shows what changed has to be a date or a whole number. Choose another one.",
+      "code_failed": "The code has an error.",
+      "code_shape": "What the code gave back is not a table that can be kept.",
+      "code_memory": "The code needed more memory than it may use. Read fewer columns or fewer tables.",
+      "code_timeout": "The code took too long.",
+      "code_large": "The code made more rows than it may.",
+      "code_off": "An administrator turned Python off in this organization.",
+      "runner_off": "The service that runs Python did not answer. Try again in a few minutes.",
       "origin_failed": "A table that this one is made of was not made this time.",
       "check_failed": "The new rows did not pass the check."
     },
@@ -6638,9 +6658,17 @@
           "running": "Inspecting the generated table…",
           "done": "Generated table inspected"
         },
-        "create_transform": {
-          "running": "Making a generated table…",
-          "done": "Generated table made"
+        "propose_transform": {
+          "running": "Writing a plan for a table…",
+          "done": "Plan of a table ready for your decision"
+        },
+        "get_transform_plan": {
+          "running": "Looking at what was decided about the table…",
+          "done": "Plan of the table looked at"
+        },
+        "cancel_transform_plan": {
+          "running": "Taking back the plan of the table…",
+          "done": "Plan of the table taken back"
         },
         "run_transform": {
           "running": "Asking to make it again…",
@@ -8961,9 +8989,13 @@
       "transform_added": "Made a generated table",
       "transform_changed": "Changed a generated table",
       "transform_removed": "Deleted a generated table",
+      "python_changed": "Turned Python in tables on or off",
       "transform_opened": "Opened a generated table to more people",
       "transform_closed": "Restricted a generated table again",
-      "transform_schedule_changed": "Changed a schedule of generated tables"
+      "transform_schedule_changed": "Changed a schedule of generated tables",
+      "transform_plan_proposed": "Proposed a plan of a generated table",
+      "transform_plan_approved": "Approved a plan of a generated table",
+      "transform_plan_refused": "Refused a plan of a generated table"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -8979,6 +9011,7 @@
       "customer": "customer",
       "study": "research",
       "lake_plan": "copy plan",
+      "transform_plan": "plan of a generated table",
       "post": "post",
       "post_profile": "publishing page",
       "post_link": "approval link",
@@ -10401,6 +10434,19 @@
       "saysHours_one": "every hour",
       "saysHours_other": "every {{count}} hours"
     },
+    "key": {
+      "title": "What tells one row from another",
+      "choose": "Choose a column",
+      "another": "Add another column",
+      "remove": "Take {{column}} out",
+      "hint": "This database does not say. Choose the columns that never have the same values in two rows, and the copy checks it. Without them the whole table is copied each time."
+    },
+    "charge": {
+      "reads": "This database charges for what is read. A whole copy reads about {{size}}.",
+      "most": "The most that one copy may read",
+      "same": "The limit of the connection",
+      "hint": "A copy that would read more does not begin, so nothing is charged."
+    },
     "mode": {
       "only": "Copy only what changed",
       "column": "The column that says when a row changed",
@@ -10613,6 +10659,10 @@
         "too_long": "The copy took longer than it may. Read faster, or copy only what changed.",
         "no_space": "The lake has no space left. Stop copying a table, or ask whoever runs the server for more.",
         "out_of_order": "The database gave the rows out of order, so we stopped not to lose any.",
+        "too_alike": "Too many rows have the same values in the columns that the table is sorted by. Choose what tells one row from another.",
+        "key_repeated": "Two rows have the same values in the columns that should tell them apart, or one of them is empty. Choose other columns.",
+        "too_costly": "This copy would read more than its limit, and the database charges for it, so it did not begin. Leave columns out, copy only what changed or raise the limit.",
+        "answer_expired": "The database did not keep the answer until all of it was read. Copy the table again.",
         "types_changed": "A column has another type at the origin and does not fit in the copy any more. Review the columns to copy everything again.",
         "engine_off": "The service of the lake did not answer.",
         "store_off": "The place where the files of the lake are kept did not answer.",
@@ -12637,6 +12687,25 @@
       "description": "The table, its data and its history are deleted. The analyses that use it stop working.",
       "done": "Table deleted"
     },
+    "python": {
+      "panel": "Python in generated tables",
+      "allow": "Let Python make tables",
+      "allowHint": "Whoever makes generated tables may write Python, besides SQL. The code runs closed in: no network, no passwords, with limited time and memory, and it only gets the rows of the tables that the person chose. Personal data and hidden columns do not go.",
+      "on": "Python may make tables now.",
+      "off": "No Python runs any more.",
+      "with": "Made with",
+      "tables": "Tables that the code reads",
+      "tablesHint": "The code only gets these, without the hidden columns nor the ones with personal data.",
+      "code": "Code",
+      "codeHint": "Define transform({{tables}}), with pandas (pd) and numpy (np), and return a DataFrame. There is no internet. The table is made whole each time.",
+      "try": "Try",
+      "tryHint": "It uses up to a thousand rows of each table, and keeps nothing.",
+      "line": "Line {{line}}.",
+      "gave": "The code gave back {{rows}}.",
+      "result": "First rows of the result",
+      "printed": "What the code printed",
+      "noTables": "The lake has no tables yet."
+    },
     "tags": {
       "label": "Labels (optional)",
       "hint": "A schedule makes together the tables that have its labels. Press Enter to add one.",
@@ -12685,7 +12754,8 @@
       "button": "Open to more people",
       "close": "Restrict it again",
       "ask": "Open “{{table}}” to more people?",
-      "askHint": "Everybody who sees the lake will see every row and column of this table, even who does not see the connections that they came from. The decision goes in the audit trail and is about the query of now: when it changes, the table closes again."
+      "askHint": "Everybody who sees the lake will see every row and column of this table, even who does not see the connections that they came from. The decision goes in the audit trail and is about the query of now: when it changes, the table closes again.",
+      "ruled": "Only administrators. The rows come from a connection with access rules, and this table does not follow them: who sees it, sees every row. An administrator can open it."
     },
     "versions": {
       "title": "Versions",
@@ -12727,6 +12797,76 @@
         "filled": "Rows without a value in {{columns}}: {{found}}."
       }
     },
+    "inspect": {
+      "open": "Inspect",
+      "title": "Is “{{table}}” right?",
+      "subtitle": "What it was made of, what each join found and what is in each column.",
+      "notMade": "This table was not made yet. When it has rows, they show here.",
+      "looking": "Looking at the tables. The first time may take some seconds.",
+      "again": "Try what is missing again",
+      "slow": "It took longer than an inspection may. What was already read is kept, so try again to go on from there.",
+      "failed": "The numbers could not be read now.",
+      "attention": {
+        "title": "Worth a look",
+        "none": "Nothing here called for attention.",
+        "changed": "The query changed, and the rows are still of the one from before. What depends on the query shows after the table is made again.",
+        "unread": "The query cannot be read any more, so nothing is said of its joins or of where the columns came from.",
+        "repeats": "{{rows}} of {{left}} found more than one in {{right}}, up to {{most}}. They repeat, and a sum over them counts more than it should. There are {{after}} after the join.",
+        "noPairs": "No row of {{left}} found a pair in {{right}}. Check the columns that are compared.",
+        "allEmpty": "The column {{column}} is empty in every row.",
+        "newer": "{{table}} changed after this table was made. Its numbers are the ones of now."
+      },
+      "tables": {
+        "title": "Where it came from and what came out",
+        "columns": "Columns",
+        "none": "The query reads no table of the lake."
+      },
+      "joins": {
+        "title": "Joins",
+        "hint": "Counted over the whole tables, before the conditions of the query.",
+        "none": "The query joins no tables.",
+        "others_one": "There is 1 more join in a part of the query that is not read here, such as inside a condition. Nothing is known of it.",
+        "others_other": "There are {{count}} more joins in parts of the query that are not read here, such as inside a condition. Nothing is known of them.",
+        "kind": {
+          "inner": "{{left}} with {{right}}, only the rows with a pair",
+          "left": "All of {{left}}, with what there is of {{right}}",
+          "right": "All of {{right}}, with what there is of {{left}}",
+          "full": "All of {{left}} and all of {{right}}"
+        },
+        "repeats": "This join repeats rows: {{many}} found more than one. There were {{before}}, and there are {{after}} after it.",
+        "matched": "Found a pair",
+        "aloneStays": "No pair: stays, with nothing from the other",
+        "aloneLeaves": "No pair: left out",
+        "empty": "No value to compare",
+        "most": "each one appears up to {{most}} times",
+        "after": "After the join: {{rows}}.",
+        "sampled": "Estimated from 1 in {{count}} of the values.",
+        "unknown": {
+          "cross": "This joins each row with every one of the other, so there are no pairs to count.",
+          "part": "One side is a query inside of this one, and not a table. It is not known how many rows found a pair.",
+          "condition": "The condition is not only columns that are equal, or it is not clear which table they are of. It is not known how many rows found a pair.",
+          "kind": "Joins of this kind are not counted here.",
+          "hidden": "A column of this join is hidden in the catalog, so there are no numbers.",
+          "types": "The columns are of different types and are converted to be compared. It is not known how many rows found a pair.",
+          "many": "The query has many joins, and only the first ones are counted."
+        }
+      },
+      "columns": {
+        "title": "What is in each column",
+        "sampled": "The numbers are of a sample of {{rows}} rows, taken from all over the table.",
+        "more_one": "1 more column is not here.",
+        "more_other": "{{count}} more columns are not here.",
+        "hidden_one": "1 column is hidden in the catalog.",
+        "hidden_other": "{{count}} columns are hidden in the catalog.",
+        "empty": "Empty",
+        "distinct": "Distinct",
+        "min": "Lowest",
+        "max": "Highest",
+        "blank": "(blank text)",
+        "origin": "Came from",
+        "originUnread": "The numbers of where it came from could not be read now."
+      }
+    },
     "flow": {
       "views": "How to see the query",
       "view": {
@@ -12746,6 +12886,13 @@
       "drag": "Or drag a step onto a block:",
       "dragLink": "Drag it to the block that will read this one",
       "run": "See the result",
+      "seeRows": "See the rows and count them",
+      "counting": "Counting the rows…",
+      "notCounted": "The rows could not be counted.",
+      "comesFrom": "In from {{block}}",
+      "goesOut": "Out",
+      "multiplies_one": "This join multiplies rows: {{keys}} value of {{columns}} is in {{block}} more than once, and each row with it becomes several. Sums after it may count the same row more than once.",
+      "multiplies_other": "This join multiplies rows: {{keys}} values of {{columns}} are in {{block}} more than once, and each row with one of them becomes several. Sums after it may count the same row more than once.",
       "isResult": "Becomes the table",
       "isUnfinished": "To finish",
       "readsFrom": "Reads from: {{what}}.",
@@ -12907,77 +13054,33 @@
         "summary": "A number of “{{block}}” is not finished.",
         "sql": "The SQL of “{{block}}” is not one whole query.",
         "other": "The block “{{block}}” is not right."
-      }
+      },
+      "rowsAt": "The rows of this question show at: {{what}}."
     },
-    "inspect": {
-      "open": "Inspect",
-      "title": "Is “{{table}}” right?",
-      "subtitle": "What it was made of, what each join found and what is in each column.",
-      "notMade": "This table was not made yet. When it has rows, they show here.",
-      "looking": "Looking at the tables. The first time may take some seconds.",
-      "again": "Try what is missing again",
-      "slow": "It took longer than an inspection may. What was already read is kept, so try again to go on from there.",
-      "failed": "The numbers could not be read now.",
-      "attention": {
-        "title": "Worth a look",
-        "none": "Nothing here called for attention.",
-        "changed": "The query changed, and the rows are still of the one from before. What depends on the query shows after the table is made again.",
-        "unread": "The query cannot be read any more, so nothing is said of its joins or of where the columns came from.",
-        "repeats": "{{rows}} of {{left}} found more than one in {{right}}, up to {{most}}. They repeat, and a sum over them counts more than it should. There are {{after}} after the join.",
-        "noPairs": "No row of {{left}} found a pair in {{right}}. Check the columns that are compared.",
-        "allEmpty": "The column {{column}} is empty in every row.",
-        "newer": "{{table}} changed after this table was made. Its numbers are the ones of now."
+    "plan": {
+      "title": "Plan of a generated table",
+      "subtitle": "An assistant wrote this plan. Nothing is made until a person approves it.",
+      "new": "Make the table {{table}}",
+      "change": "Change the table {{table}}",
+      "waiting_one": "A generated table waits for your decision",
+      "waiting_other": "{{count}} generated tables wait for your decision",
+      "columns": "Columns",
+      "changedColumn": "Column of change",
+      "key": "Key",
+      "overlap": "Read again each time",
+      "checks": "Checks",
+      "sameQuestion": "The question that the table is made of stays the same.",
+      "wasQuestion": "Today the table is made of a question of the explorer. Once approved, it is made of the query below.",
+      "queryNow": "The query of today",
+      "approve": "Approve and make",
+      "approveChange": "Approve the change",
+      "did": {
+        "approve": "Approved.",
+        "refuse": "Refused. Nothing changed."
       },
-      "tables": {
-        "title": "Where it came from and what came out",
-        "columns": "Columns",
-        "none": "The query reads no table of the lake."
-      },
-      "joins": {
-        "title": "Joins",
-        "hint": "Counted over the whole tables, before the conditions of the query.",
-        "none": "The query joins no tables.",
-        "others_one": "There is 1 more join in a part of the query that is not read here, such as inside a condition. Nothing is known of it.",
-        "others_other": "There are {{count}} more joins in parts of the query that are not read here, such as inside a condition. Nothing is known of them.",
-        "kind": {
-          "inner": "{{left}} with {{right}}, only the rows with a pair",
-          "left": "All of {{left}}, with what there is of {{right}}",
-          "right": "All of {{right}}, with what there is of {{left}}",
-          "full": "All of {{left}} and all of {{right}}"
-        },
-        "repeats": "This join repeats rows: {{many}} found more than one. There were {{before}}, and there are {{after}} after it.",
-        "matched": "Found a pair",
-        "aloneStays": "No pair: stays, with nothing from the other",
-        "aloneLeaves": "No pair: left out",
-        "empty": "No value to compare",
-        "most": "each one appears up to {{most}} times",
-        "after": "After the join: {{rows}}.",
-        "sampled": "Estimated from 1 in {{count}} of the values.",
-        "unknown": {
-          "cross": "This joins each row with every one of the other, so there are no pairs to count.",
-          "part": "One side is a query inside of this one, and not a table. It is not known how many rows found a pair.",
-          "condition": "The condition is not only columns that are equal, or it is not clear which table they are of. It is not known how many rows found a pair.",
-          "kind": "Joins of this kind are not counted here.",
-          "hidden": "A column of this join is hidden in the catalog, so there are no numbers.",
-          "types": "The columns are of different types and are converted to be compared. It is not known how many rows found a pair.",
-          "many": "The query has many joins, and only the first ones are counted."
-        }
-      },
-      "columns": {
-        "title": "What is in each column",
-        "sampled": "The numbers are of a sample of {{rows}} rows, taken from all over the table.",
-        "more_one": "1 more column is not here.",
-        "more_other": "{{count}} more columns are not here.",
-        "hidden_one": "1 column is hidden in the catalog.",
-        "hidden_other": "{{count}} columns are hidden in the catalog.",
-        "empty": "Empty",
-        "distinct": "Distinct",
-        "min": "Lowest",
-        "max": "Highest",
-        "blank": "(blank text)",
-        "origin": "Came from",
-        "originUnread": "The numbers of where it came from could not be read now."
-      }
+      "see": "See the table",
+      "description": "What it is for",
+      "tags": "Labels"
     }
   },
   "dataTests": {

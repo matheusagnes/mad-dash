@@ -11,6 +11,7 @@ import { Check, Copy } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PlanCard } from '@/features/lake/components/PlanCard';
+import { TransformPlanCard } from '@/features/transforms/components/TransformPlanCard';
 import { cn } from '@/lib/cn';
 import type { ChatMessage, ToolPart } from '../chat-store';
 import { renderMarkdown } from '../lib/markdown';
@@ -21,11 +22,22 @@ import { TypingIndicator } from './TypingIndicator';
 /** How long the check glyph replaces the copy glyph after a successful copy. */
 const COPIED_MS = 1500;
 
-/** The plan that a tool left for the person, who approves it here with their own session. */
+/** Each tool that leaves a plan for the person, who approves it here with their own session. */
+const PLANS: Partial<Record<string, (props: { ulid: string }) => React.ReactNode>> = {
+  propose_lake_plan: PlanCard,
+  propose_transform: TransformPlanCard,
+};
+
 function planOf(part: ToolPart): string {
-  if (part.toolName !== 'propose_lake_plan' || part.status !== 'done') return '';
+  if (part.status !== 'done') return '';
   const output = part.output as { plan?: { ulid?: unknown } } | null | undefined;
   return typeof output?.plan?.ulid === 'string' ? output.plan.ulid : '';
+}
+
+function PlanOf({ part }: { part: ToolPart }) {
+  const Card = PLANS[part.toolName];
+  const ulid = planOf(part);
+  return Card && ulid !== '' ? <Card ulid={ulid} /> : null;
 }
 
 /** Plain-text projection of a turn — what the copy button puts on the clipboard. */
@@ -42,9 +54,12 @@ function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => () => {
-    if (timer.current !== null) clearTimeout(timer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (timer.current !== null) clearTimeout(timer.current);
+    },
+    [],
+  );
 
   const copy = async () => {
     try {
@@ -97,13 +112,16 @@ export function MessageBubble({
       ) : (
         message.parts.map((part) =>
           part.kind === 'text' ? (
-            <div key={part.id} className="min-w-0 break-words text-xs leading-relaxed text-foreground">
+            <div
+              key={part.id}
+              className="min-w-0 break-words text-xs leading-relaxed text-foreground"
+            >
               {renderMarkdown(part.text)}
             </div>
           ) : (
             <Fragment key={part.id}>
               <ToolActivityChip part={part} />
-              {planOf(part) && <PlanCard ulid={planOf(part)} />}
+              <PlanOf part={part} />
             </Fragment>
           ),
         )

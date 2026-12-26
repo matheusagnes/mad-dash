@@ -156,11 +156,12 @@ table whose own name is not identifier-shaped is refused with
 `validation.failed` + `details.reason = table_not_supported`. Anything this
 builder emits passes the same checks as one that a person wrote.
 
-> **SQLite note.** SQLite has no date type and stores ISO strings, and every CSV
-> upload lands there. For an *untyped* column only (`TEXT`, or no declaration at
-> all) the type is inferred from the name: `*_at` / `*_time` → datetime, `*_date`
-> / `date` / `data` → date. Every other engine declares its dates, and the name
-> is never allowed to override a real type.
+> **SQLite note.** SQLite has no date type and keeps dates as text, and every upload
+> lands there. The values say what such a column is, and never its name: when the schema
+> is read, the first 1,000 rows of each table are looked at, and a column of text is a date
+> (or a date and time) only when all of its values that are not null are written as
+> ISO 8601. One value of another form, and it is text. Whoever keeps the
+> [table metadata](table-metadata.md#reading-a-column-as-another-type) can say otherwise.
 
 The endpoint answers with the saved model, and the studio opens the model builder
 on it. (Pre-filling the builder from the URL was the alternative; a saved model

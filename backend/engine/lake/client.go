@@ -96,6 +96,7 @@ type Delivery struct {
 	Files   []string `json:"files"`
 	Key     []string `json:"key"`
 	Newest  string   `json:"newest,omitzero"`
+	Strict  bool     `json:"strict,omitzero"` // the key was chosen, and has to be proved
 	Period  *Period  `json:"period,omitzero"`
 	Checks  []Check  `json:"checks"`
 	// Of is whose rows these are, by column, in a table that has the ones of others too.
@@ -118,6 +119,10 @@ type Field struct {
 	Type string `json:"type"`
 	// Open is what it says of a person, when it is there as it is.
 	Open Personal `json:"open,omitzero"`
+	// From is the column of the database that its rows came from, and As how they were copied. It is
+	// empty when nobody knows, or when some of the rows came from another one.
+	From string    `json:"from,omitzero"`
+	As   Treatment `json:"as,omitzero"`
 }
 
 // Check is something that has to be true after a delivery.
@@ -204,17 +209,18 @@ func (f *Failure) Error() string { return "lake: " + f.Code + ": " + f.Message }
 
 // The codes of a Failure that say something to a person.
 const (
-	Off     = "off"     // the engine did not answer
-	Changed = "changed" // the columns do not fit in the published table
-	Refused = "refused"
-	Memory  = "memory"
-	Stopped = "stopped"
-	Busy    = "busy"
-	Empty   = "empty"
-	Left    = "left"  // something of a person who was erased is still there
-	Lost    = "lost"  // a file of the table is gone, and only all of its rows make it again
-	Store   = "store" // where the files are did not answer, when they are not on the disk
-	Gone    = "gone"  // the version of a ModeBack
+	Off      = "off"     // the engine did not answer
+	Changed  = "changed" // the columns do not fit in the published table
+	Refused  = "refused"
+	Repeated = "repeated" // the key is not of one row
+	Memory   = "memory"
+	Stopped  = "stopped"
+	Busy     = "busy"
+	Empty    = "empty"
+	Left     = "left"  // something of a person who was erased is still there
+	Gone     = "gone"  // the version of a ModeBack
+	Lost     = "lost"  // a file of the table is gone, and only all of its rows make it again
+	Store    = "store" // where the files are did not answer, when they are not on the disk
 )
 
 // Passing tells whether trying later may work.

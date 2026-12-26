@@ -6,7 +6,7 @@ name: Lake
 on:
   push:
     branches: [main]
-    paths: &paths [lake/**, backend/lakes/**, backend/transforms/**, backend/engine/transform/**, backend/engine/lake/**, backend/engine/sqlgen/**, backend/engine/transport/lake.go, frontend/src/features/lake/**, frontend/e2e/lake.spec.ts, frontend/playwright.lake.config.ts, docker/**, deploy/**, backend/recovery/**, .github/workflows/lake.yml]
+    paths: &paths [lake/**, backend/lakes/**, backend/transforms/**, backend/engine/transform/**, backend/engine/flow/**, backend/engine/lake/**, backend/engine/sqlgen/**, backend/engine/transport/lake.go, frontend/src/features/lake/**, frontend/e2e/lake.spec.ts, frontend/playwright.lake.config.ts, docker/**, deploy/**, backend/recovery/**, .github/workflows/lake.yml]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths: *paths
@@ -74,6 +74,17 @@ jobs:
         env: { MARIADB_ROOT_PASSWORD: secret, MARIADB_DATABASE: test }
         ports: ['3307:3306']
         options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 2s --health-retries 60
+      # The edition for developers, which is free for tests.
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env: { ACCEPT_EULA: 'Y', MSSQL_PID: Developer, MSSQL_SA_PASSWORD: Secret-1234, MSSQL_MEMORY_LIMIT_MB: '2048' }
+        ports: ['1433:1433']
+        options: --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S 127.0.0.1 -U sa -P Secret-1234 -Q 'SELECT 1'" --health-interval 3s --health-retries 60
+      clickhouse:
+        image: clickhouse/clickhouse-server:25.8-alpine
+        env: { CLICKHOUSE_USER: test, CLICKHOUSE_PASSWORD: secret, CLICKHOUSE_DB: test }
+        ports: ['8123:8123']
+        options: --health-cmd "wget -q --spider http://127.0.0.1:8123/ping" --health-interval 2s --health-retries 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -112,6 +123,8 @@ jobs:
           MD_TEST_APP: /tmp/app
           MD_TEST_MYSQL: mysql://root:secret@127.0.0.1:3306/test
           MD_TEST_MARIADB: mysql://root:secret@127.0.0.1:3307/test
+          MD_TEST_SQLSERVER: sqlserver://sa:Secret-1234@127.0.0.1:1433/master
+          MD_TEST_CLICKHOUSE: http://test:secret@127.0.0.1:8123/test
           MD_TEST_POSTGRES: postgres://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable
       - if: failure()
         run: docker logs lake

@@ -48,6 +48,8 @@ func databases(t *testing.T) []*database {
 		{name: "MySQL", engine: transport.MySQL, address: os.Getenv("MD_TEST_MYSQL")},
 		{name: "MariaDB", engine: transport.MySQL, address: os.Getenv("MD_TEST_MARIADB")},
 		{name: "PostgreSQL", engine: transport.Postgres, address: os.Getenv("MD_TEST_POSTGRES")},
+		{name: "SQL Server", engine: transport.SQLServer, address: os.Getenv("MD_TEST_SQLSERVER")},
+		{name: "ClickHouse", engine: transport.ClickHouse, address: os.Getenv("MD_TEST_CLICKHOUSE")},
 	} {
 		if one.address == "" {
 			continue
@@ -59,6 +61,7 @@ func databases(t *testing.T) []*database {
 		port, _ := strconv.Atoi(at.Port())
 		password, _ := at.User.Password()
 		one.source = transport.Source{Engine: one.engine, Host: at.Hostname(), Port: port, Username: at.User.Username(), Password: password, Database: strings.Trim(at.Path, "/")}
+		one.source.PlainText, one.source.AnyCertificate = one.engine == transport.ClickHouse, one.engine == transport.SQLServer
 		one.pools = transport.NewPools(transport.Settings{Connect: 10 * time.Second, Statement: 10 * time.Minute, Open: 2, Idle: time.Minute})
 		t.Cleanup(one.pools.Close)
 		found = append(found, &one)
@@ -83,6 +86,14 @@ func (d *database) run(t *testing.T, statements ...string) *transport.Result {
 	return last
 }
 
+func (d *database) options() map[string]any {
+	if d.engine == transport.SQLServer {
+		return map[string]any{"trust_server_certificate": true}
+	}
+
+	return nil
+}
+
 // place is an organization with one of the databases.
 type place struct {
 	t      *testing.T
@@ -103,6 +114,7 @@ func settle(t *testing.T, d *database, variables map[string]string) *place {
 	made := p.as().PostJSON("/api/v1/datasources", map[string]any{
 		"name": d.name, "engine": d.engine, "mode": "direct", "host": d.source.Host, "port": d.source.Port,
 		"database": d.source.Database, "username": d.source.Username, "password": d.source.Password, "readOnly": true,
+		"options": d.options(),
 	}).AssertStatus(http.StatusCreated)
 	p.source = data[models.DataSourceSummary](t, made).ULID
 
@@ -227,6 +239,23 @@ var awkward = map[string][]string{
 			(1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
 			(2, 0, -0.0000000001, '', '1000-01-01', '1000-01-01 00:00:00', '00:00:00', false, 'NaN', '00000000-0000-0000-0000-000000000002', '[]', '', 'infinity')`,
 	},
+	transport.SQLServer: {
+		"DROP TABLE IF EXISTS lake_types",
+		`CREATE TABLE lake_types (id DECIMAL(20,0) PRIMARY KEY, small SMALLINT, price DECIMAL(38,10), words NVARCHAR(100), day DATE, at DATETIME2(6), hour TIME(0), ok BIT, rate FLOAT, kind UNIQUEIDENTIFIER, extra NVARCHAR(MAX), picture VARBINARY(10), moment DATETIMEOFFSET(6), code VARCHAR(20), version ROWVERSION)`,
+		`INSERT INTO lake_types (id, small, price, words, day, at, hour, ok, rate, kind, extra, picture, moment, code) VALUES
+			(18446744073709551615, -128, 1234567890123456789012345678.0123456789, N'ação "x" \ 日本 🙂' + NCHAR(10) + N'new line', '2024-02-29', '2024-02-29 23:59:59.123456', '10:20:30', 1, 0.1, '00000000-0000-0000-0000-000000000001', '{"a": 1}', 0xFF00, '2024-02-29 20:59:59.123456 -03:00', 'ação'),
+			(1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+			(2, 0, -0.0000000001, '', '1000-01-01', '1000-01-01 00:00:00', '00:00:00', 0, -1e300, '00000000-0000-0000-0000-000000000002', '[]', 0x, '1000-01-01 00:00:00 +00:00', '')`,
+	},
+	transport.ClickHouse: {
+		"DROP TABLE IF EXISTS lake_types",
+		`CREATE TABLE lake_types (id UInt64, small Nullable(Int16), price Nullable(Decimal(38, 10)), words Nullable(String), day Nullable(Date32), at Nullable(DateTime64(6)), hour Nullable(String), ok Nullable(Bool), rate Nullable(Float64), kind Nullable(UUID), extra Nullable(String), moment Nullable(DateTime64(3, 'America/Sao_Paulo'))) ENGINE = ReplacingMergeTree ORDER BY id`,
+		`INSERT INTO lake_types VALUES
+			(18446744073709551615, -128, 1234567890123456789012345678.0123456789, 'ação "x" \\ 日本 🙂\nnew line', '2024-02-29', '2024-02-29 23:59:59.123456', '10:20:30', true, 0.1, '00000000-0000-0000-0000-000000000001', '{"a": 1}', '2024-02-29 20:59:59.123'),
+			(1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+			(2, 0, -0.0000000001, 'old', '1900-01-01', '1900-01-01 00:00:00', '00:00:00', false, -1e300, NULL, '[]', NULL)`,
+		`INSERT INTO lake_types VALUES (2, 0, -0.0000000001, '', '1900-01-01', '1900-01-01 00:00:00', '00:00:00', false, -1e300, NULL, '[]', NULL)`,
+	},
 }
 
 func TestValuesArriveAsTheyWere(t *testing.T) {
@@ -244,8 +273,13 @@ func TestValuesArriveAsTheyWere(t *testing.T) {
 				"2|0|-0.0000000001||1000-01-01|1000-01-01 00:00:00|00:00:00|0|-1e+300|[]",
 				"18446744073709551615|-128|1234567890123456789012345678.0123456789|ação \"x\" \\ 日本 🙂\nnew line|2024-02-29|2024-02-29 23:59:59.123456|-100:20:30|1|0.1|{\"a\": 1}",
 			}
-			if d.engine == transport.Postgres {
+			switch d.engine {
+			case transport.Postgres:
 				want[1] = strings.Replace(want[1], "-1e+300", "<nil>", 1)
+			case transport.ClickHouse: // which has no day before that one
+				want[1] = strings.ReplaceAll(want[1], "1000-", "1900-")
+			}
+			if d.engine != transport.MySQL {
 				want[2] = strings.Replace(want[2], "-100:", "10:", 1)
 				if moment := p.query("SELECT epoch_ms(moment) FROM lake_types WHERE small = -128"); moment != "1709251199123" {
 					t.Errorf("the moment is %s", moment)
@@ -264,19 +298,33 @@ func TestValuesArriveAsTheyWere(t *testing.T) {
 // grow gives a table of sales with so many rows.
 func (d *database) grow(t *testing.T, table string, rows int) {
 	t.Helper()
-	d.run(t, "DROP TABLE IF EXISTS "+table,
-		"CREATE TABLE "+table+" (id BIGINT PRIMARY KEY, customer INT, total DECIMAL(12,2), state VARCHAR(2), updated_at TIMESTAMP(6) NULL)")
+	columns := "(id BIGINT PRIMARY KEY, customer INT, total DECIMAL(12,2), state VARCHAR(2), updated_at TIMESTAMP(6) NULL)"
+	switch d.engine {
+	case transport.SQLServer:
+		columns = strings.Replace(columns, "TIMESTAMP", "DATETIME2", 1)
+	case transport.ClickHouse:
+		columns = "(id Int64, customer Int32, total Decimal(12, 2), state Nullable(String), updated_at Nullable(DateTime64(6))) ENGINE = ReplacingMergeTree ORDER BY id"
+	}
+	d.run(t, "DROP TABLE IF EXISTS "+table, "CREATE TABLE "+table+" "+columns)
 	const some = 100_000
 	for from := 0; from < rows; from += some {
 		to := min(from+some, rows)
 		numbers := fmt.Sprintf("SELECT g AS n FROM generate_series(%d, %d) AS g", from+1, to)
 		day := "TIMESTAMP '2026-01-01 00:00:00' + n * INTERVAL '1 second'"
-		if d.engine == transport.MySQL {
+		total := "(n % 100000) / 100.0"
+		switch d.engine {
+		case transport.SQLServer:
+			numbers = fmt.Sprintf("SELECT value AS n FROM GENERATE_SERIES(CAST(%d AS BIGINT), CAST(%d AS BIGINT))", from+1, to)
+			day = "DATEADD(second, n, CAST('2026-01-01' AS datetime2(6)))"
+		case transport.ClickHouse:
+			numbers = fmt.Sprintf("SELECT toInt64(number) + %d AS n FROM numbers(%d)", from+1, to-from)
+			day, total = "toDateTime64('2026-01-01 00:00:00', 6) + toIntervalSecond(n)", "CAST(n % 100000 AS Decimal(12, 2)) / 100"
+		case transport.MySQL:
 			digit := "(SELECT 0 AS d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9)"
 			numbers = fmt.Sprintf("SELECT %d + a.d + 10 * b.d + 100 * c.d + 1000 * e.d + 10000 * f.d AS n FROM %[2]s a, %[2]s b, %[2]s c, %[2]s e, %[2]s f", from+1, digit)
 			day = "TIMESTAMP('2026-01-01 00:00:00') + INTERVAL n SECOND"
 		}
-		d.run(t, fmt.Sprintf("INSERT INTO %s SELECT n, n %% 5000, (n %% 100000) / 100.0, CASE n %% 3 WHEN 0 THEN 'SP' WHEN 1 THEN 'RS' ELSE NULL END, %s FROM (%s) AS numbers WHERE n <= %d", table, day, numbers, to))
+		d.run(t, fmt.Sprintf("INSERT INTO %s SELECT n, n %% 5000, %s, CASE n %% 3 WHEN 0 THEN 'SP' WHEN 1 THEN 'RS' ELSE NULL END, %s FROM (%s) AS numbers WHERE n <= %d", table, total, day, numbers, to))
 	}
 }
 
@@ -286,6 +334,9 @@ const sums = "SELECT COUNT(*), COUNT(DISTINCT id), CAST(SUM(id) AS DECIMAL(38,0)
 
 func (d *database) sums(t *testing.T, table string) string {
 	t.Helper()
+	if d.engine == transport.ClickHouse {
+		table += " FINAL"
+	}
 	cells := []string{}
 	for _, cell := range d.run(t, sums+table).Rows[0] {
 		cells = append(cells, fmt.Sprint(cell))
@@ -303,7 +354,11 @@ func TestOnlyWhatChangedOfARealDatabase(t *testing.T) {
 			if got, want := p.query(sums+"lake_sales"), d.sums(t, "lake_sales"); last(table) != "published" || got != want {
 				t.Fatalf("%s: got %s, and not %s", last(table), got, want)
 			}
-			d.run(t, "UPDATE lake_sales SET total = 7, updated_at = '2026-02-01 00:00:00' WHERE id % 1000 = 0",
+			update := "UPDATE lake_sales SET total = 7, updated_at = '2026-02-01 00:00:00' WHERE id % 1000 = 0"
+			if d.engine == transport.ClickHouse { // a row that comes later with the same key takes the place of the one from before
+				update = "INSERT INTO lake_sales SELECT id, customer, 7, state, toDateTime64('2026-02-01 00:00:00', 6) FROM lake_sales WHERE id % 1000 = 0"
+			}
+			d.run(t, update,
 				"INSERT INTO lake_sales VALUES (90001, 1, 1, 'SP', '2026-02-01 00:00:00'), (90002, 1, 1, 'SP', '2026-02-01 00:00:00')",
 				"INSERT INTO lake_sales VALUES (90003, 1, 1, 'SP', NULL), (90004, 1, 1, NULL, NULL)",
 				"DELETE FROM lake_sales WHERE id % 777 = 0")
@@ -328,19 +383,41 @@ func TestNoPageSkipsARow(t *testing.T) {
 	const rows = 60
 	for _, d := range databases(t) {
 		t.Run(d.name, func(t *testing.T) {
+			kinds := []string{"z", "a", "m"}
 			tables := map[string]string{
 				"lake_big":     "(id BIGINT UNSIGNED PRIMARY KEY, v INT)",
 				"lake_decimal": "(id DECIMAL(20,0) PRIMARY KEY, v INT)",
 				"lake_kinds":   "(kind ENUM('z','a','m'), id BIGINT UNSIGNED, v INT, PRIMARY KEY (kind, id))",
 				"lake_words":   "(kind VARCHAR(10), id DECIMAL(20,0), v INT, PRIMARY KEY (kind, id))",
 			}
-			if d.engine == transport.Postgres {
+			switch d.engine {
+			case transport.SQLServer:
+				// Its order is another one for each kind of text, and for the ones that are not text.
+				kinds = []string{"a-b", "ab", "A_b"}
+				tables = map[string]string{
+					"lake_big":     "(id DECIMAL(20,0) PRIMARY KEY, v INT)",
+					"lake_words":   "(kind VARCHAR(10), id DECIMAL(20,0), v INT, PRIMARY KEY (kind, id))",
+					"lake_unicode": "(kind NVARCHAR(10), id DECIMAL(20,0), v INT, PRIMARY KEY (kind, id))",
+					"lake_guids":   "(id DECIMAL(20,0), v INT, guid UNIQUEIDENTIFIER DEFAULT NEWID() PRIMARY KEY)",
+				}
+			case transport.ClickHouse:
+				// The first one has no order that ends a page, as many rows have the same kind.
+				tables = map[string]string{
+					"lake_kinds":  "(kind LowCardinality(String), id UInt64, v Int32) ENGINE = MergeTree ORDER BY kind",
+					"lake_words":  "(kind String, id UInt64, v Int32) ENGINE = MergeTree ORDER BY (kind, id)",
+					"lake_big":    "(id UInt64, v Int32) ENGINE = MergeTree ORDER BY id",
+					"lake_heaped": "(id UInt64, v Int32) ENGINE = MergeTree ORDER BY tuple()",
+				}
+			case transport.Postgres:
 				d.run(t, "DROP TABLE IF EXISTS lake_kinds", "DROP TYPE IF EXISTS lake_kind", "CREATE TYPE lake_kind AS ENUM ('z', 'a', 'm')")
 				tables["lake_big"] = "(id NUMERIC(20,0) PRIMARY KEY, v INT)"
 				tables["lake_kinds"] = "(kind lake_kind, id NUMERIC(20,0), v INT, PRIMARY KEY (kind, id))"
 			}
 			for name, columns := range tables {
-				insert := "INSERT INTO " + name + " VALUES "
+				insert := "INSERT INTO " + name + " (id, v) VALUES "
+				if strings.Contains(columns, "kind") {
+					insert = "INSERT INTO " + name + " (kind, id, v) VALUES "
+				}
 				for i := range rows {
 					// The same number in floating point, two by two.
 					id := strconv.FormatUint(9223372036854775900+uint64(i), 10)
@@ -348,7 +425,7 @@ func TestNoPageSkipsARow(t *testing.T) {
 						insert += ", "
 					}
 					if strings.Contains(columns, "kind") {
-						insert += fmt.Sprintf("('%s', %s, %d)", []string{"z", "a", "m"}[i%3], id, i)
+						insert += fmt.Sprintf("('%s', %s, %d)", kinds[i%3], id, i)
 					} else {
 						insert += fmt.Sprintf("(%s, %d)", id, i)
 					}
@@ -358,7 +435,7 @@ func TestNoPageSkipsARow(t *testing.T) {
 			p := settle(t, d, map[string]string{"MD_LAKE_PART_ROWS": "7"})
 			for name := range tables {
 				table := p.finish(p.make(name, nil))
-				const count = "SELECT COUNT(*), COUNT(DISTINCT v), CAST(SUM(id) AS DECIMAL(38,0)) FROM "
+				const count = "SELECT COUNT(*), COUNT(DISTINCT v), SUM(CAST(id AS DECIMAL(38,0))) FROM "
 				cells := d.run(t, count+name).Rows[0]
 				if got, want := p.query(count+name), fmt.Sprintf("%v|%v|%v", cells...); last(table) != "published" || got != want {
 					t.Errorf("%s: %s, with %s, and not %s", name, last(table), got, want)
@@ -529,6 +606,9 @@ func memory(process int) int64 {
 func TestAPersonIsErasedForGood(t *testing.T) {
 	lakes.SayFarewellIn(t, time.Second) // the request does the work of the queue here
 	for _, d := range databases(t) {
+		if d.engine == transport.ClickHouse {
+			continue // it only differs in how the table is made
+		}
 		t.Run(d.name, func(t *testing.T) {
 			d.run(t, "DROP TABLE IF EXISTS lake_people", "CREATE TABLE lake_people (id BIGINT PRIMARY KEY, email VARCHAR(100), cpf VARCHAR(20), words VARCHAR(200))",
 				"INSERT INTO lake_people VALUES (1, 'Aaaa.first@example.com', '52998224725', 'x'), (2, 'bia@example.com', '11144477735', 'aaaa.first@example.com called'), (3, 'caio@example.com', '39053344705', 'y')")

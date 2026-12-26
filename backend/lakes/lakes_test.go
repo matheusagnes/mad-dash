@@ -162,7 +162,12 @@ func (e *engine) order(w http.ResponseWriter, r *http.Request) {
 			answer = lake.Failure{Code: lake.Gone, Message: "it is gone"}
 		}
 	default:
-		answer = e.deliver(home, order.Deliver)
+		if receipt := e.deliver(home, order.Deliver); receipt != nil {
+			answer = receipt
+		} else {
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			answer = lake.Failure{Code: lake.Repeated}
+		}
 	}
 	json.MarshalWrite(w, answer)
 }
@@ -228,6 +233,15 @@ func (e *engine) deliver(home string, d *lake.Delivery) *lake.Receipt {
 		}
 
 		return text
+	}
+	if d.Strict {
+		seen := map[string]bool{}
+		for _, row := range arrived {
+			if seen[keyOf(row)] || slices.ContainsFunc(d.Key, func(name string) bool { return row[name] == nil }) {
+				return nil
+			}
+			seen[keyOf(row)] = true
+		}
 	}
 	at := home + "/" + d.Table
 	had, now := e.tables[at], arrived
@@ -303,9 +317,12 @@ func (e *engine) deliver(home string, d *lake.Delivery) *lake.Receipt {
 // has are the values of a column of a published table, in order.
 // missing leaves the keys that are not in the table, as the real one does.
 func (e *engine) missing(home string, d *lake.Delivery, had, arrived []map[string]any, keyOf func(map[string]any) string) (count int64) {
-	there := map[string]bool{}
+	there, newest := map[string]bool{}, ""
 	for _, row := range had {
 		there[keyOf(row)] = true
+		if at, ok := row[d.Newest].(string); ok {
+			newest = max(newest, at)
+		}
 	}
 	folder := filepath.Join(e.root, home, "arrivals", d.Missing)
 	if err := os.MkdirAll(folder, 0o700); err != nil {
@@ -319,7 +336,7 @@ func (e *engine) missing(home string, d *lake.Delivery, had, arrived []map[strin
 	lines := gzip.NewWriter(file)
 	defer lines.Close()
 	for _, row := range arrived {
-		if there[keyOf(row)] {
+		if at, ok := row[d.Newest].(string); there[keyOf(row)] || ok && at > newest {
 			continue
 		}
 		count++
@@ -1057,15 +1074,17 @@ func TestWhoMayCopy(t *testing.T) {
 	s.as(s.eva).PostJSON(at+"/runs", nil).AssertStatus(http.StatusNotFound)
 }
 
-func TestASourceWithRulesForItsRowsIsNotCopied(t *testing.T) {
+// A copy has every row, so it is made by who reads all of them.
+func TestASourceWithRulesForItsRowsIsCopiedByAnAdministrator(t *testing.T) {
 	s := open(t, nil)
 	table := s.make(nil)
 	if err := model.Update(s.client.Context(), &s.source, db.Values{"row_security_enabled": true}); err != nil {
 		t.Fatal(err)
 	}
-	s.as(s.ana).PostJSON(tables, s.wish(nil)).AssertStatus(http.StatusForbidden)
-	s.as(s.ana).PostJSON(tables+"/"+table.ULID+"/runs", nil).AssertStatus(http.StatusForbidden)
+	s.as(s.eva).PostJSON(tables, s.wish(nil)).AssertStatus(http.StatusForbidden)
+	s.as(s.eva).PostJSON(tables+"/"+table.ULID+"/runs", nil).AssertStatus(http.StatusNotFound)
 	s.as(s.eva).Get(tables + "/" + table.ULID).AssertStatus(http.StatusNotFound)
+	s.is(s.copy(table, nil), "published")
 	// The schedule does not ask who it is, and finds out in the run.
 	if _, err := model.Query[models.LakeTable]().WhereEq("ulid", table.ULID).Update(s.client.Context(), db.Values{"next_at": time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)}); err != nil {
 		t.Fatal(err)
@@ -1073,8 +1092,8 @@ func TestASourceWithRulesForItsRowsIsNotCopied(t *testing.T) {
 	if err := lakes.Tick(s.client.Context()); err != nil {
 		t.Fatal(err)
 	}
-	s.is(table, "failed lake.no_source")
-	if len(s.engine.got) != 1 {
+	s.is(table, "published")
+	if len(s.engine.got) != 3 {
 		t.Errorf("%d deliveries", len(s.engine.got))
 	}
 }

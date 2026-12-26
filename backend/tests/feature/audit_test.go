@@ -52,10 +52,10 @@ var elsewhere = append([]models.AuditAction{
 	models.SpaceCreated, models.SpaceBrought, models.SpaceErased, models.OutletCreated, models.OutletChanged, models.OutletDeleted,
 	models.LakeAdded, models.LakeEdited, models.LakeRemoved, models.LakeLetIn, models.LakeTurnedAway, models.LakeWentBack, models.LakePersonGone,
 	models.LakePlanned, models.LakePlanLetIn, models.LakePlanDropped, models.UploadDeleted,
-	models.TransformAdded, models.TransformEdited, models.TransformRemoved,
+	models.TransformAdded, models.TransformEdited, models.TransformRemoved, models.PythonChanged,
 	models.PostConfirmed, models.PostCancelled, models.PostWentOut, models.PostDidNot, models.PostInDoubt, models.PostResolved, models.PostReviewed,
 	models.PostLoginChanged, models.PostProfileChange, models.PostLinkOpened, models.PostLinkChanged, models.PostLinkClosed,
-	models.TransformOpened, models.TransformClosed, models.TimesChanged,
+	models.TransformOpened, models.TransformClosed, models.TimesChanged, models.TransformPlanned, models.TransformPlanLetIn, models.TransformPlanDropped,
 	models.TemplateChosen, models.TemplateApplied, models.TranslationsChanged, models.CommentShared,
 	models.ContentApplied, models.ContentProposed, models.RepositoryChanged, models.SourceReplaced, models.MailChanged,
 	models.AdProposed, models.AdConfirmed, models.AdDiscarded, models.AdChanged, models.AdNotChanged, models.AdInDoubt, models.AdResolved, models.AdAccountChanged,
@@ -537,8 +537,10 @@ var (
 	PUT /api/v1/organizations/current/brand POST /api/v1/organizations/current/themes
 	PUT /api/v1/organizations/current/themes/{theme} DELETE /api/v1/organizations/current/themes/{theme}
 	POST /api/v1/lake/tables PUT /api/v1/lake/tables/{ulid} POST /api/v1/lake/tables/{ulid}/changes DELETE /api/v1/lake/tables/{ulid}
+	PUT /api/v1/organizations/current/python
 	POST /api/v1/transforms PUT /api/v1/transforms/{ulid} DELETE /api/v1/transforms/{ulid}
 	POST /api/v1/transforms/from-model POST /api/v1/transforms/{ulid}/model POST /api/v1/transforms/{ulid}/versions/{version}/restore PUT /api/v1/transforms/{ulid}/opening
+	POST /api/v1/transform-plans POST /api/v1/transform-plans/{ulid}/approve POST /api/v1/transform-plans/{ulid}/refuse
 	POST /api/v1/transform-schedules PUT /api/v1/transform-schedules/{ulid} DELETE /api/v1/transform-schedules/{ulid}
 	POST /api/v1/lake/plans POST /api/v1/lake/plans/{ulid}/approve POST /api/v1/lake/plans/{ulid}/refuse
 	POST /api/v1/lake/erasures POST /api/v1/lake/erasures/{ulid}/again
@@ -578,7 +580,7 @@ var (
 		// When a table is copied, and how fast: not what is in it, and each copy is in its history.
 		"/api/v1/lake/tables/{ulid}/runs", "/api/v1/lake/datasources/{ulid}/pace",
 		// It makes the same table again, with what is new in the ones that it reads.
-		"/api/v1/transforms/{ulid}/runs", "/api/v1/transform-schedules/{ulid}/runs",
+		"/api/v1/transforms/{ulid}/runs", "/api/v1/transforms/try", "/api/v1/transform-schedules/{ulid}/runs",
 		// They write a query as blocks and back, and keep nothing.
 		"/api/v1/transforms/flow",
 		// An administrator sees in which columns somebody is, and what is erased is recorded.

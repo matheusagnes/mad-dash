@@ -153,7 +153,7 @@ func StartSchedule(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := transforms.StartRound(r, found, tenant.Author(r)); err != nil {
+	if err := transforms.StartRound(r, found, tenant.Author(r), r.User[models.User]().Service); err != nil {
 		return web.Fail(err)
 	}
 	shown, err := schedules(r, *found)
