@@ -1,6 +1,7 @@
 package assistant
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"io"
@@ -35,11 +36,7 @@ func ShowSlack(r *web.Request) *web.Response {
 
 func shownSlack(r *web.Request, app *models.SlackApp) *web.Response {
 	organization := tenant.Organization(r)
-	name := organization.Assistant().Name
-	if name == "" {
-		name = organization.Brand().Title()
-	}
-	manifest, err := slack.Manifest(r, name)
+	manifest, err := slack.Manifest(r, cmp.Or(organization.Assistant().Name, organization.Brand().Name, organization.Name))
 	if err != nil {
 		return web.Fail(err)
 	}
