@@ -8491,7 +8491,10 @@
       "write_target_changed": "A changé ce qui peut être écrit",
       "rows_written": "A écrit des lignes dans la base",
       "procedure_called": "A exécuté une procédure",
-      "writing_undone": "A annulé une modification dans la base"
+      "writing_undone": "A annulé une modification dans la base",
+      "space_created": "A créé un espace de développement",
+      "space_brought": "A porté des changements d’un espace de développement",
+      "space_erased": "A effacé un espace de développement"
     },
     "subjects": {
       "dashboard": "tableau de bord",
@@ -10403,7 +10406,10 @@
       "source_missing": "Le modèle, la carte ou la table que lit cette carte n’est pas dans cette connexion.",
       "source_cycle": "Cette carte finit par lire sa propre réponse.",
       "other": "Le contenu du fichier n’est pas valide : {{message}}",
-      "too_many_maps": "La destination a déjà le maximum de cartes. Supprimez-en une que personne n’utilise."
+      "too_many_maps": "La destination a déjà le maximum de cartes. Supprimez-en une que personne n’utilise.",
+      "too_many_spaces": "Il y a déjà 10 espaces. Effacez-en un d’abord.",
+      "space_in_space": "C’est déjà un espace.",
+      "space_unreadable": "Quelque chose dans le contenu ne peut pas être lu. Corrigez-le ou supprimez-le, puis réessayez."
     },
     "invalid": {
       "url": "Cette adresse ne peut pas être utilisée. Elle commence par https://, ne contient ni utilisateur ni mot de passe et n’est pas d’un réseau interne.",
@@ -10437,7 +10443,36 @@
     "proposed_one": "{{count}} fichier dans la branche {{branch}}",
     "proposed_other": "{{count}} fichiers dans la branche {{branch}}",
     "cliTitle": "En ligne de commande",
-    "cliHint": "Pour une automatisation, ou pour un agent qui travaille avec les fichiers. Utilise une clé API d’administrateur."
+    "cliHint": "Pour une automatisation, ou pour un agent qui travaille avec les fichiers. Utilise une clé API d’administrateur.",
+    "spaces": {
+      "title": "Espaces de développement",
+      "hint": "Une copie du contenu à modifier sans que personne ne le voie. Quand elle est prête, rapportez les changements. Seuls les administrateurs y entrent.",
+      "none": "Aucun espace pour l’instant.",
+      "failed": "Impossible de charger les espaces.",
+      "name": "Nom du nouvel espace",
+      "nameHint": "Les connexions sont copiées aussi, avec les mêmes bases et mots de passe, sans l’utilisateur qui écrit. Les alertes et les envois programmés ne partent pas d’un espace.",
+      "create": "Créer l’espace",
+      "made": "Créé par {{name}}, {{at}}",
+      "somebody": "quelqu’un qui est parti",
+      "leftOut_one": "{{count}} élément n’a pas été copié",
+      "leftOut_other": "{{count}} éléments n’ont pas été copiés",
+      "leftOutHint": "Les feuilles de calcul envoyées, les comptes d’autres services et le lac restent seulement dans l’organisation, avec tout ce qui les lit. Ce qui n’a pas pu être lu est laissé aussi.",
+      "enter": "Entrer",
+      "bringHome": "Rapporter les changements",
+      "bringCopy": "Mettre à jour l’espace",
+      "erase": "Effacer",
+      "eraseTitle": "Effacer l’espace {{name}} ?",
+      "eraseHint": "Tout ce qu’il contient disparaît, y compris ce qui n’a pas encore été rapporté. C’est irréversible.",
+      "homeHint": "Ce qui a changé dans l’espace vient dans l’organisation.",
+      "copyHint": "Ce qui a changé dans l’organisation depuis va dans l’espace.",
+      "conflicts_one": "{{count}} fichier a changé des deux côtés",
+      "conflicts_other": "{{count}} fichiers ont changé des deux côtés",
+      "conflictsHome": "Cochez ceux qui doivent être comme dans l’espace. Les autres restent comme dans l’organisation.",
+      "conflictsCopy": "Cochez ceux qui doivent être comme dans l’organisation. Les autres restent comme dans l’espace.",
+      "inside": "Vous êtes dans un espace de développement. Personne en dehors ne voit ce qui change ici.",
+      "leave": "Revenir à l’organisation",
+      "insideHint": "C’est déjà un espace. Revenez à l’organisation pour rapporter les changements."
+    }
   },
   "search": {
     "title": "Rechercher",

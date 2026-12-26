@@ -40,7 +40,9 @@ type Organization struct {
 	// RefusesPasswords only lets owners in with a password of here, while there is another way.
 	RefusesPasswords bool `json:"-"`
 	// OwnCode lets the cards run the code that its people wrote.
-	OwnCode   bool       `json:"-"`
+	OwnCode bool `json:"-"`
+	// SpaceOf is the organization that this one is a space of, or nil. Only its administrators enter.
+	SpaceOf   *int64     `json:"-"`
 	CreatedAt time.Time  `json:"-"`
 	UpdatedAt time.Time  `json:"-"`
 	DeletedAt *time.Time `json:"-"`

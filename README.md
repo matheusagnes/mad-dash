@@ -479,6 +479,7 @@ mad-dash/
 | [writing-a-connector](docs/writing-a-connector.md) | what a new database needs to be one of the engines |
 | [connected accounts](docs/connected-accounts.md) | spreadsheets, APIs and other services, read on a schedule into tables |
 | [semantic-layer](docs/semantic-layer.md) | models, joins & fan-out, expressions, metrics, materialization, pre-aggregations |
+| [spaces](docs/spaces.md) | a copy of the content to change apart, and bringing the changes back |
 | [content-as-code](docs/content-as-code.md) | dashboards, cards and the rest as files, git, the command line, a setup file, replacing a connection |
 | [models-as-code](docs/models-as-code.md) | the YAML format, export/import/validate, CI |
 | [solution-packages](docs/solution-packages.md) | portable dashboard solutions, connection mapping, reviewed imports and updates |

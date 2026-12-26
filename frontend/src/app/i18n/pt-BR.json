@@ -8491,7 +8491,10 @@
       "write_target_changed": "Mudou o que pode ser gravado",
       "rows_written": "Gravou linhas no banco",
       "procedure_called": "Executou um procedimento",
-      "writing_undone": "Desfez uma gravação"
+      "writing_undone": "Desfez uma gravação",
+      "space_created": "Criou um espaço de desenvolvimento",
+      "space_brought": "Levou mudanças de um espaço de desenvolvimento",
+      "space_erased": "Apagou um espaço de desenvolvimento"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -10403,7 +10406,10 @@
       "source_missing": "O modelo, o cartão ou a tabela que este cartão lê não existe nesta conexão.",
       "source_cycle": "Este cartão acaba lendo a própria resposta.",
       "other": "O conteúdo do arquivo não é válido: {{message}}",
-      "too_many_maps": "O destino já tem o máximo de mapas. Apague um que ninguém usa."
+      "too_many_maps": "O destino já tem o máximo de mapas. Apague um que ninguém usa.",
+      "too_many_spaces": "Já existem 10 espaços. Apague um primeiro.",
+      "space_in_space": "Isto já é um espaço.",
+      "space_unreadable": "Algo no conteúdo não pode ser lido. Conserte ou apague esse item e tente de novo."
     },
     "invalid": {
       "url": "Esse endereço não pode ser usado. Ele começa com https://, não leva usuário nem senha e não é de rede interna.",
@@ -10437,7 +10443,36 @@
     "proposed_one": "{{count}} arquivo no branch {{branch}}",
     "proposed_other": "{{count}} arquivos no branch {{branch}}",
     "cliTitle": "Pela linha de comando",
-    "cliHint": "Para uma automação, ou para um agente que trabalha com os arquivos. Usa uma chave de API de administrador."
+    "cliHint": "Para uma automação, ou para um agente que trabalha com os arquivos. Usa uma chave de API de administrador.",
+    "spaces": {
+      "title": "Espaços de desenvolvimento",
+      "hint": "Uma cópia do conteúdo para mexer sem ninguém ver. Quando estiver pronto, traga as mudanças. Só administradores entram.",
+      "none": "Nenhum espaço ainda.",
+      "failed": "Não foi possível carregar os espaços.",
+      "name": "Nome do novo espaço",
+      "nameHint": "As conexões vão junto, com os mesmos bancos e senhas, sem o usuário que grava. Alertas e envios agendados não saem de um espaço.",
+      "create": "Criar espaço",
+      "made": "Criado por {{name}}, {{at}}",
+      "somebody": "alguém que saiu",
+      "leftOut_one": "{{count}} item não foi copiado",
+      "leftOut_other": "{{count}} itens não foram copiados",
+      "leftOutHint": "Planilhas enviadas, contas de outros serviços e o lago ficam só na organização, com tudo o que lê deles. Também fica de fora o que não pôde ser lido.",
+      "enter": "Entrar",
+      "bringHome": "Trazer mudanças",
+      "bringCopy": "Atualizar o espaço",
+      "erase": "Apagar",
+      "eraseTitle": "Apagar o espaço {{name}}?",
+      "eraseHint": "Tudo o que está nele some, também o que ainda não foi trazido. Não dá para desfazer.",
+      "homeHint": "O que mudou no espaço vem para a organização.",
+      "copyHint": "O que mudou na organização desde então vai para o espaço.",
+      "conflicts_one": "{{count}} arquivo mudou nos dois lados",
+      "conflicts_other": "{{count}} arquivos mudaram nos dois lados",
+      "conflictsHome": "Marque os que devem ficar como estão no espaço. Os outros ficam como estão na organização.",
+      "conflictsCopy": "Marque os que devem ficar como estão na organização. Os outros ficam como estão no espaço.",
+      "inside": "Você está em um espaço de desenvolvimento. Ninguém fora dele vê o que muda aqui.",
+      "leave": "Voltar para a organização",
+      "insideHint": "Isto já é um espaço. Volte para a organização para trazer as mudanças."
+    }
   },
   "search": {
     "title": "Buscar",
