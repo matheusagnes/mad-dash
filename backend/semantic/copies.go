@@ -28,7 +28,7 @@ func ForgetCopies(ctx context.Context, source *models.DataSource) error {
 				tenant.Unreadable(ctx, "materialization", dataset.ID, err)
 			}
 			if dataset.Materialization != nil {
-				if err := model.Update(ctx, dataset, db.Values{"materialization": forgotten, "updated_at": dataset.UpdatedAt}); err != nil {
+				if err := model.Update(ctx, dataset, db.Values{"materialization": forgotten, "updated_at": tenant.SameMoment}); err != nil {
 					return err
 				}
 			}
