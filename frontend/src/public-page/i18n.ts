@@ -34,8 +34,6 @@ import { setBlockLocale } from '@/shared/blocks/format';
 const resources = {
   'pt-BR': {
     pub: {
-      goalPeriod: 'Período da meta: {{from}} a {{to}}',
-      goalProgress: '{{value}} de {{target}} · {{percent}} da meta',
       loading: 'Carregando dashboard…',
       error: 'Não foi possível carregar o dashboard.',
       retry: 'Tentar novamente',
@@ -124,8 +122,6 @@ const resources = {
   },
   en: {
     pub: {
-      goalPeriod: 'Goal period: {{from}} to {{to}}',
-      goalProgress: '{{value}} of {{target}} · {{percent}} of goal',
       loading: 'Loading dashboard…',
       error: 'Could not load the dashboard.',
       retry: 'Try again',
@@ -213,8 +209,6 @@ const resources = {
   },
   es: {
     pub: {
-      goalPeriod: 'Período de la meta: {{from}} a {{to}}',
-      goalProgress: '{{value}} de {{target}} · {{percent}} de la meta',
       loading: 'Cargando dashboard…',
       error: 'No se pudo cargar el dashboard.',
       retry: 'Intentar de nuevo',

@@ -1,15 +1,10 @@
-// One read-only markdown card. No header, no actions, no data — a text card
-// on a public page is nothing but prose, rendered by this entry's own tiny
-// markdown renderer (lib/markdown), which never interprets raw HTML and only
-// links http(s) targets.
-//
-// variant 'callout' draws the shared block banner instead, with the rendered
-// markdown passed as children.
+// A text card, which has no header, no actions and no data.
 import { useTranslation } from 'react-i18next';
 import { Callout } from '@/shared/blocks/Callout';
 import { fillWith } from '@/shared/filters/filters';
 import { LinkCard } from '@/shared/layout/LinkCard';
-import { renderMarkdown } from '../lib/markdown';
+import { Markdown } from '@/shared/notes/Markdown';
+import { todayIn } from '@/shared/period/period';
 import { usePublicStore } from '../store';
 import type { PublicTextItem } from '../types';
 
@@ -17,7 +12,7 @@ export function PublicTextCell({ item }: { item: PublicTextItem }) {
   const { i18n } = useTranslation();
   const dashboard = usePublicStore((s) => s.dashboard);
   const values = usePublicStore((s) => s.filterValues);
-  const fill = fillWith(dashboard?.filters ?? [], values, i18n, dashboard?.timezone);
+  const fill = fillWith(dashboard?.filters ?? [], values, i18n, todayIn(dashboard?.timezone));
 
   if (item.variant === 'link') {
     const words = { title: fill(item.title ?? ''), text: fill(item.text) };
@@ -35,7 +30,7 @@ export function PublicTextCell({ item }: { item: PublicTextItem }) {
             text: '',
           }}
         >
-          {renderMarkdown(item.text, fill)}
+          <Markdown text={item.text} fill={fill} />
         </Callout>
       </div>
     );
@@ -43,7 +38,9 @@ export function PublicTextCell({ item }: { item: PublicTextItem }) {
 
   return (
     <div className={'ecell etext' + (item.variant === 'heading' ? ' etext-heading' : '')}>
-      <div className="etext-body">{renderMarkdown(item.text, fill)}</div>
+      <div className="etext-body">
+        <Markdown text={item.text} fill={fill} />
+      </div>
     </div>
   );
 }

@@ -1660,9 +1660,7 @@
       "title": "No content available",
       "description": "Ask an editor to create or share an analysis with your team."
     },
-    "skipToContent": "Skip to content",
-    "goalPeriod": "Goal period: {{from}} to {{to}}",
-    "goalProgress": "{{value}} of {{target}} · {{percent}} of goal"
+    "skipToContent": "Skip to content"
   },
   "auth": {
     "login": {

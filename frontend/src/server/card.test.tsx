@@ -1,0 +1,204 @@
+/** What the pages of the server say of a card against what the screen does. */
+import { cleanup, render } from '@testing-library/react';
+import { afterEach, describe as group, expect, it } from 'vitest';
+import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
+import { setBlockLocale } from '@/shared/blocks/format';
+import type { Block } from '@/shared/blocks/types';
+import { type Cell, describe, notices, type Piece } from './card';
+
+afterEach(() => {
+  cleanup();
+  setBlockLocale(null);
+});
+
+const EVIL = '<img src=x onerror=alert(1)>';
+const brl = { kind: 'currency', currency: 'BRL' } as const;
+
+const blocks: Record<string, Block> = {
+  kpis: {
+    type: 'kpis',
+    items: [
+      {
+        label: 'Vendas',
+        value: '1234.5',
+        format: brl,
+        delta: '8%',
+        dir: 'down',
+        sub: 'no mês',
+        look: { tone: 'warn', label: 'Abaixo do combinado' },
+        comparisons: [
+          { label: 'Mês passado', value: '1340', format: brl, tone: 'neg', dir: 'down' },
+          { label: '', goal: true, value: '2000', format: brl, reached: 0.617 },
+        ],
+      },
+      { label: EVIL, value: '—' },
+    ],
+  },
+  trend: {
+    type: 'trend',
+    title: 'Receita',
+    label: 'dezembro',
+    caption: 'até ontem',
+    value: 1500,
+    previousValue: 1200,
+    deltaPct: 25,
+    points: [1000, 1200, 1500],
+    format: brl,
+    look: { tone: 'pos' },
+  },
+  table: {
+    type: 'table',
+    note: 'Valores sem frete',
+    columns: [
+      { key: 'uf', label: 'Estado' },
+      { key: 'cidade', label: 'Cidade' },
+      { key: 'total', label: 'Total', align: 'right', format: brl },
+      { key: 'media', label: 'Média', align: 'right', format: { kind: 'number', noSum: true } },
+    ],
+    rows: [
+      { uf: 'SP', cidade: 'Campinas', total: 10.5, media: 2 },
+      { uf: 'SP', cidade: 'Santos', total: 20, media: 4 },
+      { uf: 'RJ', cidade: EVIL, total: -5, media: 6 },
+    ],
+    groupBy: 'uf',
+    totals: ['total', 'media'],
+    totalRow: { media: 3.7 },
+    subtotalRows: [{ group: 'SP', values: { media: 3.1 } }],
+    looks: [{ col: 'total', cells: [{ tone: 'pos', label: 'Ótimo' }, null, { tone: 'neg' }] }],
+  },
+  pivot: {
+    type: 'pivot',
+    rowFields: ['Região', 'Mês'],
+    colFields: ['Canal'],
+    rowHeaders: [
+      ['Sul', '2026-01-01'],
+      ['Sul', '2026-02-01'],
+    ],
+    colHeaders: [['Loja'], ['Site']],
+    measures: [{ key: 'v', label: 'Vendas', format: brl }],
+    cells: [
+      [1, 2],
+      [3, null],
+    ],
+    rowTotals: [[3], [3]],
+    colTotals: [4, 2],
+    grandTotal: [6],
+    rowFormats: [null, { kind: 'date', date: 'month' }],
+  },
+  stages: {
+    type: 'stages',
+    steps: [
+      { label: 'Visitas', value: 900 },
+      { label: 'Compras', value: 90 },
+    ],
+    annotations: [{ after: 0, kind: 'pct', value: 10.257, note: 'compram' }],
+  },
+  map_br: {
+    type: 'map_br',
+    title: 'Vendas por estado',
+    data: [
+      { uf: 'SP', value: 1500, shade: { strength: 1 } },
+      { uf: 'BA', value: 20, shade: { strength: 0 } },
+    ],
+  },
+  gantt: {
+    type: 'gantt',
+    from: '2026-01-01',
+    to: '2026-01-31',
+    tasks: [{ label: EVIL, start: '2026-01-10' }],
+  },
+  progress: { type: 'progress', items: [{ label: 'Norte', value: 30, max: 120 }] },
+  list: {
+    type: 'list',
+    items: [
+      { title: 'Pedido 7', sub: 'Ana', right: 'R$ 5', badge: { label: 'Pago', tone: 'pos' } },
+    ],
+  },
+  timeline: { type: 'timeline', items: [{ time: '10:00', title: 'Saiu', sub: 'Loja 2' }] },
+  detail: { type: 'detail', items: [{ label: 'Cliente', value: EVIL }] },
+  callout: { type: 'callout', title: 'Atenção', text: 'Falta conferir' },
+  badges: { type: 'badges', items: [{ label: 'Novo' }] },
+};
+
+const cellTexts = (cell: Cell) => [cell.text, cell.sign?.text ?? ''];
+
+/** Everything that a page says, with the texts of its drawings. */
+const said = (pieces: Piece[]): string =>
+  pieces
+    .flatMap((piece) => {
+      switch (piece.kind) {
+        case 'image': {
+          const { documentElement } = new DOMParser().parseFromString(piece.svg, 'image/svg+xml');
+          expect(documentElement.querySelector('parsererror, img, script')).toBeNull();
+          return [...documentElement.querySelectorAll('text')].map((text) => text.textContent);
+        }
+        case 'figures':
+          return piece.items.flatMap((it) => [it.label, it.value, ...it.lines.map((l) => l.text)]);
+        case 'table':
+          return [...piece.header, ...piece.rows].flat().flatMap(cellTexts);
+        case 'words':
+          return [piece.words.text];
+      }
+    })
+    .join('\n');
+
+const plain = (text: string) => text.replace(/\s+/g, ' ').trim();
+
+/** The texts of the screen that a page has in another way: the head, and what only is read aloud. */
+const ELSEWHERE = '.block-head, .look-hidden, title, .gantt-head, .gantt-label, .trend-name';
+
+group('a page says what the screen does', () => {
+  it.each(Object.entries(blocks))('%s', (_kind, block) => {
+    setBlockLocale('pt-BR');
+    const { container } = render(<BlockRenderer block={block} />);
+    container.querySelectorAll(ELSEWHERE).forEach((element) => element.remove());
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    const texts: string[] = [];
+    while (walker.nextNode()) texts.push(plain(walker.currentNode.textContent ?? ''));
+
+    const page = plain(said(describe(block)));
+    expect(texts.filter((text) => text && !page.includes(text))).toEqual([]);
+    expect(page).not.toBe('');
+  });
+});
+
+it('gives a table the colors of its rules, and only to their cells', () => {
+  const [table] = describe(blocks.table);
+  if (table.kind !== 'table') throw new Error(table.kind);
+  const cells = table.rows.flat().filter((cell) => cell.sign);
+  expect(cells.map((cell) => [cell.sign!.text, cell.text])).toEqual([
+    ['✓', expect.stringContaining('10,50')],
+    ['✗', expect.stringContaining('5,00')],
+  ]);
+  for (const cell of cells) expect(cell.fill).toMatch(/^#[0-9a-f]{6}$/);
+});
+
+it('keeps the rows and the places of a table together', () => {
+  for (const kind of ['table', 'pivot']) {
+    const [table] = describe(blocks[kind]);
+    if (table.kind !== 'table') throw new Error(table.kind);
+    const taken: number[] = [];
+    for (const row of [...table.header, ...table.rows]) {
+      const own = row.reduce((sum, cell) => sum + (cell.span ?? 1), 0);
+      expect(own + (taken.shift() ?? 0)).toBe(table.widths.length);
+      for (const cell of row) {
+        for (let i = 0; i < (cell.tall ?? 1) - 1; i++) {
+          taken[i] = (taken[i] ?? 0) + (cell.span ?? 1);
+        }
+      }
+    }
+  }
+});
+
+it('says what was left out', () => {
+  const block = { ...blocks.map_br, notices: [{ reason: 'unknown_state', count: 2 }] } as Block;
+  expect(said(notices(block))).toContain('2 linhas não são estados do Brasil');
+});
+
+it('takes as a color nothing that is not one', () => {
+  const bad = '#fff"/><script>alert(1)</script>';
+  const pieces = describe({ ...blocks.trend, accent: bad } as Block);
+  expect(JSON.stringify(pieces)).not.toContain('script');
+  const step = { label: 'a', value: 1, color: bad };
+  expect(JSON.stringify(describe({ type: 'stages', steps: [step] }))).not.toContain('script');
+});

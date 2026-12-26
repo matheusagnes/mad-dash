@@ -30,6 +30,7 @@ import {
   selectTabItems,
   withoutCards,
 } from '@/shared/layout/responsive';
+import { todayIn } from '@/shared/period/period';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { useEditorStore } from '../editor-store';
@@ -100,7 +101,7 @@ export function Canvas({
   const { t, i18n } = useTranslation('dash');
   const zone = useCurrentOrganization().data?.timezone;
   const filterValues = useEditorStore((s) => s.filterValues);
-  const fill = fillWith(filterDefs, filterValues, i18n, zone);
+  const fill = fillWith(filterDefs, filterValues, i18n, todayIn(zone));
   const { t: tHelp } = useTranslation('help');
 
   // measureBeforeMount: no first frame at initialWidth (1280) before measuring

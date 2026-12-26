@@ -10,6 +10,7 @@ import { ApplyFilters, ChoiceSelect } from '@/shared/filters/ChoiceSelect';
 import { ManyChoice } from '@/shared/filters/ManyChoice';
 import { isSourced, namedOptions, sayFilter, valueIn } from '@/shared/filters/filters';
 import { useFilterForm } from '@/shared/filters/useFilterForm';
+import { todayIn } from '@/shared/period/period';
 import { PeriodPicker } from '@/shared/period/PeriodPicker';
 import { useEmbedStore } from '../store';
 import type { EmbedFilterDef, EmbedFilterOption } from '../types';
@@ -86,7 +87,7 @@ export function EmbedFilterBar({
   );
 
   const lockedChip = (def: EmbedFilterDef) => {
-    const label = sayFilter(def, valueOf(def), i18n, zone);
+    const label = sayFilter(def, valueOf(def), i18n, todayIn(zone));
     return (
       <span className="efb-chip" title={t('filter.locked')}>
         <EIcon name="lock" size={11} />

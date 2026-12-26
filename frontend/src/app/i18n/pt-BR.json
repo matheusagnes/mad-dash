@@ -1660,9 +1660,7 @@
       "title": "Nenhum conteúdo disponível",
       "description": "Peça a um editor para criar ou compartilhar uma análise com sua equipe."
     },
-    "skipToContent": "Pular para o conteúdo",
-    "goalPeriod": "Período da meta: {{from}} a {{to}}",
-    "goalProgress": "{{value}} de {{target}} · {{percent}} da meta"
+    "skipToContent": "Pular para o conteúdo"
   },
   "auth": {
     "login": {

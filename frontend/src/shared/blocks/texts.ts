@@ -7,6 +7,9 @@ import type { Notice, Tone } from './types';
 const pt = {
   goal: 'Meta',
   reached: 'da meta',
+  goalPeriod: (from: string, to: string) => `Período da meta: ${from} a ${to}`,
+  goalProgress: (value: string, target: string, percent: string) =>
+    `${value} de ${target} · ${percent} da meta`,
   trend: 'Tendência',
   trendOf: (name: string) => `Tendência de ${name}`,
   total: 'Total',
@@ -64,6 +67,9 @@ type Texts = typeof pt;
 const en: Texts = {
   goal: 'Goal',
   reached: 'of the goal',
+  goalPeriod: (from, to) => `Goal period: ${from} to ${to}`,
+  goalProgress: (value, target, percent) =>
+    `${value} of ${target} · ${percent} of goal`,
   trend: 'Trend',
   trendOf: (name) => `Trend of ${name}`,
   total: 'Total',
@@ -119,6 +125,9 @@ const en: Texts = {
 const es: Texts = {
   goal: 'Meta',
   reached: 'de la meta',
+  goalPeriod: (from, to) => `Período de la meta: ${from} a ${to}`,
+  goalProgress: (value, target, percent) =>
+    `${value} de ${target} · ${percent} de la meta`,
   trend: 'Tendencia',
   trendOf: (name) => `Tendencia de ${name}`,
   total: 'Total',
