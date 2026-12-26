@@ -217,7 +217,8 @@ func TestAFileThatOpensSomethingSaysSo(t *testing.T) {
 	owner := client.WithToken(ana.Token)
 	files := inFiles(t, client, ana, connect(t, client, ana, nil))
 	const folders = "/api/v1/collections"
-	closed := ulidOf(t, owner.PostJSON(folders, map[string]any{"name": "Board", "restricted": true}).AssertStatus(http.StatusCreated).Body)
+	closed := ulidOf(t, owner.PostJSON(folders, map[string]any{"name": "Board"}).AssertStatus(http.StatusCreated).Body)
+	owner.PutJSON(folders+"/"+closed+"/access", map[string]any{"restricted": true}).AssertOK()
 	owner.PostJSON(folders, map[string]any{"name": "Papers", "parentUlid": closed}).AssertStatus(http.StatusCreated)
 	card := firstULID(t, owner.Get(widgets).Body)
 	owner.PatchJSON(widgets+"/"+card, map[string]any{"collectionUlid": closed}).AssertOK()
@@ -513,8 +514,8 @@ func TestCardsThatLeadToOthersGoTogether(t *testing.T) {
 	there := connect(t, r.client, r.bia, nil)
 	(&told{t: t, source: there}).exec(`CREATE TABLE regions (name TEXT, boss TEXT)`)
 	other := r.client.WithToken(r.bia.Token)
-	if plan := planFiles(t, r.client, r.bia, map[string]any{"files": files}); !plan.CanApply {
-		t.Fatalf("got %+v", plan.Entries)
+	if plan := other.PostJSON(contentCode+"plan", map[string]any{"files": files}).AssertOK().Body; !strings.Contains(plan, `"canApply":true`) {
+		t.Fatalf("got %s", plan)
 	}
 	other.PostJSON(contentCode+"import", map[string]any{"files": files}).AssertOK()
 	if copied := asFiles(t, r.client, r.bia); !stdmaps.Equal(copied, files) {
