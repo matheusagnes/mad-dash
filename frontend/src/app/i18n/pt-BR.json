@@ -5868,7 +5868,8 @@
         "model_params": "O modelo tem parâmetros para preencher, e uma tabela não tem quem preencha.",
         "model_joins": "Uma junção do modelo repete ou tira linhas, e os números mudariam em uma tabela só. Diga no modelo que cada linha encontra no máximo uma, ou escreva a consulta à mão.",
         "model_empty": "O modelo não lê nenhuma coluna.",
-        "checks": "Uma conferência fala de uma coluna que o resultado não tem, ou está incompleta."
+        "checks": "Uma conferência fala de uma coluna que o resultado não tem, ou está incompleta.",
+        "changed": "A tabela mudou agora há pouco. Veja o que ela tem antes de abrir."
       },
       "no_source": "A conexão está na lixeira, ou as linhas dela ganharam regras de acesso.",
       "too_many_rows": "Mais linhas do que cabe em uma vez",

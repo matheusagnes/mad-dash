@@ -40,30 +40,46 @@ func rowsWithin(ctx context.Context, found *models.TransformFound, tables []stri
 }
 
 // Open shows the table to everybody who sees the lake, although they do not see all that it is made of.
-// It is for what there is now: another query, another column or a new rule for the rows of an origin
-// closes it again.
+// It is for the rows that made was read with: when others came since, or are coming, whoever asked has
+// to look again. Another query, another column or a new rule for the rows of an origin closes it.
 func Open(ctx context.Context, made *models.Transform) error {
-	table, err := tableOf(ctx, made)
-	if err != nil {
-		return err
-	}
-	if table.PublishedAt == nil || table.Origins == nil || made.Within == "" {
-		return api.Fail(http.StatusConflict, api.TransformInvalid, "Make the table first, to see what is going to be shown.", map[string]string{"field": "opening", "reason": "empty"})
-	}
-	sources, err := tenant.WithTrash[models.DataSource](ctx).WhereIn("id", table.Origins.V).OrderBy("id").Get(ctx)
-	if err != nil {
-		return err
-	}
-	opening := models.LakeOpening{Within: made.Within, Origins: []models.LakeOpenedOrigin{}, By: tenant.Author(ctx), At: date.Now(ctx)}
-	names := []string{}
-	for i := range sources {
-		opening.Origins = append(opening.Origins, models.LakeOpenedOrigin{ID: sources[i].ID, Rules: sources[i].RowSecurityEnabled})
-		names = append(names, sources[i].Name)
-	}
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if err := tenant.Lock(ctx); err != nil {
+			return err
+		}
+		now, err := tenant.Query[models.Transform](ctx).WhereEq("id", made.ID).First(ctx)
+		if err != nil {
+			return err
+		}
+		table, err := tableOf(ctx, &now)
+		if err != nil {
+			return err
+		}
+		if now.Within != made.Within {
+			return cannotOpen("changed", "The table changed a moment ago. Look at it again before you open it.")
+		}
+		if table.PublishedAt == nil || table.Origins == nil || now.Within == "" {
+			return cannotOpen("empty", "Make the table first, to see what is going to be shown.")
+		}
+		sources, err := tenant.WithTrash[models.DataSource](ctx).WhereIn("id", table.Origins.V).OrderBy("id").Get(ctx)
+		if err != nil {
+			return err
+		}
+		opening := models.LakeOpening{Within: now.Within, Origins: []models.LakeOpenedOrigin{}, By: tenant.Author(ctx), At: date.Now(ctx)}
+		names := []string{}
+		for i := range sources {
+			opening.Origins = append(opening.Origins, models.LakeOpenedOrigin{ID: sources[i].ID, Rules: sources[i].RowSecurityEnabled})
+			names = append(names, sources[i].Name)
+		}
 
-	return audit.Change(ctx, models.TransformOpened, audit.OfTransform(made), audit.Details{"table": made.Name, "origins": names}, func(ctx context.Context) error {
-		return model.Update(ctx, table, db.Values{"opened": new(db.NewJSON(opening))})
+		return audit.Change(ctx, models.TransformOpened, audit.OfTransform(&now), audit.Details{"table": now.Name, "origins": names}, func(ctx context.Context) error {
+			return model.Update(ctx, table, db.Values{"opened": new(db.NewJSON(opening))})
+		})
 	})
+}
+
+func cannotOpen(reason, message string) error {
+	return api.Fail(http.StatusConflict, api.TransformInvalid, message, map[string]string{"field": "opening", "reason": reason})
 }
 
 func Close(ctx context.Context, made *models.Transform) error {
@@ -87,13 +103,37 @@ func tableOf(ctx context.Context, made *models.Transform) (*models.LakeTable, er
 	return &table, err
 }
 
-// stillOpen closes a table before other rows than the ones that somebody opened are in it.
-func (j *job) stillOpen(within string) error {
-	if j.table.Opened == nil || j.table.Opened.V.Within == within {
-		return nil
+// change is before other rows are in the table. It closes one that was opened for the rows of before,
+// and until the new ones are there nobody knows what it has, so nobody opens it. It gives what the
+// table had, for when the new rows do not get in.
+func (j *job) change(within string) (before string, err error) {
+	before = j.made.Within
+	if before == within {
+		return before, nil
 	}
 
-	return closeTable(j.ctx, j.made, j.table, audit.Details{"table": j.made.Name, "changed": true})
+	return before, db.Transaction(j.ctx, func(ctx context.Context) error {
+		if err := tenant.Lock(ctx); err != nil {
+			return err
+		}
+		// Somebody may have opened it since the run began.
+		table, err := tableOf(ctx, j.made)
+		if err != nil {
+			return err
+		}
+		if table.Opened != nil && table.Opened.V.Within != within {
+			if err := closeTable(ctx, j.made, table, audit.Details{"table": j.made.Name, "changed": true}); err != nil {
+				return err
+			}
+		}
+
+		return j.has(ctx, "")
+	})
+}
+
+// has says which rows are in the table, or that nobody knows.
+func (j *job) has(ctx context.Context, within string) error {
+	return model.Update(ctx, j.made, db.Values{"within": within, "updated_at": tenant.SameMoment})
 }
 
 // Openings are the decisions about the tables of some transforms, by the id of each transform.

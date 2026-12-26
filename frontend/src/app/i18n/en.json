@@ -5868,7 +5868,8 @@
         "model_params": "The model has parameters to fill in, and a table has nobody to do it.",
         "model_joins": "A join of the model repeats rows or takes some away, and the numbers would change in one table. Say in the model that each row meets at most one, or write the query yourself.",
         "model_empty": "The model reads no column.",
-        "checks": "A check is about a column that the result does not have, or is not complete."
+        "checks": "A check is about a column that the result does not have, or is not complete.",
+        "changed": "The table changed a moment ago. See what it has before you open it."
       },
       "no_source": "The connection is in the trash, or its rows have rules of access now.",
       "too_many_rows": "More rows than fit in one time",

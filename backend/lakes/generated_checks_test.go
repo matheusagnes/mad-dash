@@ -37,6 +37,9 @@ func TestACheckHoldsATable(t *testing.T) {
 	if *sales.Rows != 3 || len(origins()) != len(before) {
 		t.Errorf("the table says it has %d rows, of %v", *sales.Rows, origins())
 	}
+	// They are the rows of before, so they can be opened as they are.
+	s.as(s.ana).PutJSON(made+"/"+sales.ULID+"/opening", map[string]any{"open": true}).AssertOK()
+	s.as(s.ana).PutJSON(made+"/"+sales.ULID+"/opening", map[string]any{"open": false}).AssertOK()
 	if files := s.engine.files(); len(files) > 0 {
 		t.Errorf("what was held is still there: %v", files)
 	}

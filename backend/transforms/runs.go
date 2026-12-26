@@ -522,12 +522,18 @@ func (j *job) publish() (next, error) {
 	if j.run.Kind == models.TransformChanged {
 		delivery.Mode = lake.ModeUpdate
 	}
-	if err := j.stillOpen(found.Within); err != nil {
+	before, err := j.change(found.Within)
+	if err != nil {
 		return nothing, err
 	}
 	receipt, err := lakes.Put(j.ctx, j.table, delivery, found.Origins)
 	if said, ok := errors.AsType[*lake.Failure](err); ok {
 		slog.WarnContext(j.ctx, "The lake refused a generated table.", "run", j.run.ULID, "code", said.Code, "message", said.Message)
+		if !said.Passing() {
+			if err := j.has(j.ctx, before); err != nil {
+				return nothing, err
+			}
+		}
 		if said.Code == lake.Changed && j.run.Kind == models.TransformChanged {
 			if err := lakes.Scrap(j.ctx, j.run.ULID); err != nil {
 				return nothing, err
@@ -542,6 +548,10 @@ func (j *job) publish() (next, error) {
 	}
 	checked := new(db.NewJSON(checkedBy(j.made.Checks.V, receipt.Checks)))
 	if !receipt.Published {
+		if err := j.has(j.ctx, before); err != nil {
+			return nothing, err
+		}
+
 		return nothing, j.end(models.TransformFailed, db.Values{"checked": checked, "error": new(api.TransformCheckFailed), "said": nil})
 	}
 	values := db.Values{"rows": receipt.Rows, "published_at": date.Now(j.ctx), "made_of": found.MadeOf, "within": found.Within, "reads": db.NewJSON(found.Reads), "updated_at": tenant.SameMoment}

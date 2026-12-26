@@ -1,6 +1,7 @@
 package lakes_test
 
 import (
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -12,9 +13,11 @@ import (
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 
+	"app/api"
 	"app/engine/lake"
 	"app/mails"
 	"app/models"
+	"app/tenant"
 	"app/transforms"
 )
 
@@ -289,6 +292,58 @@ func TestAnAdministratorOpensATableForWhatItHasNow(t *testing.T) {
 	if !reads("sales") {
 		t.Error("who knows of the rule opened it")
 	}
+}
+
+// The decision is about the rows that the administrator saw, and others may come at the same time.
+func TestNobodyOpensRowsThatTheyDidNotSee(t *testing.T) {
+	s := open(t, nil)
+	s.make(nil)
+	sales := s.generate(map[string]any{"sql": "SELECT count(*) AS n FROM orders"})
+	ctx := tenant.WithMembership(s.client.Context(), &models.Membership{OrganizationID: s.ana.Organization.ID, Organization: &s.ana.Organization, Role: models.Admin})
+	seen := func() *models.Transform {
+		t.Helper()
+		one, err := model.Query[models.Transform]().WhereEq("ulid", sales.ULID).First(ctx)
+		if err != nil {
+			t.Error(err)
+		}
+
+		return &one
+	}
+	tries := func(one *models.Transform, want string) {
+		t.Helper()
+		err := transforms.Open(ctx, one)
+		if refused, ok := errors.AsType[*api.Error](err); want == "" && err != nil || want != "" && (!ok || refused.Details.(map[string]string)["reason"] != want) {
+			t.Errorf("it was %v, and not %q", err, want)
+		}
+		if is := s.row("sales").Opened != nil; is != (want == "") {
+			t.Errorf("open is %v after %v", is, err)
+		}
+	}
+
+	// The names came after the page of the count was read.
+	count := seen()
+	s.as(s.ana).PutJSON(made+"/"+sales.ULID, s.recipe(nil)).AssertOK()
+	tries(count, "changed")
+
+	// While the count comes back, the names are still there, and then they are not.
+	names := seen()
+	s.engine.during = func() {
+		tries(names, "changed")
+		tries(seen(), "empty")
+	}
+	s.as(s.ana).PutJSON(made+"/"+sales.ULID, s.recipe(map[string]any{"sql": "SELECT count(*) AS n FROM orders"})).AssertOK()
+	if s.engine.during != nil {
+		t.Fatal("nothing was delivered")
+	}
+
+	// It closes before the names come. The lake refuses them, so the count is still there to be opened.
+	tries(seen(), "")
+	s.engine.refuse = []lake.Failure{{Code: lake.Refused, Message: "no"}}
+	s.as(s.ana).PutJSON(made+"/"+sales.ULID, s.recipe(nil)).AssertOK()
+	if one := s.generated(sales); one.LastRun.Status != models.TransformFailed || one.Opening != nil {
+		t.Errorf("%+v, %+v", one.LastRun, one.Opening)
+	}
+	tries(seen(), "")
 }
 
 // What is made of another generated table changes when the other one does.

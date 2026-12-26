@@ -52,6 +52,8 @@ type engine struct {
 	signs    []string // that were looked for
 	// refuse is answered to the next deliveries, one each.
 	refuse []lake.Failure
+	// during is what happens while the next delivery is on its way.
+	during func()
 }
 
 func start(t *testing.T) (*engine, map[string]string) {
@@ -97,6 +99,10 @@ func (e *engine) order(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	home := r.PathValue("lake")
+	if during := e.during; during != nil && order.Deliver != nil {
+		e.during = nil
+		during()
+	}
 	var answer any
 	switch {
 	case order.Tidy != nil:

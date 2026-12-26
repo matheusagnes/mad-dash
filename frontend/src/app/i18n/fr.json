@@ -5868,7 +5868,8 @@
         "model_params": "Le modèle a des paramètres à remplir, et une table n’a personne pour le faire.",
         "model_joins": "Une jointure du modèle répète ou retire des lignes, et les nombres changeraient dans une seule table. Indiquez dans le modèle que chaque ligne en trouve une au plus, ou écrivez la requête vous-même.",
         "model_empty": "Le modèle ne lit aucune colonne.",
-        "checks": "Une vérification porte sur une colonne que le résultat n’a pas, ou est incomplète."
+        "checks": "Une vérification porte sur une colonne que le résultat n’a pas, ou est incomplète.",
+        "changed": "La table vient de changer. Regardez ce qu’elle contient avant de l’ouvrir."
       },
       "no_source": "La connexion est dans la corbeille, ou ses lignes ont maintenant des règles d’accès.",
       "too_many_rows": "Plus de lignes que ce qui tient en une fois",
