@@ -19,23 +19,26 @@ import { DEFAULT_PORTS } from '../schemas';
 import type { DataSource, DataSourceStatus } from '../types';
 
 const ENGINE_BADGE_CLASSES: Record<DataSource['engine'], string> = {
-  mysql: 'border-transparent bg-amber-500/15 text-amber-600 dark:text-amber-400',
-  pgsql: 'border-transparent bg-sky-500/15 text-sky-600 dark:text-sky-400',
-  sqlite: 'border-transparent bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
-  sqlsrv: 'border-transparent bg-red-500/15 text-red-600 dark:text-red-400',
-  clickhouse: 'border-transparent bg-violet-500/15 text-violet-600 dark:text-violet-400',
-  bigquery: 'border-transparent bg-blue-500/15 text-blue-600 dark:text-blue-400',
-  snowflake: 'border-transparent bg-cyan-500/15 text-cyan-600 dark:text-cyan-400',
-  oracle: 'border-transparent bg-rose-500/15 text-rose-600 dark:text-rose-400',
-  firebird: 'border-transparent bg-orange-500/15 text-orange-600 dark:text-orange-400',
-  redshift: 'border-transparent bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
-  trino: 'border-transparent bg-pink-500/15 text-pink-600 dark:text-pink-400',
-  athena: 'border-transparent bg-violet-500/15 text-violet-600 dark:text-violet-400',
-  databricks: 'border-transparent bg-red-500/15 text-red-600 dark:text-red-400',
-  spark: 'border-transparent bg-amber-500/15 text-amber-600 dark:text-amber-400',
+  mysql: 'border-transparent bg-amber-500/15 text-amber-700 dark:text-amber-400',
+  pgsql: 'border-transparent bg-sky-500/15 text-sky-700 dark:text-sky-400',
+  sqlite: 'border-transparent bg-emerald-500/15 text-emerald-700 dark:text-emerald-400',
+  sqlsrv: 'border-transparent bg-red-500/15 text-red-700 dark:text-red-400',
+  clickhouse: 'border-transparent bg-violet-500/15 text-violet-700 dark:text-violet-400',
+  bigquery: 'border-transparent bg-blue-500/15 text-blue-700 dark:text-blue-400',
+  snowflake: 'border-transparent bg-cyan-500/15 text-cyan-700 dark:text-cyan-400',
+  oracle: 'border-transparent bg-rose-500/15 text-rose-700 dark:text-rose-400',
+  firebird: 'border-transparent bg-orange-500/15 text-orange-700 dark:text-orange-400',
+  redshift: 'border-transparent bg-indigo-500/15 text-indigo-700 dark:text-indigo-400',
+  trino: 'border-transparent bg-pink-500/15 text-pink-700 dark:text-pink-400',
+  athena: 'border-transparent bg-violet-500/15 text-violet-700 dark:text-violet-400',
+  databricks: 'border-transparent bg-red-500/15 text-red-700 dark:text-red-400',
+  spark: 'border-transparent bg-amber-500/15 text-amber-700 dark:text-amber-400',
   mongodb: 'border-transparent bg-lime-500/15 text-lime-700 dark:text-lime-400',
   motherduck: 'border-transparent bg-yellow-500/15 text-yellow-700 dark:text-yellow-400',
-  lake: 'border-transparent bg-teal-500/15 text-teal-600 dark:text-teal-400',
+  druid: 'border-transparent bg-cyan-500/15 text-cyan-700 dark:text-cyan-400',
+  vertica: 'border-transparent bg-blue-500/15 text-blue-700 dark:text-blue-400',
+  sybase: 'border-transparent bg-indigo-500/15 text-indigo-700 dark:text-indigo-400',
+  lake: 'border-transparent bg-teal-500/15 text-teal-700 dark:text-teal-400',
 };
 
 const STATUS_DOT_CLASSES: Record<DataSourceStatus, string> = {
@@ -122,7 +125,10 @@ export function ConnectionCard({ dataSource }: { dataSource: DataSource }) {
           <span className="sr-only">{t(`status.${status}`)}</span>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
-          <p className="truncate rounded-md bg-secondary/60 px-2.5 py-1.5 font-mono text-xs text-muted-foreground">
+          <p
+            title={targetLine(dataSource) ?? undefined}
+            className="truncate rounded-md bg-secondary/60 px-2.5 py-1.5 font-mono text-xs text-muted-foreground"
+          >
             {dataSource.engine === 'lake' ? t('card.lake') : targetLine(dataSource)}
           </p>
           <div className="flex items-center gap-2 text-xs text-muted-foreground">

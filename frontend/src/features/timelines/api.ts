@@ -5,6 +5,13 @@
 // every write is editor+ server-side.
 import { api, http } from '@/lib/http';
 import type {
+  EmbedTokenCreated,
+  EmbedTokenPayload,
+  EmbedTokenSummary,
+  PublicLink,
+  PublicLinkPayload,
+} from '@/features/dashboards/types';
+import type {
   EventListResult,
   EventPayload,
   ImportResult,
@@ -17,6 +24,11 @@ import type {
 const BASE = '/api/v1/timelines';
 
 const PAGE_META = { page: 1, perPage: 25, total: 0 };
+
+/** What a dashboard locks is not here: a timeline has no filters. */
+export type TimelineTokenPayload = Pick<EmbedTokenPayload, 'ttl' | 'subject' | 'customerUlid'> & {
+  numbers?: boolean;
+};
 
 export interface TimelineFilters {
   search?: string;
@@ -40,8 +52,10 @@ export const timelinesApi = {
     const envelope = await http<Timeline[]>(`${BASE}${queryString(filters)}`);
     return {
       items: envelope.data,
-      meta: (envelope.meta ?? { ...PAGE_META, total: envelope.data.length }) as
-        TimelineListResult['meta'],
+      meta: (envelope.meta ?? {
+        ...PAGE_META,
+        total: envelope.data.length,
+      }) as TimelineListResult['meta'],
     };
   },
 
@@ -52,6 +66,28 @@ export const timelinesApi = {
 
   /** Soft delete — the timeline and its events land in the trash together. */
   remove: (ulid: string) => api.delete<null>(`${BASE}/${ulid}`),
+
+  links: (ulid: string) => api.get<PublicLink[]>(`${BASE}/${ulid}/links`),
+
+  /** Makes the public link, or changes the one there is without another address. */
+  saveLink: (ulid: string, payload: PublicLinkPayload) =>
+    api.post<PublicLink>(`${BASE}/${ulid}/links/public`, payload),
+
+  revokeLink: (ulid: string, customerUlid: string) =>
+    api.delete<null>(
+      `${BASE}/${ulid}/links/public${customerUlid === '' ? '' : `?customerUlid=${customerUlid}`}`,
+    ),
+
+  /** The sites that may show it inside of them. Without any, the ones of the installation. */
+  sites: (ulid: string) => api.get<{ embedOrigins: string[] }>(`${BASE}/${ulid}/embed/sites`),
+
+  saveSites: (ulid: string, embedOrigins: string[]) =>
+    api.put<{ embedOrigins: string[] }>(`${BASE}/${ulid}/embed/sites`, { embedOrigins }),
+
+  createToken: (ulid: string, payload: TimelineTokenPayload) =>
+    api.post<EmbedTokenCreated>(`${BASE}/${ulid}/embed/token`, payload),
+
+  tokens: (ulid: string) => api.get<EmbedTokenSummary[]>(`/api/v1/embed-tokens?timeline=${ulid}`),
 };
 
 export const timelineEventsApi = {
@@ -60,8 +96,10 @@ export const timelineEventsApi = {
     const envelope = await http<TimelineEvent[]>(`${BASE}/events${query}`);
     return {
       items: envelope.data,
-      meta: (envelope.meta ?? { ...PAGE_META, total: envelope.data.length }) as
-        EventListResult['meta'],
+      meta: (envelope.meta ?? {
+        ...PAGE_META,
+        total: envelope.data.length,
+      }) as EventListResult['meta'],
     };
   },
 

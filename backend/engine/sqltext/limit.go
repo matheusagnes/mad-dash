@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"app/engine/failure"
 )
 
 // TrimSemicolon takes the semicolon that ends the statement away, with the comments
@@ -44,7 +46,7 @@ func Limited(sql, engine string, limit int) (string, error) {
 		// Neither WITH nor ORDER BY can go inside another statement there.
 		return fmt.Sprintf("SET ROWCOUNT %d;\n%s", rows, sql), nil
 	}
-	if engine == "oracle" || engine == "firebird" {
+	if engine == "oracle" || engine == "firebird" || engine == "sybase" {
 		return part(sql, engine, 0, rows)
 	}
 	tokens, err := Dialects(engine)[0].Tokens(sql)
@@ -78,6 +80,10 @@ func Limited(sql, engine string, limit int) (string, error) {
 // WithNamed puts named SELECTs, written as "name as (…)", before the ones that the statement
 // has.
 func WithNamed(sql, engine, named string) (string, error) {
+	if engine == "sybase" {
+		return "", failure.New(failure.Invalid, "This database has no WITH, which reading a model by its name needs.",
+			failure.Details("reason", "with_not_supported"))
+	}
 	tokens, err := Dialects(engine)[0].Tokens(sql)
 	if err != nil {
 		return "", err

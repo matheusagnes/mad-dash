@@ -67,7 +67,7 @@ func ShowContent(r *web.Request) *web.Response {
 // IndexDeliveries lists every alert and report, whoever made them.
 func IndexDeliveries(r *web.Request) *web.Response {
 	data, err := read(r,
-		input.F("kind", "sometimes|nullable", input.In("alert", "report")),
+		input.F("kind", "sometimes|nullable", input.In("alert", "outlet", "report")),
 		input.F("show", "sometimes|nullable", input.In("attention", "ownerless", "paused")),
 		input.F("search", "sometimes|nullable|string|max:100"),
 		input.F("page", "sometimes|integer|min:1"),

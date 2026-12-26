@@ -433,7 +433,7 @@ func TestAnotherCatalogOfTrinoIsNotReadAroundTheRules(t *testing.T) {
 func TestTheEngineIsAKnownOne(t *testing.T) {
 	client := tests.New(t, nil)
 	owner := client.WithToken(tests.Join(t, client, "ana@example.com", models.Owner, nil).Token)
-	for engine, status := range map[string]int{"db2": http.StatusUnprocessableEntity, "Oracle": http.StatusUnprocessableEntity, "oracle": http.StatusCreated, "firebird": http.StatusCreated} {
+	for engine, status := range map[string]int{"db2": http.StatusUnprocessableEntity, "Oracle": http.StatusUnprocessableEntity, "oracle": http.StatusCreated, "firebird": http.StatusCreated, "sybase": http.StatusCreated} {
 		body := map[string]any{"name": engine, "engine": engine, "host": "erp.example.com", "database": "x"}
 		if got := owner.PostJSON("/api/v1/datasources", body); got.Status != status {
 			t.Errorf("%s: %d %s", engine, got.Status, got.Body)

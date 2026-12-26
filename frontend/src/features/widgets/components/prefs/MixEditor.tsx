@@ -10,7 +10,7 @@ import type { ShownColumn } from '../../lib/shown-columns';
 import { useWidget } from '../../queries';
 import type { Mix } from '../../types';
 import { Section, TextField } from './fields';
-import { CardPicker } from './GuideFields';
+import { CardPicker } from './CardPicker';
 
 /** engine/widget: how many cards a number may be made with. */
 const MOST = 10;

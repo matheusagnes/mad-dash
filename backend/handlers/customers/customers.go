@@ -377,7 +377,7 @@ func show(ctx context.Context, c *models.Customer, answer func(any) *web.Respons
 
 // waiting are the deliveries that stopped with the customer and still exist.
 func waiting(ctx context.Context, c *models.Customer) ([]paused, error) {
-	ulids := map[string][]string{customers.Alert: {}, customers.Subscription: {}}
+	ulids := map[string][]string{customers.Alert: {}, customers.Outlet: {}, customers.Subscription: {}}
 	for _, pause := range c.Paused.V {
 		ulids[pause.Kind] = append(ulids[pause.Kind], pause.ULID)
 	}
@@ -385,6 +385,7 @@ func waiting(ctx context.Context, c *models.Customer) ([]paused, error) {
 	names := map[string]string{}
 	for kind, query := range map[string]*db.Query{
 		customers.Alert:        db.Table("widget_alerts as d").Join("widgets as x", "x.id", "=", "d.widget_id"),
+		customers.Outlet:       db.Table("widget_outlets as d").Join("widgets as x", "x.id", "=", "d.widget_id"),
 		customers.Subscription: db.Table("dashboard_subscriptions as d").Join("dashboards as x", "x.id", "=", "d.dashboard_id"),
 	} {
 		rows, err := query.WhereEq("d.organization_id", organization).WhereIn("d.ulid", ulids[kind]).WhereNull("x.deleted_at").

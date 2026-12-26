@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { useCurrentOrganization } from '@/features/settings/queries';
 import { fillAddress, fillWith } from '@/shared/filters/filters';
 import { rowsToPx } from '@/shared/layout/responsive';
+import type { LiveShown } from '@/shared/layout/LiveCard';
 import '@/shared/layout/static-grid.css';
 import { figureParams } from '@/shared/notes/figures';
 import { todayIn } from '@/shared/period/period';
@@ -29,7 +30,7 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 import { useEditorStore } from '../editor-store';
-import { isTextItem, itemKey, MAX_ROWS } from '../lib/layout';
+import { isOfStudio, isTextItem, itemKey, MAX_ROWS } from '../lib/layout';
 import { useFigures } from '../queries';
 import type {
   AnyLayoutItem,
@@ -51,6 +52,8 @@ interface Props {
   savedLayout: LayoutSource;
   filterDefs: DashboardFilterDef[];
   loadPicture: (picture: string) => Promise<Blob>;
+  loadLive?: (item: string, locale: string) => Promise<LiveShown>;
+  isInside: boolean;
   onAddWidget: () => void;
   onAddLink: () => void;
   onAddPicture: () => void;
@@ -64,6 +67,8 @@ export function DocumentEditor({
   savedLayout,
   filterDefs,
   loadPicture,
+  loadLive,
+  isInside,
   onAddWidget,
   onAddLink,
   onAddPicture,
@@ -94,7 +99,7 @@ export function DocumentEditor({
         { name: 'text', icon: <Type />, run: () => addText('text') },
         { name: 'analysis', icon: <ChartColumn />, run: onAddWidget },
         { name: 'callout', icon: <MessageSquareWarning />, run: () => addText('callout') },
-        { name: 'image', icon: <ImageIcon />, run: onAddPicture },
+        ...(isInside ? [] : [{ name: 'image', icon: <ImageIcon />, run: onAddPicture }]),
         { name: 'link', icon: <LinkIcon />, run: onAddLink },
       ]}
     />
@@ -134,6 +139,7 @@ export function DocumentEditor({
         editMode={false}
         isPassage
         loadPicture={loadPicture}
+        loadLive={loadLive}
         fill={fill}
         url={item.url && fillAddress(item.url, filterDefs, values)}
         filters={<CardFilterControls dashUlid={dashUlid} defs={filterDefs} at={item.id} />}
@@ -160,6 +166,7 @@ export function DocumentEditor({
           const key = itemKey(item);
           const isLast = i === doc.items.length - 1;
           const isCard = !isTextItem(item);
+          const mayWrite = !isCard && !(isInside && isOfStudio(item));
           const hasHeight = isCard || item.variant === 'image' || item.variant === 'link';
           return (
             <Fragment key={key}>
@@ -170,12 +177,12 @@ export function DocumentEditor({
                 <div
                   className={hasHeight ? 'phone-cell' : undefined}
                   style={{ '--phone-tall': `${rowsToPx(item.h)}px` } as CSSProperties}
-                  onDoubleClick={isCard ? undefined : () => edit(item)}
+                  onDoubleClick={mayWrite ? () => edit(item) : undefined}
                 >
                   {draw(item)}
                 </div>
                 <div className="flex justify-end gap-0.5 pt-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/part:opacity-100 [@media(hover:none)]:opacity-100">
-                  {!isCard && writing !== key && (
+                  {mayWrite && writing !== key && (
                     <Action
                       label={t('actions.edit')}
                       icon={<Pencil />}

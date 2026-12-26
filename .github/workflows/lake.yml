@@ -6,7 +6,7 @@ name: Lake
 on:
   push:
     branches: [main]
-    paths: &paths [lake/**, backend/lakes/**, backend/engine/lake/**, backend/engine/sqlgen/**, backend/engine/transport/lake.go, frontend/src/features/lake/**, frontend/e2e/lake.spec.ts, frontend/playwright.lake.config.ts, docker/**, deploy/**, backend/recovery/**, .github/workflows/lake.yml]
+    paths: &paths [lake/**, backend/lakes/**, backend/transforms/**, backend/engine/transform/**, backend/engine/lake/**, backend/engine/sqlgen/**, backend/engine/transport/lake.go, frontend/src/features/lake/**, frontend/e2e/lake.spec.ts, frontend/playwright.lake.config.ts, docker/**, deploy/**, backend/recovery/**, .github/workflows/lake.yml]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths: *paths
@@ -14,7 +14,7 @@ on:
     - cron: '50 5 * * 1'
   workflow_dispatch:
     inputs:
-      only: { description: 'One job, or empty for all of them', type: choice, options: ['', engine, copies, studio, recovery, large, fuzz] }
+      only: { description: 'One job, or empty for all of them', type: choice, options: ['', engine, copies, studio, recovery, large, volume, fuzz] }
 
 permissions:
   contents: read
@@ -57,7 +57,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     services:
-      postgres:
+      postgres: &postgres
         image: postgres:17-alpine
         env: { POSTGRES_PASSWORD: secret }
         ports: ['5432:5432']
@@ -76,7 +76,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
-      - name: The engine that people install
+      - &engine
+        name: The engine that people install
         run: |
           docker build --target engine -t mad-lake:ci lake
           sudo install -d -o 10001 -g 10001 -m 700 /tmp/lake
@@ -186,6 +187,42 @@ jobs:
           docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
             --memory 3g --cpus 2 -v "$RUNNER_TEMP/large:/tmp" -e MD_LAKE_ROWS=50000000 -e MD_LAKE_TIMEOUT=2m \
             mad-lake:test engine.test -test.v -test.run '^TestLarge$' -test.timeout 50m
+
+  # The same from the database to a file, as people have it: ten million rows, with what they take, the
+  # questions that dashboards ask and the largest files. Its numbers are in docs/lake.md.
+  volume:
+    if: github.event_name != 'pull_request' && contains(fromJSON('["", "volume"]'), inputs.only || '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    services:
+      postgres: *postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
+      - *engine
+      - working-directory: backend
+        run: |
+          go build -o /tmp/app .
+          go test -c -o /tmp/lakes.test ./lakes
+          ./typst.sh /tmp/typst
+      - name: Which machine this is
+        run: lscpu | grep -E 'Model name|^CPU\(s\)' && free -h && df -h /tmp
+      - working-directory: backend
+        run: |
+          chmod o+x "$HOME"
+          sudo useradd --uid 10001 --groups docker mad
+          export -p | grep -E ' MD_(TEST|TYPST)_' > /tmp/variables
+          sudo -u mad bash -c '. /tmp/variables && export HOME=/tmp && cd lakes &&
+            /tmp/lakes.test -test.v -test.run "^TestVolume$" -test.timeout 110m'
+        env:
+          MD_TEST_LAKE: /tmp/lake
+          MD_TEST_VOLUME_ROWS: 10000000
+          MD_TEST_APP: /tmp/app
+          MD_TYPST_PATH: /tmp/typst/typst
+          MD_TEST_POSTGRES: postgres://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable
+      - if: failure()
+        run: docker logs lake
 
   fuzz:
     if: ${{ !github.event.pull_request.draft && contains(fromJSON('["", "fuzz"]'), inputs.only || '') }}

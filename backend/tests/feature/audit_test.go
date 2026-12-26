@@ -49,10 +49,16 @@ func lines(t *testing.T, client *laraveltest.Client, as tests.Person, query stri
 var elsewhere = append([]models.AuditAction{
 	models.SentAction, models.ConversationRead, models.AgentActed,
 	models.WritingChanged, models.WriteTargetChanged, models.RowsWritten, models.ProcedureCalled, models.WritingUndone, models.OwnCodeChanged, models.CodeAllowed,
+	models.OutletCreated, models.OutletChanged, models.OutletDeleted,
 	models.LakeAdded, models.LakeEdited, models.LakeRemoved, models.LakeLetIn, models.LakeTurnedAway, models.LakePersonGone,
-	models.LakePlanned, models.LakePlanLetIn, models.LakePlanDropped,
+	models.LakePlanned, models.LakePlanLetIn, models.LakePlanDropped, models.UploadDeleted,
+	models.TransformAdded, models.TransformEdited, models.TransformRemoved,
+	models.PostConfirmed, models.PostCancelled, models.PostWentOut, models.PostDidNot, models.PostInDoubt, models.PostResolved, models.PostReviewed,
+	models.PostLoginChanged, models.PostProfileChange, models.PostLinkOpened, models.PostLinkChanged, models.PostLinkClosed,
+	models.TransformOpened, models.TransformClosed, models.TimesChanged,
 	models.TemplateChosen, models.TemplateApplied, models.TranslationsChanged, models.CommentShared,
 	models.ContentApplied, models.ContentProposed, models.RepositoryChanged, models.SourceReplaced, models.MailChanged,
+	models.AdProposed, models.AdConfirmed, models.AdDiscarded, models.AdChanged, models.AdNotChanged, models.AdInDoubt, models.AdResolved, models.AdAccountChanged,
 }, aboutCustomers...)
 
 var aboutCustomers = []models.AuditAction{
@@ -517,7 +523,7 @@ var (
 	PUT /api/v1/ai/org-keys/{provider} DELETE /api/v1/ai/org-keys/{provider}
 	PUT /api/v1/ai/settings PUT /api/v1/ai/slack DELETE /api/v1/ai/slack POST /api/v1/connectors/links DELETE /api/v1/connectors/links/{link}
 	POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id} PUT /api/v1/mcp/config POST /api/v1/mcp/authorization DELETE /api/v1/mcp/tokens/{id}
-	POST /api/v1/organizations/current/api-keys DELETE /api/v1/organizations/current/api-keys/{id}
+	POST /api/v1/organizations/current/api-keys POST /api/v1/organizations/current/api-keys/{id}/secret DELETE /api/v1/organizations/current/api-keys/{id}
 	POST /api/v1/webhooks PATCH /api/v1/webhooks/{ulid} DELETE /api/v1/webhooks/{ulid} POST /api/v1/webhooks/{ulid}/secret
 	POST /api/v1/organizations/current/groups PUT /api/v1/organizations/current/groups/{ulid} DELETE /api/v1/organizations/current/groups/{ulid} PUT /api/v1/organizations/current/groups/{ulid}/members
 	POST /api/v1/organizations/current/invitations DELETE /api/v1/organizations/current/invitations/{ulid}
@@ -530,6 +536,9 @@ var (
 	PUT /api/v1/organizations/current/brand POST /api/v1/organizations/current/themes
 	PUT /api/v1/organizations/current/themes/{theme} DELETE /api/v1/organizations/current/themes/{theme}
 	POST /api/v1/lake/tables PUT /api/v1/lake/tables/{ulid} DELETE /api/v1/lake/tables/{ulid}
+	POST /api/v1/transforms PUT /api/v1/transforms/{ulid} DELETE /api/v1/transforms/{ulid}
+	POST /api/v1/transforms/from-model POST /api/v1/transforms/{ulid}/model POST /api/v1/transforms/{ulid}/versions/{version}/restore PUT /api/v1/transforms/{ulid}/opening
+	POST /api/v1/transform-schedules PUT /api/v1/transform-schedules/{ulid} DELETE /api/v1/transform-schedules/{ulid}
 	POST /api/v1/lake/plans POST /api/v1/lake/plans/{ulid}/approve POST /api/v1/lake/plans/{ulid}/refuse
 	POST /api/v1/lake/erasures POST /api/v1/lake/erasures/{ulid}/again
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/publish POST /api/v1/lake/tables/{ulid}/runs/{run}/discard
@@ -542,11 +551,21 @@ var (
 	PUT /api/v1/templates/{ulid} POST /api/v1/templates/{ulid}/copies
 	PUT /api/v1/datasources/{ulid}/writing POST /api/v1/writes PUT /api/v1/writes/{ulid} DELETE /api/v1/writes/{ulid}
 	POST /api/v1/writes/{ulid}/changes POST /api/v1/writes/{ulid}/calls POST /api/v1/writes/{ulid}/changes/{change}/undo
+	POST /api/v1/widgets/{widget}/outlets PATCH /api/v1/widgets/{widget}/outlets/{outlet} DELETE /api/v1/widgets/{widget}/outlets/{outlet}
 	PUT /api/v1/collections/{ulid}/access PUT /api/v1/datasources/{ulid}/access
 	PUT /api/v1/datasources/{ulid}/row-policy PUT /api/v1/datasources/{ulid}/row-policy/protection
 	POST /api/v1/datasources/{ulid}/query POST /api/v1/datasets/{ulid}/preview POST /api/v1/downloads
 	POST /api/v1/dashboards/{ulid}/publish POST /api/v1/dashboards/{ulid}/versions/{version}/rollback PUT /api/v1/dashboards/{ulid}/share
 	POST /api/v1/dashboards/{ulid}/public-link DELETE /api/v1/dashboards/{ulid}/public-link
+	POST /api/v1/timelines/{ulid}/links/public DELETE /api/v1/timelines/{ulid}/links/public
+	PUT /api/v1/timelines/{ulid}/embed/sites POST /api/v1/timelines/{ulid}/embed/token
+	POST /api/v1/posts/logins/finish DELETE /api/v1/posts/logins/{login} PUT /api/v1/posts/apps/{app} DELETE /api/v1/posts/apps/{app}
+	POST /api/v1/posts/profiles PATCH /api/v1/posts/profiles/{profile} DELETE /api/v1/posts/profiles/{profile}
+	POST /api/v1/posts/links PATCH /api/v1/posts/links/{link} DELETE /api/v1/posts/links/{link}
+	POST /api/v1/posts/{post}/confirm POST /api/v1/posts/{post}/cancel POST /api/v1/posts/{post}/notes POST /api/v1/posts/{post}/places/{place}/resolve
+	POST /api/v1/campaigns/accounts PATCH /api/v1/campaigns/accounts/{account} DELETE /api/v1/campaigns/accounts/{account}
+	POST /api/v1/campaigns/changes POST /api/v1/campaigns/boosts DELETE /api/v1/campaigns/changes/{change}
+	POST /api/v1/campaigns/changes/{change}/confirm POST /api/v1/campaigns/changes/{change}/resolve
 	POST /api/v1/dashboards/{ulid}/embed-token DELETE /api/v1/embed-tokens/{jti} POST /api/v1/dashboards/{ulid}/integration-preview`)
 	unrecorded = []string{
 		"/api/v1/auth/logout", "/api/v1/auth/saml/{connection}/logout", "/api/v1/auth/passkey/question", "/api/v1/auth/password/forgot", "/api/v1/me/", "/api/v1/demo/", "/api/v1/onboarding/",
@@ -557,11 +576,15 @@ var (
 		"/api/v1/datasources/{ulid}/row-policy/review", "/api/v1/datasources/{ulid}/row-policy/preview", "/api/v1/datasources/{ulid}/replacement/plan",
 		// When a table is copied, and how fast: not what is in it, and each copy is in its history.
 		"/api/v1/lake/tables/{ulid}/runs", "/api/v1/lake/datasources/{ulid}/pace",
+		// It makes the same table again, with what is new in the ones that it reads.
+		"/api/v1/transforms/{ulid}/runs", "/api/v1/transform-schedules/{ulid}/runs",
 		// An administrator sees in which columns somebody is, and what is erased is recorded.
 		"/api/v1/lake/people/search",
+		// They only ask the network how the ads are now.
+		"/api/v1/campaigns/changes/{change}/refresh", "/api/v1/campaigns/changes/{change}/look",
 		// The content.
 		"/api/v1/templates/{ulid}/plan", "/api/v1/browse/", "/api/v1/cache/", "/api/v1/collections", "/api/v1/connectors", "/api/v1/dashboards", "/api/v1/datasets", "/api/v1/datasources",
-		"/api/v1/exports/", "/api/v1/formulas/", "/api/v1/glossary", "/api/v1/goals", "/api/v1/letterheads", "/api/v1/regions", "/api/v1/governance/", "/api/v1/metadata/", "/api/v1/notification-channels", "/api/v1/semantic-code/", "/api/v1/content-code/", "/api/v1/sheets/",
+		"/api/v1/exports/", "/api/v1/formulas/", "/api/v1/glossary", "/api/v1/goals", "/api/v1/letterheads", "/api/v1/regions", "/api/v1/governance/", "/api/v1/metadata/", "/api/v1/notification-channels", "/api/v1/semantic-code/", "/api/v1/content-code/", "/api/v1/sheets/", "/api/v1/posts",
 		"/api/v1/snippets", "/api/v1/solution-packages/", "/api/v1/timelines", "/api/v1/trash/", "/api/v1/uploads/", "/api/v1/widgets",
 	}
 )

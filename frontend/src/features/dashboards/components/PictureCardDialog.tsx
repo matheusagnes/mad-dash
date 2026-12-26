@@ -19,25 +19,29 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { MAX_TEXT_LENGTH } from '../lib/layout';
 import type { TextItem } from '../types';
+import { SpotsEditor } from './SpotsEditor';
 import { fieldsOf, isComplete, LinkTarget, targetOf } from './LinkTarget';
 
-export type PictureFields = Pick<TextItem, 'picture' | 'text' | 'dashboard' | 'url'>;
+export type PictureFields = Pick<TextItem, 'picture' | 'text' | 'dashboard' | 'url' | 'spots'>;
 
 interface Props {
   dashUlid: string;
   item?: TextItem;
+  /** Every widget of the dashboard. */
+  used: string[];
   load: (picture: string) => Promise<Blob>;
   onSave: (fields: PictureFields) => void;
   onClose: () => void;
 }
 
-export function PictureCardDialog({ dashUlid, item, load, onSave, onClose }: Props) {
+export function PictureCardDialog({ dashUlid, item, used, load, onSave, onClose }: Props) {
   const { t } = useTranslation('dash');
   const id = useId();
   const picker = useRef<HTMLInputElement>(null);
   const [picture, setPicture] = useState(item?.picture ?? '');
   const [text, setText] = useState(item?.text ?? '');
   const [target, setTarget] = useState(() => targetOf(item, 'none'));
+  const [spots, setSpots] = useState(item?.spots ?? []);
   const [isSending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const canSave = picture !== '' && !isSending && isComplete(target);
@@ -57,7 +61,7 @@ export function PictureCardDialog({ dashUlid, item, load, onSave, onClose }: Pro
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!canSave) return;
-    onSave({ picture, text: text.trim(), ...fieldsOf(target) });
+    onSave({ picture, text: text.trim(), ...fieldsOf(target), spots });
     onClose();
   };
 
@@ -69,7 +73,7 @@ export function PictureCardDialog({ dashUlid, item, load, onSave, onClose }: Pro
             <DialogTitle>{t(item ? 'picture.edit' : 'picture.new')}</DialogTitle>
             <DialogDescription>{t('picture.description')}</DialogDescription>
           </DialogHeader>
-          {picture !== '' && (
+          {picture !== '' && target.kind !== 'none' && (
             <div className="h-40">
               <PictureCard picture={picture} text={text} load={load} />
             </div>
@@ -124,7 +128,20 @@ export function PictureCardDialog({ dashUlid, item, load, onSave, onClose }: Pro
               {t('picture.textHint')}
             </p>
           </div>
-          <LinkTarget dashUlid={dashUlid} target={target} isOptional onChange={setTarget} />
+          {spots.length === 0 && (
+            <LinkTarget dashUlid={dashUlid} target={target} isOptional onChange={setTarget} />
+          )}
+          {picture !== '' && target.kind === 'none' && (
+            <SpotsEditor
+              dashUlid={dashUlid}
+              picture={picture}
+              text={text}
+              load={load}
+              spots={spots}
+              used={used}
+              onChange={setSpots}
+            />
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               {t('common:cancel')}

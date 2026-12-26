@@ -51,7 +51,7 @@ links, and has to stay far under a second.
 | `source` | `datasource`, `table` |
 | `model` | `dataset`, `field`, `segment`, `metric` |
 | `visual` | `widget`, `dashboard` |
-| `distribution` | `subscription`, `alert`, `publicLink`, `embedToken`, `share` |
+| `distribution` | `subscription`, `alert`, `outlet`, `publicLink`, `embedToken`, `share` |
 
 A node id is `"{type}:{key}"` and is the only handle the API takes:
 

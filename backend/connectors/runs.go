@@ -51,12 +51,12 @@ func AskAll(ctx context.Context, account *models.ConnectorAccount) (int, error) 
 // Redo asks for a period again, of the tables that can be read by period. To is the last day.
 func Redo(ctx context.Context, account *models.ConnectorAccount, from, to time.Time) (int, error) {
 	count, err := askEach(ctx, account, func(_ *models.ConnectorTable, table connector.Table) (string, *models.ConnectorProgress) {
-		switch table.Mode {
-		case connector.Window:
+		switch {
+		case table.Mode == connector.Window:
 			return models.RunAgain, &models.ConnectorProgress{From: from, Until: to.AddDate(0, 0, 1)}
-		case connector.Changed:
+		case table.Mode == connector.Changed:
 			return models.RunAgain, &models.ConnectorProgress{From: from}
-		case connector.Whole:
+		case table.Mode == connector.Whole, table.Here:
 			return models.RunAgain, &models.ConnectorProgress{}
 		}
 

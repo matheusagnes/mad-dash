@@ -30,7 +30,17 @@ func MarkOf(cell any) (Mark, bool) {
 	return Mark{}, false
 }
 
-func (m Mark) value() any {
+// Less compares two marks of the same column.
+func (m Mark) Less(other Mark) bool {
+	if m.IsText {
+		return m.Text < other.Text
+	}
+
+	return m.Number < other.Number
+}
+
+// Value is the parameter of a query.
+func (m Mark) Value() any {
 	if m.IsText {
 		return m.Text
 	}
@@ -54,7 +64,7 @@ func (m Mark) Back(by time.Duration) Mark {
 	return m
 }
 
-func (m Mark) MarshalJSON() ([]byte, error) { return json.Marshal(m.value()) }
+func (m Mark) MarshalJSON() ([]byte, error) { return json.Marshal(m.Value()) }
 
 func (m *Mark) UnmarshalJSON(text []byte) error {
 	if m.IsText = len(text) > 0 && text[0] == '"'; m.IsText {
@@ -85,6 +95,13 @@ type Range struct {
 	// the whole table.
 	Since *Mark `json:"since"`
 	Until *Mark `json:"until"`
+	// Only is for the rows of one owner, in a table that has the ones of others too.
+	Only *Owner `json:"only,omitzero"`
+}
+
+type Owner struct {
+	Column string `json:"column"`
+	Value  string `json:"value"`
 }
 
 // order is how the rows come. No row has the same values as another one there.
@@ -121,25 +138,29 @@ func (t *Table) Page(r Range, after []Mark, limit int) (query string, args []any
 	for _, column := range t.Copied(r) {
 		columns = append(columns, read(t.Engine, column))
 	}
+	if r.Only != nil {
+		where = append(where, quoted(t.Engine, r.Only.Column)+" = "+t.param(r.Only.Column))
+		args = append(args, r.Only.Value)
+	}
 	if r.Since != nil {
 		changed := quoted(t.Engine, t.Changed)
 		cell := t.param(t.Changed)
 		where = append(where, changed+" >= "+cell, changed+" <= "+cell)
-		args = append(args, r.Since.value(), r.Until.value())
+		args = append(args, r.Since.Value(), r.Until.Value())
 	}
 	if len(after) > 0 {
 		// The first condition says nothing new, but a database finds the index with it.
 		where = append(where, by[0]+" >= "+t.param(order[0]))
-		args = append(args, after[0].value())
+		args = append(args, after[0].Value())
 		var steps []string
 		for i := range by {
 			step := make([]string, 0, i+1)
 			for j := range i {
 				step = append(step, by[j]+" = "+t.param(order[j]))
-				args = append(args, after[j].value())
+				args = append(args, after[j].Value())
 			}
 			steps = append(steps, strings.Join(append(step, by[i]+" > "+t.param(order[i])), " AND "))
-			args = append(args, after[i].value())
+			args = append(args, after[i].Value())
 		}
 		where = append(where, "("+strings.Join(steps, " OR ")+")")
 	}
@@ -195,7 +216,7 @@ func (t *Table) Rows(keys [][]Mark) (query string, args []any) {
 		same := make([]string, len(key))
 		for i, mark := range key {
 			same[i] = quoted(t.Engine, t.Key[i]) + " = " + t.param(t.Key[i])
-			args = append(args, mark.value())
+			args = append(args, mark.Value())
 		}
 		where = append(where, "("+strings.Join(same, " AND ")+")")
 	}

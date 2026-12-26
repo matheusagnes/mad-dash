@@ -60,7 +60,7 @@ describe('public-page i18n — bundles', () => {
     await publicI18n.changeLanguage(detectLocale('?lang=es-CL'));
 
     expect(publicI18n.language).toBe('es');
-    expect(publicI18n.t('pub:loading')).toBe('Cargando dashboard…');
+    expect(publicI18n.t('pub:loading')).toBe('Cargando…');
     expect(publicI18n.t('pub:foot.version', { version: 7 })).toBe('versión publicada 7');
 
     const keys = (locale: string) =>

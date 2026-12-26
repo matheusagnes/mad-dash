@@ -22,14 +22,10 @@ import { PresentDialog } from '@/features/studies/PresentDialog';
 import { NoticesDialog } from '@/features/notifications/components/NoticesDialog';
 import { SubscriptionsModal } from '@/features/notifications/components/SubscriptionsModal';
 import { useSessionStore } from '@/features/auth/session-store';
-import { useDashboardPdf } from '@/features/exports/useDashboardPdf';
+import { useDashboardFile } from '@/features/exports/useDashboardFile';
 import { gapOf } from '@/shared/look';
+import { sortsOf } from '@/shared/table/reading';
 import { toast } from '@/shared/ui/sonner';
-import { blockToRows } from '@/shared/blocks/blockToRows';
-import { columnFormats } from '@/shared/blocks/read-rows';
-import { downloadXlsx, type XlsxSheet } from '@/shared/export/xlsx';
-import { hasNoRows } from '@/shared/blocks/card-style';
-import { isPart, wholeOf } from '@/shared/table/reading';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -47,12 +43,13 @@ import { ShareModal } from '../components/ShareModal';
 import { FavoriteStar } from '@/features/governance/components/FavoriteStar';
 import { VerifiedBadge } from '@/features/governance/components/VerifiedBadge';
 import { DashboardTimelinesButton } from '@/features/timelines/components/DashboardTimelinesButton';
-import { download, useMayDownload } from '@/features/downloads/api';
+import { useMayDownload } from '@/features/downloads/api';
 import { PresentingBar } from '../components/PresentingBar';
 import { ViewActions } from '../components/ViewActions';
 import { TabBar } from '../components/TabBar';
 import { useEditorStore } from '../editor-store';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
+import { useLiveCards } from '../hooks/useLiveCards';
 import { usePictures } from '../hooks/usePictures';
 import { useHasCustomers } from '@/features/customers/queries';
 import { useChooseTemplate } from '@/features/templates/queries';
@@ -60,20 +57,12 @@ import { useDashboardLook } from '@/features/brand/studio-look';
 import { useDashboardRefresh } from '../hooks/useDashboardRefresh';
 import { useKeptFilters } from '../hooks/useKeptFilters';
 import { usePresenting } from '../hooks/usePresenting';
-import { dashboardsApi } from '../api';
 import { ApiError } from '@/lib/http';
 import { parseDrillLanding } from '../lib/drill';
-import { xlsxSheetName } from '../lib/export';
 import { itemKey, normalizeDoc, widgetItems } from '../lib/layout';
-import {
-  effectiveFilterDefs,
-  paramsForWidget,
-  dashboardFiltersForWidget,
-  renderParamsKey,
-} from '../lib/params';
-import { readingOf } from '../lib/reader';
+import { effectiveFilterDefs } from '../lib/params';
 import { useDashboard, widgetKeys } from '../queries';
-import type { LayoutItem, WidgetRenderResult } from '../types';
+import type { WidgetRenderResult } from '../types';
 
 export function DashboardViewPage() {
   const { role } = useCurrentRole();
@@ -100,7 +89,7 @@ export function DashboardViewPage() {
   /** Read-only tab selection (null = the document's first/implicit tab). */
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [reader, setReader] = useSeenAs();
-  const pdf = useDashboardPdf(ulid);
+  const file = useDashboardFile(ulid);
   const { copy } = useCopy();
 
   const query = useDashboard(ulid);
@@ -120,7 +109,6 @@ export function DashboardViewPage() {
   const openFullscreen = useEditorStore((s) => s.openFullscreen);
   const closeFullscreen = useEditorStore((s) => s.closeFullscreen);
   const filterValues = useEditorStore((s) => s.filterValues);
-  const readings = useEditorStore((s) => s.readings);
   const pushDrill = useEditorStore((s) => s.pushDrill);
 
   // Fresh session state (filters, fullscreen) when the dashboard changes.
@@ -173,6 +161,7 @@ export function DashboardViewPage() {
   const hasCustomers = useHasCustomers();
   const choose = useChooseTemplate(ulid);
   const loadPicture = usePictures(ulid);
+  const loadLive = useLiveCards(ulid);
   useDashboardLook(dashboard?.look);
 
   // Auto-refresh: re-run every render query of THIS dashboard. Paused while
@@ -253,22 +242,6 @@ export function DashboardViewPage() {
       { replace: true },
     );
 
-  /**
-   * What a cell shows, or undefined while it has not loaded. Of a table that
-   * is seen by pages it gets the other rows too, in the order of the reader.
-   */
-  const loaded = async (item: LayoutItem) => {
-    const params = paramsForWidget(defs, filterValues, item);
-    const filters = dashboardFiltersForWidget(defs, filterValues, item);
-    const key = renderParamsKey(params, filters);
-    const reading = readingOf(readings[item.widget], key);
-    const data = queryClient.getQueryData<WidgetRenderResult>(
-      widgetKeys.render(item.widget, key, ulid, undefined, reading),
-    );
-    if (!data || !isPart(data.meta.table)) return data;
-    return dashboardsApi.render(item.widget, params, ulid, undefined, filters, wholeOf(reading));
-  };
-
   const copyAddress = async () => {
     const page = `${window.location.origin}/dashboards/${ulid}`;
     // The first tab is where it opens anyway.
@@ -276,36 +249,6 @@ export function DashboardViewPage() {
     const isCopied = await copy(writeAddress(page, filterValues, defs, tab));
     if (isCopied) toast.success(t('view.addressCopied'));
     else toast.error(t('view.addressFailed'));
-  };
-
-  /** Every LOADED cell becomes a worksheet. */
-  const exportXlsx = async () => {
-    if (!dashboard) return;
-    const used = new Set<string>();
-    const sheets: XlsxSheet[] = [];
-    // Every tab's cells, not only the visible one — an export of "the
-    // dashboard" that silently omitted the other tabs would be a lie.
-    const answers = await Promise.all(allWidgetItems.map(loaded));
-    for (const [i, item] of allWidgetItems.entries()) {
-      const data = answers[i];
-      if (!data || (item.style?.hideEmpty && hasNoRows(data.meta))) continue;
-      const rows = blockToRows(data.block);
-      if (!rows) continue;
-      sheets.push({
-        name: xlsxSheetName(data.widget.name, used),
-        ...rows,
-        formats: columnFormats(data.block, rows.rows),
-      });
-    }
-    if (sheets.length === 0) {
-      toast.info(t('exportEmpty'));
-      return;
-    }
-    await download(
-      { format: 'xlsx', dashboard: ulid },
-      () => downloadXlsx(`${xlsxSheetName(dashboard.name)}.xlsx`, sheets),
-      t('exportFailed'),
-    );
   };
 
   if (query.isPending) {
@@ -432,8 +375,10 @@ export function DashboardViewPage() {
               onShare={() => setShareOpen(true)}
               onSubscribe={() => setSubscriptionsOpen(true)}
               onEmbed={() => setEmbedOpen(true)}
-              onExportXlsx={() => void exportXlsx().catch(() => toast.error(t('exportFailed')))}
-              onExportPdf={() => void pdf.start(filterValues)}
+              onExport={(format) => {
+                const sorts = sortsOf(useEditorStore.getState().readings);
+                void file.start(format, { filters: filterValues, sorts });
+              }}
               onPresent={inside === null ? start : undefined}
               onTv={inside === null ? () => setTvOpen(true) : undefined}
               onCopyAddress={inside === null ? () => void copyAddress() : undefined}
@@ -446,8 +391,8 @@ export function DashboardViewPage() {
               onDuplicate={mayCreate && inside === null ? () => setDuplicating(true) : undefined}
               onRefresh={() => void refresh()}
               refreshing={refreshing}
-              pdfProgress={pdf.progress}
-              onCancelPdf={() => pdf.cancel()}
+              fileProgress={file.progress}
+              onCancelFile={() => file.cancel()}
             />
           </div>
         </div>
@@ -484,6 +429,7 @@ export function DashboardViewPage() {
           shown={inBar(defs, doc.items)}
           manual={doc.manualFilters}
           place={doc.filterBar}
+          scenarios={doc.scenarios}
         />
         <div className="mb-2">
           <DrillBreadcrumbs />
@@ -494,6 +440,7 @@ export function DashboardViewPage() {
 
       <Canvas
         loadPicture={loadPicture}
+        loadLive={loadLive}
         gap={gapOf(dashboard.look)}
         dashUlid={ulid}
         doc={doc}

@@ -17,7 +17,16 @@ import { TableChooser } from './TableChooser';
 import { titleOf } from './state';
 
 /** What is read of an account, and how often. */
-export function AccountDialog({ account, onClose }: { account: Account; onClose: () => void }) {
+export function AccountDialog({
+  account,
+  reviewing = false,
+  onClose,
+}: {
+  account: Account;
+  /** It opens where the columns are chosen, for somebody to confirm them. */
+  reviewing?: boolean;
+  onClose: () => void;
+}) {
   const { t } = useTranslation('connectors');
   const services = useServices();
   const edit = useEditAccount();
@@ -40,7 +49,7 @@ export function AccountDialog({ account, onClose }: { account: Account; onClose:
       options[field.name] ?? String(account.options?.[field.name] ?? field.default),
     ]),
   );
-  const [choosing, setChoosing] = useState(false);
+  const [choosing, setChoosing] = useState(reviewing);
   const save = (change: AccountChange) =>
     edit.mutate({ ulid: account.ulid, ...change }, { onSuccess: onClose });
   const failure = edit.isError && (

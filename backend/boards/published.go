@@ -50,7 +50,9 @@ func (d *Document) Only(ulid string) (bool, error) {
 	if frozen == nil || !d.Layout.Only(ulid) {
 		return false, nil
 	}
-	d.version.Widgets = map[string]*frozenWidget{ulid: frozen}
+	shown := d.Layout.Widgets()
+	d.version.Widgets = maps.Clone(d.version.Widgets)
+	maps.DeleteFunc(d.version.Widgets, func(ulid string, _ *frozenWidget) bool { return !slices.Contains(shown, ulid) })
 	d.version.Dashboard = frozenBoard{Name: frozen.Name}
 	reached, err := d.Reached()
 	if err != nil {
@@ -65,7 +67,10 @@ func (d *Document) Only(ulid string) (bool, error) {
 			maps.DeleteFunc(from.By, func(key, _ string) bool { return gone(key) })
 		}
 	}
-	maps.DeleteFunc(d.Layout.Items[0].Bindings, func(key string, _ dashboard.Binding) bool { return gone(key) })
+	for _, source := range d.Layout.Sources() {
+		maps.DeleteFunc(source.Bindings, func(key string, _ dashboard.Binding) bool { return gone(key) })
+	}
+	d.Layout.Tell(func(key string) bool { return !gone(key) })
 	d.single = ulid
 
 	return true, nil

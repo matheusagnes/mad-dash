@@ -1,14 +1,15 @@
 /** What a chart is read against: goals, a trend line, the axes and the order of the labels. */
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
-import { useDeferredValue, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGoals } from '@/features/goals/api';
 import type { Axes, Block } from '@/shared/blocks/types';
 import { Button } from '@/shared/ui/button';
 import { useBuilderStore } from '../../builder-store';
-import { useWidget, useWidgets } from '../../queries';
 import type { ShownColumn } from '../../lib/shown-columns';
 import type { BlockType, GoalLine } from '../../types';
+import { canBorrow } from '../../lib/lenders';
+import { CardPicker } from './CardPicker';
 import { ChoiceField, NumberField, Section, SwitchField, TextField } from './fields';
 
 const LINES: BlockType[] = ['bar', 'bars', 'line', 'area', 'combo', 'scatter'];
@@ -18,8 +19,6 @@ const ORDERED: BlockType[] = ['bar', 'donut', 'pie', 'funnel', 'progress', 'stag
 const FIXED = '__fixed';
 const SET = '__set:';
 const CARD = '__card';
-/** engine/widget: how many goals may be the numbers of other cards. */
-const MOST_BORROWED = 5;
 
 /** A goal of the organization already says which number it is of. */
 const sourceOf = (from: string, of?: string): GoalLine =>
@@ -29,53 +28,13 @@ const sourceOf = (from: string, of?: string): GoalLine =>
       ? { set: from.slice(SET.length) }
       : { col: from, of };
 
-/** Another card, whose number is the goal. */
-export function CardPicker({
-  value,
-  onChange,
-}: {
-  value?: string;
-  onChange: (ulid: string, name: string) => void;
-}) {
-  const { t } = useTranslation('builder');
-  const [search, setSearch] = useState('');
-  const { data, isError } = useWidgets({ search: useDeferredValue(search), perPage: 20 });
-  const { data: chosen } = useWidget(value);
-  const found = (data?.widgets ?? []).filter(
-    ({ ulid, unreadable }) => ulid !== value && !unreadable,
-  );
-  return (
-    <>
-      <TextField
-        label={t('goals.cardSearch')}
-        maxLength={100}
-        value={search}
-        onChange={(text) => setSearch(text ?? '')}
-      />
-      <ChoiceField
-        label={t('goals.card')}
-        hint={t(isError ? 'goals.cardFailed' : 'goals.cardHint')}
-        value={value ?? ''}
-        onChange={(ulid) =>
-          ulid && onChange(ulid, found.find((card) => card.ulid === ulid)?.name ?? '')
-        }
-        options={[
-          value
-            ? { value, label: chosen?.name ?? t('goals.cardUnknown') }
-            : { value: '', label: t('goals.cardNone') },
-          ...found.map(({ ulid, name }) => ({ value: ulid, label: name })),
-        ]}
-      />
-    </>
-  );
-}
-
 export function GoalsEditor({ columns }: { columns: ShownColumn[] }) {
   const { t } = useTranslation('builder');
   const patchStyle = useBuilderStore((s) => s.patchStyle);
   const endCoalesce = useBuilderStore((s) => s.endCoalesce);
   const type = useBuilderStore((s) => s.draft.display.type);
   const goals = useBuilderStore((s) => s.draft.display.style.goals) ?? [];
+  const hasRoom = useBuilderStore((s) => canBorrow(s.draft.display.style));
   const dataset = useBuilderStore((s) =>
     s.kind === 'model' && !s.draft.model.written?.steps ? s.draft.model.datasetUlid : null,
   );
@@ -91,7 +50,6 @@ export function GoalsEditor({ columns }: { columns: ShownColumn[] }) {
   const sets = allSets.filter(
     (set) => set.dataset.ulid === dataset && numbers.some(({ name }) => name === set.metric),
   );
-  const canBorrow = goals.filter((goal) => goal.card).length < MOST_BORROWED;
   const save = (next: GoalLine[], coalesce?: string) =>
     patchStyle({ goals: next.length ? next : undefined }, coalesce);
   // Each number of a scorecard, and each column of a table, may have its own.
@@ -164,7 +122,7 @@ export function GoalsEditor({ columns }: { columns: ShownColumn[] }) {
                 ...(numbers.length > 1 ? numbers : [])
                   .filter((c) => c.name !== goal.of)
                   .map((c) => ({ value: c.name, label: c.label })),
-                ...(isCard || canBorrow ? [{ value: CARD, label: t('goals.cardSource') }] : []),
+                ...(isCard || hasRoom ? [{ value: CARD, label: t('goals.cardSource') }] : []),
                 ...sets.map(({ ulid, name }) => ({
                   value: SET + ulid,
                   label: `${t('goals.sets')}: ${name}`,

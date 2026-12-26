@@ -171,7 +171,7 @@ func Search(ctx context.Context, values []string) (*Trace, error) {
 				signs, of = append(signs, sign), append(of, len(trace.Places))
 			}
 			trace.Places = append(trace.Places, Place{
-				TableULID: table.ULID, Table: table.Label, Column: field.Name, Sure: column != nil && column.Personal != "",
+				TableULID: table.ULID, Table: table.Label, Column: field.Name, Sure: field.Open != "" || column != nil && column.Personal != "",
 			})
 		}
 	}
@@ -283,7 +283,7 @@ func EraseAgain(ctx context.Context, ulid string) (*models.LakeErasure, error) {
 	if err != nil {
 		return nil, err
 	}
-	if erasure.Status != models.LakeLeft {
+	if erasure.Status != models.LakeNotErased {
 		return nil, api.Fail(http.StatusConflict, api.LakeRunning, "This person was erased, or is being erased now.")
 	}
 
@@ -313,7 +313,7 @@ func (e EraseOne) Failed(ctx context.Context, failure error) error {
 	}
 	slog.ErrorContext(ctx, "A person was not erased from the lake.", "erasure", erasure.ULID, "error", failure)
 
-	return model.Update(ctx, erasure, db.Values{"status": models.LakeLeft, "error": cmpOr(erasure.Error, api.LakeEngineFailed)})
+	return model.Update(ctx, erasure, db.Values{"status": models.LakeNotErased, "error": cmpOr(erasure.Error, api.LakeEngineFailed)})
 }
 
 // noted writes down why a try failed: the workflow only keeps the words of an error.
@@ -425,7 +425,7 @@ func startOver(ctx context.Context, table *models.LakeTable, before time.Time) e
 				return err
 			}
 
-			return add(ctx, table, runs[i].RequestedBy, runs[i].Kind)
+			return addRun(ctx, table, &models.LakeRun{Kind: runs[i].Kind, RequestedBy: runs[i].RequestedBy, Account: runs[i].Account, ArrivalID: runs[i].ArrivalID})
 		})
 		if err != nil {
 			return err
@@ -449,6 +449,15 @@ func eraseFrom(ctx context.Context, erasure *models.LakeErasure, before time.Tim
 		return err
 	}
 	tables, err := affectedBy(ctx, erasure)
+	if err != nil {
+		return err
+	}
+	var origins []int64
+	var named []string
+	for _, table := range tables {
+		origins, named = append(origins, table.From()...), append(named, table.Name)
+	}
+	made, err := retire(ctx, engine, origins, named)
 	if err != nil {
 		return err
 	}
@@ -494,6 +503,9 @@ func eraseFrom(ctx context.Context, erasure *models.LakeErasure, before time.Tim
 			}
 		}
 		tell(ctx)
+	}
+	if err := remake(ctx, made); err != nil {
+		return err
 	}
 	err = model.Update(ctx, erasure, db.Values{
 		"status": models.LakeErased, "signs": db.NewJSON(places), "sealed": nil, "error": nil, "finished_at": date.Now(ctx),

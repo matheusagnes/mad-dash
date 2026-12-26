@@ -1,6 +1,6 @@
 // Package owncode decides which code of the cards runs in the browser of who reads them. It runs in
 // a frame without network and without the session of anybody, as studio/ and
-// frontend/public/frame.html say, and still only after a person let that same text run: what came
+// frontend/public/code.html say, and still only after a person let that same text run: what came
 // from a program, a file or a package waits for one.
 package owncode
 

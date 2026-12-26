@@ -80,7 +80,7 @@ func StateOf(ctx context.Context, login *connector.OAuth) (*AppState, error) {
 
 func connectorsOf(app string) []string {
 	var names []string
-	for _, service := range connector.All {
+	for _, service := range connector.Every() {
 		if spec := service.Spec(); spec.Auth.OAuth != nil && spec.Auth.OAuth.App == app {
 			names = append(names, spec.Name)
 		}

@@ -8,8 +8,10 @@
 //   legacy  `[{widget, x, y, w, h}, …]` — published before tabs existed;
 //   current `{tabs: [{id, title}], items: [...]}`.
 // `tabs: []` means one implicit tab and no tab bar.
+import { type Source, sourcesIn } from '@/shared/layout/sources';
 import type {
   PublicAnyItem,
+  PublicLayoutBinding,
   PublicLayoutDoc,
   PublicLayoutItem,
   PublicLayoutSource,
@@ -41,12 +43,20 @@ export function normalizeDoc(layout: PublicLayoutSource | null | undefined): Pub
     ...(layout.manualFilters === true ? { manualFilters: true } : {}),
     ...(layout.width === 'fixed' ? { width: 'fixed' } : {}),
     ...(layout.filterBar ? { filterBar: layout.filterBar } : {}),
+    ...(layout.scenarios ? { scenarios: layout.scenarios } : {}),
     ...(layout.form ? { form: layout.form } : {}),
     ...(layout.figures ? { figures: layout.figures } : {}),
   };
 }
 
-/** Widget items across every tab (render targets, param resolution). */
+/** Every widget that is drawn somewhere, each one with its own bindings. */
+export function sourcesOf(
+  layout: PublicLayoutSource | null | undefined,
+): Array<Source<PublicLayoutBinding>> {
+  return sourcesIn(normalizeDoc(layout).items);
+}
+
+/** The cards across every tab. */
 export function widgetItems(layout: PublicLayoutSource | null | undefined): PublicLayoutItem[] {
   return normalizeDoc(layout).items.filter(isWidgetItem);
 }

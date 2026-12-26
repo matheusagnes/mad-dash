@@ -19,6 +19,7 @@ import (
 	"app/api"
 	"app/boards"
 	"app/content"
+	"app/doors"
 	"app/engine/expr"
 	"app/engine/lineage"
 	enginemodel "app/engine/model"
@@ -68,6 +69,9 @@ func build(ctx context.Context) (*lineage.Graph, error) {
 	if b.copies, err = copies(ctx, may); err != nil {
 		return nil, err
 	}
+	if b.made, err = made(ctx); err != nil {
+		return nil, err
+	}
 	// A model may be seen by who may not know of its data source.
 	if b.scopes, err = semantic.Scopes(ctx, datasets...); err != nil {
 		return nil, err
@@ -97,6 +101,7 @@ type builder struct {
 	most  int // of each kind
 
 	copies     map[string]*models.LakeTable // by their name in the lake
+	made       map[generated][]string       // what each generated table is made of
 	sources    map[int64]*models.DataSource
 	scopes     map[int64]*sqlgen.RowScope // what the member may know of each source
 	datasets   map[int64]*knownModel
@@ -159,6 +164,7 @@ func (b *builder) addTables(source *models.DataSource, reader string, confidence
 		table := b.add(lineage.Table, source.ULID+":"+name, nil, name, "/connections/"+source.ULID, map[string]any{"dataSource": source.Name})
 		b.graph.Link(lineage.ID(lineage.Source, source.ULID), table, lineage.Defines, lineage.Certain)
 		b.graph.Link(table, reader, lineage.Reads, confidence)
+		b.addTables(source, table, lineage.Inferred, b.made[generated{source.ID, name}]...)
 		if copied := b.copies[name]; copied != nil && source.Engine == models.LakeEngine {
 			if from := b.sources[copied.DataSourceID]; from != nil {
 				b.addTables(from, table, lineage.Certain, copied.SourceTable)
@@ -180,6 +186,23 @@ func copies(ctx context.Context, may *permissions.Permissions) (map[string]*mode
 	}
 
 	return byName, err
+}
+
+type generated struct {
+	source int64
+	table  string
+}
+
+// made has the tables of the transforms. Whoever may not see one, or what it reads, does not get it
+// from addTables.
+func made(ctx context.Context) (map[generated][]string, error) {
+	all, err := tenant.Query[models.Transform](ctx).Get(ctx)
+	reads := map[generated][]string{}
+	for i := range all {
+		reads[generated{all[i].DataSourceID, all[i].Name}] = all[i].Reads.V
+	}
+
+	return reads, err
 }
 
 func (b *builder) addDataset(dataset *models.Dataset) {
@@ -416,7 +439,7 @@ func (b *builder) addDashboards(dashboards []models.Dashboard) error {
 
 // addReaders adds who receives the dashboards and the widgets.
 func (b *builder) addReaders() error {
-	for _, add := range []func() error{b.addSubscriptions, b.addAlerts, b.addPublicLinks, b.addEmbedTokens, b.addShares} {
+	for _, add := range []func() error{b.addSubscriptions, b.addAlerts, b.addOutlets, b.addPublicLinks, b.addEmbedTokens, b.addShares} {
 		if err := add(); err != nil {
 			return err
 		}
@@ -475,15 +498,32 @@ func (b *builder) addAlerts() error {
 	return err
 }
 
+func (b *builder) addOutlets() error {
+	found, err := rows[struct {
+		ULID     string `db:"ulid"`
+		WidgetID int64
+		Name     string
+		Enabled  bool
+	}](b, db.Table("widget_outlets").WhereEq("organization_id", tenant.Organization(b.ctx).ID).
+		Select("ulid", "widget_id", "name", "enabled"), "widget_id", b.widgets)
+	for _, one := range found {
+		w := b.widgets[one.WidgetID]
+		outlet := b.add(lineage.Outlet, one.ULID, &one.ULID, one.Name, "/widgets/"+w.ULID+"/edit", map[string]any{"enabled": one.Enabled})
+		b.graph.Link(lineage.ID(lineage.Widget, w.ULID), outlet, lineage.Distributes, lineage.Certain)
+	}
+
+	return err
+}
+
 // addPublicLinks leaves out the ones that open nothing any more. A link is named by its
 // dashboard: its token lets anybody in.
 func (b *builder) addPublicLinks() error {
-	today, err := outside.Day(b.ctx)
+	today, err := doors.Day(b.ctx)
 	if err != nil {
 		return err
 	}
 	found, err := rows[struct{ DashboardID int64 }](b, db.Table("public_links").WhereEq("organization_id", tenant.Organization(b.ctx).ID).
-		WhereEq("enabled", true).WhereNull("revoked_at").WhereRaw(outside.Lasting, today).Select("dashboard_id"), "dashboard_id", b.dashboards)
+		WhereNotNull("dashboard_id").WhereEq("enabled", true).WhereNull("revoked_at").WhereRaw(outside.Lasting, today).Select("dashboard_id"), "dashboard_id", b.dashboards)
 	links := map[int64]int{}
 	for _, one := range found {
 		board := b.dashboards[one.DashboardID]
@@ -506,7 +546,7 @@ func (b *builder) addEmbedTokens() error {
 		Subject     *string
 		ExpiresAt   time.Time
 	}](b, db.Table("embed_tokens").WhereEq("organization_id", tenant.Organization(b.ctx).ID).
-		WhereNull("revoked_at").WhereGt("expires_at", date.Now(b.ctx)).
+		WhereNotNull("dashboard_id").WhereNull("revoked_at").WhereGt("expires_at", date.Now(b.ctx)).
 		Select("jti", "dashboard_id", "subject", "expires_at"), "dashboard_id", b.dashboards)
 	for _, one := range found {
 		name := one.JTI

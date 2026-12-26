@@ -150,7 +150,7 @@ func ReadContent(ctx context.Context) (*Content, error) {
 }
 
 // alone are the queries that the server makes by itself: nobody looks at them.
-var alone = []string{"materialize", "rollup", "warm"}
+var alone = []string{"materialize", "rollup", "warm", "data_test"}
 
 // Unused is what nobody has looked at since a moment, and that nothing else needs. What was
 // changed after it is not old enough to tell.
@@ -179,6 +179,12 @@ func (c *Content) Unused(ctx context.Context, since time.Time) ([]content.Ref, e
 	if err != nil {
 		return nil, err
 	}
+
+	sending, err := tenant.Query[models.WidgetOutlet](ctx).WhereEq("enabled", true).Pluck[int64](ctx, "widget_id")
+	if err != nil {
+		return nil, err
+	}
+	watched = append(watched, sending...)
 
 	var found []content.Ref
 	used, home := slices.Concat(seen, read, sent), organization.HomePage()

@@ -24,6 +24,7 @@ const (
 	Dashboard    Type = "dashboard"
 	Subscription Type = "subscription"
 	Alert        Type = "alert"
+	Outlet       Type = "outlet"
 	PublicLink   Type = "publicLink"
 	EmbedToken   Type = "embedToken"
 	Share        Type = "share"
@@ -55,7 +56,7 @@ var layers = map[Type]Layer{
 	Source: Sources, Table: Sources,
 	Dataset: Models, Field: Models, Metric: Models, Segment: Models,
 	Widget: Visuals, Dashboard: Visuals,
-	Subscription: Distribution, Alert: Distribution, PublicLink: Distribution, EmbedToken: Distribution, Share: Distribution,
+	Subscription: Distribution, Alert: Distribution, Outlet: Distribution, PublicLink: Distribution, EmbedToken: Distribution, Share: Distribution,
 }
 
 // Ref names one thing.
@@ -228,7 +229,7 @@ type Group struct {
 }
 
 // The tables, fields, metrics and segments are left out: they are parts of the others.
-var affected = []Type{Widget, Dashboard, Subscription, Alert, PublicLink, EmbedToken, Share, Dataset, Source}
+var affected = []Type{Widget, Dashboard, Subscription, Alert, Outlet, PublicLink, EmbedToken, Share, Dataset, Source}
 
 // Impact is what changes when the node does. The node has to be in the graph.
 func (g *Graph) Impact(id string, limits Limits) *Impact {

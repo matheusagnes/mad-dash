@@ -20,7 +20,8 @@ const (
 	Missing      = "missing"    // there is no such thing
 	Unexpected   = "unexpected" // the answer is not what the documentation says
 	TooLarge     = "too_large"
-	Values       = "values" // a value does not fit in the type of its column
+	Values       = "values"  // a value does not fit in the type of its column
+	Columns      = "columns" // a column that somebody chose is gone
 )
 
 // Failure never has the address or the answer of the service, where the secrets are.
@@ -49,6 +50,13 @@ func (f *Failure) Error() string {
 func (f *Failure) Passing() bool { return f.Code == Limited || f.Code == Unavailable }
 
 func fail(code, reason string) *Failure { return &Failure{Code: code, Reason: reason} }
+
+// FailureOf gives nil for an error of another kind.
+func FailureOf(err error) *Failure {
+	failure, _ := errors.AsType[*Failure](err)
+
+	return failure
+}
 
 // Is tells whether an error is a failure with one of the codes.
 func Is(err error, codes ...string) bool {

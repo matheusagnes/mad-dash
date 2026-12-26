@@ -1,5 +1,6 @@
 // Package ldap checks a password in the directory of a company, and reads who the person is
-// and their groups. Nothing is copied: it asks each time somebody signs in.
+// and their groups. Nothing is copied: it asks each time somebody signs in, and now and then
+// about who already did.
 package ldap
 
 import (
@@ -7,10 +8,13 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/netip"
 	"net/url"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -190,11 +194,6 @@ func (c *Client) Check(login, password string) (*Person, error) {
 	}
 	defer connection.Close()
 
-	if c.settings.BindDN != "" {
-		if err := connection.Bind(c.settings.BindDN, c.settings.BindPassword); err != nil {
-			return nil, fmt.Errorf("ldap: the account that looks for people cannot enter: %w", err)
-		}
-	}
 	entry, err := c.find(connection, login)
 	if err != nil {
 		return nil, err
@@ -205,15 +204,8 @@ func (c *Client) Check(login, password string) (*Person, error) {
 
 		return nil, nil
 	}
-	person := &Person{
-		Email: strings.TrimSpace(entry.GetEqualFoldAttributeValue(c.settings.Email)),
-		Name:  strings.TrimSpace(entry.GetEqualFoldAttributeValue(c.settings.Name)),
-	}
-	person.Attributes = attributes.From(c.names, entry.GetEqualFoldAttributeValues)
-	if person.Name == "" {
-		person.Name = strings.TrimSpace(entry.GetEqualFoldAttributeValue("cn"))
-	}
-	if person.Groups, err = c.groups(connection, entry); err != nil {
+	person, err := c.person(connection, entry)
+	if err != nil {
 		return nil, err
 	}
 	// The last thing, since from here on the connection is of the person.
@@ -228,6 +220,67 @@ func (c *Client) Check(login, password string) (*Person, error) {
 	return person, nil
 }
 
+// Look reads people again without their passwords, by the login of each one. Who is not there any
+// more, or was turned off, is nil. A login of two people is left out, for it says nothing.
+func (c *Client) Look(logins []string) (map[string]*Person, error) {
+	connection, err := c.connect()
+	if err != nil {
+		return nil, err
+	}
+	defer connection.Close()
+
+	found := make(map[string]*Person, len(logins))
+	for _, login := range logins {
+		entry, err := c.find(connection, login)
+		if errors.Is(err, errShared) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if entry == nil || isOff(entry) {
+			found[login] = nil
+
+			continue
+		}
+		if found[login], err = c.person(connection, entry); err != nil {
+			return nil, err
+		}
+	}
+
+	return found, nil
+}
+
+const (
+	// adControl has the switches of an account of Active Directory, and accountDisable is one.
+	adControl      = "userAccountControl"
+	accountDisable = 2
+	// nsLock is the one of 389 Directory Server and FreeIPA.
+	nsLock = "nsAccountLock"
+)
+
+func isOff(entry *ldap.Entry) bool {
+	control, err := strconv.ParseInt(entry.GetEqualFoldAttributeValue(adControl), 10, 64)
+
+	return err == nil && control&accountDisable != 0 || strings.EqualFold(entry.GetEqualFoldAttributeValue(nsLock), "true")
+}
+
+func (c *Client) person(connection *ldap.Conn, entry *ldap.Entry) (*Person, error) {
+	person := &Person{
+		Email: strings.TrimSpace(entry.GetEqualFoldAttributeValue(c.settings.Email)),
+		Name:  strings.TrimSpace(entry.GetEqualFoldAttributeValue(c.settings.Name)),
+	}
+	person.Attributes = attributes.From(c.names, entry.GetEqualFoldAttributeValues)
+	if person.Name == "" {
+		person.Name = strings.TrimSpace(entry.GetEqualFoldAttributeValue("cn"))
+	}
+	var err error
+	person.Groups, err = c.groups(connection, entry)
+
+	return person, err
+}
+
+// connect enters as the account that looks for people, when there is one.
 func (c *Client) connect() (*ldap.Conn, error) {
 	trust, err := c.settings.tls()
 	if err != nil {
@@ -245,19 +298,29 @@ func (c *Client) connect() (*ldap.Conn, error) {
 			return nil, fmt.Errorf("ldap: %w", err)
 		}
 	}
+	if c.settings.BindDN != "" {
+		if err := connection.Bind(c.settings.BindDN, c.settings.BindPassword); err != nil {
+			connection.Close()
+
+			return nil, fmt.Errorf("ldap: the account that looks for people cannot enter: %w", err)
+		}
+	}
 
 	return connection, nil
 }
 
+var errShared = errors.New("ldap: more than one person has this address")
+
 func (c *Client) find(connection *ldap.Conn, login string) (*ldap.Entry, error) {
-	found, err := c.search(connection, c.settings.BaseDN, strings.ReplaceAll(c.settings.UserFilter, "{login}", ldap.EscapeFilter(login)), 2,
-		c.settings.Email, c.settings.Name, "cn", c.settings.Groups)
+	// A directory only answers with what it is asked for.
+	wanted := append([]string{c.settings.Email, c.settings.Name, "cn", c.settings.Groups, adControl, nsLock}, slices.Sorted(maps.Values(c.names))...)
+	found, err := c.search(connection, c.settings.BaseDN, strings.ReplaceAll(c.settings.UserFilter, "{login}", ldap.EscapeFilter(login)), 2, wanted...)
 	if err != nil {
 		return nil, err
 	}
 	// Two people with the same address: it is not known whose password to ask for.
 	if len(found) > 1 {
-		return nil, errors.New("ldap: more than one person has this address")
+		return nil, errShared
 	}
 	if len(found) == 0 || found[0].DN == "" {
 		return nil, nil

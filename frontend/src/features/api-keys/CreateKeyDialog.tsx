@@ -1,7 +1,6 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { authProblem } from '@/features/auth/password';
-import { useCopy } from '@/lib/clipboard';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -14,6 +13,7 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { KEY_ROLES, useCreateApiKey, type KeyRole } from './api';
 import { ScopesField, type KeyLimits } from './ScopesField';
+import { SecretOnce } from './SecretOnce';
 
 const LASTS = ['90', '365', 'never'] as const;
 
@@ -21,7 +21,6 @@ const LASTS = ['90', '365', 'never'] as const;
 export function CreateKeyDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation('apiKeys');
   const create = useCreateApiKey();
-  const { copied, copy } = useCopy();
   const id = useId();
   const [name, setName] = useState('');
   const [role, setRole] = useState<KeyRole>('editor');
@@ -45,22 +44,7 @@ export function CreateKeyDialog({ onClose }: { onClose: () => void }) {
           </DialogDescription>
         </DialogHeader>
         {secret !== undefined ? (
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center gap-2">
-              <Input
-                readOnly
-                autoFocus
-                aria-label={t('secret')}
-                className="font-mono text-xs"
-                value={secret}
-                onFocus={(event) => event.currentTarget.select()}
-              />
-              <Button variant="outline" onClick={() => void copy(secret)}>
-                {t(copied ? 'copied' : 'copy')}
-              </Button>
-            </div>
-            <Button onClick={onClose}>{t('done')}</Button>
-          </div>
+          <SecretOnce secret={secret} onClose={onClose} />
         ) : (
           <form
             className="flex flex-col gap-4"

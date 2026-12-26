@@ -109,6 +109,7 @@ it was refused. It fits its height to the content.
 | Attribute | Meaning |
 |---|---|
 | `dashboard` | The ULID of the dashboard |
+| `timeline` | The ULID of a [timeline](timelines.md#in-another-site), in place of a dashboard |
 | `widget` | [One card](#one-card) of it |
 | `token-url` | Where your server gives tokens |
 | `token` | One token, in place of `token-url`. It ends and is not renewed |
@@ -241,7 +242,7 @@ the iframe. It is not a secret and proves nothing: the browser compares it with 
 
 | From your page | |
 |---|---|
-| `host:init` | `session: { apiBase, dashboardUlid, token, ttl }`, and optional `theme`, `locale`, `filters` and `hooks`. The answer to `embed:ready`. `apiBase` is `/api/embed/v1` of the server that gives `embed.html`: its content policy lets the page talk to no other |
+| `host:init` | `session: { apiBase, dashboardUlid, token, ttl }`, with `timelineUlid` in place of `dashboardUlid` for a [timeline](timelines.md#in-another-site), and optional `theme`, `locale`, `filters` and `hooks`. The answer to `embed:ready`. `apiBase` is `/api/embed/v1` of the server that gives `embed.html`: its content policy lets the page talk to no other |
 | `host:token` | `token`, `ttl`: another one, before the first ends |
 | `host:filters` | `filters`, as above |
 | `host:theme` | `theme: { mode, accent }` |
@@ -250,7 +251,7 @@ the iframe. It is not a secret and proves nothing: the browser compares it with 
 | From the iframe | |
 |---|---|
 | `embed:ready` | It is there and waits for `host:init` |
-| `embed:loaded` | `name`: the dashboard is on the screen |
+| `embed:loaded` | `name`: the dashboard, or the timeline, is on the screen |
 | `embed:resize` | `height` of the content |
 | `embed:filter` | `filters` in use |
 | `embed:navigate` | `target` of a click that leads elsewhere |
@@ -329,6 +330,9 @@ The package is standalone (no npm workspace): `cd packages/mad-dash-react && npm
 install && npm run build`. See its [README](../packages/mad-dash-react/README.md) for
 the full props table and security notes, and `example/` for a zero-build host page.
 
+`MadDashTimeline` is the same for a [timeline](timelines.md#in-another-site): it takes `timeline` in place of
+`dashboard`, and its provider gets `{ timeline }`.
+
 For the tests of your page, `@mad-dash/react/testing` puts a plain element in the place of the
 iframe and lets the test say what happens inside. For Next.js there is a [guide](nextjs-embed.md).
 
@@ -366,7 +370,8 @@ Only the sites that were allowed show an embed:
 
 1. **For the dashboard**: the sites in **Share** (`allowed_origins`, or
    `PUT /api/v1/dashboards/{ulid}/share`). When there are any, they decide for that dashboard.
-2. **For the rest**: `MD_EMBED_ALLOWED_ORIGINS`, separated by commas. `*` allows any.
+2. **For a timeline**: the ones in its **Share › Embed**, in the same way.
+3. **For the rest**: `MD_EMBED_ALLOWED_ORIGINS`, separated by commas. `*` allows any.
 
 An origin is `https://shop.example.com`, with the port if there is one and without a path. It
 holds in three places:
@@ -537,7 +542,8 @@ and bindings that failed.
   a viewer mid-session.
 - **Revocation** — every token has a `jti` ledger row. `DELETE
   /api/v1/embed-tokens/{jti}` takes effect in the next request, on every server;
-  `GET /api/v1/embed-tokens` lists the active tokens of the dashboards you can open.
+  `GET /api/v1/embed-tokens` lists the active tokens of the dashboards and timelines you can open, and
+  `?dash=` or `?timeline=` the ones of only one.
 - **Another customer** — a dashboard that starts to have something of [a customer](customers.md) that it did not have refuses its
   tokens, and gives no other to a key of the API (`422`, `"reason":"new_customer"`), until a person makes one in the studio.
 - **Nobody shares what they cannot see** — a token or a public link is only made by an

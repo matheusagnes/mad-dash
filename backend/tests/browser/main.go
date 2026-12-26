@@ -53,6 +53,10 @@ func run(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
+		// Its time came since then.
+		if _, err := alertOf(args[1]).Update(ctx, db.Values{"checked_at": nil}); err != nil {
+			return err
+		}
 
 		return deliveries.CheckAlert{AlertID: alert.ID}.Handle(ctx)
 	case len(args) == 2 && args[0] == "subscription":

@@ -132,8 +132,8 @@ func wrongCode() error {
 	return api.Invalid(wrong)
 }
 
-// ownFactor refuses a session where the second factor is up to somebody else.
-func ownFactor(user *models.User) error {
+// OwnFactor refuses a session where the second factor is up to somebody else.
+func OwnFactor(user *models.User) error {
 	if !hasFactor(user) {
 		return api.Fail(http.StatusForbidden, api.AuthForbidden, "This session cannot change the second factor.")
 	}
@@ -179,7 +179,7 @@ func passwordOf(user *models.User) input.Field {
 // BeginFactor asks for the password: whoever finds a session open could keep the person out.
 func BeginFactor(r *web.Request) *web.Response {
 	user := r.User[models.User]()
-	if err := ownFactor(user); err != nil {
+	if err := OwnFactor(user); err != nil {
 		return web.Fail(err)
 	}
 	data, err := input.Read(r)
@@ -207,7 +207,7 @@ func BeginFactor(r *web.Request) *web.Response {
 // ConfirmFactor ends the other sessions, which entered without a code.
 func ConfirmFactor(r *web.Request) *web.Response {
 	user := r.User[models.User]()
-	if err := ownFactor(user); err != nil {
+	if err := OwnFactor(user); err != nil {
 		return web.Fail(err)
 	}
 	data, err := input.Read(r)
@@ -269,7 +269,7 @@ func RenewRecoveryCodes(r *web.Request) *web.Response {
 
 // prove asks a person who is in for both steps again.
 func prove(r *web.Request, user *models.User) (*models.SecondFactor, error) {
-	if err := ownFactor(user); err != nil {
+	if err := OwnFactor(user); err != nil {
 		return nil, err
 	}
 	data, err := input.Read(r)

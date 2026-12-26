@@ -190,6 +190,7 @@ export function SettingsPage() {
     monitoring: can('monitoring'),
     deliveries: can('deliveries'),
     data: can('data'),
+    transforms: can('transforms'),
   };
   const groups = GROUPS.map((group) => ({
     ...group,

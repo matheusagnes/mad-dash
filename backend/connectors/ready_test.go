@@ -86,7 +86,7 @@ func TestEveryServiceHasADashboardThatDraws(t *testing.T) {
 			continue
 		}
 		t.Run(name, func(t *testing.T) {
-			tables, err := service.Tables(&connector.Account{Options: map[string]any{}})
+			tables, err := connector.Tables(service, &connector.Account{Options: map[string]any{}})
 			if err != nil {
 				t.Fatal(err)
 			}

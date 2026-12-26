@@ -40,6 +40,24 @@ func connected(t *testing.T, client *laraveltest.Client, as tests.Person, allowe
 			Token string `json:"token"`
 		} `json:"data"`
 	}
+	// Only an administrator makes one, and what it may do depends on the role of now.
+	belongs := func() *db.Query {
+		return db.Table("organization_user").WhereEq("user_id", as.User.ID).WhereEq("organization_id", as.Organization.ID)
+	}
+	role, err := belongs().Value[models.Role](client.Context(), "role")
+	if err != nil {
+		t.Fatal(err)
+	}
+	becomes := func(role models.Role) {
+		t.Helper()
+		if _, err := belongs().Update(client.Context(), db.Values{"role": role}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if role == models.Editor || role == models.Viewer {
+		becomes(models.Admin)
+		defer becomes(role)
+	}
 	answer := client.WithToken(as.Token).PostJSON(agentTokens, body).AssertStatus(http.StatusCreated).Body
 	if err := json.Unmarshal([]byte(answer), &made); err != nil {
 		t.Fatal(err)

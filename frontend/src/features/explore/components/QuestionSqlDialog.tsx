@@ -8,6 +8,8 @@ import { Check, Copy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { useDatasources } from '@/features/datasources/queries';
+import { useCurrentRole } from '@/features/organizations/queries';
+import type { AskedQuestion } from '@/features/transforms/types';
 import { formatSql } from '@/features/widgets/lib/sql-format';
 import { ApiError, errorKey } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
@@ -23,6 +25,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
 import type { WrittenSql } from '../api';
 import { stashHandoff } from '../lib/handoff';
+import { saveSpec } from '../lib/question-spec';
 import { MAX_SQL_PARAMS, sqlFromQuestion } from '../lib/sql-from-question';
 import { useWrittenSql } from '../queries';
 import type { ExploreQuestion } from '../types';
@@ -99,6 +102,15 @@ function Shown({
     void navigate(`/widgets/new?kind=sql&datasource=${dataSourceUlid}&from=explore`);
   };
 
+  // A table of the lake is made again from the model, so it follows the model when it changes.
+  const { can } = useCurrentRole();
+  const { datasetUlid } = question.source;
+  const mayKeep = engine === 'lake' && datasetUlid && written.whole && can('transforms');
+  const keep = () => {
+    const asked: AskedQuestion = { datasetUlid: datasetUlid ?? '', spec: saveSpec(question) };
+    void navigate('/transforms/new', { state: asked });
+  };
+
   return (
     <>
       <pre
@@ -135,6 +147,11 @@ function Shown({
           )}
           <span aria-live="polite">{t(copied ? 'sql.copied' : 'sql.copy')}</span>
         </Button>
+        {mayKeep && (
+          <Button type="button" variant="outline" onClick={keep}>
+            {t('sql.toTable')}
+          </Button>
+        )}
         <Button type="button" disabled={tooMany || dataSourceUlid === null} onClick={convert}>
           {t('sql.convert')}
         </Button>

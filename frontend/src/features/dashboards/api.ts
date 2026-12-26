@@ -261,6 +261,12 @@ export const dashboardsApi = {
   live: (ask: string, locale: string) =>
     api.get<LiveShown>(`/api/v1/live?${ask}&locale=${encodeURIComponent(locale)}`),
 
+  /** The ones of a card of the dashboard. */
+  liveOf: (ulid: string, item: string, locale: string, isDraft: boolean) =>
+    api.get<LiveShown>(
+      `/api/v1/dashboards/${ulid}/live/${encodeURIComponent(item)}${query({ locale, mode: isDraft ? 'draft' : undefined })}`,
+    ),
+
   /** A draft like this one, without its links, subscriptions and versions. */
   duplicate: (ulid: string, how: CopyPayload) =>
     api.post<Dashboard>(`/api/v1/dashboards/${ulid}/copies`, how),

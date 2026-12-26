@@ -70,6 +70,22 @@ Until it works, **Data › Lake** says to an administrator which of these is mis
   the lake, empty in the rows that come from then on. When the table, its key or its date of change
   goes away, the copy stops with `lake.source_changed`, and what was there stays.
 
+### Connected accounts
+
+The tables of [connected accounts](connected-accounts.md) have the rows of many accounts together, and each account is
+read at its own time.
+
+- When an account was read, only its rows are replaced in the tables of the lake that have a schedule, without waiting
+  for it. The rows of the other accounts are not read again. A table that is copied only when somebody asks stays as
+  it is.
+- When an account is removed, its rows leave every table of the lake, with or without a schedule, and so do the
+  versions from before that have them. The [generated tables](#tables-made-of-others) with rows of that connection are
+  emptied and made again. If the lake does not answer, this is tried again each hour until it is done.
+- When a column with personal data stops being read, the table is copied again without its values, and the versions
+  from before go away.
+- This takes the column `account_id`, copied as it is. Without it nobody knows whose a row is, so the whole table is
+  copied each time.
+
 ## Your database comes first
 
 A table is read in short queries of ten thousand rows by its key, never by counting rows to skip,
@@ -155,6 +171,105 @@ published stays. Give the key back in `APP_PREVIOUS_KEYS`. If it is lost for goo
 connections: a new connection to the same database begins without the erasures, and each person has to be
 erased again there.
 
+## Tables made of others
+
+**Data › Generated tables** keeps tables that are made of a query over the others: joined, cleaned or summed up
+once, for as many dashboards as you want. Write a `SELECT`, or open the SQL of a question in **Explore** and
+choose **Save as a table**: that one follows the model when it changes.
+
+- Each column of the result has a name of its own, and the query has no `:parameters`, because nobody is there to
+  fill them in.
+- **All of the table** makes every row again. **Only what changed** needs a column with a date or a number that only
+  grows, and the ones that tell a row apart. It reads from the last change on, and as much before it as you say, to
+  catch what arrived late; a row with the same key takes the place of the old one. What is gone from the result
+  stays until somebody makes all of it again. When the query or its model changes, all of it is made again by itself.
+- The new rows are published all at once. While it works, and when it fails, everybody reads the ones from before.
+- One time may bring as many rows as a copy (`MD_LAKE_MAX_ROWS`), and the query may take as long as the one of a file
+  (`MD_EXPORT_TIMEOUT_S`). Over that it fails, and never publishes a part.
+- A table may be made of other generated ones, but not of itself. One that others are made of is not deleted. An
+  organization makes one at a time, in the order in which they were asked for.
+- Each time that somebody saves another query, name, label or way of making it is a **version**, with who saved it.
+  Going back to one makes the table again from it, and is a new version itself.
+- They count in the space of the organization, and in how many tables a lake may have.
+
+**When they are made** is up to the schedules under the list, up to 50 in an organization. A schedule takes the tables
+with one of its labels, or all of them when it has none, at an hour or from time to time, and at most every
+15 minutes. A table that others need is made before them, even without the label. When it fails, the
+ones made of it are not made that time and stay as they were (`transform.origin_failed`); the others go on. A schedule
+whose last round has not ended skips its turn.
+
+**When one fails**, the administrators and who created it get one email for the whole round. It is sent when a table
+begins to fail, and not again until it worked once in between. A failure that somebody is watching, because they
+asked for that table, sends nothing. How each one is also shows in **Operations**.
+
+**Checks before the new rows are in.** A generated table can expect things of its rows: at least so many rows, not
+losing more than a part of them at once, no two rows with the same values in some columns, and columns that are never
+empty. Choose what happens when one of them is not true:
+
+- **Keep the data from before** (the usual): the new rows are thrown away, the run fails with what was found, and the
+  administrators and who made the table are told as for any other failure. Nobody ever sees the wrong rows, and what
+  is made of the table waits too. **Make it again and publish anyway** lets the rows of one run in, and the next one
+  is checked again.
+- **Publish anyway**: the rows are in, and the page of the table says what is not as expected.
+
+To expect things of a metric or of a segment, see [tests of a model](semantic-layer.md#tests-of-a-model).
+
+**From a model.** A model of the lake has **Turn into a table**, which makes a generated table with its rows: one
+column for each field that is read from the database; the calculated ones, the metrics and the segments stay in the
+model. When the table is ready,
+**Use in the model** makes the model read it, and the analyses, metrics and names stay the same; the history of the
+model brings the old one back. A model with parameters in its SQL is not turned into a table, and neither is one with
+a join that may repeat rows or take some away, because the numbers would not be the same.
+
+**Who may make them** is a permission of its own, besides the role: administrators have it, and lend it to
+editors through a [group](access-groups.md). They also need to be able to edit the data source of the lake and to see
+every table in it.
+
+**Who sees one** is only who sees everything that it is made of. The connections that its rows came from are kept
+with the table: whoever does not see one of them does not see the table, in any way of asking, and it only goes
+out in a dashboard of a [customer](#customers) when all of it is of that customer. The same is true when the rules
+for the rows of one of the connections were made later: from then on, the table is only for administrators.
+
+**An administrator may open one** to every member who sees the lake, for example a sum by month of a connection that
+few people see. The decision has their name and is in the [audit trail](audit.md). It is about the rows of now: another
+query, another column, or a change in a generated table that it reads closes it again before the new rows are in it,
+and so do rules for the rows of a connection that had none. It changes nothing for customers, nor for personal data, which
+stays out of the sight of a language model.
+
+**Personal data** is followed. A column that comes from one with personal data as it is, whatever the query calls it,
+does not exist for a language model either. When a column stops being copied, and when a person is
+[erased](#erasing-a-person), the generated tables with rows of that connection are emptied first and made again, so
+they have no data for some minutes. Taking a table out of the lake does **not** take away what was made of it: delete
+that too.
+
+### Is the table right?
+
+**Inspect**, in the page of a generated table, answers without any SQL:
+
+- **What it was made of and what came out**: each table that the query reads beside the generated one, with the rows
+  and the columns of each. One that changed after the table was made says so, because the numbers are not of the
+  same moment.
+- **Joins**: how many rows of each side found a pair, how many did not, and how many have no value to compare. A
+  join where one row finds more than one is marked, with how many rows there are after it: this is where a sum
+  becomes too large. These numbers are of the whole tables, before the conditions of the query.
+- **Columns**: how much is empty, how many distinct values there are, the lowest and the highest, and a small chart
+  of the most common values or of how they are spread. A column that is one of another table as it is shows how it
+  was there too.
+
+It only says what is certain. A join is counted when it compares columns of two tables that are equal (`ON a.x = b.y
+AND …`, or `USING`), of the same type. For a condition of another kind, a side that is a query, or a join inside of a
+condition, the screen says that it does not know. The same is true of where a column came from: a calculated one
+has no origin. While the rows are still of the query from before, nothing is said of the query.
+
+A table with more than `MD_INSPECT_ROWS` rows is read by a sample from all over it, and a join by some of the values,
+the same ones on both sides: the screen says how many. The answers are kept until a table is published
+again, and all of the queries together have `MD_INSPECT_SECONDS`.
+
+It is for who may open the generated table in **Generated tables**, so for who sees every row of what it is made of.
+A column that an administrator hid is left out, and so is one with personal data for a language model. It is a page of the
+studio and a tool of [MCP](mcp.md) and of the assistant, `inspect_transform`; dashboards, links and embedded pages do not have it.
+In the API it is `GET /api/v1/transforms/{ulid}/inspection`.
+
 ## Assistants and agents
 
 The assistant of the studio and the programs that connect through [MCP](mcp.md) look at the copies, ask
@@ -174,6 +289,8 @@ with at most 10 of them at a time.
   with `SELECT *`, and not in a condition. The engine takes it away from the question. A mask or a code is
   there, as for everybody. This is also so in researches and for the assistant of the visitors of a dashboard: a card
   that shows such a column has no answer for them.
+- With the permission to make them, an agent can also make a [generated table](#tables-made-of-others) and make it
+  again. It cannot change its query nor delete it. The chat asks a person first.
 - Everything that comes from a database, names included, goes to the model marked as data that is not to be
   obeyed, with at most 200 characters of each text.
 
@@ -213,3 +330,42 @@ folder of the lake in the backup, and its rehearsal counts the rows of every tab
 [Recovery](recovery.md) and, for one container, [Self-hosting](self-hosting.md#one-container).
 
 The limits are in [Configuration](configuration.md#copies-of-whole-tables).
+
+## What it costs
+
+A test copies a sales table with 10 million rows and 20 columns (2,074 MB in PostgreSQL) through the whole
+product: the server, its queue and the engine. These numbers are from 26 December 2026, on a machine of
+GitHub Actions with 4 processors (AMD EPYC 7763) and 15 GB of memory, where PostgreSQL 17 ran too, as it comes. The
+engine was limited to 3 GB. Another machine of the same
+service took up to a third less time.
+
+| Copying | Time | Memory of the engine | Memory of the server | Rows read |
+|---|---|---|---|---|
+| the whole table | 1 min 57 s | 490 MB | 85 MB | 10,000,000 |
+| only the 1% that changed | 17 s | 590 MB | 83 MB | 100,482 |
+
+The table has 306 MB in the lake. While it was copied, the rows on their way took up to another 874 MB, so
+leave a little more than half of the size of a table free for its first copy. The memory of the engine is the most that each of its
+processes had, added up.
+
+| Question, through the API | The lake | PostgreSQL, asked directly |
+|---|---|---|
+| the sum of each month | 276 ms | 4.9 s |
+| a sum with three conditions | 70 ms | 669 ms |
+| the ten products that sold the most | 113 ms | 1.2 s |
+| how many different customers | 95 ms | 3.2 s |
+| a join with a table of 100,000 customers | 138 ms | 2.0 s |
+
+The ones of the lake are the median of five, and the first was at most 16 ms slower. PostgreSQL was asked once, and
+had no index for these questions: with one, it answers some of them faster.
+
+| File, with the rows that it may have | Rows | Time | Size |
+|---|---|---|---|
+| XLSX, 20 columns | 1,000,000 | 24 s | 140 MB |
+| CSV, 20 columns | 1,000,000 | 14 s | 176 MB |
+| PDF, 6 columns | 49,999 | 1 min 57 s | 3 MB |
+
+A file took at most 478 MB of the process that reads the lake, and the PDF another 197 MB of Typst. The limits of the
+rows are `MD_EXPORT_MAX_ROWS` and `MD_PDF_MAX_ROWS`; a PDF keeps one line for the total.
+
+To measure it again, on a branch: `gh workflow run lake.yml --ref BRANCH -f only=volume`.

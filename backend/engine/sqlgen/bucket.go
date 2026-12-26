@@ -156,10 +156,10 @@ func (w *writer) rangeOf(number fragment, step float64) fragment {
 	return format("({0} * {1})", w.call("floor", []fragment{format("({0} / {1})", number, w.divisor(step))}), w.fixed(step))
 }
 
-// divisor is fixed for what divides. In Firebird, Trino and Spark a division has few
+// divisor is fixed for what divides. In Firebird, Trino, Druid and Spark a division has few
 // more decimals than its numbers, or none, so there it is not a decimal.
 func (w *writer) divisor(number float64) fragment {
-	if w.name == Firebird || w.name == Trino || w.name == Spark {
+	if w.name == Firebird || w.name == Trino || w.name == Druid || w.name == Spark {
 		return format(w.casts["number"], w.fixed(number))
 	}
 

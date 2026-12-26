@@ -22,14 +22,19 @@ type Goal struct {
 	Kind           string `json:"-"` // of target.Kinds
 	// By is the field that says which part a row is of, as a branch or somebody who sells, or
 	// boards.EachCustomer. Nil is for goals of the whole.
-	By        *string    `json:"-"`
-	CreatedBy *int64     `json:"-"`
-	CreatedAt time.Time  `json:"-"`
-	UpdatedAt time.Time  `json:"-"`
-	DeletedAt *time.Time `json:"-"`
-	DeletedBy *int64     `json:"-"`
+	By *string `json:"-"`
+	// TimelineID is where the end of each period is written, and MarksAsUserID who chose that:
+	// the number is the one that they read.
+	TimelineID    *int64     `json:"-"`
+	MarksAsUserID *int64     `json:"-"`
+	CreatedBy     *int64     `json:"-"`
+	CreatedAt     time.Time  `json:"-"`
+	UpdatedAt     time.Time  `json:"-"`
+	DeletedAt     *time.Time `json:"-"`
+	DeletedBy     *int64     `json:"-"`
 
-	Dataset *Dataset `json:"-" model:"belongs_to"`
+	Dataset  *Dataset  `json:"-" model:"belongs_to"`
+	Timeline *Timeline `json:"-" model:"belongs_to"`
 }
 
 // TableName is not a word of the API, or the test of the organizations would take each "goals"

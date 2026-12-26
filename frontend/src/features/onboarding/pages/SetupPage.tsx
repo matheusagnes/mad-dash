@@ -222,7 +222,10 @@ export function SetupPage() {
         onOpen={() => setOpenStep('connect')}
       >
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setUploadOpen(true)}>
+          <Button
+            className="h-auto min-h-9 whitespace-normal text-left"
+            onClick={() => setUploadOpen(true)}
+          >
             <FileSpreadsheet className="h-4 w-4" /> {t('steps.connect.csv')}
           </Button>
           {/* No complete.mutate here: OPENING the connection form is not

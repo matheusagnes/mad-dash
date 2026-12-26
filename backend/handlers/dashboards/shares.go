@@ -36,6 +36,24 @@ type share struct {
 // Browsers say where a page is from like this, with nothing after the host.
 var origin = regexp.MustCompile(`(?i)^(\*|https?://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?)$`)
 
+// SiteFields are the sites that may embed something.
+func SiteFields(presence string) []input.Field {
+	return []input.Field{
+		input.F("embedOrigins", presence+"|array|max:20"),
+		input.F("embedOrigins.*", "string|max:255", input.Matching(origin.MatchString)),
+	}
+}
+
+// SitesOf are the ones that were sent, each of them once.
+func SitesOf(data input.Data) []string {
+	sent := data.Strings("embedOrigins")
+	for i := range sent {
+		sent[i] = strings.ToLower(sent[i])
+	}
+
+	return distinct(sent)
+}
+
 func ShowShare(r *web.Request) *web.Response {
 	board, _, err := find(r)
 	if err != nil {
@@ -50,11 +68,7 @@ func UpdateShare(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	data, _, err := read(r,
-		input.F("orgShare", "sometimes|boolean"),
-		input.F("embedOrigins", "sometimes|array|max:20"),
-		input.F("embedOrigins.*", "string|max:255", input.Matching(origin.MatchString)),
-	)
+	data, _, err := read(r, append(SiteFields("sometimes"), input.F("orgShare", "sometimes|boolean"))...)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -86,11 +100,8 @@ func UpdateShare(r *web.Request) *web.Response {
 			return err
 		}
 		var origins *string
-		if sent := data.Strings("embedOrigins"); len(sent) > 0 {
-			for i := range sent {
-				sent[i] = strings.ToLower(sent[i])
-			}
-			stored, err := json.Marshal(distinct(sent))
+		if sites := SitesOf(data); len(sites) > 0 {
+			stored, err := json.Marshal(sites)
 			if err != nil {
 				return err
 			}

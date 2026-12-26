@@ -10,9 +10,12 @@ import { goTo } from './login';
 /** Connects to a service: by its own page, or with a key that is typed here. */
 export function ConnectStep({
   service,
+  back,
   onConnected,
 }: {
   service: Service;
+  /** Where the page of the service brings the person back to, when it is not the list of accounts. */
+  back?: string;
   onConnected: (connection: Connection) => void;
 }) {
   const { t } = useTranslation('connectors');
@@ -30,7 +33,7 @@ export function ConnectStep({
         onSubmit={(fields) => {
           const body = { connector: service.name, fields };
           if (service.app !== null) {
-            login.mutate(body, { onSuccess: ({ url }) => goTo(url) });
+            login.mutate(body, { onSuccess: ({ url }) => goTo(url, { back }) });
           } else connect.mutate(body, { onSuccess: onConnected });
         }}
       />

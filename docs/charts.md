@@ -121,6 +121,21 @@ published dashboard. So does one that was made only for a dashboard. A card of a
 [customer](customers.md) only takes numbers of cards of the same customer, or of its dashboard. When it is erased, or shows no number, the chart stays without that goal and
 says so. A [solution package](solution-packages.md) leaves these goals out.
 
+What a number is read against comes from the same places:
+
+| | A number | A column | Another card | A part of the goal |
+|---|---|---|---|---|
+| **Goal** of a chart, a scorecard, a gauge, a progress bar or a table | yes | yes | yes | |
+| **Bands** of a gauge | yes | yes | yes | yes: 70% of its end |
+| **Rule of color** | yes | yes | yes | |
+
+In the definition of the card, a band is `{"upTo": 20, "tone": "neg"}`, or has `share`, `col` or `card` in
+place of `upTo`, and a rule has `card` in place of `value`. A card reads at most five others for all of them.
+
+A limit that the reader may not see, or that is not there, is left out, and the card says so without naming
+it. The other bands go with it, and so do the other rules of the same column: the next one would take
+its place, with the color of something else. A gauge without its goal shows its number.
+
 A goal may also be one [of the organization](goals.md), which has a value for each month, year or
 day.
 
@@ -167,6 +182,24 @@ A pair with nothing in it leaves a gap, and the rows without a value are in the 
 several metrics there is one series for each value and metric. The chart shows at most 50 of them,
 the largest, and says how many were left out. A click filters by the label, which every series
 has.
+
+## One chart for each series
+
+With **One chart for each series** (`display.style.panels`), bars by series, lines, areas and combined
+charts become one small chart for each series, each with its own scale and the same labels or dates, so a small
+series is not flat beside a large one. There are at most 12. Goals, trend lines and stacks are not drawn there.
+
+## Columns only in the tooltip
+
+`display.style.tooltip` lists up to 8 numbers of the answer that appear only when somebody points at the
+chart, such as the margin beside the revenue. They have no bar, no legend and no place in the PDF. The
+[column rules](studio-row-security.md) hold for them as for any other.
+
+## A list by a template
+
+`display.style.template` writes each item of a list in Markdown, with the columns of the answer between
+`{{` and `}}`, and `{{#}}` for its place: `**{{#}}.** {{customer}} sold {{revenue}}`. A value is always
+plain text, also when it has marks of Markdown or HTML in it.
 
 ## One series per year
 

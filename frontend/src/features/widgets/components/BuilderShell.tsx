@@ -4,13 +4,15 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useBlocker, useNavigate } from 'react-router';
-import { ArrowLeft, BellRing, Compass, Redo2, Save, Undo2 } from 'lucide-react';
+import { ArrowLeft, BellRing, TableProperties, Compass, Redo2, Save, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { toast } from 'sonner';
 import { IDENTIFIER_RE } from '@/features/datasets/lib/definition';
 import { useDatasources } from '@/features/datasources/queries';
+import { useMayDownload } from '@/features/downloads/api';
 import { AlertsModal } from '@/features/notifications/components/AlertsModal';
+import { OUTLETS_OPEN, OutletsModal } from '@/features/notifications/components/OutletsModal';
 import { errorText } from '@/lib/error-text';
 import { ApiError } from '@/lib/http';
 import {
@@ -79,6 +81,10 @@ export function BuilderShell() {
   const isReport = draft.display.type === 'table' && draft.display.report !== undefined;
   const [serverError, setServerError] = useState<ParamsServerError | null>(null);
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [outletsOpen, setOutletsOpen] = useState(() =>
+    new URLSearchParams(window.location.search).has(OUTLETS_OPEN),
+  );
+  const canSend = useMayDownload() && widgetUlid !== null && draft.display.type === 'table';
   const insertRef = useRef<(text: string) => void>(() => undefined);
 
   const datasources = useDatasources();
@@ -234,6 +240,7 @@ export function BuilderShell() {
   return (
     <div className="-m-4 flex min-h-0 flex-col sm:-m-6 lg:h-[calc(100%+3rem)]">
       <header className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
+        <h1 className="sr-only">{draft.name || t('untitled')}</h1>
         <Button variant="ghost" size="icon" asChild aria-label={t('back')}>
           <Link to="/widgets">
             <ArrowLeft aria-hidden className="h-4 w-4" />
@@ -274,6 +281,12 @@ export function BuilderShell() {
             <Button variant="outline" size="sm" onClick={() => setAlertsOpen(true)}>
               <BellRing aria-hidden className="h-4 w-4" />
               {t('notifications:alerts.button')}
+            </Button>
+          )}
+          {canSend && (
+            <Button variant="outline" size="sm" onClick={() => setOutletsOpen(true)}>
+              <TableProperties aria-hidden className="h-4 w-4" />
+              {t('notifications:outlets.button')}
             </Button>
           )}
           <Button
@@ -468,6 +481,13 @@ export function BuilderShell() {
       </AlertDialog>
 
       {/* Alerts discover their metrics from the saved analysis, independently of unsaved edits. */}
+      {outletsOpen && canSend && (
+        <OutletsModal
+          widgetUlid={widgetUlid}
+          widgetName={draft.name}
+          onOpenChange={setOutletsOpen}
+        />
+      )}
       {alertsOpen && widgetUlid !== null && (
         <AlertsModal
           open={alertsOpen}

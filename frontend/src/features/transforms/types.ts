@@ -1,0 +1,169 @@
+/** What the server says of the generated tables. The shapes are in backend/models/transform.go. */
+
+import type { Check, Rhythm } from '@/features/lake/types';
+
+export type Mode = 'whole' | 'changed';
+
+export interface TransformRun {
+  ulid: string;
+  kind: Mode;
+  status: 'waiting' | 'reading' | 'publishing' | 'published' | 'failed' | 'cancelled';
+  /** Nobody asked for it. */
+  scheduled: boolean;
+  rowsRead: number;
+  rows: number | null;
+  checks: (Check & { ok: boolean; found: number })[];
+  error: string | null;
+  /** What the database said, for who may read it. */
+  driverMessage: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  createdAt: string | null;
+}
+
+export interface Named {
+  ulid: string;
+  label: string;
+}
+
+export interface Transform {
+  ulid: string;
+  dataSourceUlid: string;
+  name: string;
+  label: string;
+  description: string | null;
+  sql: string | null;
+  datasetUlid: string | null;
+  question: Record<string, unknown> | null;
+  mode: Mode;
+  changedColumn: string | null;
+  /** How much is read again before the last change: hours, or a number. */
+  overlap: number;
+  key: string[];
+  reads: string[];
+  from: Named[];
+  tags: string[];
+  /** What has to be true of the new rows. */
+  checks: Check[];
+  /** Somebody decided to show the table to more people than the ones who see its origins. */
+  opening: { by: string | null; at: string | null; whole: boolean } | null;
+  /** The model that can read this table in place of what it reads now. */
+  converts: Named | null;
+  rows: number | null;
+  publishedAt: string | null;
+  lastRun: TransformRun | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface InspectedTable {
+  name: string;
+  label: string;
+  rows: number | null;
+  columns: number;
+  publishedAt: string | null;
+  /** It changed after the generated table was made of it. */
+  newer: boolean;
+}
+
+export interface Filled {
+  rows: number;
+  emptyPercent: number;
+  distinct: number;
+  min: string | null;
+  max: string | null;
+}
+
+export interface InspectedColumn extends Filled {
+  name: string;
+  type: string;
+  common: Array<{ value: string; rows: number }>;
+  spread: Array<{ from: number | string; to: number | string; rows: number }>;
+  origin: {
+    table: string;
+    column: string;
+    sampledRows: number | null;
+    filled: Filled | null;
+  } | null;
+}
+
+export interface JoinedSide {
+  rows: number;
+  empty: number;
+  matched: number;
+  many: number;
+  most: number;
+}
+
+export interface InspectedJoin {
+  kind: 'inner' | 'left' | 'right' | 'full';
+  left: string;
+  right: string;
+  on: Array<{ left: string; right: string }>;
+  /** Why there are no numbers. */
+  unknown: string | null;
+  found: { left: JoinedSide; right: JoinedSide; after: number; oneIn: number } | null;
+}
+
+export interface Inspection {
+  table: InspectedTable;
+  /** `changed`: the rows are still of another query. `unread`: nobody can read it any more. */
+  query: 'read' | 'changed' | 'unread';
+  from: InspectedTable[];
+  sampledRows: number | null;
+  columns: InspectedColumn[];
+  moreColumns: number;
+  hiddenColumns: number;
+  problem: string | null;
+  joins: InspectedJoin[];
+  otherJoins: number;
+}
+
+export interface Wish {
+  label: string;
+  description: string | null;
+  sql?: string;
+  datasetUlid?: string;
+  question?: object;
+  mode: Mode;
+  changedColumn: string | null;
+  overlap: number;
+  key: string[];
+  tags: string[];
+  checks: Check[];
+}
+
+/** When the tables with some labels are made, or all of them when there are none. */
+export interface Schedule {
+  ulid: string;
+  name: string;
+  tags: string[];
+  schedule: Rhythm | null;
+  nextAt: string | null;
+  tables: Named[];
+  last: { at: string | null; made: number; failed: number; open: number } | null;
+}
+
+export type ScheduleWish = Pick<Schedule, 'name' | 'tags' | 'schedule'>;
+
+export interface Version {
+  version: number;
+  label: string;
+  description: string | null;
+  changes: { changed?: string[] }[];
+  restoredFrom: number | null;
+  createdBy: { ulid: string; name: string } | null;
+  createdAt: string | null;
+  content: { sql: string | null; mode: Mode; tags: string[] };
+}
+
+/** What the explorer sends to /transforms/new, in the state of the navigation. */
+export interface AskedQuestion {
+  datasetUlid: string;
+  spec: object;
+}
+
+export interface Limits {
+  rows: number;
+  seconds: number;
+}

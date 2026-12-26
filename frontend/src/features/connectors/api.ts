@@ -9,9 +9,10 @@ export interface Field {
   required: boolean;
   choices: string[];
   default: string;
+  /** It has many lines, as a file does. */
+  long: boolean;
 }
 
-/** A service that can be connected. */
 /** Where one of the lists of a service is, to begin from. */
 export interface Sample {
   name: string;
@@ -19,6 +20,7 @@ export interface Sample {
   options: Partial<TableOptions>;
 }
 
+/** A service that can be connected. */
 export interface Service {
   name: string;
   title: string;
@@ -35,6 +37,8 @@ export interface Service {
   /** The person says what its tables are. */
   explores: boolean;
   samples: Sample[];
+  /** It takes the rows of a card, and gives none. */
+  takes: boolean;
   /** Its only permission also lets somebody change things there. */
   writesToo: boolean;
   rhythms: number[];
@@ -83,7 +87,7 @@ export interface Run {
   startedAt: string | null;
   finishedAt: string | null;
   /** Why the rows may not add up to what the service shows. */
-  notes: ('grouped' | 'hidden' | 'sampled')[];
+  notes: ('grouped' | 'hidden' | 'sampled' | 'same')[];
 }
 
 export interface AccountTable {
@@ -203,6 +207,52 @@ export const useRuns = (account: string) =>
     queryKey: [...key, 'runs', account],
     queryFn: () => api.get<Run[]>(`${base}/accounts/${account}/runs`),
     staleTime: 0,
+  });
+
+export interface HealthFinding {
+  code: string;
+  severity: 'high' | 'medium' | 'low';
+  points: number;
+  title: string;
+  advice: string;
+  /** Null for something about the whole account. */
+  campaign: { id: string; name: string } | null;
+  evidence: { name: string; label: string; value: number; unit: string; text: string }[];
+  since: string;
+  until: string;
+  /** What mends it, when it can be done from here. */
+  fix: '' | 'pause' | 'resume' | 'creative';
+}
+
+export interface HealthCheck {
+  code: string;
+  title: string;
+  looks: string;
+  result: 'found' | 'passed' | 'not_given' | 'few_data';
+}
+
+/** The words come from the server, in the language of the person. */
+export interface Health {
+  /** Null when there is too little to judge. */
+  score: number | null;
+  grade: 'good' | 'fair' | 'poor' | null;
+  since: string;
+  until: string;
+  currency: string | null;
+  /** The same ad account, when people may change its ads from here. */
+  adAccountUlid: string | null;
+  findings: HealthFinding[];
+  checks: HealthCheck[];
+}
+
+/** Only an ad account has it. */
+export const hasHealth = (account: Account) =>
+  account.tables.some((table) => table.stream === 'health');
+
+export const useHealth = (account: string) =>
+  useQuery({
+    queryKey: [...key, 'health', account],
+    queryFn: () => api.get<Health>(`${base}/accounts/${account}/health`),
   });
 
 /** What the connection opens is asked to the service, so it is not asked again by itself. */
@@ -337,16 +387,24 @@ const REASONS: Record<string, string> = {
   connection: 'connector.not_yours',
   page: 'connector.page',
   scope: 'connector.scope',
+  host_key: 'connector.host_key',
+  private_key: 'connector.private_key',
+  certificate: 'connector.certificate',
+  empty: 'connector.empty',
+  outlets: 'connector.sending',
 };
 
 export function explain(code: string, reason: unknown, t: TFunction): string {
   const known = typeof reason === 'string' ? REASONS[reason] : undefined;
-  return t(`errors:${known ?? code}`, { defaultValue: t('errors:http.unexpected') });
+  return t(`errors:${known ?? code}`, {
+    defaultValue: t('errors:http.unexpected'),
+    column: typeof reason === 'string' ? reason.replaceAll('_', ' ') : '',
+  });
 }
 
 export function problem(error: unknown, t: TFunction): string {
   return error instanceof ApiError
-    ? explain(error.code, error.details?.reason, t)
+    ? explain(error.code, error.details?.outlets ? 'outlets' : error.details?.reason, t)
     : t('errors:http.unexpected');
 }
 
