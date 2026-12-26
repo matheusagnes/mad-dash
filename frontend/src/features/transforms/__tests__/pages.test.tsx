@@ -292,7 +292,7 @@ describe('Python', () => {
     python = { installed: true, enabled: false };
     serve([]);
     open('/transforms/new');
-    await screen.findByLabelText('sql-editor');
+    await screen.findByText(/Cada vez pode trazer/); // what may be made here is known by then
     expect(screen.queryByRole('radio', { name: 'Python' })).toBeNull();
   });
 

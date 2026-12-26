@@ -207,7 +207,7 @@ func (d *Databases) execute(ctx context.Context, source *models.DataSource, sql 
 		return nil, models.QueryRun{}, err
 	}
 	if to.As, err = rowaccess.Role(ctx, source); err != nil {
-		return nil, err
+		return nil, models.QueryRun{}, err
 	}
 	native, values, err := native(source.Engine, sql, args)
 	if err != nil {
