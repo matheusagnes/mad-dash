@@ -5856,14 +5856,24 @@
         "calculated": "The question works something out after the database, and that does not go in the table. Take the calculations away and try again.",
         "engine": "Tables are only made in the lake.",
         "per_customer": "In this connection each customer has their own database, and a table cannot be made in all of them yet.",
-        "mark": "The column that shows what changed has to be a date or a whole number. Choose another one."
+        "mark": "The column that shows what changed has to be a date or a whole number. Choose another one.",
+        "tags": "Use at most 20 labels, of up to 40 letters each.",
+        "schedules": "This organization has as many schedules as it may.",
+        "schedule": "This schedule is not possible. Look at the fields again.",
+        "empty": "The table has no data yet. Make it first.",
+        "model_gone": "The model does not exist any more, or already reads this table.",
+        "model_changed": "The model changed after the table was made from it. Turn it into a table again.",
+        "model_params": "The model has parameters to fill in, and a table has nobody to do it.",
+        "model_joins": "A join of the model repeats rows or takes some away, and the numbers would change in one table. Say in the model that each row meets at most one, or write the query yourself.",
+        "model_empty": "The model reads no column."
       },
       "no_source": "The connection is in the trash, or its rows have rules of access now.",
       "too_many_rows": "More rows than fit in one time",
       "column_missing": "The result does not have the column that shows what changed or the one that tells each row apart any more, or two have the same name. Edit the query.",
       "column_type": "A column of the result has a type that cannot be kept. Turn it into text in the query.",
       "no_space": "The lake of the organization is full. An administrator can remove what nobody uses.",
-      "column_mark": "The column that shows what changed has to be a date or a whole number. Choose another one."
+      "column_mark": "The column that shows what changed has to be a date or a whole number. Choose another one.",
+      "origin_failed": "A table that this one is made of was not made this time."
     }
   },
   "assistant": {
@@ -7389,7 +7399,8 @@
       "localUpdates": "Local updates",
       "alerts": "Alerts",
       "reports": "Reports",
-      "lake": "Copies of the lake"
+      "lake": "Copies of the lake",
+      "transforms": "Generated tables"
     },
     "coverage_other": "{{count}} configured · {{unknown}} unverified",
     "coverage_zero": "{{count}} configured · {{unknown}} unverified",
@@ -7453,7 +7464,11 @@
         "lake_held": "A check held the copy. Open the table and decide whether it is published.",
         "lake_late": "The copy is more than 30 minutes late. Check the scheduler and the queue.",
         "lake_running": "The table is being copied.",
-        "lake_empty": "Nothing was copied yet."
+        "lake_empty": "Nothing was copied yet.",
+        "transform_ok": "The last time worked.",
+        "transform_failed": "The table was not made the last time. The dashboards still have the data from before. Open the table to see why.",
+        "transform_running": "The table is being made.",
+        "transform_empty": "The table has no data yet."
       }
     },
     "runtime": {
@@ -8508,7 +8523,10 @@
       "lake_plan_refused": "Refused a plan to copy to the lake",
       "transform_added": "Made a generated table",
       "transform_changed": "Changed a generated table",
-      "transform_removed": "Deleted a generated table"
+      "transform_removed": "Deleted a generated table",
+      "transform_opened": "Opened a generated table to more people",
+      "transform_closed": "Restricted a generated table again",
+      "transform_schedule_changed": "Changed a schedule of generated tables"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -11140,7 +11158,8 @@
         "column_missing": "The result does not have the column that shows what changed or the one that tells each row apart any more, or two have the same name. Edit the query.",
         "column_mark": "The column that shows what changed has to be a date or a whole number. Choose another one.",
         "column_type": "A column of the result has a type that cannot be kept. Turn it into text in the query.",
-        "no_space": "The lake of the organization is full. An administrator can remove what nobody uses."
+        "no_space": "The lake of the organization is full. An administrator can remove what nobody uses.",
+        "origin_failed": "A table that this one is made of was not made this time, so it stayed as it was. Look at the other one first."
       },
       "short": {
         "transform": {
@@ -11149,7 +11168,8 @@
           "column_missing": "A column is missing in the result",
           "column_mark": "The column that shows what changed does not fit",
           "column_type": "A column cannot be kept",
-          "no_space": "The lake is full"
+          "no_space": "The lake is full",
+          "origin_failed": "It waited for a table that failed"
         },
         "query": {
           "timeout": "It took too long"
@@ -11164,6 +11184,74 @@
       "title": "Delete “{{table}}”?",
       "description": "The table, its data and its history are deleted. The analyses that use it stop working.",
       "done": "Table deleted"
+    },
+    "tags": {
+      "label": "Labels (optional)",
+      "hint": "A schedule makes together the tables that have its labels. Press Enter to add one.",
+      "placeholder": "E.g. every night",
+      "add": "Add the label {{tag}}",
+      "remove": "Remove the label {{tag}}"
+    },
+    "times": {
+      "title": "Schedules",
+      "subtitle": "When the tables are made by themselves. The ones that depend on another wait for it.",
+      "add": "New schedule",
+      "none": "No schedule yet: the tables are only made again when somebody asks.",
+      "all": "all of the tables",
+      "edit": "Edit the schedule {{name}}",
+      "editTitle": "Edit schedule",
+      "remove": "Delete the schedule {{name}}",
+      "removeTitle": "Delete the schedule “{{name}}”?",
+      "removeHint": "The tables and their data stay. They are only not made again at this time any more.",
+      "next": "next time {{at}}",
+      "tables": "Makes: {{tables}}",
+      "noTables": "No table has these labels.",
+      "running_one": "Being made. {{count}} table to go.",
+      "running_other": "Being made. {{count}} tables to go.",
+      "last": "Last time {{at}}. Ready: {{made}}. Not made: {{failed}}.",
+      "dialogHint": "If a table fails, the administrators and who made it get an email.",
+      "name": "Name",
+      "tags": "Tables with these labels",
+      "tagsHint": "Without a label, it makes all of them. The tables that they depend on are made before, even without a label."
+    },
+    "model": {
+      "offer": "This table was made from the model",
+      "keeps": "The model can read the table from now on, and the analyses stay the same. The history of the model brings it back.",
+      "use": "Use in the model",
+      "done": "The model reads this table now"
+    },
+    "convert": {
+      "button": "Turn into a table",
+      "title": "Turn the model into a table",
+      "hint": "A generated table keeps the rows of the model, one column for each field. The model stays as it is until you choose to use the table in it."
+    },
+    "opening": {
+      "title": "Who sees it",
+      "open": "Everybody who sees the lake, even without seeing where the data came from.",
+      "by": "Decided by {{name}}, {{at}}",
+      "partly": "A connection where the data comes from got rules after the decision. Who does not see that connection has no access until an administrator decides again.",
+      "button": "Open to more people",
+      "close": "Restrict it again",
+      "ask": "Open “{{table}}” to more people?",
+      "askHint": "Everybody who sees the lake will see every row and column of this table, even who does not see the connections that they came from. The decision goes in the audit trail and is about the query of now: when it changes, the table closes again."
+    },
+    "versions": {
+      "title": "Versions",
+      "one": "Version {{number}}",
+      "current": "the one of now",
+      "first": "created",
+      "restored": "the same as version {{number}}",
+      "restore": "Go back to this one",
+      "restoreOne": "Go back to version {{number}}",
+      "done": "The version is back. The table is being made again.",
+      "see": "See the query",
+      "parts": {
+        "label": "name",
+        "description": "description",
+        "query": "query",
+        "mode": "how it is made again",
+        "tags": "labels"
+      }
     }
   }
 }

@@ -39,6 +39,7 @@ import { useDatasetSaveGuard } from '@/features/lineage/components/DatasetSaveGu
 import { LineagePanel } from '@/features/lineage/components/LineagePanel';
 import { errorText } from '@/lib/error-text';
 import { ApiError } from '@/lib/http';
+import { ConvertButton } from '@/features/transforms/components/ConvertButton';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
@@ -399,6 +400,12 @@ export function DatasetBuilderPage() {
                   {tExplore('fromModel.action')}
                 </Link>
               </Button>
+            )}
+            {ulid && datasetQuery.data && (
+              <ConvertButton
+                model={{ ulid, label: datasetQuery.data.name }}
+                engine={datasetQuery.data.dataSource.engine}
+              />
             )}
             {/* Auto-insights needs a PERSISTED model: the prompt hands the
                 assistant a ulid it has to be able to read back. */}

@@ -5856,14 +5856,24 @@
         "calculated": "La pregunta hace cuentas después de la base, que no entran en la tabla. Quita los cálculos e inténtalo de nuevo.",
         "engine": "Las tablas se generan solo en el lake.",
         "per_customer": "En esta conexión cada cliente tiene su propia base, y aún no se puede generar una tabla en todas.",
-        "mark": "La columna que muestra lo que cambió debe ser una fecha o un número entero. Elige otra."
+        "mark": "La columna que muestra lo que cambió debe ser una fecha o un número entero. Elige otra.",
+        "tags": "Usa como máximo 20 etiquetas, de hasta 40 letras cada una.",
+        "schedules": "Esta organización llegó al máximo de horarios.",
+        "schedule": "Este horario no es posible. Revisa los campos.",
+        "empty": "La tabla aún no tiene datos. Genérala primero.",
+        "model_gone": "El modelo ya no existe, o ya lee esta tabla.",
+        "model_changed": "El modelo cambió después de crear la tabla a partir de él. Conviértelo de nuevo.",
+        "model_params": "El modelo tiene parámetros que llenar, y una tabla no tiene quien los llene.",
+        "model_joins": "Una unión del modelo repite o quita filas, y los números cambiarían en una sola tabla. Indica en el modelo que cada fila encuentra como máximo una, o escribe la consulta a mano.",
+        "model_empty": "El modelo no lee ninguna columna."
       },
       "no_source": "La conexión está en la papelera, o sus filas ahora tienen reglas de acceso.",
       "too_many_rows": "Más filas de las que caben en una vez",
       "column_missing": "El resultado ya no tiene la columna que muestra lo que cambió o la que identifica cada fila, o hay dos con el mismo nombre. Edita la consulta.",
       "column_type": "Una columna del resultado es de un tipo que no se puede guardar. Conviértela en texto en la consulta.",
       "no_space": "El lake de la organización está lleno. Un administrador puede quitar lo que nadie usa.",
-      "column_mark": "La columna que muestra lo que cambió debe ser una fecha o un número entero. Elige otra."
+      "column_mark": "La columna que muestra lo que cambió debe ser una fecha o un número entero. Elige otra.",
+      "origin_failed": "Una tabla de la que está hecha esta no se generó esta vez."
     }
   },
   "assistant": {
@@ -7389,7 +7399,8 @@
       "localUpdates": "Actualizaciones locales",
       "alerts": "Alertas",
       "reports": "Informes",
-      "lake": "Copias del lake"
+      "lake": "Copias del lake",
+      "transforms": "Tablas generadas"
     },
     "coverage_other": "{{count}} configurados · {{unknown}} sin verificar",
     "coverage_zero": "{{count}} configurados · {{unknown}} sin verificar",
@@ -7453,7 +7464,11 @@
         "lake_held": "Una comprobación retuvo la copia. Abra la tabla y decida si se publica.",
         "lake_late": "La copia lleva más de 30 minutos de retraso. Revise el programador y la cola.",
         "lake_running": "La tabla se está copiando.",
-        "lake_empty": "Todavía no se copió nada."
+        "lake_empty": "Todavía no se copió nada.",
+        "transform_ok": "La última vez funcionó.",
+        "transform_failed": "La tabla no se generó la última vez. Los paneles siguen con los datos anteriores. Abre la tabla para ver el motivo.",
+        "transform_running": "La tabla se está generando.",
+        "transform_empty": "La tabla aún no tiene datos."
       }
     },
     "runtime": {
@@ -8508,7 +8523,10 @@
       "lake_plan_refused": "Rechazó un plan de copia al lake",
       "transform_added": "Creó una tabla generada",
       "transform_changed": "Cambió una tabla generada",
-      "transform_removed": "Eliminó una tabla generada"
+      "transform_removed": "Eliminó una tabla generada",
+      "transform_opened": "Abrió una tabla generada a más personas",
+      "transform_closed": "Volvió a restringir una tabla generada",
+      "transform_schedule_changed": "Cambió un horario de tablas generadas"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -11140,7 +11158,8 @@
         "column_missing": "El resultado ya no tiene la columna que muestra lo que cambió o la que identifica cada fila, o hay dos con el mismo nombre. Edita la consulta.",
         "column_mark": "La columna que muestra lo que cambió debe ser una fecha o un número entero. Elige otra.",
         "column_type": "Una columna del resultado es de un tipo que no se puede guardar. Conviértela en texto en la consulta.",
-        "no_space": "El lake de la organización está lleno. Un administrador puede quitar lo que nadie usa."
+        "no_space": "El lake de la organización está lleno. Un administrador puede quitar lo que nadie usa.",
+        "origin_failed": "Una tabla de la que está hecha esta no se generó esta vez, así que quedó como estaba. Mira la otra primero."
       },
       "short": {
         "transform": {
@@ -11149,7 +11168,8 @@
           "column_missing": "Falta una columna en el resultado",
           "column_mark": "La columna que muestra lo que cambió no sirve",
           "column_type": "Una columna no se puede guardar",
-          "no_space": "El lake está lleno"
+          "no_space": "El lake está lleno",
+          "origin_failed": "Esperaba una tabla que falló"
         },
         "query": {
           "timeout": "Tardó demasiado"
@@ -11164,6 +11184,74 @@
       "title": "¿Eliminar “{{table}}”?",
       "description": "Se borran la tabla, sus datos y su historial. Los análisis que la usan dejan de funcionar.",
       "done": "Tabla eliminada"
+    },
+    "tags": {
+      "label": "Etiquetas (opcional)",
+      "hint": "Un horario genera a la vez las tablas con sus etiquetas. Pulsa Enter para añadir.",
+      "placeholder": "Ej.: cada noche",
+      "add": "Añadir la etiqueta {{tag}}",
+      "remove": "Quitar la etiqueta {{tag}}"
+    },
+    "times": {
+      "title": "Horarios",
+      "subtitle": "Cuándo se generan solas las tablas. Las que dependen de otra la esperan.",
+      "add": "Nuevo horario",
+      "none": "Aún no hay horarios: las tablas solo se rehacen cuando alguien lo pide.",
+      "all": "todas las tablas",
+      "edit": "Editar el horario {{name}}",
+      "editTitle": "Editar horario",
+      "remove": "Eliminar el horario {{name}}",
+      "removeTitle": "¿Eliminar el horario “{{name}}”?",
+      "removeHint": "Las tablas y sus datos se quedan. Solo dejan de rehacerse en este horario.",
+      "next": "próxima vez {{at}}",
+      "tables": "Genera: {{tables}}",
+      "noTables": "Ninguna tabla tiene estas etiquetas.",
+      "running_one": "Generando. Falta {{count}} tabla.",
+      "running_other": "Generando. Faltan {{count}} tablas.",
+      "last": "Última vez {{at}}. Listas: {{made}}. No hechas: {{failed}}.",
+      "dialogHint": "Si una tabla falla, los administradores y quien la creó reciben un correo.",
+      "name": "Nombre",
+      "tags": "Tablas con estas etiquetas",
+      "tagsHint": "Sin etiqueta, genera todas. Las tablas de las que dependen se generan antes, aunque no tengan etiqueta."
+    },
+    "model": {
+      "offer": "Esta tabla se hizo del modelo",
+      "keeps": "El modelo puede pasar a leer la tabla, y los análisis siguen iguales. Se puede volver atrás en el historial del modelo.",
+      "use": "Usar en el modelo",
+      "done": "El modelo ahora lee esta tabla"
+    },
+    "convert": {
+      "button": "Convertir en tabla",
+      "title": "Convertir el modelo en tabla",
+      "hint": "Una tabla generada guarda las filas del modelo, una columna por campo. El modelo sigue igual hasta que elijas usar la tabla en él."
+    },
+    "opening": {
+      "title": "Quién la ve",
+      "open": "Todos los que ven el lake, aunque no vean de dónde vinieron los datos.",
+      "by": "Decisión de {{name}}, {{at}}",
+      "partly": "Una conexión de donde vienen los datos recibió reglas después de la decisión. Quien no ve esa conexión no tiene acceso hasta que un administrador decida de nuevo.",
+      "button": "Abrir a más personas",
+      "close": "Volver a restringir",
+      "ask": "¿Abrir “{{table}}” a más personas?",
+      "askHint": "Todos los que ven el lake verán todas las filas y columnas de esta tabla, incluso quien no ve las conexiones de donde vinieron. La decisión queda en la auditoría y vale para la consulta de ahora: si cambia, la tabla se cierra de nuevo."
+    },
+    "versions": {
+      "title": "Versiones",
+      "one": "Versión {{number}}",
+      "current": "la de ahora",
+      "first": "creada",
+      "restored": "igual a la versión {{number}}",
+      "restore": "Volver a esta",
+      "restoreOne": "Volver a la versión {{number}}",
+      "done": "Versión recuperada. La tabla se está rehaciendo.",
+      "see": "Ver la consulta",
+      "parts": {
+        "label": "nombre",
+        "description": "descripción",
+        "query": "consulta",
+        "mode": "cómo se rehace",
+        "tags": "etiquetas"
+      }
     }
   }
 }

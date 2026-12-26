@@ -18,6 +18,7 @@ const paths: Record<OperationCategory, string> = {
   connections: '/connections',
   localUpdates: '/models',
   lake: '/lake',
+  transforms: '/transforms',
   alerts: '/widgets',
   reports: '/dashboards',
 };

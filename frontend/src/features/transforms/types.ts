@@ -1,5 +1,7 @@
 /** What the server says of the generated tables. The shapes are in backend/models/transform.go. */
 
+import type { Rhythm } from '@/features/lake/types';
+
 export type Mode = 'whole' | 'changed';
 
 export interface TransformRun {
@@ -18,6 +20,11 @@ export interface TransformRun {
   createdAt: string | null;
 }
 
+export interface Named {
+  ulid: string;
+  label: string;
+}
+
 export interface Transform {
   ulid: string;
   dataSourceUlid: string;
@@ -33,7 +40,12 @@ export interface Transform {
   overlap: number;
   key: string[];
   reads: string[];
-  from: { ulid: string; label: string }[];
+  from: Named[];
+  tags: string[];
+  /** Somebody decided to show the table to more people than the ones who see its origins. */
+  opening: { by: string | null; at: string | null; whole: boolean } | null;
+  /** The model that can read this table in place of what it reads now. */
+  converts: Named | null;
   rows: number | null;
   publishedAt: string | null;
   lastRun: TransformRun | null;
@@ -51,6 +63,31 @@ export interface Wish {
   changedColumn: string | null;
   overlap: number;
   key: string[];
+  tags: string[];
+}
+
+/** When the tables with some labels are made, or all of them when there are none. */
+export interface Schedule {
+  ulid: string;
+  name: string;
+  tags: string[];
+  schedule: Rhythm | null;
+  nextAt: string | null;
+  tables: Named[];
+  last: { at: string | null; made: number; failed: number; open: number } | null;
+}
+
+export type ScheduleWish = Pick<Schedule, 'name' | 'tags' | 'schedule'>;
+
+export interface Version {
+  version: number;
+  label: string;
+  description: string | null;
+  changes: { changed?: string[] }[];
+  restoredFrom: number | null;
+  createdBy: { ulid: string; name: string } | null;
+  createdAt: string | null;
+  content: { sql: string | null; mode: Mode; tags: string[] };
 }
 
 /** What the explorer sends to /transforms/new, in the state of the navigation. */

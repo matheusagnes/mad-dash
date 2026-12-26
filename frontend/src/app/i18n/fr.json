@@ -5856,14 +5856,24 @@
         "calculated": "La question fait des calculs après la base, qui n’entrent pas dans la table. Retirez les calculs et réessayez.",
         "engine": "Les tables ne sont générées que dans le lake.",
         "per_customer": "Dans cette connexion chaque client a sa propre base, et une table ne peut pas encore être générée dans toutes.",
-        "mark": "La colonne qui montre ce qui a changé doit être une date ou un nombre entier. Choisissez-en une autre."
+        "mark": "La colonne qui montre ce qui a changé doit être une date ou un nombre entier. Choisissez-en une autre.",
+        "tags": "Utilisez au plus 20 étiquettes, de 40 lettres maximum chacune.",
+        "schedules": "Cette organisation a atteint le maximum d’horaires.",
+        "schedule": "Cet horaire n’est pas possible. Vérifiez les champs.",
+        "empty": "La table n’a pas encore de données. Générez-la d’abord.",
+        "model_gone": "Le modèle n’existe plus, ou il lit déjà cette table.",
+        "model_changed": "Le modèle a changé après la création de la table. Transformez-le à nouveau.",
+        "model_params": "Le modèle a des paramètres à remplir, et une table n’a personne pour le faire.",
+        "model_joins": "Une jointure du modèle répète ou retire des lignes, et les nombres changeraient dans une seule table. Indiquez dans le modèle que chaque ligne en trouve une au plus, ou écrivez la requête vous-même.",
+        "model_empty": "Le modèle ne lit aucune colonne."
       },
       "no_source": "La connexion est dans la corbeille, ou ses lignes ont maintenant des règles d’accès.",
       "too_many_rows": "Plus de lignes que ce qui tient en une fois",
       "column_missing": "Le résultat n’a plus la colonne qui montre ce qui a changé ou celle qui identifie chaque ligne, ou deux ont le même nom. Modifiez la requête.",
       "column_type": "Une colonne du résultat a un type qui ne peut pas être gardé. Convertissez-la en texte dans la requête.",
       "no_space": "Le lake de l’organisation est plein. Un administrateur peut enlever ce que personne n’utilise.",
-      "column_mark": "La colonne qui montre ce qui a changé doit être une date ou un nombre entier. Choisissez-en une autre."
+      "column_mark": "La colonne qui montre ce qui a changé doit être une date ou un nombre entier. Choisissez-en une autre.",
+      "origin_failed": "Une table dont celle-ci est faite n’a pas été générée cette fois."
     }
   },
   "assistant": {
@@ -7389,7 +7399,8 @@
       "localUpdates": "Mises à jour locales",
       "alerts": "Alertes",
       "reports": "Rapports",
-      "lake": "Copies du lake"
+      "lake": "Copies du lake",
+      "transforms": "Tables générées"
     },
     "coverage_other": "{{count}} configurés · {{unknown}} non vérifiés",
     "coverage_zero": "{{count}} configuré · {{unknown}} non vérifié",
@@ -7453,7 +7464,11 @@
         "lake_held": "Un contrôle a retenu la copie. Ouvrez la table et décidez si elle est publiée.",
         "lake_late": "La copie a plus de 30 minutes de retard. Vérifiez le planificateur et la file d’attente.",
         "lake_running": "La table est en cours de copie.",
-        "lake_empty": "Rien n’a encore été copié."
+        "lake_empty": "Rien n’a encore été copié.",
+        "transform_ok": "La dernière fois a marché.",
+        "transform_failed": "La table n’a pas été générée la dernière fois. Les tableaux de bord gardent les données d’avant. Ouvrez la table pour voir pourquoi.",
+        "transform_running": "La table est en cours de génération.",
+        "transform_empty": "La table n’a pas encore de données."
       }
     },
     "runtime": {
@@ -8508,7 +8523,10 @@
       "lake_plan_refused": "A refusé un plan de copie vers le lake",
       "transform_added": "A créé une table générée",
       "transform_changed": "A modifié une table générée",
-      "transform_removed": "A supprimé une table générée"
+      "transform_removed": "A supprimé une table générée",
+      "transform_opened": "A ouvert une table générée à plus de personnes",
+      "transform_closed": "A restreint à nouveau une table générée",
+      "transform_schedule_changed": "A modifié un horaire de tables générées"
     },
     "subjects": {
       "dashboard": "tableau de bord",
@@ -11140,7 +11158,8 @@
         "column_missing": "Le résultat n’a plus la colonne qui montre ce qui a changé ou celle qui identifie chaque ligne, ou deux ont le même nom. Modifiez la requête.",
         "column_mark": "La colonne qui montre ce qui a changé doit être une date ou un nombre entier. Choisissez-en une autre.",
         "column_type": "Une colonne du résultat a un type qui ne peut pas être gardé. Convertissez-la en texte dans la requête.",
-        "no_space": "Le lake de l’organisation est plein. Un administrateur peut enlever ce que personne n’utilise."
+        "no_space": "Le lake de l’organisation est plein. Un administrateur peut enlever ce que personne n’utilise.",
+        "origin_failed": "Une table dont celle-ci est faite n’a pas été générée cette fois, elle est donc restée telle quelle. Regardez d’abord l’autre."
       },
       "short": {
         "transform": {
@@ -11149,7 +11168,8 @@
           "column_missing": "Il manque une colonne dans le résultat",
           "column_mark": "La colonne qui montre ce qui a changé ne convient pas",
           "column_type": "Une colonne ne peut pas être gardée",
-          "no_space": "Le lake est plein"
+          "no_space": "Le lake est plein",
+          "origin_failed": "Elle attendait une table qui a échoué"
         },
         "query": {
           "timeout": "Trop long"
@@ -11164,6 +11184,74 @@
       "title": "Supprimer « {{table}} » ?",
       "description": "La table, ses données et son historique sont supprimés. Les analyses qui l’utilisent ne marcheront plus.",
       "done": "Table supprimée"
+    },
+    "tags": {
+      "label": "Étiquettes (facultatif)",
+      "hint": "Un horaire génère ensemble les tables qui ont ses étiquettes. Appuyez sur Entrée pour ajouter.",
+      "placeholder": "Ex. : chaque nuit",
+      "add": "Ajouter l’étiquette {{tag}}",
+      "remove": "Retirer l’étiquette {{tag}}"
+    },
+    "times": {
+      "title": "Horaires",
+      "subtitle": "Quand les tables sont générées toutes seules. Celles qui dépendent d’une autre l’attendent.",
+      "add": "Nouvel horaire",
+      "none": "Aucun horaire pour l’instant : les tables ne sont refaites que si quelqu’un le demande.",
+      "all": "toutes les tables",
+      "edit": "Modifier l’horaire {{name}}",
+      "editTitle": "Modifier l’horaire",
+      "remove": "Supprimer l’horaire {{name}}",
+      "removeTitle": "Supprimer l’horaire « {{name}} » ?",
+      "removeHint": "Les tables et leurs données restent. Elles ne sont simplement plus refaites à cet horaire.",
+      "next": "prochaine fois {{at}}",
+      "tables": "Génère : {{tables}}",
+      "noTables": "Aucune table n’a ces étiquettes.",
+      "running_one": "En cours. Il reste {{count}} table.",
+      "running_other": "En cours. Il reste {{count}} tables.",
+      "last": "Dernière fois {{at}}. Prêtes : {{made}}. Non faites : {{failed}}.",
+      "dialogHint": "Si une table échoue, les administrateurs et la personne qui l’a créée reçoivent un e-mail.",
+      "name": "Nom",
+      "tags": "Tables avec ces étiquettes",
+      "tagsHint": "Sans étiquette, il les génère toutes. Les tables dont elles dépendent sont générées avant, même sans étiquette."
+    },
+    "model": {
+      "offer": "Cette table a été faite à partir du modèle",
+      "keeps": "Le modèle peut désormais lire la table, et les analyses restent les mêmes. L’historique du modèle permet de revenir en arrière.",
+      "use": "Utiliser dans le modèle",
+      "done": "Le modèle lit maintenant cette table"
+    },
+    "convert": {
+      "button": "Transformer en table",
+      "title": "Transformer le modèle en table",
+      "hint": "Une table générée garde les lignes du modèle, une colonne par champ. Le modèle reste tel quel jusqu’à ce que vous choisissiez d’y utiliser la table."
+    },
+    "opening": {
+      "title": "Qui la voit",
+      "open": "Toutes les personnes qui voient le lake, même sans voir d’où viennent les données.",
+      "by": "Décision de {{name}}, {{at}}",
+      "partly": "Une connexion d’où viennent les données a reçu des règles après la décision. Les personnes qui ne voient pas cette connexion n’ont plus accès tant qu’un administrateur n’a pas décidé à nouveau.",
+      "button": "Ouvrir à plus de personnes",
+      "close": "Restreindre à nouveau",
+      "ask": "Ouvrir « {{table}} » à plus de personnes ?",
+      "askHint": "Toutes les personnes qui voient le lake verront toutes les lignes et colonnes de cette table, même sans voir les connexions d’où elles viennent. La décision est notée dans l’audit et vaut pour la requête actuelle : si elle change, la table se referme."
+    },
+    "versions": {
+      "title": "Versions",
+      "one": "Version {{number}}",
+      "current": "l’actuelle",
+      "first": "créée",
+      "restored": "identique à la version {{number}}",
+      "restore": "Revenir à celle-ci",
+      "restoreOne": "Revenir à la version {{number}}",
+      "done": "Version rétablie. La table est en train d’être refaite.",
+      "see": "Voir la requête",
+      "parts": {
+        "label": "nom",
+        "description": "description",
+        "query": "requête",
+        "mode": "comment elle est refaite",
+        "tags": "étiquettes"
+      }
     }
   }
 }
