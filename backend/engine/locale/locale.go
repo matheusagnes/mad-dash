@@ -77,15 +77,32 @@ var (
 		},
 		quarter: "T",
 	}
+	french = Locale{
+		decimal: ",", thousand: "\u202f", after: true,
+		symbols: map[string]string{
+			"USD": "$US", "BRL": "R$", "EUR": "€", "GBP": "£GB", "INR": "₹", "MXN": "$MX", "CAD": "$CA", "AUD": "$AU", "XOF": "F\u202fCFA", "XAF": "FCFA",
+		},
+		day: "02/01/2006", month: "01/2006", moment: "02/01/2006 15:04",
+		months: strings.Fields("janvier février mars avril mai juin juillet août septembre octobre novembre décembre"),
+		days:   strings.Fields("lundi mardi mercredi jeudi vendredi samedi dimanche"),
+		short:  strings.Fields("janv févr mars avr mai juin juil août sept oct nov déc"),
+		styles: map[model.DateStyle]string{
+			"short": "02/01/2006", "medium": "2 %s 2006", "long": "2 %s 2006", "weekday": "%s. 02/01", "day_month": "02 %s",
+			"month": "%s 2006", "month_long": "%s 2006", "year": "2006",
+		},
+		quarter: "T",
+	}
 )
 
-// Of takes pt-BR or pt_BR, en or es. Any other is read as English.
+// Of takes pt-BR or pt_BR, en, es or fr. Any other is read as English.
 func Of(language string) Locale {
 	switch language, _, _ = strings.Cut(strings.ReplaceAll(language, "_", "-"), "-"); language {
 	case "pt":
 		return portuguese
 	case "es":
 		return spanish
+	case "fr":
+		return french
 	}
 
 	return english

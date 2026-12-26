@@ -50,6 +50,8 @@ func accountTables(ctx context.Context) error {
 			table.String("token").Length(64).Unique()
 			table.ForeignID("only_in").Nullable().References("organizations").CascadeOnDelete()
 			table.JSON("ended_in").Nullable()
+			table.JSON("provider").Nullable()
+			table.Char("provider_digest").Length(64).Nullable().Index()
 			table.String("ip_address").Length(45).Nullable()
 			table.String("device").Length(80).Nullable()
 			table.Timestamp("last_used_at").Nullable()

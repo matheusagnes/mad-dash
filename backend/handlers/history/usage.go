@@ -17,6 +17,7 @@ import (
 	"app/input"
 	"app/models"
 	"app/monitoring"
+	"app/permissions"
 	"app/tenant"
 )
 
@@ -82,7 +83,7 @@ type usageSummary struct {
 	CacheHealth []cached `json:"cacheHealth"`
 }
 
-// ShowUsage tells administrators what people looked at in the last days, which are the
+// ShowUsage tells what people looked at in the last days, which are the
 // ones of UTC.
 func ShowUsage(r *web.Request) *web.Response {
 	about, err := lookingAt(r)
@@ -103,6 +104,16 @@ type looking struct {
 	from                    time.Time
 	dashboard, user, widget *int64
 	channel                 string
+	may                     *permissions.Permissions
+}
+
+// sees tells whether the name of a dashboard is for who asks. What it counts goes on counting.
+func (l *looking) sees(board *models.Dashboard) bool {
+	return l.may.SeeContent(permissions.Place{Collection: board.CollectionID})
+}
+
+func (l *looking) seesCard(card *models.Widget) bool {
+	return l.may.SeeContent(permissions.Place{Collection: card.CollectionID, Source: &card.DataSourceID})
 }
 
 func lookingAt(r *web.Request) (*looking, error) {
@@ -115,10 +126,17 @@ func lookingAt(r *web.Request) (*looking, error) {
 	if err != nil {
 		return nil, err
 	}
-	about := &looking{channel: data.String("channel")}
+	may, err := permissions.Of(r)
+	if err != nil {
+		return nil, err
+	}
+	about := &looking{channel: data.String("channel"), may: may}
 	about.days, about.from = window(r, data, 30)
 	if ulid := data.String("dashboard"); ulid != "" {
 		board, err := tenant.WithTrash[models.Dashboard](r).WhereEq("ulid", ulid).First(r)
+		if err == nil && !about.sees(&board) {
+			err = api.NotFound()
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -126,6 +144,9 @@ func lookingAt(r *web.Request) (*looking, error) {
 	}
 	if ulid := data.String("widget"); ulid != "" {
 		card, err := tenant.WithTrash[models.Widget](r).WhereEq("ulid", ulid).First(r)
+		if err == nil && !about.seesCard(&card) {
+			err = api.NotFound()
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -272,7 +293,10 @@ func summarize(ctx context.Context, about *looking) (*usageSummary, error) {
 		one := &summary.TopDashboards[i]
 		one.Views, one.LastViewedAt, one.Deleted = found.Views, api.Time(&found.Latest), true
 		if d := dashboards[found.SubjectID]; d != nil {
-			one.ULID, one.Name, one.Deleted = &d.ULID, &d.Name, d.DeletedAt != nil
+			one.Deleted = d.DeletedAt != nil
+			if about.sees(d) {
+				one.ULID, one.Name = &d.ULID, &d.Name
+			}
 		}
 	}
 	ofCards := make([]int64, len(perCard))
@@ -288,7 +312,10 @@ func summarize(ctx context.Context, about *looking) (*usageSummary, error) {
 		one := &summary.TopWidgets[i]
 		one.Renders, one.People, one.Deleted = found.Renders, found.People, true
 		if w := cards[found.SubjectID]; w != nil {
-			one.ULID, one.Name, one.Deleted = &w.ULID, &w.Name, w.DeletedAt != nil
+			one.Deleted = w.DeletedAt != nil
+			if about.seesCard(w) {
+				one.ULID, one.Name = &w.ULID, &w.Name
+			}
 		}
 	}
 	if summary.QuietMembers, err = quiet(ctx, from); err != nil {
@@ -309,7 +336,10 @@ func summarize(ctx context.Context, about *looking) (*usageSummary, error) {
 			one.AvgRenderMS = int64(math.Round(float64(found.Spent) / float64(all)))
 		}
 		if d := dashboards[found.DashboardID]; d != nil {
-			one.ULID, one.Name, one.Deleted = &d.ULID, &d.Name, d.DeletedAt != nil
+			one.Deleted = d.DeletedAt != nil
+			if about.sees(d) {
+				one.ULID, one.Name = &d.ULID, &d.Name
+			}
 		}
 	}
 

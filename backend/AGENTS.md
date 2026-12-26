@@ -90,6 +90,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   `../lake` is the program that keeps them, with a module of its own.
 - `deliveries/`: alerts and subscriptions: who is due, with whose access each one is drawn,
   and that nothing is sent twice. `notify/`: what a message says in each channel.
+- `mailroom/`: from whom, through which server and to which addresses an organization sends its
+  reports and alerts. The emails about accounts do not go through it.
 - `webhooks/`: tells other systems what happens, with names and never a value: signed, tried
   again, with a history. `audit.Record` is what calls it for most events.
 - `openapi/`: the description of the public API, which `go test ./tests/openapi -update` writes

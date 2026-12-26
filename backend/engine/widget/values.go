@@ -3,16 +3,16 @@ package widget
 import (
 	"fmt"
 	"slices"
-	"time"
 
 	"app/engine/failure"
 	"app/engine/model"
+	"app/engine/period"
 	"app/engine/sqlgen"
 )
 
 // Values gives each parameter of the widget the value somebody sent, or its default. Nil
 // stands for no filter.
-func (s *Spec) Values(sent map[string]any, today time.Time) (map[string]any, error) {
+func (s *Spec) Values(sent map[string]any, today period.Day) (map[string]any, error) {
 	values := map[string]any{}
 	for i := range s.Params {
 		param := &s.Params[i]

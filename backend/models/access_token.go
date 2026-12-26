@@ -5,6 +5,8 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+
+	"app/saml"
 )
 
 // Method is how a person signed in.
@@ -47,17 +49,27 @@ type AccessToken struct {
 	Token  string `json:"-"`
 	// OnlyIn is the one organization the session works in, for a provider that answers for
 	// no other. EndedIn are the ones whose administrators ended it there.
-	OnlyIn     *int64
-	EndedIn    *db.JSON[[]int64]
-	IPAddress  *string
-	Device     *string
-	LastUsedAt *time.Time
-	ExpiresAt  *time.Time
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	OnlyIn  *int64
+	EndedIn *db.JSON[[]int64]
+	// Provider is the session of a SAML provider that this one began with, and ProviderDigest
+	// finds it by who it is of.
+	Provider       *db.JSON[ProviderSession]
+	ProviderDigest *string
+	IPAddress      *string
+	Device         *string
+	LastUsedAt     *time.Time
+	ExpiresAt      *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 func (AccessToken) TableName() string { return "personal_access_tokens" }
+
+// ProviderSession is one of the provider of a connection, by its ULID.
+type ProviderSession struct {
+	Connection string `json:"connection"`
+	saml.Subject
+}
 
 // Used is the last sign of life of the session.
 func (t *AccessToken) Used() time.Time {

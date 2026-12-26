@@ -56,6 +56,16 @@
     ["month-to-date-from-1-year-ago", "2024-02-29", "2023-02-01", "2023-02-28"],
     ["this-week-from-1-year-ago", "2027-01-01", "2025-12-29", "2026-01-04"]
   ],
+  "weeks": [
+    {"from": 0, "text": "this-week", "today": "2026-01-03", "first": "2025-12-28", "last": "2026-01-03"},
+    {"from": 0, "text": "this-week", "today": "2026-01-04", "first": "2026-01-04", "last": "2026-01-10"},
+    {"from": 1, "text": "this-week", "today": "2026-01-04", "first": "2025-12-29", "last": "2026-01-04"},
+    {"from": 6, "text": "this-week", "today": "2026-01-03", "first": "2026-01-03", "last": "2026-01-09"},
+    {"from": 6, "text": "week-to-date", "today": "2026-01-02", "first": "2025-12-27", "last": "2026-01-02"},
+    {"from": 0, "text": "last-1-week", "today": "2026-01-04", "first": "2025-12-28", "last": "2026-01-03"},
+    {"from": 3, "text": "next-1-week", "today": "2026-01-04", "first": "2026-01-07", "last": "2026-01-13"},
+    {"from": 0, "text": "last-2-weeks", "today": "2026-01-03", "first": "2025-12-14", "last": "2025-12-27"}
+  ],
   "refused": [
     "", "Today", "today ", " today", "today\n", "now", "last-days", "last-0-days", "last-07-days", "last--7-days", "last-1.5-days",
     "last-7", "last-7-hours", "last-36501-days", "last-101-years", "last-100000-days", "this-day", "day-to-date",
