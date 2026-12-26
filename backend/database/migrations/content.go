@@ -40,6 +40,7 @@ func contentTables(ctx context.Context) error {
 			table.Integer("version").Default(1)
 			table.String("status").Length(16).Default("draft")
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.ForeignID("owner_id").Nullable().References("users").NullOnDelete()
 			table.ForeignID("collection_id").Nullable().Constrained().NullOnDelete()
 			table.JSON("materialization").Nullable()
 			table.Timestamp("verified_at").Nullable()
@@ -89,6 +90,7 @@ func contentTables(ctx context.Context) error {
 			table.JSON("spec")
 			table.Char("spec_hash").Length(40)
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.ForeignID("owner_id").Nullable().References("users").NullOnDelete()
 			table.ForeignID("collection_id").Nullable().Constrained().NullOnDelete()
 			table.Timestamps()
 			table.SoftDeletes()
@@ -143,6 +145,38 @@ func contentTables(ctx context.Context) error {
 
 			table.Unique("dashboard_id", "version")
 			table.Index("dashboard_id", "content_hash")
+		}},
+		// Of models and widgets. The one of now is the last.
+		table{"content_versions", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("subject_type").Length(16)
+			table.BigInteger("subject_id")
+			table.Integer("version")
+			table.String("name")
+			table.Text("description").Nullable()
+			table.JSON("body")
+			table.Text("changes")
+			table.Integer("restored_from").Nullable()
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.Timestamp("created_at").Nullable()
+
+			table.Unique("subject_type", "subject_id", "version")
+			table.Index("organization_id", "subject_type")
+		}},
+		table{"glossary_terms", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("name").Length(80)
+			table.Text("definition")
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+			table.SoftDeletes()
+			table.BigInteger("deleted_by").Nullable()
+
+			table.Unique("organization_id", "name")
+			table.Index("organization_id", "deleted_at")
 		}},
 		table{"favorites", func(table *schema.Blueprint) {
 			table.ID()

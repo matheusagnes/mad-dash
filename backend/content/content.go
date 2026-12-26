@@ -4,6 +4,7 @@ package content
 
 import (
 	"context"
+	"net/http"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -105,6 +106,7 @@ type Item struct {
 	ID int64
 	permissions.Place
 	models.Verification
+	Owner *int64
 }
 
 // Details are shown with content. Each kind embeds the parts it has.
@@ -114,6 +116,12 @@ type Details struct {
 	DataSource   *Source // nil when it was deleted
 	Collection   *Collection
 	Verification *Badge
+	Owner        *Person // nil when nobody answers for it, or who did has left
+}
+
+type Person struct {
+	ULID string `json:"ulid"`
+	Name string `json:"name"`
 }
 
 type Marks struct {
@@ -149,10 +157,10 @@ func Describe(ctx context.Context, may *permissions.Permissions, kind models.Kin
 	if len(items) == 0 {
 		return nil, nil
 	}
-	var ids, collectionIDs, sourceIDs, verifierIDs []int64
+	var ids, collectionIDs, sourceIDs, verifierIDs, ownerIDs []int64
 	for _, item := range items {
 		ids = append(ids, item.ID)
-		for id, to := range map[*int64]*[]int64{item.Collection: &collectionIDs, item.Source: &sourceIDs, item.VerifiedBy: &verifierIDs} {
+		for id, to := range map[*int64]*[]int64{item.Collection: &collectionIDs, item.Source: &sourceIDs, item.VerifiedBy: &verifierIDs, item.Owner: &ownerIDs} {
 			if id != nil {
 				*to = append(*to, *id)
 			}
@@ -168,6 +176,10 @@ func Describe(ctx context.Context, may *permissions.Permissions, kind models.Kin
 		return nil, err
 	}
 	verifiers, err := byID(ctx, model.Query[models.User](), verifierIDs, func(u *models.User) int64 { return u.ID })
+	if err != nil {
+		return nil, err
+	}
+	owners, err := people(ctx, ownerIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -195,6 +207,9 @@ func Describe(ctx context.Context, may *permissions.Permissions, kind models.Kin
 				collection.ULID, may.Abilities(models.CollectionSubject, collection.ID), collection.Name, collection.Color,
 			}
 		}
+		if owner := find(owners, item.Owner); owner != nil {
+			described[i].Owner = &Person{owner.User.ULID, owner.User.Name}
+		}
 		if item.VerifiedAt == nil {
 			continue
 		}
@@ -212,6 +227,22 @@ func Describe(ctx context.Context, may *permissions.Permissions, kind models.Kin
 	}
 
 	return described, nil
+}
+
+// people finds the members who are still in the organization, by their user.
+func people(ctx context.Context, users []int64) (map[int64]*models.Membership, error) {
+	if len(users) == 0 {
+		return nil, nil
+	}
+	rows, err := tenant.People(ctx).WhereIn("user_id", users).WhereNull("deactivated_at").With("user").Get(ctx)
+	found := make(map[int64]*models.Membership, len(rows))
+	for i := range rows {
+		if rows[i].User != nil {
+			found[rows[i].UserID] = &rows[i]
+		}
+	}
+
+	return found, err
 }
 
 func byID[M any](ctx context.Context, query *model.Builder[M], ids []int64, id func(*M) int64) (map[int64]*M, error) {
@@ -275,4 +306,24 @@ func Moved(ctx context.Context, may *permissions.Permissions, data input.Data, f
 	}
 
 	return &collection.ID, nil
+}
+
+// Owned is who answers for something: the member who was sent, or nobody for null, or the one
+// of before when nothing was sent.
+func Owned(ctx context.Context, data input.Data, from *int64) (*int64, error) {
+	if !data.Has("ownerUlid") {
+		return from, nil
+	}
+	ulid := data.String("ownerUlid")
+	if ulid == "" {
+		return nil, nil
+	}
+	member, err := tenant.People(ctx).WhereNull("deactivated_at").
+		WhereIn("user_id", db.Table("users").WhereEq("ulid", ulid).Select("id")).First(ctx)
+	if db.IsNotFound(err) {
+		return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The owner has to be a member of the organization.",
+			map[string]string{"field": "ownerUlid"})
+	}
+
+	return &member.UserID, err
 }

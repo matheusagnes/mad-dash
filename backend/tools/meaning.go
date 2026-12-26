@@ -1,0 +1,88 @@
+package tools
+
+import (
+	"strconv"
+
+	"app/handlers/glossary"
+	"app/handlers/lineage"
+	"app/handlers/versions"
+	"app/models"
+)
+
+// meaning has the tools about what the words mean, who uses what, and how it was before.
+var meaning = []Tool{{
+	Name: "get_glossary",
+	Description: "What the words of this organization mean, as its people wrote it. Read it before you choose a metric or a filter " +
+		"for a word of the business, as in \"active customers\" or \"churn\".",
+	Minimum:   models.Viewer,
+	Arguments: []Argument{{Name: "search", Type: text, Description: "Part of the word or of its meaning."}},
+	run: func(c *call) (any, error) {
+		found, err := c.send(c, request{handler: glossary.Index, body: c.only("search")})
+
+		return map[string]any{"terms": found.Data}, err
+	},
+}, {
+	Name: "get_dataset_usage",
+	Description: "Which widgets use each field, metric and segment of a semantic model. ALWAYS call this before update_dataset removes, " +
+		"renames or redefines one, and tell the person what will change.",
+	Minimum:   models.Viewer,
+	Arguments: []Argument{dataset},
+	run: func(c *call) (any, error) {
+		found, err := c.send(c, request{handler: lineage.Usage, path: at(c.text("datasetUlid"))})
+
+		return map[string]any{"usedBy": found.Data}, err
+	},
+}, {
+	Name: "list_versions",
+	Description: "What a semantic model or a widget was each time somebody saved it, newest first: who, when, and which parts changed. " +
+		"Send datasetUlid or widgetUlid. restore_version takes the numbers.",
+	Minimum: models.Editor,
+	Arguments: []Argument{
+		{Name: "datasetUlid", Type: text}, {Name: "widgetUlid", Type: text},
+		{Name: "name", Type: text, Description: "Only the versions that changed this metric, field or segment of the model."},
+	},
+	run: func(c *call) (any, error) {
+		kind, ulid, err := c.versioned()
+		if err != nil {
+			return nil, err
+		}
+		found, err := c.send(c, request{handler: versions.Index(kind), path: at(ulid), body: c.only("name")})
+
+		return map[string]any{"versions": found.Data}, err
+	},
+}, {
+	Name: "restore_version",
+	Description: "Bring back what a semantic model or a widget was in a version. It is saved as a new version, and nothing is lost. " +
+		"It is refused when widgets use something that the version does not have: only a person can go on then, in the studio.",
+	Minimum: models.Editor,
+	Arguments: []Argument{
+		{Name: "datasetUlid", Type: text}, {Name: "widgetUlid", Type: text},
+		{Name: "version", Type: integer, Description: "A number from list_versions.", Required: true},
+		{Name: "name", Type: text, Description: "Bring back only this metric, field or segment of the model."},
+	},
+	run: func(c *call) (any, error) {
+		kind, ulid, err := c.versioned()
+		if err != nil {
+			return nil, err
+		}
+		path := at(ulid)
+		number, _ := c.number("version")
+		path["version"] = strconv.FormatFloat(number, 'f', -1, 64)
+		found, err := c.send(c, request{handler: versions.Restore(kind), path: path, body: c.only("name")})
+
+		return map[string]any{"version": found.Data}, err
+	},
+}}
+
+// versioned is the model or the widget that a call is about.
+func (c *call) versioned() (kind models.Kind, ulid string, err error) {
+	model, widget := c.text("datasetUlid"), c.text("widgetUlid")
+	if (model == "") == (widget == "") {
+		return "", "", refused("datasetUlid", "Send either datasetUlid or widgetUlid.")
+	}
+	if widget != "" {
+		return models.WidgetKind, widget, nil
+	}
+
+	return models.DatasetKind, model, nil
+}

@@ -575,8 +575,7 @@ func (w *work) write(ctx context.Context) error {
 		}
 		var err error
 		if to.now == nil {
-			to.next.CreatedBy = tenant.Author(ctx)
-			err = tenant.Create(ctx, &to.next)
+			err = boards.CreateWidget(ctx, &to.next)
 			w.ulids.widgets[entry.Key] = to.next.ULID
 		} else {
 			err = boards.SaveWidget(ctx, to.now, &to.next)

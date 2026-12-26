@@ -32,6 +32,7 @@ type summary struct {
 	Permissions     models.Abilities              `json:"permissions"`
 	DataSource      *content.Source               `json:"dataSource"`
 	Collection      *content.Collection           `json:"collection"`
+	Owner           *content.Person               `json:"owner"`
 	Verification    *content.Badge                `json:"verification"`
 	Materialization models.MaterializationSummary `json:"materialization"`
 	UpdatedAt       *string                       `json:"updatedAt"`
@@ -115,6 +116,7 @@ func Update(r *web.Request) *web.Response {
 		input.F("description", "sometimes|nullable|string|max:2000"),
 		input.F("definition", "sometimes|array"),
 		input.F("collectionUlid", "sometimes|nullable|string|max:26"),
+		input.F("ownerUlid", "sometimes|nullable|string|max:26"),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -128,6 +130,9 @@ func Update(r *web.Request) *web.Response {
 		edited.Description = data.StringOrNil("description")
 	}
 	if edited.CollectionID, err = content.Moved(r, may, data, dataset.CollectionID); err != nil {
+		return web.Fail(err)
+	}
+	if edited.OwnerID, err = content.Owned(r, data, dataset.OwnerID); err != nil {
 		return web.Fail(err)
 	}
 	if definition, ok := data.Get("definition"); ok {
@@ -189,7 +194,7 @@ func show(r *web.Request, may *permissions.Permissions, dataset *models.Dataset,
 func summaries(ctx context.Context, may *permissions.Permissions, datasets ...models.Dataset) ([]summary, error) {
 	items := make([]content.Item, len(datasets))
 	for i := range datasets {
-		items[i] = content.Item{ID: datasets[i].ID, Place: place(&datasets[i]), Verification: datasets[i].Verification}
+		items[i] = content.Item{ID: datasets[i].ID, Place: place(&datasets[i]), Verification: datasets[i].Verification, Owner: datasets[i].OwnerID}
 	}
 	details, err := content.Describe(ctx, may, models.DatasetKind, items...)
 	if err != nil {
@@ -211,7 +216,7 @@ func summaries(ctx context.Context, may *permissions.Permissions, datasets ...mo
 			ULID: dataset.ULID, Name: dataset.Name, Slug: dataset.Slug, Description: dataset.Description,
 			Definition: jsontext.Value(dataset.Definition), Version: dataset.Version, Status: dataset.Status,
 			Marks: details[i].Marks, Permissions: details[i].Permissions, DataSource: details[i].DataSource,
-			Collection: details[i].Collection, Verification: details[i].Verification,
+			Collection: details[i].Collection, Owner: details[i].Owner, Verification: details[i].Verification,
 			Materialization: copied.Summary(date.Now(ctx), services.From(ctx).Settings.Copies.Age, !copies),
 			UpdatedAt:       api.Time(&dataset.UpdatedAt),
 		}
