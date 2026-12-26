@@ -433,6 +433,7 @@ organization registers its own app there, in the studio.
 | `MD_CONNECTOR_LINKEDIN_CLIENT_ID` / `MD_CONNECTOR_LINKEDIN_CLIENT_SECRET` | — | the same for LinkedIn: an app with the Advertising API |
 | `MD_CONNECTOR_MICROSOFT_ADS_CLIENT_ID` / `MD_CONNECTOR_MICROSOFT_ADS_CLIENT_SECRET` | — | the same for Microsoft Ads: an app of Microsoft Entra |
 | `MD_CONNECTOR_MICROSOFT_ADS_DEVELOPER_TOKEN` | — | the developer token of Microsoft Ads, which goes with that app |
+| `MD_CONNECTOR_SPOTIFY_CLIENT_ID` / `MD_CONNECTOR_SPOTIFY_CLIENT_SECRET` | — | the same for Spotify Ads |
 | `MD_CONNECTOR_PINTEREST_CLIENT_ID` / `MD_CONNECTOR_PINTEREST_CLIENT_SECRET` | — | the same for Pinterest and its ads: the ID and the secret of an app |
 | `MD_CONNECTOR_THREADS_CLIENT_ID` / `MD_CONNECTOR_THREADS_CLIENT_SECRET` | — | the same for Threads: the ones of Threads in an app at Meta, which are not the ones of the app |
 | `MD_CONNECTOR_TIKTOK_CLIENT_ID` / `MD_CONNECTOR_TIKTOK_CLIENT_SECRET` | — | the same for TikTok: the client key and the secret of an app |

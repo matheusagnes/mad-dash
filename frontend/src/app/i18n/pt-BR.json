@@ -7018,6 +7018,7 @@
       "tiktok": "Seguidores e vídeos de um perfil",
       "tiktok_ads": "Investimento, conversões e campanhas",
       "microsoft_ads": "Investimento, resultados e campanhas do Bing e parceiros",
+      "spotify_ads": "Investimento, resultados e campanhas do Spotify",
       "linkedin_ads": "Investimento, leads e campanhas",
       "pinterest": "Impressões, seguidores e pins de um perfil",
       "pinterest_ads": "Investimento, compras e campanhas",
@@ -7440,6 +7441,15 @@
           "Em \"Certificates & secrets\", crie um segredo do cliente.",
           "No portal de desenvolvedores do Microsoft Advertising, peça um token de desenvolvedor de produção.",
           "Copie o ID do aplicativo, o segredo e o token para cá."
+        ]
+      },
+      "spotify": {
+        "name": "Spotify",
+        "steps": [
+          "Em developer.spotify.com/dashboard, crie um aplicativo e escolha a Ads API.",
+          "Cole o endereço de retorno abaixo nas URIs de redirecionamento.",
+          "Aceite os termos da Ads API no Ads Manager do Spotify com a mesma conta.",
+          "Copie o client ID e o client secret para cá."
         ]
       }
     },

@@ -208,6 +208,10 @@ var recipes = map[string][]card{
 		summary("totals", "conversions", "cost_per_conversion", "conversion_value", "conversion_return"),
 		list("by_campaign", []string{"campaign"}, "spend", "impressions", "clicks", "click_through", "conversions", "cost_per_conversion", "conversion_return"),
 	),
+	"spotify_ads": campaigns(
+		summary("totals", "completes", "leads", "purchases", "purchase_value"),
+		list("by_campaign", []string{"campaign"}, "spend", "impressions", "completes", "clicks", "leads", "purchases"),
+	),
 	"linkedin_ads": campaigns(
 		summary("totals", "leads", "cost_per_lead", "conversions", "conversion_return"),
 		list("by_campaign", []string{"campaign"}, "spend", "impressions", "clicks", "click_through", "leads", "cost_per_lead", "conversions"),

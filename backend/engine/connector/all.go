@@ -6,7 +6,7 @@ import "slices"
 var All = []Connector{
 	metaAds{}, googleAds{}, instagram{}, facebookPages{}, analytics{}, searchConsole{},
 	youtube{}, threads{}, tiktokAds{}, tiktok, linkedinAds{}, pinterestAds{}, pinterest,
-	microsoftAds{}, xAds{}, chatgptAds,
+	microsoftAds{}, xAds{}, spotifyAds, chatgptAds,
 	hotmart, kiwify, eduzz, shopify, woocommerce, nuvemshop, olist, magazord,
 	rdCRM, pipedrive, hubspot, kommo, highlevel,
 	callrail, twilio, ahrefs, keywordCom,

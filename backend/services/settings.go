@@ -670,6 +670,7 @@ func connectorSettings(env *config.Env) ConnectorSettings {
 			"meta":          app("MD_CONNECTOR_META_CLIENT_ID", "MD_CONNECTOR_META_CLIENT_SECRET"),
 			"linkedin":      app("MD_CONNECTOR_LINKEDIN_CLIENT_ID", "MD_CONNECTOR_LINKEDIN_CLIENT_SECRET"),
 			"microsoft_ads": microsoft,
+			"spotify":       app("MD_CONNECTOR_SPOTIFY_CLIENT_ID", "MD_CONNECTOR_SPOTIFY_CLIENT_SECRET"),
 			"pinterest":     app("MD_CONNECTOR_PINTEREST_CLIENT_ID", "MD_CONNECTOR_PINTEREST_CLIENT_SECRET"),
 			"threads":       app("MD_CONNECTOR_THREADS_CLIENT_ID", "MD_CONNECTOR_THREADS_CLIENT_SECRET"),
 			"tiktok":        app("MD_CONNECTOR_TIKTOK_CLIENT_ID", "MD_CONNECTOR_TIKTOK_CLIENT_SECRET"),
