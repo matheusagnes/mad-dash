@@ -62,6 +62,7 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'cancel_lake_run',
   'list_transforms',
   'get_transform',
+  'inspect_transform',
   'create_transform',
   'run_transform',
   // Datasets (semantic models)

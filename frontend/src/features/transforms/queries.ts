@@ -35,6 +35,16 @@ export function useTransform(ulid: string) {
   });
 }
 
+/** The server keeps the answer until a table is published, so asking again is for what failed. */
+export function useInspection(made: Transform) {
+  return useQuery({
+    queryKey: [...keys.all, 'inspection', made.ulid, made.publishedAt],
+    queryFn: () => transformsApi.inspect(made.ulid),
+    enabled: made.publishedAt !== null,
+    retry: false,
+  });
+}
+
 /** The runs are asked for again when the last one is another, or in another state. */
 export function useTransformRuns(made: Transform, page: number) {
   return useQuery({
