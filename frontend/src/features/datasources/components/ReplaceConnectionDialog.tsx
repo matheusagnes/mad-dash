@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ApiError, errorKey } from '@/lib/http';
+import { cn } from '@/lib/cn';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -35,6 +36,7 @@ export function ReplaceConnectionDialog({
   const target = others.find((one) => one.ulid === to);
   const busy = plan.isPending || replace.isPending;
   const failure = plan.error ?? replace.error;
+  const opens = plan.data?.access.some((one) => one.change !== 'closed') ?? false;
 
   const said = (error: Error): string => {
     if (!(error instanceof ApiError)) return tErrors('http.unexpected');
@@ -105,7 +107,7 @@ export function ReplaceConnectionDialog({
                 </Button>
               ) : (
                 <Button
-                  disabled={busy || (plan.data.problems.length > 0 && !known)}
+                  disabled={busy || opens || (plan.data.problems.length > 0 && !known)}
                   onClick={() =>
                     replace.mutate(
                       { to, review: plan.data.review, allowBroken: known },
@@ -153,6 +155,29 @@ function PlanOf({
           {t(`replace.warnings.${warning}`)}
         </p>
       ))}
+      {plan.access.length > 0 && (
+        <>
+          <p className="font-medium">{t('replace.access.title')}</p>
+          <ul className="flex max-h-60 flex-col gap-2 overflow-y-auto rounded-md border border-border p-3">
+            {plan.access.map((one) => (
+              <li key={`${one.table}-${one.change}`} className="min-w-0 break-words">
+                <span className="font-medium">{one.table}</span>
+                <span
+                  className={cn(
+                    'block text-xs',
+                    one.change === 'closed' ? 'text-muted-foreground' : 'text-destructive',
+                  )}
+                >
+                  {t(`replace.access.${one.change}`, { names: one.columns.join(', ') })}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {plan.access.some((one) => one.change !== 'closed') && (
+            <p className="text-destructive">{t('replace.access.stops')}</p>
+          )}
+        </>
+      )}
       {plan.problems.length === 0 ? (
         <p>{t('replace.nothingBreaks')}</p>
       ) : (
@@ -162,15 +187,20 @@ function PlanOf({
           </p>
           <ul className="flex max-h-60 flex-col gap-2 overflow-y-auto rounded-md border border-border p-3">
             {plan.problems.map((one) => (
-              <li key={`${one.kind}-${one.ulid}`} className="min-w-0 break-words">
-                <Link
-                  className="font-medium underline underline-offset-2"
-                  to={one.kind === 'dataset' ? `/models/${one.ulid}` : `/widgets/${one.ulid}`}
-                >
-                  {one.name}
-                </Link>
+              <li key={`${one.kind}-${one.ulid}-${one.name}`} className="min-w-0 break-words">
+                {one.kind === 'table' ? (
+                  <span className="font-medium">{one.name}</span>
+                ) : (
+                  <Link
+                    className="font-medium underline underline-offset-2"
+                    to={one.kind === 'dataset' ? `/models/${one.ulid}` : `/widgets/${one.ulid}`}
+                  >
+                    {one.name}
+                  </Link>
+                )}
                 <span className="block text-xs text-muted-foreground">
-                  {t(`replace.problems.${one.reason}`, { names: one.missing.join(', ') })}
+                  {t(`replace.problems.${one.reason}`, {
+                    context: one.kind === 'table' && one.missing.length === 0 ? 'whole' : undefined, names: one.missing.join(', ') })}
                 </span>
               </li>
             ))}

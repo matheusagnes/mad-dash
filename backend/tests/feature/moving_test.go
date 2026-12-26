@@ -3,14 +3,20 @@ package feature_test
 import (
 	"database/sql"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/web/webtest"
 
+	"app/boards"
 	"app/models"
 	"app/moving"
+	"app/tenant"
 	"app/tests"
 )
 
@@ -27,7 +33,7 @@ func TestEverythingReadsAnotherConnection(t *testing.T) {
 	alter(t, *next.Database, "UPDATE orders SET total = 1000")
 
 	plan := data[moving.Plan](t, owner.PostJSON(before+"/plan", map[string]any{"to": next.ULID}).AssertOK())
-	if plan.Models != 1 || plan.Cards != 1 || plan.Dashboards != 1 || len(plan.Problems) != 0 {
+	if plan.Models != 1 || plan.Cards != 2 || plan.Dashboards != 1 || len(plan.Problems) != 0 {
 		t.Errorf("got %+v", plan)
 	}
 	if shown := owner.Get(rendered(w.widget, w.board)).AssertOK().Body; strings.Contains(shown, "1000") {
@@ -86,6 +92,171 @@ func TestRowsWithRulesDoNotMoveToWhereThereAreNone(t *testing.T) {
 	}
 	answer := w.client.WithToken(w.ana.Token).PostJSON("/api/v1/datasources/"+w.source.ULID+"/replacement/plan", map[string]any{"to": next.ULID})
 	contains(t, answer.AssertStatus(http.StatusUnprocessableEntity).Body, `"reason":"unprotected"`)
+}
+
+// Rules in both connections are not the same rules. The plan says which table is read otherwise,
+// and nobody agrees to showing more, not even who says that they know the problems.
+func TestRulesAreComparedTableByTable(t *testing.T) {
+	w := tell(t, nil)
+	owner := w.client.WithToken(w.ana.Token)
+	next := connect(t, w.client, w.ana, func(source *models.DataSource) { source.Name = "New server" })
+	group := ulidOf(t, owner.PostJSON("/api/v1/organizations/current/groups", map[string]any{
+		"name": "Sales", "userIds": []string{w.eva.User.ULID}, "description": "",
+	}).AssertStatus(http.StatusCreated).Body)
+	of := func(source models.DataSource) policy {
+		return policy{t, owner, "/api/v1/datasources/" + source.ULID + "/row-policy"}
+	}
+	south := only("region", to("user", w.eva.User.ULID, "south"))
+	south[0]["hidden"] = []map[string]any{{"column": "total", "everyone": false, "groups": []string{group}}}
+	of(w.source).save(south)
+	for _, source := range []models.DataSource{w.source, next} {
+		rules := of(source)
+		owner.PutJSON(rules.url+"/protection", map[string]any{"mode": "rules", "baseline": rules.baseline(), "open": []any{}}).AssertOK()
+	}
+	before := "/api/v1/datasources/" + w.source.ULID + "/replacement"
+	plan := func() moving.Plan {
+		t.Helper()
+
+		return data[moving.Plan](t, owner.PostJSON(before+"/plan", map[string]any{"to": next.ULID}).AssertOK())
+	}
+	apply := func(plan moving.Plan) *webtest.Response {
+		w.client.Travel(time.Minute) // there is a limit of requests
+
+		return owner.PostJSON(before, map[string]any{"to": next.ULID, "review": plan.Review, "allowBroken": true})
+	}
+
+	// Without a rule nobody reads the table there, which is said, and shows nothing.
+	if access := plan().Access; len(access) != 1 || access[0].Table != "orders" || access[0].Change != moving.ClosedTable {
+		t.Errorf("without a rule there: %+v", access)
+	}
+
+	open := func(change func(rule map[string]any)) []map[string]any {
+		rules := only("region", to("user", w.eva.User.ULID, "south"))
+		rules[0]["hidden"] = south[0]["hidden"]
+		change(rules[0])
+
+		return rules
+	}
+	for name, one := range map[string]struct {
+		change func(rule map[string]any)
+		want   string
+	}{
+		"every row":      {func(rule map[string]any) { rule["mode"], rule["column"], rule["grants"] = "all", nil, []any{} }, moving.MoreRows},
+		"another value":  {func(rule map[string]any) { rule["grants"] = []any{to("user", w.eva.User.ULID, "south", "north")} }, moving.MoreRows},
+		"another person": {func(rule map[string]any) { rule["grants"] = []any{to("user", w.eva.User.ULID, "south"), to("group", group, "south")} }, moving.MoreRows},
+		"an attribute":   {func(rule map[string]any) { rule["attribute"] = "area" }, moving.MoreRows},
+		"no hidden one":  {func(rule map[string]any) { rule["hidden"] = []any{} }, moving.MoreColumns},
+	} {
+		of(next).save(open(one.change))
+		found := plan()
+		if len(found.Access) != 1 || found.Access[0].Change != one.want {
+			t.Errorf("%s: %+v", name, found.Access)
+		}
+		if one.want == moving.MoreColumns && !slices.Equal(found.Access[0].Columns, []string{"total"}) {
+			t.Errorf("%s: %+v", name, found.Access)
+		}
+		contains(t, apply(found).AssertStatus(http.StatusUnprocessableEntity).Body, `"reason":"unprotected"`)
+	}
+
+	// The same rules, or narrower ones, are fine. What changed since the plan is not.
+	of(next).save(open(func(map[string]any) {}))
+	same := plan()
+	if len(same.Access) != 0 {
+		t.Errorf("with the same rules: %+v", same.Access)
+	}
+	of(next).save(open(func(rule map[string]any) { rule["hidden"] = []any{} }))
+	contains(t, apply(same).AssertStatus(http.StatusConflict).Body, "review_stale")
+	of(next).save(open(func(rule map[string]any) { rule["grants"] = []any{} }))
+	apply(plan()).AssertOK()
+}
+
+func TestWhatWasHiddenInTheNamesIsAProblem(t *testing.T) {
+	w := tell(t, nil)
+	owner := w.client.WithToken(w.ana.Token)
+	next := connect(t, w.client, w.ana, func(source *models.DataSource) { source.Name = "New server" })
+	ctx := tenant.WithOrganization(w.client.Context(), &w.ana.Organization)
+	hide := func(source models.DataSource) {
+		t.Helper()
+		if err := tenant.Create(ctx, &models.ColumnMetadata{DataSourceID: source.ID, Table: "orders", Column: "total", Hidden: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hide(w.source)
+	before := "/api/v1/datasources/" + w.source.ULID + "/replacement"
+	plan := func() moving.Plan {
+		t.Helper()
+
+		return data[moving.Plan](t, owner.PostJSON(before+"/plan", map[string]any{"to": next.ULID}).AssertOK())
+	}
+	found := plan()
+	if len(found.Problems) != 1 || found.Problems[0].Kind != moving.TableKind || found.Problems[0].Reason != moving.ShowsHidden || !slices.Equal(found.Problems[0].Missing, []string{"total"}) {
+		t.Errorf("got %+v", found.Problems)
+	}
+	contains(t, owner.PostJSON(before, map[string]any{"to": next.ULID, "review": found.Review}).AssertStatus(http.StatusUnprocessableEntity).Body, `"reason":"problems"`)
+	hide(next)
+	if found = plan(); len(found.Problems) != 0 {
+		t.Errorf("hidden there too: %+v", found.Problems)
+	}
+}
+
+// Somebody goes on editing a card while everything moves back and forth. What they saved is
+// there afterwards, and the card reads what it should.
+func TestAnEditDuringTheMoveSurvives(t *testing.T) {
+	w := tell(t, nil)
+	next := connect(t, w.client, w.ana, func(source *models.DataSource) { source.Name = "New server" })
+	ctx := tenant.WithMembership(w.client.Context(), &models.Membership{
+		OrganizationID: w.ana.Organization.ID, Organization: &w.ana.Organization, UserID: w.ana.User.ID, Role: models.Owner,
+	})
+	card := func() models.Widget {
+		found, err := tenant.Query[models.Widget](ctx).WhereEq("ulid", w.widget).First(ctx)
+		if err != nil {
+			t.Error(err)
+		}
+
+		return found
+	}
+
+	stop, saved := make(chan struct{}), make(chan string, 1)
+	go func() {
+		last := ""
+		defer func() { saved <- last }()
+		for i := 0; ; i++ {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			now := card()
+			edited := now
+			edited.Name = "Edit " + strconv.Itoa(i)
+			if err := boards.SaveWidget(ctx, &now, &edited); err != nil {
+				t.Error(err)
+
+				return
+			}
+			last = edited.Name
+		}
+	}()
+	from, to := &w.source, &next
+	for range 20 {
+		plan, err := moving.NewPlan(ctx, from, to)
+		if err == nil {
+			_, err = moving.Apply(ctx, from, to, plan.Review, false)
+		}
+		if err != nil {
+			t.Error(err)
+
+			break
+		}
+		if reads := card().DataSourceID; reads != to.ID {
+			t.Errorf("the card reads %d, not %d", reads, to.ID)
+		}
+		from, to = to, from
+	}
+	close(stop)
+	if want := <-saved; card().Name != want {
+		t.Errorf("the card is %q, and the last edit was %q", card().Name, want)
+	}
 }
 
 // alter changes a database as its owner would.

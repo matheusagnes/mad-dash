@@ -20,6 +20,7 @@ const plan = (more: Partial<ReplacementPlan> = {}): ReplacementPlan => ({
   dashboards: 1,
   problems: [],
   warnings: [],
+  access: [],
   review: 'r1',
   ...more,
 });
@@ -102,4 +103,41 @@ it('says why it cannot be done', async () => {
   );
   await check(user);
   expect(await screen.findByRole('alert')).toHaveTextContent(/regras de linhas/);
+});
+
+it('stops when the rules there show more, and only tells when they show less', async () => {
+  const { user } = open(
+    plan({
+      access: [
+        { table: 'orders', change: 'more_columns', columns: ['total'] },
+        { table: 'people', change: 'closed', columns: [] },
+      ],
+    }),
+  );
+  await check(user);
+  expect(await screen.findByText(/passariam a ver.*total/)).toBeInTheDocument();
+  expect(screen.getByText(/só administradores/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Trocar' })).toBeDisabled();
+});
+
+it('goes on when somebody only reads less', async () => {
+  const { user } = open(plan({ access: [{ table: 'people', change: 'closed', columns: [] }] }));
+  await check(user);
+  expect(await screen.findByText(/só administradores/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Trocar' })).toBeEnabled();
+});
+
+it('says which hidden columns would show', async () => {
+  const { user } = open(
+    plan({
+      problems: [
+        { kind: 'table', ulid: '', name: 'orders', reason: 'shows_hidden', missing: ['total'] },
+        { kind: 'table', ulid: '', name: 'people', reason: 'shows_hidden', missing: [] },
+      ],
+    }),
+  );
+  await check(user);
+  expect(await screen.findByText(/Colunas escondidas aqui.*total/)).toBeInTheDocument();
+  expect(screen.getByText(/A tabela está escondida aqui/)).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'orders' })).not.toBeInTheDocument();
 });

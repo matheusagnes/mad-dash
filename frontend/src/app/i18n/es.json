@@ -2034,26 +2034,35 @@
       "action": "Reemplazar",
       "moves": "Cambia {{models}} modelos, {{cards}} tarjetas y {{dashboards}} paneles publicados.",
       "nothingBreaks": "La otra conexión tiene todas las tablas y columnas que usan.",
-      "breaks_one": "{{count}} dejaría de funcionar",
-      "breaks_other": "{{count}} dejarían de funcionar",
-      "known": "Sé que estos dejan de funcionar hasta que alguien los arregle",
+      "breaks_one": "{{count}} problema",
+      "breaks_other": "{{count}} problemas",
+      "known": "Vi los problemas y quiero reemplazarla de todos modos",
       "doneTitle": "Conexión reemplazada",
       "done": "Lo que leía {{from}} ahora lee {{to}}. La conexión anterior sigue ahí y puedes borrarla.",
       "problems": {
         "missing_tables": "Tablas que no están: {{names}}",
         "missing_columns": "Columnas que no están: {{names}}",
         "other_sql": "Está escrito para el otro tipo de base de datos",
-        "unreadable": "Lo que está guardado no se puede leer"
+        "unreadable": "Lo que está guardado no se puede leer",
+        "shows_hidden": "Columnas ocultas aquí y visibles allí: {{names}}",
+        "shows_hidden_whole": "La tabla está oculta aquí y visible allí"
       },
       "warnings": {
         "opens_content": "Esta conexión es solo para algunas personas y la otra es para todos: más personas leerán estos números.",
         "closes_content": "La otra conexión es solo para algunas personas: las demás dejan de ver estos números.",
-        "leaves_names": "Los nombres y las columnas ocultas de las tablas quedan en la conexión anterior. Vuelve a ponerlos en la otra."
+        "leaves_names": "Los nombres de las tablas y columnas quedan en la conexión anterior. Vuelve a ponerlos en la otra."
       },
       "reasons": {
         "same_source": "Ya lee de esta conexión.",
-        "unprotected": "Esta conexión tiene reglas de filas y la otra no, así que las personas leerían más de lo permitido. Protege primero la otra.",
+        "unprotected": "En la otra conexión las personas leerían más de lo permitido. Cambia primero sus reglas de filas.",
         "review_stale": "Algo cambió desde que comprobaste. Comprueba de nuevo."
+      },
+      "access": {
+        "title": "Las reglas de filas de la otra conexión no son las mismas:",
+        "closed": "No tiene regla allí: solo los administradores leerán esta tabla.",
+        "more_rows": "Algunas personas verían filas que hoy no ven.",
+        "more_columns": "Algunas personas verían columnas que hoy no ven: {{names}}",
+        "stops": "Cambia las reglas de la otra conexión antes de reemplazar esta."
       }
     }
   },
