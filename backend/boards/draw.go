@@ -12,17 +12,21 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"app/api"
+	"app/content"
 	"app/engine/block"
 	"app/engine/dashboard"
 	"app/engine/failure"
 	"app/engine/insight"
 	"app/engine/model"
+	"app/engine/ordered"
 	"app/engine/pivot"
 	"app/engine/result"
 	"app/engine/rollup"
 	"app/engine/sqlgen"
 	"app/engine/widget"
+	"app/input"
 	"app/models"
+	"app/permissions"
 	"app/prepared"
 	"app/semantic"
 	"app/services"
@@ -133,6 +137,41 @@ type Request struct {
 	Table *Reading
 }
 
+// Read takes what somebody sent: the values of the parameters and of the filters, and how
+// they read a table.
+func (r *Request) Read(data input.Data) (err error) {
+	if r.Sent.Params, err = values(data, "params"); err != nil {
+		return err
+	}
+	if r.Sent.Filters, err = values(data, "filters"); err != nil {
+		return err
+	}
+	if _, isRead := data.Get("reading"); !isRead {
+		return nil
+	}
+	written, err := values(data, "reading")
+	if err != nil {
+		return err
+	}
+	r.Table, err = ParseReading(written)
+
+	return err
+}
+
+// values reads an object from a field, which may also be written as JSON in one text.
+func values(data input.Data, field string) (map[string]any, error) {
+	sent, _ := data.Get(field)
+	if text, isText := sent.(string); isText || sent == nil {
+		return dashboard.ParseValues(text)
+	}
+	found := map[string]any{}
+	for name, value := range ordered.Entries(sent) {
+		found[name] = value
+	}
+
+	return found, nil
+}
+
 // Drawing is a card with its numbers.
 type Drawing struct {
 	Block   block.Block
@@ -173,6 +212,37 @@ type Joins struct {
 	DedupedAliases []string `json:"dedupedAliases"`
 }
 
+// Find finds the widget where the member sees it. On a dashboard they may see, a widget
+// they may not is refused and not missing: its place on the page is there for all to see.
+func Find(ctx context.Context, may *permissions.Permissions, request *Request, ulid, board string, draft bool) (*Card, error) {
+	if board == "" {
+		w, err := content.Find[models.Widget](ctx, may, ulid)
+		if err != nil {
+			return nil, err
+		}
+
+		return Live(ctx, w)
+	}
+
+	shown, err := content.Find[models.Dashboard](ctx, may, board)
+	if err != nil {
+		return nil, err
+	}
+	document, err := Open(ctx, shown, draft)
+	if err != nil {
+		return nil, err
+	}
+	request.Dashboard, request.Board = shown, document.Board
+	card, err := document.Card(ctx, ulid)
+	if card != nil {
+		if !card.Seen(may) {
+			return nil, api.Fail(http.StatusForbidden, api.AuthForbidden, "You do not have access to this content.")
+		}
+	}
+
+	return card, err
+}
+
 // drawer holds what the three kinds of widget have in common.
 type drawer struct {
 	*Card
@@ -185,7 +255,6 @@ type drawer struct {
 	today    time.Time
 	emit     []widget.Emit
 	table    *table // when it is read as one
-	export   int    // how many rows a file may have, or zero
 }
 
 // Draw asks the data source and draws the answer. A preview shows few rows and is never
@@ -291,9 +360,6 @@ func (d *drawer) rows() int {
 	return d.settings.RenderRows
 }
 
-// most is how many rows one question may bring.
-func (d *drawer) most() int { return max(d.rows(), d.export) }
-
 func (d *drawer) askSQL(ctx context.Context) (*sources.Answer, error) {
 	if d.table == nil {
 		limit := d.rows()
@@ -326,11 +392,7 @@ func (d *drawer) sql(ctx context.Context) (*Drawing, error) {
 	if err != nil {
 		return nil, err
 	}
-	data := block.Data{Rows: answer.Rows, Columns: make([]block.Column, len(answer.Columns))}
-	for i, column := range answer.Columns {
-		data.Columns[i] = block.Column{Name: column.Name, Type: column.Type}
-	}
-	data.InferFormats(d.settings.Currency)
+	data := d.typed(answer.Columns, answer.Rows)
 
 	type column struct {
 		Name   string        `json:"name"`
@@ -345,6 +407,17 @@ func (d *drawer) sql(ctx context.Context) (*Drawing, error) {
 	return d.drawn(data, columns, &answered{Answer: answer}, nil)
 }
 
+// typed is the answer to a SELECT, whose columns say nothing about how to write them.
+func (d *drawer) typed(columns []sources.Column, rows [][]any) block.Data {
+	data := block.Data{Rows: rows, Columns: make([]block.Column, len(columns))}
+	for i, column := range columns {
+		data.Columns[i] = block.Column{Name: column.Name, Type: column.Type}
+	}
+	data.InferFormats(d.settings.Currency)
+
+	return data
+}
+
 // askModel asks a question of the model, and when there is a listing it reads the answer.
 func (d *drawer) askModel(ctx context.Context, listing *sqlgen.Listing) (*answered, error) {
 	question, err := d.Spec.Question(d.Model)
@@ -355,7 +428,7 @@ func (d *drawer) askModel(ctx context.Context, listing *sqlgen.Listing) (*answer
 		question = d.inOrder(question, listing)
 	}
 
-	return d.ask(ctx, d.most(), listing, d.question(question))
+	return d.ask(ctx, d.rows(), listing, d.question(question))
 }
 
 // inOrder gives the order of the reader to the question itself when it means the same,
@@ -389,8 +462,19 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 	if err != nil {
 		return nil, err
 	}
-	query := answer.query
-	data := block.Data{Rows: truths(answer.Rows, query.Columns), Columns: make([]block.Column, len(query.Columns))}
+
+	data := modeled(answer.query, answer.Rows)
+	totals, err := d.totals(ctx, data.Columns, answer)
+	if err != nil {
+		return nil, err
+	}
+
+	return d.drawn(data, answer.query.Columns, answer, totals)
+}
+
+// modeled is the answer to a query of the model.
+func modeled(query *sqlgen.Query, rows [][]any) block.Data {
+	data := block.Data{Rows: truths(rows, query.Columns), Columns: make([]block.Column, len(query.Columns))}
 	named := map[string]bool{}
 	for i, column := range query.Columns {
 		name := column.Ref
@@ -401,12 +485,7 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 		data.Columns[i] = block.Column{Name: name, Type: result.Type(column.Type), Format: column.Format}
 	}
 
-	totals, err := d.totals(ctx, data.Columns, answer)
-	if err != nil {
-		return nil, err
-	}
-
-	return d.drawn(data, query.Columns, answer, totals)
+	return data
 }
 
 // totals asks for the ones of a table that its rows do not add up to. They are of the rows
@@ -566,16 +645,10 @@ type answered struct {
 // from the data source. The writer gets the values of the parameters of the widget and of
 // the ones in the SQL of the model, which its filters can use.
 func (d *drawer) ask(ctx context.Context, rows int, listing *sqlgen.Listing, write func(sqlgen.Options, map[string]any) (*asked, error)) (*answered, error) {
-	options := sqlgen.Options{Now: date.Now(ctx), MaxRows: rows, Listing: listing}
-	var err error
-	if options.Params, err = sqlgen.ResolveParams(d.Model, d.applied.Params, d.today); err != nil {
+	options, values, err := d.options(ctx, rows, listing)
+	if err != nil {
 		return nil, err
 	}
-	if chosen := tenant.Organization(ctx).Timezone; chosen != nil {
-		options.Timezone = *chosen
-	}
-	values := maps.Clone(d.values)
-	maps.Copy(values, options.Params)
 
 	// A copy compares texts in its own way, so it only gives pages in the order of the question.
 	pages := listing == nil || len(listing.Sort) == 0 && len(listing.Where) == 0 && listing.Totals == nil
@@ -608,11 +681,30 @@ func (d *drawer) ask(ctx context.Context, rows int, listing *sqlgen.Listing, wri
 	return &answered{Answer: answer, query: asked.query}, nil
 }
 
-func (d *drawer) drawn(data block.Data, columns any, answer *answered, totals *block.Totals) (*Drawing, error) {
+func (d *drawer) options(ctx context.Context, rows int, listing *sqlgen.Listing) (options sqlgen.Options, values map[string]any, err error) {
+	options = sqlgen.Options{Now: date.Now(ctx), MaxRows: rows, Listing: listing}
+	if options.Params, err = sqlgen.ResolveParams(d.Model, d.applied.Params, d.today); err != nil {
+		return options, nil, err
+	}
+	if chosen := tenant.Organization(ctx).Timezone; chosen != nil {
+		options.Timezone = *chosen
+	}
+	values = maps.Clone(d.values)
+	maps.Copy(values, options.Params)
+
+	return options, values, nil
+}
+
+func (d *drawer) build(data block.Data, totals *block.Totals) (block.Block, error) {
 	display := &d.Spec.Display
-	built, err := block.Build(data, block.Spec{
+
+	return block.Build(data, block.Spec{
 		Type: display.Type, Style: display.Style, Map: d.Spec.Map, Goal: d.Spec.Goal, Emit: d.emit, Totals: totals,
 	})
+}
+
+func (d *drawer) drawn(data block.Data, columns any, answer *answered, totals *block.Totals) (*Drawing, error) {
+	built, err := d.build(data, totals)
 	if err != nil {
 		return nil, err
 	}

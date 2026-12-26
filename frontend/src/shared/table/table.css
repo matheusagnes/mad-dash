@@ -19,15 +19,18 @@
   cursor: pointer;
 }
 .tblh-sort {
+  min-width: 24px;
+  min-height: 24px;
   padding: 2px 0;
+  text-align: inherit;
 }
 .tblh-sort:hover {
   color: var(--ink);
 }
 .tblh .tblh-menu {
   display: inline-flex;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   align-items: center;
   justify-content: center;
   padding: 0;
@@ -118,6 +121,10 @@
   gap: 6px;
 }
 .tblm-sort .tblm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   flex: 1;
 }
 .tblm-actions {
@@ -206,4 +213,14 @@
     min-height: 40px;
     min-width: 40px;
   }
+}
+
+/* The header stays over the rows, and the first column over them too. */
+.tbl.tbl > thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+.tbl.tbl > thead > tr > th:first-child {
+  z-index: 4;
 }

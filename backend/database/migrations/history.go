@@ -37,6 +37,28 @@ func historyTables(ctx context.Context) error {
 			table.Index("organization_id", "data_source_id", "created_at")
 			table.Index("organization_id", "user_id", "created_at")
 		}},
+		// The file of each one is on the disk, by its ulid.
+		table{"exports", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("user_id").Constrained().CascadeOnDelete()
+			table.String("widget_ulid").Length(26)
+			table.String("name").Length(200)
+			table.String("format").Length(8)
+			table.String("locale").Length(8).Nullable() // the numbers are written for a reader
+			table.JSON("asked")
+			table.String("status").Length(12)
+			table.Integer("row_count").Default(0)
+			table.Integer("total").Nullable()
+			table.BigInteger("bytes").Default(0)
+			table.Boolean("truncated").Default(false)
+			table.String("error").Length(60).Nullable()
+			table.Timestamp("expires_at").Index()
+			table.Timestamps()
+
+			table.Index("organization_id", "user_id")
+		}},
 		table{"usage_events", func(table *schema.Blueprint) {
 			table.ID()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()

@@ -4,15 +4,18 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/xml"
+	"errors"
 	"io"
 	"math"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 	"unicode/utf16"
 
 	"app/engine/block"
+	"app/engine/locale"
 	"app/engine/model"
 	"app/engine/result"
 	"app/engine/widget"
@@ -256,4 +259,113 @@ func TestFormatsStayWithTheirCells(t *testing.T) {
 	if table.Rows[0][1].Format != money || table.Rows[1][1].Format != nil {
 		t.Errorf("got %+v", table.Rows)
 	}
+}
+
+func TestAFileForAReader(t *testing.T) {
+	money := &model.Format{Kind: "currency", Currency: "BRL"}
+	rate := &model.Format{Kind: "percent"}
+	row := []Cell{{Value: "a\tb"}, {Value: 1234.5, Format: money}, {Value: 0.427, Format: rate}, {}}
+	to := func(format Format, reader *locale.Locale) string {
+		var b bytes.Buffer
+		w := NewWriter(&b, format, "Sales", reader)
+		if err := errors.Join(w.Header([]string{"name", "total", "rate", "none"}), w.Row(row), w.Close()); err != nil {
+			t.Fatal(err)
+		}
+
+		return b.String()
+	}
+	portuguese := locale.Of("pt-BR")
+
+	for name, c := range map[string]struct {
+		got, want string
+	}{
+		"csv raw":  {to(CSV, nil), "\ufeffname,total,rate,none\r\na\tb,1234.5,0.427,\r\n"},
+		"csv":      {to(CSV, &portuguese), "\ufeffname,total,rate,none\r\na\tb,\"R$\u00a01.234,50\",\"42,7%\",\r\n"},
+		"json raw": {to(JSON, nil), "[\n{\"name\":\"a\\tb\",\"total\":1234.5,\"rate\":0.427,\"none\":null}\n]\n"},
+		"json":     {to(JSON, &portuguese), "[\n{\"name\":\"a\\tb\",\"total\":\"R$\u00a01.234,50\",\"rate\":\"42,7%\",\"none\":null}\n]\n"},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s: got %q", name, c.got)
+		}
+	}
+
+	book := []byte(to(XLSX, &portuguese))
+	names, cells := read(t, book)
+	if names[0] != "Sales" || !strings.Contains(cells[0]["B2"], "1234.5") {
+		t.Errorf("got %v %v", names, cells)
+	}
+	styles := inside(t, book, "xl/styles.xml")
+	if !strings.Contains(styles, `formatCode="&#34;R$&#34; #,##0.00"`) || !strings.Contains(styles, `formatCode="0.0%"`) {
+		t.Errorf("the numbers have no format in %s", styles)
+	}
+	if sheet := inside(t, book, "xl/worksheets/sheet1.xml"); !strings.Contains(sheet, `<c r="B2" s="2"><v>1234.5</v>`) {
+		t.Errorf("got %s", sheet)
+	}
+	if styles := inside(t, []byte(to(XLSX, nil)), "xl/styles.xml"); strings.Contains(styles, "numFmts") {
+		t.Errorf("a machine got formats: %s", styles)
+	}
+
+	var none bytes.Buffer
+	if err := NewWriter(&none, JSON, "", nil).Close(); err != nil || none.String() != "[]\n" {
+		t.Errorf("no rows gave %q", none.String())
+	}
+}
+
+func TestAWorkbookGoesOnInAnotherSheet(t *testing.T) {
+	var b bytes.Buffer
+	book := newBook(&b, false)
+	book.open("Sales")
+	book.Header([]string{"n"})
+	book.line = mostLines - 1
+	for i := range 2 {
+		if err := book.Row([]Cell{{Value: int64(i)}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := book.Close(); err != nil {
+		t.Fatal(err)
+	}
+	names, cells := read(t, b.Bytes())
+	if len(names) != 2 || names[1] != "Sales (2)" || len(cells[1]) != 2 {
+		t.Errorf("got %v %v", names, cells)
+	}
+}
+
+func TestAWriterTellsThatTheDiskIsFull(t *testing.T) {
+	for _, format := range []Format{CSV, XLSX, JSON} {
+		w := NewWriter(full{}, format, "Sales", nil)
+		w.Header([]string{"n"})
+		var err error
+		for i := 0; i < 1_000_000 && err == nil; i++ {
+			err = w.Row([]Cell{{Value: strings.Repeat(strconv.Itoa(i), 100)}})
+		}
+		if !errors.Is(err, errFull) || w.Close() == nil {
+			t.Errorf("%s: %v", format, err)
+		}
+	}
+}
+
+var errFull = errors.New("no space left")
+
+type full struct{}
+
+func (full) Write([]byte) (int, error) { return 0, errFull }
+
+func inside(t *testing.T, file []byte, name string) string {
+	t.Helper()
+	archive, err := zip.NewReader(bytes.NewReader(file), int64(len(file)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened, err := archive.Open(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer opened.Close()
+	content, err := io.ReadAll(opened)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return string(content)
 }

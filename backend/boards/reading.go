@@ -179,7 +179,18 @@ func (r *Reading) plain() bool { return r.Sort == nil && len(r.Where) == 0 }
 
 // isTable tells whether the request reads the card as a table.
 func (d *drawer) isTable() bool {
-	return d.request.Table != nil && d.Spec.Display.Type == widget.Table && d.Kind != widget.Pivot
+	return d.request.Table != nil && d.Card.isTable()
+}
+
+func (c *Card) isTable() bool { return c.Spec.Display.Type == widget.Table && c.Kind != widget.Pivot }
+
+// MustBeTable refuses a card that is not read by pages.
+func (c *Card) MustBeTable() error {
+	if c.isTable() {
+		return nil
+	}
+
+	return failure.New(failure.InvalidParams, "The widget is not a table that is read by pages.", failure.Details("reason", "table"))
 }
 
 // prepare finds the columns of the table before it is read.
@@ -275,16 +286,25 @@ func (d *drawer) sqlOfTable() (string, error) {
 
 // read asks for a page of a SELECT, or for its totals.
 func (d *drawer) read(ctx context.Context, listing *sqlgen.Listing) (*sources.Answer, error) {
-	sql, err := d.sqlOfTable()
+	question, err := d.selected(ctx, d.rows(), listing)
 	if err != nil {
 		return nil, err
 	}
-	page := &sources.Page{Columns: d.table.columns, Options: sqlgen.Options{MaxRows: d.most(), Now: date.Now(ctx), Listing: listing}}
+
+	return services.From(ctx).Databases.Ask(ctx, d.Source, question, d.origin, d.keep)
+}
+
+func (d *drawer) selected(ctx context.Context, most int, listing *sqlgen.Listing) (sources.Question, error) {
+	sql, err := d.sqlOfTable()
+	if err != nil {
+		return sources.Question{}, err
+	}
+	page := &sources.Page{Columns: d.table.columns, Options: sqlgen.Options{MaxRows: most, Now: date.Now(ctx), Listing: listing}}
 	if chosen := tenant.Organization(ctx).Timezone; chosen != nil {
 		page.Timezone = *chosen
 	}
 
-	return services.From(ctx).Databases.Ask(ctx, d.Source, sources.Question{SQL: sql, Values: d.values, Page: page}, d.origin, d.keep)
+	return sources.Question{SQL: sql, Values: d.values, Page: page}, nil
 }
 
 // finish tells where the page is, and gives the totals of every row when it has not all.
@@ -363,19 +383,103 @@ func (d *drawer) sums(ctx context.Context, totals []sqlgen.Total) ([]any, error)
 	return answer.Rows[0], nil
 }
 
-// Summarize sums up one column of a table, over all the rows that the person reads in it.
-func (c *Card) Summarize(ctx context.Context, request *Request, name string) (*Column, error) {
+// begin gets ready to read the card as a table.
+func (c *Card) begin(ctx context.Context, request *Request) (*drawer, error) {
+	if err := c.MustBeTable(); err != nil {
+		return nil, err
+	}
 	d, err := c.drawer(ctx, request)
 	if err != nil {
 		return nil, err
 	}
-	if !d.isTable() {
-		return nil, failure.New(failure.InvalidParams, "Only a table has columns to sum up.", failure.Details("reason", "table"))
-	}
 	if err := d.prepare(ctx); err != nil {
 		return nil, err
 	}
-	if err := d.describe(ctx); err != nil {
+
+	return d, d.describe(ctx)
+}
+
+// Count tells how many rows the table has for who asks.
+func (c *Card) Count(ctx context.Context, request *Request) (int64, error) {
+	d, err := c.begin(ctx, request)
+	if err != nil {
+		return 0, err
+	}
+	row, err := d.sums(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+
+	return whole(row[0]), nil
+}
+
+// Every gives the rows of a table as they are drawn, a few at a time, in the order and with
+// the conditions of who reads it. It says whether there were more than the most. They come
+// from the data source, even when the model has a copy.
+func (c *Card) Every(ctx context.Context, request *Request, most int, give func(*block.Table) error) (more bool, err error) {
+	d, err := c.begin(ctx, request)
+	if err != nil {
+		return false, err
+	}
+	d.table.reading.Page, d.table.reading.Size = 1, most
+	listing, err := d.table.listing(d.Spec.Display.Style.GroupBy)
+	if err != nil {
+		return false, err
+	}
+	// The first rows decide how a column is written, for all of them.
+	var columns []block.Column
+	draw := func(data block.Data) error {
+		if columns == nil {
+			columns = data.Columns
+		}
+		data.Columns = columns
+		built, err := d.build(data, nil)
+		if err != nil {
+			return err
+		}
+
+		return give(built.(*block.Table))
+	}
+
+	databases := services.From(ctx).Databases
+	if d.Kind == widget.SQL {
+		question, err := d.selected(ctx, most, listing)
+		if err != nil {
+			return false, err
+		}
+
+		return databases.AskEach(ctx, d.Source, question, d.origin, func(columns []sources.Column, rows [][]any) error {
+			return draw(d.typed(columns, rows))
+		})
+	}
+
+	question, err := d.Spec.Question(d.Model)
+	if err != nil {
+		return false, err
+	}
+	options, values, err := d.options(ctx, most, listing)
+	if err != nil {
+		return false, err
+	}
+	write := d.question(d.inOrder(question, listing))
+	var query *sqlgen.Query
+
+	return databases.ReadEach(ctx, d.Source, d.origin, func(rows *sqlgen.RowScope) (*sqlgen.Query, error) {
+		options.Rows = rows
+		asked, err := write(options, values)
+		if err != nil {
+			return nil, err
+		}
+		query = asked.query
+
+		return query, nil
+	}, func(_ []sources.Column, rows [][]any) error { return draw(modeled(query, rows)) })
+}
+
+// Summarize sums up one column of a table, over all the rows that the person reads in it.
+func (c *Card) Summarize(ctx context.Context, request *Request, name string) (*Column, error) {
+	d, err := c.begin(ctx, request)
+	if err != nil {
 		return nil, err
 	}
 	at, err := d.table.find(name)

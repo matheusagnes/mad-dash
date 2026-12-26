@@ -1,0 +1,213 @@
+package exports
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/queue"
+
+	"app/api"
+	"app/engine/block"
+	"app/engine/failure"
+	"app/engine/locale"
+	"app/engine/sheet"
+	"app/models"
+	"app/permissions"
+	"app/services"
+	"app/tenant"
+)
+
+// Write makes the file of an export, as the person who asked for it.
+type Write struct{ ExportID int64 }
+
+func (Write) JobName() string           { return "exports.write" }
+func (Write) JobOptions() queue.Options { return queue.Options{Timeout: services.ExportJob} }
+
+var (
+	errDeleted = errors.New("exports: nobody wants the file any more")
+	errFull    = errors.New("exports: the file is as big as it may be")
+)
+
+func (j Write) Handle(ctx context.Context) error {
+	export, err := tenant.Unscoped[models.Export]("a job only knows the id, and works in the organization of the row").
+		WhereEq("id", j.ExportID).First(ctx)
+	if err != nil {
+		return ignoreMissing(err)
+	}
+	organization, err := model.Query[models.Organization]().WhereEq("id", export.OrganizationID).WhereNull("deleted_at").First(ctx)
+	if err != nil {
+		return ignoreMissing(err)
+	}
+	membership, err := tenant.Query[models.Membership](tenant.WithOrganization(ctx, &organization)).
+		WhereEq("user_id", export.UserID).WhereNull("deactivated_at").With("user").First(ctx)
+	if err != nil || membership.User == nil || membership.User.DeactivatedAt != nil {
+		return ignoreMissing(err) // they left
+	}
+	membership.Organization = &organization
+
+	return write(tenant.WithMembership(ctx, &membership), &export)
+}
+
+// Failed is for the errors that nobody expected, and for a file that took too long.
+func (j Write) Failed(ctx context.Context, err error) error {
+	code := api.InternalUnexpected
+	if _, late := errors.AsType[*queue.TimeoutError](err); late {
+		code = api.QueryTimeout
+	}
+	_, err = tenant.Unscoped[models.Export]("a job only knows the id").WhereEq("id", j.ExportID).Update(ctx, db.Values{"status": models.ExportFailed, "error": code})
+
+	return err
+}
+
+func ignoreMissing(err error) error {
+	if db.IsNotFound(err) {
+		return nil
+	}
+
+	return err
+}
+
+func write(ctx context.Context, export *models.Export) error {
+	path := where(ctx, export)
+	values, err := fill(ctx, export, path)
+	if err != nil {
+		err = errors.Join(err, discard(path))
+		code := known(err)
+		switch {
+		case errors.Is(err, errDeleted):
+			return nil
+		case code == "":
+			return err
+		}
+		slog.WarnContext(ctx, "An export was not made.", "export", export.ULID, "reason", code)
+		values = db.Values{"error": code, "status": models.ExportFailed}
+	}
+	err = tell(ctx, export, values)
+	if errors.Is(err, errDeleted) {
+		return discard(path)
+	}
+
+	return err
+}
+
+// known is the code of an error that a person can do something about, or "".
+func known(err error) string {
+	if refused, ok := errors.AsType[*api.Error](err); ok {
+		return refused.Code
+	}
+	if refused, ok := errors.AsType[*failure.Error](err); ok {
+		return refused.Code
+	}
+
+	return ""
+}
+
+// tell changes the row, if it is still there.
+func tell(ctx context.Context, export *models.Export, values db.Values) error {
+	values["updated_at"] = date.Now(ctx)
+	changed, err := tenant.Query[models.Export](ctx).WhereEq("id", export.ID).Update(ctx, values)
+	if err == nil && changed == 0 {
+		return errDeleted
+	}
+
+	return err
+}
+
+// fill gives what to write in the row when the file is ready.
+func fill(ctx context.Context, export *models.Export, path string) (db.Values, error) {
+	may, err := permissions.Of(ctx)
+	if err != nil {
+		return nil, err
+	}
+	data, err := asked(export)
+	if err != nil {
+		return nil, err
+	}
+	card, request, err := find(ctx, may, export.WidgetULID, data)
+	if err != nil {
+		return nil, err
+	}
+	started := db.Values{"status": models.ExportRunning, "row_count": 0}
+	// Some databases take longer to count the rows than to give the first ones.
+	if total, err := card.Count(ctx, request); err == nil {
+		started["total"] = total
+	} else if ctx.Err() != nil {
+		return nil, err
+	}
+	if err := tell(ctx, export, started); err != nil {
+		return nil, err
+	}
+
+	settings := services.From(ctx).Settings.Exports
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, err
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	size := &counted{to: file}
+	var reader *locale.Locale
+	if export.Locale != nil {
+		reader = new(locale.Of(*export.Locale))
+	}
+	to := sheet.NewWriter(size, sheet.Format(export.Format), export.Title, reader)
+
+	rows, told := 0, time.Now()
+	hasHeader := false
+	more, err := card.Every(ctx, request, settings.Rows, func(some *block.Table) error {
+		table, _ := sheet.Tabulate(some)
+		if !hasHeader {
+			hasHeader = true
+			if err := to.Header(table.Headers); err != nil {
+				return err
+			}
+		}
+		for _, row := range table.Rows {
+			if err := to.Row(row); err != nil {
+				return err
+			}
+		}
+		rows += len(table.Rows)
+		if size.bytes > settings.Bytes {
+			return errFull
+		}
+		if time.Since(told) < time.Second {
+			return nil
+		}
+		told = time.Now()
+
+		return tell(ctx, export, db.Values{"row_count": rows, "bytes": size.bytes})
+	})
+	if errors.Is(err, errFull) {
+		more, err = true, nil
+	}
+	if err := errors.Join(err, to.Close(), file.Close()); err != nil {
+		return nil, err
+	}
+
+	return db.Values{
+		"status": models.ExportReady, "row_count": rows, "bytes": size.bytes, "truncated": more, "expires_at": date.Now(ctx).Add(settings.Age),
+	}, nil
+}
+
+type counted struct {
+	to    io.Writer
+	bytes int64
+}
+
+func (c *counted) Write(some []byte) (int, error) {
+	n, err := c.to.Write(some)
+	c.bytes += int64(n)
+
+	return n, err
+}

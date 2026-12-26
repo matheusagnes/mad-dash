@@ -67,15 +67,24 @@ type Keep struct {
 
 // Ask runs SQL that somebody typed, if it only reads and they may read every row.
 func (d *Databases) Ask(ctx context.Context, source *models.DataSource, question Question, origin Origin, keep Keep) (*Answer, error) {
-	if err := rowaccess.MustReadAll(ctx, source); err != nil {
+	query, err := typed(ctx, source, question)
+	if err != nil {
 		return nil, err
 	}
+
+	return d.give(ctx, source, query, origin, keep)
+}
+
+func typed(ctx context.Context, source *models.DataSource, question Question) (query asked, err error) {
+	if err := rowaccess.MustReadAll(ctx, source); err != nil {
+		return query, err
+	}
 	if err := guard.Validate(question.SQL, source.Engine); err != nil {
-		return nil, err
+		return query, err
 	}
 	sql, args, err := params.Bind(question.SQL, source.Engine, question.Values)
 	if err != nil {
-		return nil, err
+		return query, err
 	}
 	if page := question.Page; page != nil {
 		sql, args, err = sqlgen.List(sql, args, page.Columns, source.Engine, page.Options)
@@ -83,32 +92,38 @@ func (d *Databases) Ask(ctx context.Context, source *models.DataSource, question
 	} else {
 		sql, err = sqltext.Limited(sql, source.Engine, question.Limit)
 	}
-	if err != nil {
-		return nil, err
-	}
 
-	return d.give(ctx, source, asked{sql: sql, args: args, limit: question.Limit}, origin, keep)
+	return asked{sql: sql, args: args, limit: question.Limit}, err
 }
 
 // Read runs a query that the application wrote. Write gets the rows that the member may
 // read, and has to use them.
-func (d *Databases) Read(ctx context.Context, source *models.DataSource, origin Origin, keep Keep, write func(*sqlgen.RowScope) (*sqlgen.Query, error)) (*Answer, error) {
-	rows, err := rowaccess.Scope(ctx, source)
+func (d *Databases) Read(ctx context.Context, source *models.DataSource, origin Origin, keep Keep, write Write) (*Answer, error) {
+	query, err := written(ctx, source, write)
 	if err != nil {
-		return nil, err
-	}
-	query, err := write(rows)
-	if err != nil {
-		return nil, err
-	}
-	if rows != sqlgen.EveryRow && query.Rows != rows {
-		return nil, errors.New("sources: the query was written for other rows than the member may read")
-	}
-	if err := guard.Validate(query.SQL, source.Engine); err != nil {
 		return nil, err
 	}
 
-	return d.give(ctx, source, asked{sql: query.SQL, args: query.Args, limit: query.Limit}, origin, keep)
+	return d.give(ctx, source, query, origin, keep)
+}
+
+// Write gives a query for the rows that a member may read.
+type Write func(*sqlgen.RowScope) (*sqlgen.Query, error)
+
+func written(ctx context.Context, source *models.DataSource, write Write) (asked, error) {
+	rows, err := rowaccess.Scope(ctx, source)
+	if err != nil {
+		return asked{}, err
+	}
+	query, err := write(rows)
+	if err != nil {
+		return asked{}, err
+	}
+	if rows != sqlgen.EveryRow && query.Rows != rows {
+		return asked{}, errors.New("sources: the query was written for other rows than the member may read")
+	}
+
+	return asked{sql: query.SQL, args: query.Args, limit: query.Limit}, guard.Validate(query.SQL, source.Engine)
 }
 
 // asked is a query ready to be sent, with ? for its values.
@@ -161,12 +176,7 @@ func (d *Databases) run(ctx context.Context, source *models.DataSource, sql stri
 	if err != nil {
 		return nil, err
 	}
-	native, values := sql, args
-	if source.Engine == transport.ClickHouse {
-		native, values, err = params.ClickHouse(sql, args, nil)
-	} else {
-		native, err = params.Native(sql, source.Engine, len(args))
-	}
+	native, values, err := native(source.Engine, sql, args)
 	if err != nil {
 		return nil, err
 	}
@@ -180,6 +190,16 @@ func (d *Databases) run(ctx context.Context, source *models.DataSource, sql stri
 	d.record(ctx, source, run, origin, err)
 
 	return found, err
+}
+
+// native writes the ? marks and their values as the engine wants them.
+func native(engine, sql string, args []any) (string, []any, error) {
+	if engine == transport.ClickHouse {
+		return params.ClickHouse(sql, args, nil)
+	}
+	native, err := params.Native(sql, engine, len(args))
+
+	return native, args, err
 }
 
 // ran is what the history tells of a query. What it found is nil when it failed.

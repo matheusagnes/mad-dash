@@ -1,8 +1,6 @@
 package widgets
 
 import (
-	"context"
-	"net/http"
 	"strings"
 
 	"go.laravel.com/date"
@@ -13,7 +11,6 @@ import (
 	"app/content"
 	"app/engine/block"
 	"app/engine/dashboard"
-	"app/engine/ordered"
 	"app/engine/widget"
 	"app/input"
 	"app/models"
@@ -53,7 +50,7 @@ func Preview(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	request := boards.Request{Origin: "preview", Access: dashboard.Access{Studio: true}}
-	if err := sent(data, &request); err != nil {
+	if err := request.Read(data); err != nil {
 		return web.Fail(err)
 	}
 	began := date.Now(r)
@@ -84,12 +81,12 @@ func Asked(r *web.Request, origin string) (*boards.Card, *boards.Request, *permi
 		Origin: origin, Access: dashboard.Access{Studio: true},
 		Fresh: truthy(data.String("refresh")) && tenant.Role(r).Includes(models.Editor),
 	}
-	card, err := placed(r, may, request, r.PathValue("ulid"), data.String("dash"), data.String("mode") == "draft")
+	card, err := boards.Find(r, may, request, r.PathValue("ulid"), data.String("dash"), data.String("mode") == "draft")
 	if err != nil {
 		return nil, nil, nil, err
 	}
 
-	return card, request, may, sent(data, request)
+	return card, request, may, request.Read(data)
 }
 
 // Render draws a widget.
@@ -135,26 +132,6 @@ func Summarize(r *web.Request, card *boards.Card, request *boards.Request) *web.
 	return api.OK(summary)
 }
 
-// sent reads the values of the request, and how it reads a table.
-func sent(data input.Data, request *boards.Request) (err error) {
-	if request.Sent.Params, err = values(data, "params"); err != nil {
-		return err
-	}
-	if request.Sent.Filters, err = values(data, "filters"); err != nil {
-		return err
-	}
-	if _, isRead := data.Get("reading"); !isRead {
-		return nil
-	}
-	written, err := values(data, "reading")
-	if err != nil {
-		return err
-	}
-	request.Table, err = boards.ParseReading(written)
-
-	return err
-}
-
 // AnswerOutside draws a card for somebody without an account, whom a click takes nowhere.
 func AnswerOutside(r *web.Request, card *boards.Card, request *boards.Request, reader usage.Reader) *web.Response {
 	return answer(r, card, request, reader, named(card), func(string) (bool, error) { return false, nil })
@@ -167,7 +144,7 @@ func Sent(r *web.Request, request *boards.Request) error {
 		return err
 	}
 
-	return sent(data, request)
+	return request.Read(data)
 }
 
 // answer draws a card. The function open tells whether the person may open another
@@ -205,51 +182,6 @@ func answer(r *web.Request, card *boards.Card, request *boards.Request, reader u
 		Drill       *dashboard.Click   `json:"drill,omitzero"`
 		ReaderNotes widget.ReaderNotes `json:"readerNotes"`
 	}{drawing.Meta, click, notes})
-}
-
-// placed finds the widget where the member sees it. On a dashboard they may see, a widget
-// they may not is refused and not missing: its place on the page is there for all to see.
-func placed(ctx context.Context, may *permissions.Permissions, request *boards.Request, ulid, board string, draft bool) (*boards.Card, error) {
-	if board == "" {
-		w, err := content.Find[models.Widget](ctx, may, ulid)
-		if err != nil {
-			return nil, err
-		}
-
-		return boards.Live(ctx, w)
-	}
-
-	shown, err := content.Find[models.Dashboard](ctx, may, board)
-	if err != nil {
-		return nil, err
-	}
-	document, err := boards.Open(ctx, shown, draft)
-	if err != nil {
-		return nil, err
-	}
-	request.Dashboard, request.Board = shown, document.Board
-	card, err := document.Card(ctx, ulid)
-	if card != nil {
-		if !card.Seen(may) {
-			return nil, api.Fail(http.StatusForbidden, api.AuthForbidden, "You do not have access to this content.")
-		}
-	}
-
-	return card, err
-}
-
-// values reads an object from a field, which may also be written as JSON in one text.
-func values(data input.Data, field string) (map[string]any, error) {
-	sent, _ := data.Get(field)
-	if text, isText := sent.(string); isText || sent == nil {
-		return dashboard.ParseValues(text)
-	}
-	found := map[string]any{}
-	for name, value := range ordered.Entries(sent) {
-		found[name] = value
-	}
-
-	return found, nil
 }
 
 func truthy(text string) bool {
