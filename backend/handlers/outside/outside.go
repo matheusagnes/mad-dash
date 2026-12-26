@@ -29,6 +29,7 @@ type shown struct {
 	Name        string                   `json:"name"`
 	Description *string                  `json:"description"`
 	Version     int64                    `json:"version"`
+	Single      bool                     `json:"single,omitzero"` // only one card, and not a dashboard
 	Layout      dashboard.Layout         `json:"layout"`
 	Filters     any                      `json:"filters"`
 	Widgets     []boards.PublishedWidget `json:"widgets"`
@@ -49,9 +50,17 @@ func Dashboard(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if host := r.URL.Query().Get("host"); host != "" && visit.Channel == models.EmbedChannel {
+		// The page of the embed tells who shows it, which its requests do not.
+		if welcome, err := visit.Welcomes(r, outside.Origin(host)); err != nil {
+			return web.Fail(err)
+		} else if !welcome {
+			return web.Fail(api.Fail(http.StatusForbidden, api.EmbedSiteNotAllowed, "This site may not show the dashboard."))
+		}
+	}
 	published := document.Published()
 	answer := shown{
-		Name: published.Name, Description: published.Description, Version: published.Number,
+		Name: published.Name, Description: published.Description, Version: published.Number, Single: document.Single() != "",
 		Layout: document.Layout, Filters: document.Filters, Widgets: published.Widgets,
 		RefreshIntervalS: visit.Dashboard.RefreshIntervalS, Locale: tenant.Organization(r).Locale(),
 		Timezone: tenant.Organization(r).Timezone, Palette: tenant.Organization(r).Palette(),
@@ -131,6 +140,36 @@ func Download(r *web.Request) *web.Response {
 		return web.Fail(permissions.NoDownloads())
 	}
 	if err := audit.Record(r, models.DownloadedAction, subject, audit.Details{"format": data.String("format"), "dashboard": visit.Dashboard.Name}); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.NoContent()
+}
+
+// Unlock gives the key of a link for its password. The page sends it in access.LinkKey.
+func Unlock(r *web.Request) *web.Response {
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	key, err := outside.Unlock(r, r.PathValue("token"), data.String("password"), r.IPNetwork())
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(map[string]string{"key": key})
+}
+
+// Visited is what the page of a link says when it shows something.
+func Visited(r *web.Request) *web.Response {
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if data, err = data.Validate(r, input.F("organizations", "sometimes|array|max:50"), input.F("organizations.*", "string|size:26")); err != nil {
+		return web.Fail(err)
+	}
+	if err := outside.Of(r).Visited(r, r.IPNetwork()+" "+r.UserAgent(), data.Strings("organizations")); err != nil {
 		return web.Fail(err)
 	}
 

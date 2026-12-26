@@ -13,11 +13,9 @@ known customer identifiers. Downloading the starter fills `config.json` with
 those choices and includes the SDK source. From a repository checkout, edit
 `config.json` yourself; the Vite alias reads the SDK from `packages/`.
 
-1. Configure the mad-dash embed build with
-   `VITE_EMBED_ALLOWED_ORIGINS=http://127.0.0.1:4000` (include your Studio origin
-   as well for Studio previews), then restart/rebuild the frontend. See the
-   embedding documentation for your deployment's API CORS settings. The iframe
-   normally requests the API from its own origin.
+1. Allow the site `http://127.0.0.1:4000` in the dashboard's **Share → Embed**, or in
+   `MD_EMBED_ALLOWED_ORIGINS` of mad-dash for all of them. The browser shows the iframe
+   nowhere else.
 2. Copy `.env.example` to `.env` and set `MAD_DASH_API_KEY` to a key with the
    Editor role, created in **Settings → Integrations → API keys**.
 3. Run `npm ci` (or `npm install` if no lockfile is present).

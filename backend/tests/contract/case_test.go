@@ -310,9 +310,15 @@ func told(text string) string {
 // newFields are the ones in data that PHP did not answer, by the route.
 var newFields = map[string][]string{
 	// The page tells which days "last-30-days" are.
-	"api/embed/v1/dashboards/{dashboard}": {"timezone"},
-	"api/public/v1/dashboards/{token}":    {"timezone"},
+	"GET /api/embed/v1/dashboards/{}":  {"timezone"},
+	"GET /api/public/v1/dashboards/{}": {"timezone"},
+	// A link may be of one card, have a password and a last day, and counts who opened it.
+	"GET /api/v1/dashboards/{}/public-link":  linkFields,
+	"POST /api/v1/dashboards/{}/public-link": linkFields,
+	"GET /api/v1/embed-tokens":               {"widget"},
 }
+
+var linkFields = []string{"hasPassword", "lastDay", "lastVisitedAt", "over", "visits", "widget"}
 
 // goneFields are the ones in data that PHP answered and Go does not, by the route.
 var goneFields = map[string][]string{
@@ -330,14 +336,27 @@ func without(t *testing.T, fields []string, text string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	known := func(data any) any {
+		row, ok := data.(*ordered.Map)
+		if !ok {
+			return data
+		}
+		left := &ordered.Map{}
+		for name, value := range row.All() {
+			if !slices.Contains(fields, name) {
+				left.Set(name, value)
+			}
+		}
+
+		return left
+	}
 	data, _ := answer.(*ordered.Map).Get("data")
-	known := &ordered.Map{}
-	for name, value := range data.(*ordered.Map).All() {
-		if !slices.Contains(fields, name) {
-			known.Set(name, value)
+	if rows, ok := data.([]any); ok {
+		for i, row := range rows {
+			rows[i] = known(row)
 		}
 	}
-	answer.(*ordered.Map).Set("data", known)
+	answer.(*ordered.Map).Set("data", known(data))
 	left, err := plain(answer)
 	if err != nil {
 		t.Fatal(err)

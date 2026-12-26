@@ -143,7 +143,9 @@ describe('EmbedAssistantPanel', () => {
 
     await ask(user, 'How is revenue doing?');
 
-    expect(await screen.findByText('The assistant is unavailable at the moment.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('The assistant is unavailable at the moment.'),
+    ).toBeInTheDocument();
   });
 
   it('renders a generic error with a retry that re-asks the same question', async () => {

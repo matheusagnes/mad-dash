@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"io"
 	"io/fs"
+	"log/slog"
 	"mime"
 	"net/http"
 	"os"
@@ -48,7 +49,7 @@ func Handler(directory string) web.Handler {
 			http.NotFound(w, r) // programs call these, and a page would look like an answer
 		case strings.HasPrefix(name, "p/"):
 			page(w, r, files, public) // it reads the token in the address
-		case name == embedded || name == public:
+		case path.Ext(name) == ".html" && name != home:
 			page(w, r, files, name)
 		case name != home && file(w, r, files, name):
 		case first == "assets":
@@ -66,6 +67,16 @@ func page(w http.ResponseWriter, r *http.Request, files fs.FS, name string) {
 	if err != nil {
 		http.NotFound(w, r)
 		return
+	}
+	policy, err := policyOf(r, name)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "A page was not served.", "error", err)
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Security-Policy", policy)
+	if name != home {
+		w.Header().Set("Vary", "Referer") // see policyOf
 	}
 	sum := sha256.Sum256(text)
 	w.Header().Set("ETag", `"`+hex.EncodeToString(sum[:16])+`"`)

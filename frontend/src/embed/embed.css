@@ -112,10 +112,10 @@
 }
 
 html,
-body,
-#embed-root {
+body {
   height: 100%;
 }
+/* #embed-root is as high as what it shows: the page around it makes the iframe follow. */
 
 body {
   margin: 0;
@@ -133,7 +133,6 @@ body {
   gap: 12px;
   padding: 12px;
   box-sizing: border-box;
-  min-height: 100%;
 }
 
 .embed-dev {
@@ -149,6 +148,7 @@ body {
 .embed-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   padding: 6px 12px;
   border: 1px solid var(--line);
@@ -177,7 +177,7 @@ body {
   place-items: center;
   align-content: center;
   gap: 8px;
-  height: 100%;
+  min-height: 100vh;
   padding: 16px;
   box-sizing: border-box;
   text-align: center;
@@ -733,7 +733,7 @@ body {
   place-items: center;
   align-content: center;
   gap: 14px;
-  height: 100%;
+  min-height: 100vh;
 }
 
 .embed-boot__spinner {

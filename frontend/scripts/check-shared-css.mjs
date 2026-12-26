@@ -28,6 +28,7 @@ const GUARDED_DIRS = [
   'src/shared/layout',
   'src/shared/period',
   'src/shared/table',
+  'src/element',
   'src/embed',
   'src/public-page',
 ];

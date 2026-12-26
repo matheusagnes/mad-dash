@@ -194,14 +194,16 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 
 ### Share
 
-- **Embed** — drop a published dashboard into any product via iframe. Short-lived
+- **Embed** — drop a published dashboard, or one card of it, into any page with one script
+  and one tag, or with the React SDK. Your page can change the filters. Short-lived
   **scoped JWTs**, **locked parameters as row-level security** (mint per customer; they
   can only ever see their rows), per-dashboard origin allowlists, instant revocation and
   key rotation. The embedded page receives rendered blocks only — never SQL, schemas or
   credentials. [Host guide →](docs/embedding.md)
-- **Public links** — an anonymous `/p/{token}` page on your own origin, GET-only, behind
-  its own throttle, serving the published snapshot and nothing else. Revocable in one
-  click; re-enabling mints a different token.
+- **Public links** — an anonymous `/p/{token}` page of a dashboard or of one card, serving
+  the published snapshot and nothing else, with a password and a last day if you want, and a
+  count of visits. Revocable in one click; re-enabling mints a different token.
+  [Reference →](docs/public-links.md)
 - **Published artifacts have an author's language.** An admin picks the workspace's
   **Idioma de publicação**, and the public page and the embed speak it — while every
   studio user keeps reading the studio in their own. A `?lang=` on a public URL, or the
@@ -460,6 +462,7 @@ mad-dash/
 | [sign-in providers](docs/sign-in-providers.md) | Google, Microsoft, GitHub and LDAP |
 | [operational-monitoring](docs/operational-monitoring.md) | explicitly authorized partner portfolio, recorded health signals and customer switching per tab |
 | [api-keys](docs/api-keys.md) | keys for the servers of a customer: roles, expiry, what a key may not do |
+| [public links](docs/public-links.md) | dashboards and cards for anyone with the address: password, last day, visits |
 | [embedding](docs/embedding.md) | iframe embeds, scoped JWTs, locked params, the embedded assistant |
 | [assistant](docs/assistant.md) | the Studio assistant: BYOK keys, its tools, its limits |
 | [mcp](docs/mcp.md) | the MCP Gateway for external agents |

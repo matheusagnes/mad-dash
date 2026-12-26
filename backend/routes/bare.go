@@ -42,6 +42,8 @@ func visitors(route *routing.Router) {
 		visitor.Get("/widgets/{ulid}/summary", outside.Summary).Name("widgets.summary")
 		visitor.Post("/downloads", outside.Download).Name("downloads.store")
 	})
+	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.Channel{Name: models.PublicChannel}, access.ThrottleUnlocks{}).
+		Post("/dashboards/{token}/unlock", outside.Unlock).Name("unlock")
 	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.Channel{Name: models.PublicChannel}, access.PublicLink{}, access.ThrottleVisitors{}).
 		Group(func(route *routing.Router) {
 			route.Get("/dashboards/{token}", outside.Dashboard).Name("dashboards.show")
@@ -49,6 +51,7 @@ func visitors(route *routing.Router) {
 			route.Get("/dashboards/{token}/filters/{key}/options", outside.Options).Name("filters.options")
 			route.Get("/dashboards/{token}/widgets/{ulid}/render", outside.Render).Name("widgets.render")
 			route.Get("/dashboards/{token}/widgets/{ulid}/summary", outside.Summary).Name("widgets.summary")
+			route.Post("/dashboards/{token}/visits", outside.Visited).Name("visits.store")
 			route.Post("/dashboards/{token}/downloads", outside.Download).Name("downloads.store")
 		})
 }

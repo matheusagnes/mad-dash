@@ -73,11 +73,36 @@
   color: var(--muted);
 }
 
-/* States and boot fill the viewport here (the iframe got its height from the
-   host; a page has to claim it itself). */
-.embed-boot,
-.embed-state {
-  min-height: 100vh;
+.pub-password {
+  display: grid;
+  gap: 8px;
+  width: min(320px, 100%);
+}
+.pub-password__label {
+  margin-top: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: start;
+}
+.pub-password__input {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: 16px; /* less makes a phone zoom in */
+}
+.pub-password__input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.pub-password__problem {
+  margin: 0;
+  color: var(--neg);
+  font-size: 12.5px;
+  text-align: start;
 }
 
 .pub-foot {

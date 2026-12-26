@@ -42,6 +42,7 @@ type claims struct {
 	ID           string         `json:"jti"`
 	Organization string         `json:"org"`
 	Dashboard    string         `json:"dash"`
+	Card         string         `json:"card,omitzero"` // the only widget that it opens
 	Version      *int64         `json:"ver"`
 	Params       jsontext.Value `json:"params"`
 	Allow        []string       `json:"allow"`
@@ -71,7 +72,7 @@ type Token struct {
 	ExpiresAt string `json:"expiresAt"`
 }
 
-// Issue makes a token for a dashboard that was already offered, as it is published now.
+// Issue makes a token for what was already offered, as it is published now.
 func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token, error) {
 	loose, err := unheld(document, terms.Params)
 	if err != nil {
@@ -96,7 +97,7 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 	allow := append([]string{}, terms.Allow...)
 	row := &models.EmbedToken{
 		JTI: models.NewULID(ctx), DashboardID: board.ID, Subject: terms.Subject, Params: string(params),
-		AIEnabled: terms.AI, DownloadsEnabled: terms.Downloads, IssuedBy: tenant.Author(ctx), ExpiresAt: now.Add(ttl),
+		AIEnabled: terms.AI, DownloadsEnabled: terms.Downloads, WidgetULID: optional(document.Single()), IssuedBy: tenant.Author(ctx), ExpiresAt: now.Add(ttl),
 	}
 	if !terms.Latest {
 		row.DashboardVersionID = board.PublishedVersionID
@@ -109,7 +110,7 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 
 	payload, err := json.Marshal(claims{
 		Issuer: issuer, Audience: audience, Subject: subject + board.ULID, ID: row.JTI,
-		Organization: tenant.Organization(ctx).ULID, Dashboard: board.ULID, Version: row.DashboardVersionID,
+		Organization: tenant.Organization(ctx).ULID, Dashboard: board.ULID, Card: document.Single(), Version: row.DashboardVersionID,
 		Params: params, Allow: allow, AI: terms.AI, Downloads: terms.Downloads, EndUser: terms.Subject,
 		IssuedAt: now.Unix(), Expires: row.ExpiresAt.Unix(),
 	})
@@ -190,7 +191,7 @@ func EnterWithToken(ctx context.Context, token string) (context.Context, error) 
 	}
 	visit := &Visit{
 		Reader: usage.Reader{Channel: models.EmbedChannel, EmbedJTI: c.ID}, Dashboard: board, AI: c.AI, Downloads: c.Downloads,
-		versionID: c.Version, allowed: c.Allow, locked: map[string]any{},
+		versionID: c.Version, card: c.Card, allowed: c.Allow, locked: map[string]any{},
 	}
 	for name, value := range ordered.Entries(params) {
 		visit.locked[name] = value

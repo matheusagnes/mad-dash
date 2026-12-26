@@ -2,7 +2,6 @@
 
 interface ImportMetaEnv {
   readonly VITE_API_URL?: string;
-  readonly VITE_EMBED_ALLOWED_ORIGINS?: string;
   /** Origin serving embed.html in the EmbedModal snippet (default: own origin). */
   readonly VITE_EMBED_ORIGIN?: string;
   readonly VITE_APP_NAME?: string;

@@ -40,13 +40,51 @@ interface Envelope<T> {
   meta?: Record<string, unknown>;
 }
 
+const KEY = 'md.link';
+
+/** Until the tab is closed, so that reloading the page does not ask for the password again. */
+function keptKey(token: string): string {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(KEY) ?? '{}') as {
+      token?: string;
+      key?: string;
+    };
+    return kept.token === token && typeof kept.key === 'string' ? kept.key : '';
+  } catch {
+    return '';
+  }
+}
+
+function keepKey(token: string, key: string): void {
+  try {
+    sessionStorage.setItem(KEY, JSON.stringify({ token, key }));
+  } catch {
+    // Without storage, it is asked for again.
+  }
+}
+
 export class PublicApi {
   private readonly apiBase: string;
   private readonly token: string;
+  /** What the server gave for the password of the link. */
+  private key: string;
 
   constructor(apiBase: string, token: string) {
     this.apiBase = apiBase.replace(/\/+$/, '');
     this.token = token;
+    this.key = keptKey(token);
+  }
+
+  /** Rejects when the password is not the one of the link. */
+  async unlock(password: string): Promise<void> {
+    const { data } = await this.send<{ key: string }>('/unlock', { password });
+    this.key = data.key;
+    keepKey(this.token, data.key);
+  }
+
+  /** Says that somebody opened the page, and the teams that use this browser. */
+  async visited(organizations: string[]): Promise<void> {
+    await this.send('/visits', { organizations });
   }
 
   private get<T>(path: string): Promise<Envelope<T>> {
@@ -64,6 +102,7 @@ export class PublicApi {
           headers: {
             Accept: 'application/json',
             ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+            ...(this.key === '' ? {} : { 'X-Link-Key': this.key }),
           },
           // Same-origin page, anonymous channel: never attach cookies, so a
           // signed-in visitor's session can never widen what this page reads.
