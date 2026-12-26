@@ -3,7 +3,7 @@
  * and the visual view need to reason about a payload lives here so it can be
  * tested as plain functions.
  */
-import { LINEAGE_LAYERS, type LineageGraph, type LineageLayer, type LineageNode } from '../types';
+import type { LineageGraph, LineageNode } from '../types';
 
 /** Structure, not impact: never listed as "something that would break". */
 export const STRUCTURAL_TYPES = new Set(['field', 'metric', 'table']);
@@ -52,8 +52,7 @@ export function reachable(
   const found = new Set<string>();
   const queue = [rootId];
 
-  while (queue.length > 0) {
-    const current = queue.shift() as string;
+  for (const current of queue) {
     for (const next of adjacency.get(current) ?? []) {
       if (seen.has(next)) continue;
       seen.add(next);
@@ -94,78 +93,6 @@ export function groupForImpact(
   for (const [type, items] of buckets) ordered.push({ type, items });
 
   return ordered;
-}
-
-export interface LaidOutNode {
-  node: LineageNode;
-  x: number;
-  y: number;
-}
-
-export interface GraphLayout {
-  width: number;
-  height: number;
-  columns: { layer: LineageLayer; x: number; nodes: LaidOutNode[] }[];
-  positions: Map<string, LaidOutNode>;
-}
-
-export const NODE_WIDTH = 168;
-export const NODE_HEIGHT = 34;
-const COLUMN_GAP = 96;
-const ROW_GAP = 12;
-const PADDING = 16;
-
-/**
- * Layered left-to-right layout: one column per layer (source → model →
- * visual → distribution), nodes stacked in the order they arrive.
- *
- * Deliberately NOT a force simulation. A dependency graph read by a human is
- * a flow, and a flow with fixed columns stays readable at 400 nodes, is
- * stable between renders (no jitter on refetch) and costs no animation frame
- * budget — which is also why this view needs no graph library at all.
- */
-export function layout(nodes: LineageNode[]): GraphLayout {
-  const byLayer = new Map<LineageLayer, LineageNode[]>();
-  for (const layer of LINEAGE_LAYERS) byLayer.set(layer, []);
-  for (const node of nodes) byLayer.get(node.layer)?.push(node);
-
-  const columns: GraphLayout['columns'] = [];
-  const positions = new Map<string, LaidOutNode>();
-  let x = PADDING;
-  let tallest = 0;
-
-  for (const layer of LINEAGE_LAYERS) {
-    const layerNodes = byLayer.get(layer) ?? [];
-    if (layerNodes.length === 0) continue;
-
-    const laidOut = layerNodes.map((node, index) => {
-      const placed = { node, x, y: PADDING + index * (NODE_HEIGHT + ROW_GAP) };
-      positions.set(node.id, placed);
-      return placed;
-    });
-
-    columns.push({ layer, x, nodes: laidOut });
-    tallest = Math.max(tallest, laidOut.length);
-    x += NODE_WIDTH + COLUMN_GAP;
-  }
-
-  return {
-    width: Math.max(x - COLUMN_GAP + PADDING, NODE_WIDTH + PADDING * 2),
-    height: Math.max(PADDING * 2 + tallest * (NODE_HEIGHT + ROW_GAP) - ROW_GAP, NODE_HEIGHT + PADDING * 2),
-    columns,
-    positions,
-  };
-}
-
-/** Cubic bezier from the right edge of `from` to the left edge of `to`. */
-export function edgePath(from: LaidOutNode, to: LaidOutNode): string {
-  const x1 = from.x + NODE_WIDTH;
-  const y1 = from.y + NODE_HEIGHT / 2;
-  const x2 = to.x;
-  const y2 = to.y + NODE_HEIGHT / 2;
-  const bend = Math.max(24, (x2 - x1) / 2);
-
-  return `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`;
 }
 
 /** Case-insensitive, accent-tolerant name match for the view's search box. */
