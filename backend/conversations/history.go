@@ -72,7 +72,11 @@ func history(ctx context.Context, conversation *models.Conversation, page *Page)
 		if err != nil {
 			return nil, err
 		}
-		told[asked].Text += known
+		said, err := channels(ctx, told[asked].Text)
+		if err != nil {
+			return nil, err
+		}
+		told[asked].Text += known + said
 		if page != nil {
 			told[asked].Text += page.text()
 		}

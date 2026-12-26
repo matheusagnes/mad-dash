@@ -202,6 +202,7 @@ func accountsOfOthers(route *routing.Router) {
 	calling.Post("/accounts", connectors.StoreAccounts).Name("accounts.store")
 	editor.Patch("/accounts/{account}", connectors.UpdateAccount).Name("accounts.update")
 	editor.Delete("/accounts/{account}", connectors.DestroyAccount).Name("accounts.destroy")
+	editor.Post("/accounts/{account}/dashboard", connectors.StoreDashboard).Name("accounts.dashboard")
 	editor.Post("/accounts/{account}/sync", connectors.Sync).Name("accounts.sync")
 	editor.Post("/accounts/{account}/redo", connectors.Redo).Name("accounts.redo")
 	editor.Post("/accounts/{account}/cancel", connectors.Cancel).Name("accounts.cancel")

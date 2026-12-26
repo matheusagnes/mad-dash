@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/access"
+	"app/engine/connector"
 	"app/handlers/connectors"
 	"app/handlers/customers"
 	"app/handlers/datasources"
@@ -125,10 +126,27 @@ var account = Argument{Name: "accountUlid", Type: text, Description: "The connec
 var connectedAccounts = []Tool{{
 	Name: "list_connected_accounts",
 	Description: "List the accounts of other services (ads, shops, spreadsheets, APIs) whose tables are kept up to date here: the tables of each one, " +
-		"until when they were read, what failed, and the dataSourceUlid to query them. Check it before saying that a number is wrong or missing.",
+		"until when they were read, what failed, and the dataSourceUlid to query them. Check it before saying that a number is wrong or missing. `guides` says how the numbers of each service are counted.",
 	Minimum: models.Viewer,
 	run: func(c *call) (any, error) {
-		return c.index("accounts", connectors.IndexAccounts, nil, pick("ulid", "connector", "name", "currency", "timezone", "everyHours", "enabled", "nextAt", "dataSource", "tables"))
+		guides := map[string]string{}
+		shown := pick("ulid", "connector", "name", "currency", "timezone", "everyHours", "enabled", "nextAt", "dataSource", "customer", "dashboard", "tables")
+		found, err := c.index("accounts", connectors.IndexAccounts, nil, func(from jsontext.Value) (jsontext.Value, error) {
+			var account struct{ Connector string }
+			if err := json.Unmarshal(from, &account, json.MatchCaseInsensitiveNames(true)); err != nil {
+				return nil, err
+			}
+			if guide := connector.Guide(account.Connector); guide != "" {
+				guides[account.Connector] = guide
+			}
+
+			return shown(from)
+		})
+		if answer, ok := found.(map[string]any); ok {
+			answer["guides"] = guides
+		}
+
+		return found, err
 	},
 }, {
 	Name:        "sync_connected_account",

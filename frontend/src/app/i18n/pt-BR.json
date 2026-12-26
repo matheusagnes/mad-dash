@@ -4787,6 +4787,7 @@
       "not_yours": "Só quem fez a conexão, ou um administrador, muda o que é lido por ela.",
       "page": "A página do serviço não é um arquivo. Use o endereço de publicação ou de download.",
       "currency": "Esta conexão de dados já tem contas em outra moeda. Guarde esta em uma nova, para os valores não se somarem.",
+      "dashboard_hidden": "Já existe um painel deste serviço, e você não tem acesso a ele. Peça a quem cuida dos painéis.",
       "scope": "Uma das permissões ficou desmarcada na página do serviço. Conecte de novo e deixe todas marcadas."
     },
     "question": {
@@ -7101,6 +7102,10 @@
     "goesOn": "Continua em {{at}}.",
     "missingColumns": "O serviço deixou de enviar: {{names}}. Fica sem valor, e não zero.",
     "freshColumns": "O serviço passou a enviar: {{names}}.",
+    "makeDashboard": "Criar painel",
+    "makeDashboardOf": "Criar painel de {{name}}",
+    "openDashboard": "Abrir painel",
+    "openDashboardOf": "Abrir painel de {{name}}",
     "readNow": "Atualizar agora",
     "readNowNamed": "Atualizar {{name}} agora",
     "stop": "Parar",
