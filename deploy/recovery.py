@@ -279,7 +279,7 @@ def drill(bundle, candidate, report):
         for kind, resources in (("container", created_containers), ("volume", created_volumes), ("network", [network] if network_created else [])):
             for resource in reversed(resources):
                 try:
-                    docker(kind, "rm", *( ["-f"] if kind == "container" else []), resource)
+                    docker(kind, "rm", *(["-f", "-v"] if kind == "container" else []), resource)
                 except RecoveryError:
                     cleanup_errors.append(resource)
         result["cleanup_remaining"] = cleanup_errors
