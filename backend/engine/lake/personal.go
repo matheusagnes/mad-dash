@@ -36,13 +36,10 @@ const (
 	Code Treatment = "code"
 )
 
-// Suggested protects by default. Whoever wants the value has to say so.
+// Suggested leaves out what is personal. Whoever wants some of it has to say so.
 func (p Personal) Suggested() Treatment {
-	switch p {
-	case "":
+	if p == "" {
 		return Keep
-	case Email, Phone:
-		return Mask
 	}
 
 	return LeaveOut

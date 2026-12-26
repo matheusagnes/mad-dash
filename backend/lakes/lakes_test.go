@@ -387,7 +387,7 @@ func TestNothingPersonalGetsToTheDisk(t *testing.T) {
 	for _, column := range offer.Columns {
 		found[column.Name] = string(column.Personal) + "/" + string(column.Treatment)
 	}
-	want := map[string]string{"id": "/", "customer": "/", "email": "email/mask", "cpf": "document/leave_out", "total": "/", "updated_at": "/"}
+	want := map[string]string{"id": "/", "customer": "/", "email": "email/leave_out", "cpf": "document/leave_out", "total": "/", "updated_at": "/"}
 	if !maps.Equal(found, want) || !slices.Equal(offer.Left, []string{"photo"}) || !slices.Equal(offer.Key, []string{"id"}) || offer.Marks[0] != "updated_at" {
 		t.Errorf("the offer is %+v", offer)
 	}

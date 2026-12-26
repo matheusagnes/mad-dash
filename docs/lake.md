@@ -50,7 +50,7 @@ looked for by their names and by some of their values, which are not kept or sen
 
 | | What the lake has |
 |---|---|
-| Not copied | nothing. It is what is suggested for all but emails and phones |
+| Not copied | nothing. It is what is suggested for all of them |
 | Hidden | `j***@example.com`, `***5678` |
 | Code | a text that is always the same for the same value, to join tables by it. It is still personal data: who has the key of the server can find out whose it is |
 | As it is | only an administrator can choose it |
