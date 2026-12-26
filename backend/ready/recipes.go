@@ -223,6 +223,11 @@ var recipes = map[string][]card{
 		daily("days", 6, "website_clicks"), daily("days", 6, "direction_requests"),
 		list("days", []string{day}, "website_clicks", "call_clicks", "direction_requests", "message_clicks", "bookings"),
 	},
+	"local_services": {
+		summary("leads", count), tile("leads", 6, count).when("is_charged"), tile("by_campaign", 6, "spend"),
+		daily("leads", 8, count), share("leads", "lead_type", 4, count), top("leads", "campaign", 6, count), daily("by_campaign", 6, "spend"),
+		list("leads", []string{"category", "lead_status"}, count),
+	},
 	"linkedin_ads": campaigns(
 		summary("totals", "leads", "cost_per_lead", "conversions", "conversion_return"),
 		list("by_campaign", []string{"campaign"}, "spend", "impressions", "clicks", "click_through", "leads", "cost_per_lead", "conversions"),
