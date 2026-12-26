@@ -1,0 +1,31 @@
+name: Screens
+# A branch to look at the pages of the studio, and never to be merged.
+on:
+  push:
+    branches: [try/screens]
+concurrency: { group: screens, cancel-in-progress: true }
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: ./typst.sh "$RUNNER_TEMP/typst" && echo "MD_TYPST_PATH=$RUNNER_TEMP/typst/typst" >> "$GITHUB_ENV"
+        working-directory: backend
+      - run: npm ci && npx playwright install --with-deps chromium && npm run build:charts
+        working-directory: frontend
+      - run: backend/app.sh migrate --force && backend/app.sh db:seed demo --force && backend/app.sh db:seed showcase --force && backend/app.sh db:seed enterprise --force
+      - run: |
+          ./dev.sh > dev.log 2>&1 &
+          curl --retry 120 --retry-delay 1 --retry-all-errors -sf http://localhost:8300/api/v1/health
+      - run: cp ../.github/screens/look.mjs . && node look.mjs
+        working-directory: frontend
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screens, path: frontend/screens, retention-days: 1 }
+      - run: tail -40 dev.log
+        if: always()
