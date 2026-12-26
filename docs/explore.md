@@ -8,7 +8,12 @@ keeps, and wrong for the ten throwaway questions it takes to find one. `/explore
 is the throwaway half — an **ephemeral question** you chain, refine and drill,
 and only promote into a widget once it turns out to be worth keeping.
 
-The question remains unsaved until **Salvar análise / Save analysis**. Choosing a
+**Readers explore too**, over the models that they may see. They have no tables of a
+connection, no SQL and nothing to save: what they keep is the link of the question, and
+whoever opens it asks with their own access. The [data access rules](studio-row-security.md)
+apply as everywhere.
+
+For whoever edits, the question remains unsaved until **Salvar análise / Save analysis**. Choosing a
 guide and confirming its fields requests a preview; it does not create an analysis.
 
 ## Guided questions

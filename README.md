@@ -484,12 +484,9 @@ Honest gaps, not a wish list.
   seat or resource quotas, no payment integration. Paid hosted plans will fund the
   project — none of the machinery is written yet.
 - **Finer-grained permissions.** Restricted connections and restricted collections with
-  per-user and group View/Edit/Manage access levels exist. Per-model grants and a
-  separate curation role are not implemented. Row-level security for signed-in users is
-  missing too — RLS exists only as the embed token's locked parameters. The
-  [Studio row-security integration](docs/studio-row-security.md) now includes an
-  administrator editor for preparing and reviewing rules. Activation, effective-user
-  previews and the complete enforcement audit are still pending. Also, the
+  per-user and group View/Edit/Manage access levels exist, and so do
+  [rules for the rows and columns](docs/studio-row-security.md) that each member reads.
+  Per-model grants and a separate curation role are not implemented. The
   `hidden` flag in table metadata is presentation, never a query-time control.
 - **More warehouses.** Redshift, Databricks, Trino/Presto, Athena, Oracle and MongoDB
   are not started.

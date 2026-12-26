@@ -88,6 +88,7 @@ needs no redeploy.
 | `MD_OIDC_CLIENT_SECRET` | — | client secret |
 | `MD_OIDC_BUTTON_LABEL` | `SSO` | text inside the "Sign in with …" button |
 | `MD_OIDC_SCOPES` | `openid email profile` | `openid` is mandatory; `email` identifies the user |
+| `MD_OIDC_ATTRIBUTES` | — | claims to keep for the [data access rules](studio-row-security.md), like `seller_code=employee_number; region`: the name here, and the one of the provider when it is another |
 | `MD_OIDC_DISCOVERY_TTL` | `3600` | discovery + JWKS cache lifetime (seconds) |
 | `MD_OIDC_HANDSHAKE_TTL` | `600` | how long an in-flight authorization request stays resumable |
 | `MD_OIDC_HTTP_TIMEOUT` | `10` | outbound timeout for discovery / JWKS / token exchange |
@@ -117,6 +118,7 @@ account: [sign-in providers](sign-in-providers.md).
 | `MD_LDAP_BASE_DN` | — | where the people are |
 | `MD_LDAP_USER_FILTER` | `(&(objectClass=person)(mail={login}))` | finds one person by what was typed |
 | `MD_LDAP_EMAIL_ATTRIBUTE` / `MD_LDAP_NAME_ATTRIBUTE` | `mail` / `displayName` | what is read about them |
+| `MD_LDAP_ATTRIBUTES` | — | attributes to keep for the [data access rules](studio-row-security.md), like `seller_code=employeeNumber; region`: the name here, and the one of the directory when it is another |
 | `MD_LDAP_GROUP_ATTRIBUTE` | `memberOf` | the groups, in the entry of the person |
 | `MD_LDAP_GROUP_BASE_DN` | — | search for groups here too |
 | `MD_LDAP_GROUP_FILTER` | `(\|(member={dn})(uniqueMember={dn}))` | finds the groups of the person |
@@ -290,7 +292,7 @@ reads.
 
 In organizations that use row security, people who are not administrators do not see the SQL
 or the errors of past runs, unless the connection was reviewed as unrestricted after them.
-See [Studio row security](studio-row-security.md).
+See [data access rules](studio-row-security.md).
 
 ### Notifications & delivery channels
 
