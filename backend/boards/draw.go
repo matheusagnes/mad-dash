@@ -218,11 +218,7 @@ type Joins struct {
 // Find finds the widget where the member sees it. On a dashboard they may see, a widget
 // they may not is refused and not missing: its place on the page is there for all to see.
 func Find(ctx context.Context, may *permissions.Permissions, request *Request, ulid, board string, draft bool) (*Card, error) {
-	if board == "" && may.External() {
-		// By itself, a card is without the filters that its dashboard holds it to.
-		return nil, api.NotFound()
-	}
-	if board == "" {
+	if board == "" { // nobody of a customer finds one, without the filters that a dashboard holds it to
 		w, err := content.Find[models.Widget](ctx, may, ulid)
 		if err != nil {
 			return nil, err

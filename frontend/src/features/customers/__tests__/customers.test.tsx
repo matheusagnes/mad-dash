@@ -61,8 +61,8 @@ function open(at: string, more?: ReactNode) {
       <MemoryRouter initialEntries={[at]}>
         {more}
         <Routes>
-          <Route path="/clientes" element={<CustomersPage />} />
-          <Route path="/clientes/:ulid" element={<CustomerPage />} />
+          <Route path="/customers" element={<CustomersPage />} />
+          <Route path="/customers/:ulid" element={<CustomerPage />} />
           <Route path="*" element={<p>somewhere</p>} />
         </Routes>
       </MemoryRouter>
@@ -81,10 +81,10 @@ afterEach(() => {
 describe('the list', () => {
   it('leaves the archived ones for who asks, and finds by name', async () => {
     server.use(me('admin'));
-    open('/clientes');
+    open('/customers');
     expect(await screen.findByRole('link', { name: /Kilo/ })).toHaveAttribute(
       'href',
-      '/clientes/kilo',
+      '/customers/kilo',
     );
     expect(screen.queryByText('Zulu')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('switch', { name: 'Show archived' }));
@@ -95,7 +95,7 @@ describe('the list', () => {
 
   it('is for reading when the person is not an administrator', async () => {
     server.use(me('editor'));
-    open('/clientes');
+    open('/customers');
     await screen.findByText('Kilo');
     expect(screen.queryByRole('button', { name: 'New customer' })).not.toBeInTheDocument();
   });
@@ -110,7 +110,7 @@ describe('the list', () => {
         ),
       ),
     );
-    open('/clientes');
+    open('/customers');
     await userEvent.click(await screen.findByRole('button', { name: 'New customer' }));
     await userEvent.type(screen.getByLabelText('Name'), 'Kilo{Enter}');
     expect(await screen.findByRole('alert')).toHaveTextContent('already has this name');
@@ -120,7 +120,7 @@ describe('the list', () => {
 describe('the page of one', () => {
   it('gives who works for it no way to change it', async () => {
     server.use(me('editor'), show({ ...kilo, paused: [{ kind: 'alert', ulid: 'a', name: 'A' }] }));
-    open('/clientes/kilo');
+    open('/customers/kilo');
     expect(await screen.findByRole('link', { name: 'Kilo reports' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'New collection' })).toBeInTheDocument();
     for (const name of ['Archive', 'Choose the team', 'Invite', 'Remove Kim', 'Save']) {
@@ -139,7 +139,7 @@ describe('the page of one', () => {
         return HttpResponse.json({ data: { ...kilo, archivedAt: '2026-12-26T00:00:00Z' } });
       }),
     );
-    open('/clientes/kilo');
+    open('/customers/kilo');
     await userEvent.click(await screen.findByRole('button', { name: 'Archive' }));
     expect(archived).toBe(0);
     await userEvent.click(
@@ -164,7 +164,7 @@ describe('the page of one', () => {
         return HttpResponse.json({ data: kilo });
       }),
     );
-    open('/clientes/kilo');
+    open('/customers/kilo');
     const monday = await screen.findByRole('checkbox', { name: /Monday/ });
     expect(monday).not.toBeChecked();
     await userEvent.click(monday);
@@ -197,7 +197,7 @@ describe('the page of one', () => {
         return HttpResponse.json({ data: kilo });
       }),
     );
-    open('/clientes/kilo');
+    open('/customers/kilo');
     await userEvent.click(await screen.findByRole('button', { name: 'Choose the team' }));
     await userEvent.click(await screen.findByRole('checkbox', { name: /Bia/ }));
     expect(screen.queryByRole('checkbox', { name: /Kim/ })).not.toBeInTheDocument();
@@ -216,7 +216,7 @@ describe('the page of one', () => {
         ),
       ),
     );
-    open('/clientes/kilo');
+    open('/customers/kilo');
     await userEvent.type(
       await screen.findByLabelText('Email of who to invite'),
       'ana@example.test',
@@ -262,7 +262,7 @@ describe('the customer on the screen', () => {
     }
     for (const path of [
       '/dashboards/abc/edit',
-      '/clientes',
+      '/customers',
       '/connections',
       '/settings/team',
       '/explore',

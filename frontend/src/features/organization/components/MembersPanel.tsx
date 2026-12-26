@@ -113,7 +113,7 @@ export function MembersPanel() {
 
               {member.external ? (
                 <Link
-                  to="/clientes"
+                  to="/customers"
                   className="rounded text-sm text-muted-foreground underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {t('customers:person')}

@@ -50,7 +50,7 @@ const MAIN_ITEMS: NavigationItem[] = [
   { to: '/widgets', labelKey: 'common:nav.widgets', icon: BarChart3 },
 ];
 const CUSTOMERS: NavigationItem = {
-  to: '/clientes',
+  to: '/customers',
   labelKey: 'customers:nav',
   icon: BriefcaseBusiness,
 };
