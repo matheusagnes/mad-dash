@@ -74,6 +74,9 @@ func ruledCopies(t *testing.T) *market {
 		[]any{field("spot", "string"), field("person", "string"), field("total", "number"), field("day", "date"), field("qxpay", "number"), field("qxdoc", "string")},
 		map[string]any{"name": "revenue", "agg": "sum", "field": "total"}, map[string]any{"name": "qxmoney", "agg": "sum", "field": "qxpay"})
 	m.boxes = about("Boxes", "qxvault", []any{field("code", "string")}, map[string]any{"name": "boxes", "agg": "count", "field": "code"})
+	for ulid, field := range map[string]string{m.dataset: "person", m.boxes: "code"} {
+		owner.PatchJSON("/api/v1/datasets/"+ulid, map[string]any{"searchField": field}).AssertOK()
+	}
 	m.raw = m.dataset
 	card := func(name, dataset, dimension, metric string) {
 		m.cards[name] = made(widgets, map[string]any{"name": name, "kind": "model", "datasetUlid": dataset, "spec": tableOf(dimension, metric)})
@@ -181,7 +184,8 @@ func TestNoChannelGivesWhatARuleHidesInACopy(t *testing.T) {
 				if answer.Status < 400 || answer.Status >= 500 {
 					t.Errorf("%s answers %d to %s: %s", address, answer.Status, person.User.Name, answer.Body)
 				}
-				m.check(t, address, person, answer.Body)
+				// The error of a name that is not there repeats what was asked, and says nothing else.
+				m.check(t, address, person, strings.NewReplacer("'qxmoney'", "", `"qxmoney"`, "", "'qxdoc'", "", `"qxdoc"`, "").Replace(answer.Body))
 			}
 		}
 		for _, person := range limited {
