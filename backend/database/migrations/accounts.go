@@ -21,6 +21,9 @@ func accountTables(ctx context.Context) error {
 			table.BigInteger("timelines_epoch").Nullable()
 			table.Boolean("row_security_enforced").Default(false)
 			table.Boolean("requires_second_factor").Default(false)
+			table.JSON("allowed_ips").Nullable()
+			table.JSON("open_hours").Nullable()
+			table.Boolean("refuses_passwords").Default(false)
 			table.Timestamps()
 			table.SoftDeletes()
 		}},
@@ -31,6 +34,7 @@ func accountTables(ctx context.Context) error {
 			table.String("email").Unique()
 			table.Timestamp("email_verified_at").Nullable()
 			table.String("password")
+			table.Timestamp("password_changed_at").Nullable()
 			table.ForeignID("current_organization_id").Nullable().References("organizations").NullOnDelete()
 			table.String("locale").Length(8).Default("en")
 			table.Boolean("service").Default(false)
@@ -55,8 +59,18 @@ func accountTables(ctx context.Context) error {
 			table.ID()
 			table.ForeignID("user_id").Index().Constrained().CascadeOnDelete()
 			table.Char("token_hash").Length(64).Unique()
+			table.Boolean("emailed")
 			table.Timestamp("expires_at").Index()
 			table.Timestamps()
+		}},
+		table{"social_accounts", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("user_id").Index().Constrained().CascadeOnDelete()
+			table.String("provider").Length(16)
+			table.String("provider_id")
+			table.Timestamp("created_at")
+
+			table.Unique("provider", "provider_id")
 		}},
 		table{"second_factors", func(table *schema.Blueprint) {
 			table.ID()

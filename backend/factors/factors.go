@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/models"
+	"app/tenant"
 )
 
 // spares is how many recovery codes a person has.
@@ -40,16 +41,32 @@ func first(ctx context.Context, query *model.Builder[models.SecondFactor]) (*mod
 	return &found, err
 }
 
-// Applies tells whether a person in this session answers for their own second factor. At an
-// identity provider that is up to the provider, and a key has nobody to ask.
-func Applies(user *models.User) bool {
-	return !user.Service && user.HasPassword() && (user.Method == "" || user.Method == models.ByPassword)
+// Applies tells whether a person in this session answers for their own second factor. At the
+// identity provider of a company that is up to the provider, and a key has nobody to ask.
+func Applies(ctx context.Context, user *models.User, organization int64) (bool, error) {
+	if user.Service || user.Method != "" {
+		return !user.Service && user.Method.Checked(), nil
+	}
+	if user.HasPassword() {
+		return true, nil
+	}
+	// A program came for them, with no session to tell how they sign in.
+	social, err := model.Query[models.SocialAccount]().WhereEq("user_id", user.ID).Exists(ctx)
+	if social || err != nil {
+		return social, err
+	}
+
+	return tenant.Unscoped[models.Membership]("a program enters the organization of its token").
+		WhereEq("user_id", user.ID).WhereEq("organization_id", organization).WhereEq("provision_source", models.LDAP).Exists(ctx)
 }
 
 // Missing tells whether the person may not enter an organization until they have one.
 func Missing(ctx context.Context, user *models.User, organization *models.Organization) (bool, error) {
-	if !organization.RequiresSecondFactor || !Applies(user) {
+	if !organization.RequiresSecondFactor {
 		return false, nil
+	}
+	if asked, err := Applies(ctx, user, organization.ID); !asked || err != nil {
+		return false, err
 	}
 	factor, err := Of(ctx, user.ID)
 

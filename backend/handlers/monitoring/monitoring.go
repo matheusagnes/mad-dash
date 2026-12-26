@@ -13,7 +13,6 @@ import (
 
 	"app/access"
 	"app/api"
-	"app/factors"
 	"app/input"
 	"app/models"
 	"app/monitoring"
@@ -47,11 +46,11 @@ func Index(r *web.Request) *web.Response {
 	}
 	ids := make([]int64, 0, len(allowed))
 	for _, one := range allowed {
-		missing, err := factors.Missing(r, r.User[models.User](), one.Organization)
+		refusal, err := access.Refusal(r, r.User[models.User](), &one)
 		if err != nil {
 			return web.Fail(err)
 		}
-		if !missing {
+		if refusal == "" {
 			ids = append(ids, one.OrganizationID)
 		}
 	}
