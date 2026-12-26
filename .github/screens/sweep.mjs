@@ -12,7 +12,7 @@ const lines = {}; // the text of each page, by language
 const WAYS = {
   'pt-desk-light': { locale: 'pt-BR', theme: 'light', keys: true, axe: true },
   'en-desk-dark': { locale: 'en', theme: 'dark', axe: true },
-  'pt-phone-dark': { locale: 'pt-BR', theme: 'dark', phone: true, axe: true },
+  'pt-phone-dark': { locale: 'pt-BR', theme: 'dark', phone: true, axe: true, opens: true },
   'pt-desk-empty': { locale: 'pt-BR', theme: 'light', empty: true, keys: true },
   'en-phone-empty': { locale: 'en', theme: 'light', empty: true, phone: true },
 };
@@ -45,15 +45,22 @@ const PLAIN = ['/home', '/getting-started', '/search', '/search?q=sales', '/coll
   '/widgets', '/widgets/new', '/browse', '/data', '/dictionary', '/library', '/metrics', '/metrics/compare', '/models', '/models/new', '/studies', '/glossary',
   '/goals', '/connections', '/connections/new', '/connectors', '/connectors/new', '/connectors/new?service=file', '/timelines', '/tools', '/trash', '/lineage', '/explore', '/kits',
   '/lake', '/lake/new', '/lake/people', '/operations', '/operations/details', '/operations/content', '/operations/work', '/operations/runtime', '/connect', '/tv', '/nothing-here'];
-const FULL = [...boards.slice(0, 6).map((b) => `/dashboards/${b.ulid}`), ...one(boards, '/dashboards', '/edit'), ...one(boards, '/dashboards', '/versions'),
+const FULL = [...boards.slice(0, 6).map((b) => `/dashboards/${b.ulid}`), ...one(boards, '/dashboards', '/edit'), ...one(boards, '/dashboards', '/versions'), ...(boards[1] ? [`/tv?d=${boards[0].ulid},${boards[1].ulid}&turn=60`] : []),
   ...one(cards, '/widgets'), ...one(cards, '/widgets', '/edit'), ...one(cards, '/widgets', '/versions'), ...one(models, '/models'), ...one(models, '/models', '/versions'),
   ...one(sources, '/connections'), ...one(customers, '/customers'), ...(sources[0] ? [`/dictionary?datasource=${sources[0].ulid}&table=${tables[0]?.name ?? 'orders'}`] : []),
   ...(models[0] ? [`/explore?model=${models[0].ulid}`] : []), ...(cards[1] ? [`/widgets/${cards[1].ulid}`, `/widgets/${cards[1].ulid}/edit`] : []), ...one(goals, '/goals'), ...one(templates, '/customers/templates')];
-const OUTSIDE = ['/login', '/register', '/forgot-password', '/reset-password?token=x&email=a@example.test', '/invitations/none', '/connect-account/none', '/demo'];
+const OUTSIDE = ['/login', '/register', '/forgot-password', '/reset-password?token=x&email=a@example.test', '/invitations/none', '/p/none', '/connect-account/none', '/demo'];
+
+const shared = [];
+for (const { ulid } of boards.slice(0, 4)) {
+  const link = await send(demo, 'POST', `/dashboards/${ulid}/public-link`, {});
+  const minted = await send(demo, 'POST', `/dashboards/${ulid}/embed-token`, { ttl: 3600 });
+  if (link && minted) shared.push({ ulid, link: link.token, token: minted.token });
+}
 
 async function open(way, token) {
   const context = await browser.newContext({
-    locale: way.locale, timezoneId: 'America/Sao_Paulo', reducedMotion: 'reduce',
+    locale: way.locale, timezoneId: 'America/Sao_Paulo', colorScheme: way.theme, reducedMotion: 'reduce',
     ...(way.phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } }),
   });
   await context.addInitScript(({ locale, theme, token }) => {
@@ -63,6 +70,7 @@ async function open(way, token) {
   }, { ...way, token });
   const page = await context.newPage();
   page.wrong = [];
+  page.way = way;
   page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && page.wrong.push('console: ' + m.text().slice(0, 300)));
   page.on('pageerror', (e) => page.wrong.push('crash: ' + String(e.stack ?? e).slice(0, 400)));
   page.on('response', (r) => r.status() >= 400 && page.wrong.push(`${r.status()} ${r.request().method()} ${r.url().replace(at, '').slice(0, 160)}`));
@@ -71,6 +79,7 @@ async function open(way, token) {
 }
 
 const go = async (page, path) => {
+  if (path.startsWith('/embed-demo')) return embedded(page, path);
   await page.goto(at + path, { waitUntil: 'networkidle', timeout: 20_000 }).catch(() => page.wrong.push('never quiet'));
   await page.waitForTimeout(400);
 };
@@ -119,12 +128,13 @@ const look = () => {
 
 /** Goes over the page with Tab: the focus has to be seen, and never get lost. */
 async function tabs(page) {
-  await page.evaluate(() => { document.activeElement?.blur?.(); });
+  await inside(page).evaluate(() => { document.activeElement?.blur?.(); });
+  if (page.inner) await page.locator('iframe').focus();
   let lost = 0;
   const told = new Set();
   for (let i = 0; i < 40; i++) {
     await page.keyboard.press('Tab');
-    const now = await page.evaluate(() => {
+    const now = await inside(page).evaluate(() => {
       const e = document.activeElement;
       if (!e || e === document.body) return null;
       if (e.tagName === 'IFRAME') return { ok: true };
@@ -140,10 +150,20 @@ async function tabs(page) {
   }
 }
 
+const inside = (page) => page.inner ?? page;
+async function embedded(page, path) {
+  await page.goto(at + path, { waitUntil: 'networkidle', timeout: 20_000 }).catch(() => page.wrong.push('never quiet'));
+  await page.locator('select[name="locale"]').selectOption(page.way.locale);
+  await page.getByRole('button', { name: 'Mount', exact: true }).click();
+  await page.waitForTimeout(3000);
+  page.inner = page.frames().find((frame) => frame.url().includes('/embed.html'));
+  if (!page.inner) page.wrong.push('the frame did not open');
+}
+
 const RISKY = /exclu|apag|remov|delet|sair|sign out|revog|revoke|desativ|imprim|print|baixar|download|exportar|tela cheia|fullscreen/i;
 /** Each button that opens something: the focus goes in, Escape closes it, and the focus comes back. */
 async function opens(page, path) {
-  const wanted = await page.evaluate(() => {
+  const wanted = await inside(page).evaluate(() => {
     const main = document.getElementById('main-content') ?? document.body;
     return [...main.querySelectorAll('button')].map((e, i) => ({ i, name: (e.getAttribute('aria-label') || e.innerText || e.title || '').trim().slice(0, 60), popup: e.getAttribute('aria-haspopup'), off: e.disabled || !e.checkVisibility(), kind: e.type }));
   });
@@ -154,29 +174,29 @@ async function opens(page, path) {
     names.add(name);
     tried++;
     try {
-      const at = await page.evaluate(({ i, name }) => {
+      const at = await inside(page).evaluate(({ i, name }) => {
         const all = [...(document.getElementById('main-content') ?? document.body).querySelectorAll('button')];
         const is = (e) => (e?.getAttribute('aria-label') || e?.innerText || e?.title || '').trim().slice(0, 60) === name;
         return is(all[i]) ? i : all.findIndex(is);
       }, { i, name });
       if (at < 0) continue;
-      const button = page.locator('#main-content button, body:not(:has(#main-content)) button').nth(at);
+      const button = inside(page).locator('#main-content button, body:not(:has(#main-content)) button').nth(at);
       await button.focus({ timeout: 1500 });
       await page.keyboard.press('Enter');
       await page.waitForTimeout(350);
-      const layer = page.locator('[role=dialog]:visible, [role=alertdialog]:visible, [role=menu]:visible, [role=listbox]:visible');
+      const layer = inside(page).locator('[role=dialog]:visible, [role=alertdialog]:visible, [role=menu]:visible, [role=listbox]:visible');
       if ((await layer.count()) === 0) {
         if (popup) page.wrong.push(`Enter on "${name}" opens nothing`);
       } else {
-        const inside = await page.evaluate(() => !!document.activeElement?.closest('[role=dialog], [role=alertdialog], [role=menu], [role=listbox], [popover]') || document.activeElement?.getAttribute('aria-expanded') === 'true');
-        if (!inside) page.wrong.push(`"${name}" opens without taking the focus`);
-        const said = await page.evaluate(look);
+        const isInside = await inside(page).evaluate(() => !!document.activeElement?.closest('[role=dialog], [role=alertdialog], [role=menu], [role=listbox], [popover]') || document.activeElement?.getAttribute('aria-expanded') === 'true');
+        if (!isInside) page.wrong.push(`"${name}" opens without taking the focus`);
+        const said = await inside(page).evaluate(look);
         for (const w of said.wrong) if (!/^no h1/.test(w) && !page.before.has(w)) page.wrong.push(`in what "${name}" opens: ${w}`);
         await page.keyboard.press('Escape');
         await page.waitForTimeout(400);
         if ((await layer.count()) > 0) page.wrong.push(`Escape does not close what "${name}" opens`);
         else {
-          const back = await page.evaluate(() => { const e = document.activeElement; return e === document.body ? 'nowhere' : (e.getAttribute('aria-label') || e.innerText || e.title || e.tagName).trim().slice(0, 60); });
+          const back = await inside(page).evaluate(() => { const e = document.activeElement; return e === document.body ? 'nowhere' : (e.getAttribute('aria-label') || e.innerText || e.title || e.tagName).trim().slice(0, 60); });
           if (back !== name) page.wrong.push(`after "${name}" and Escape the focus is in ${JSON.stringify(back)}`);
         }
       }
@@ -192,7 +212,7 @@ async function visit(way, name, page, path) {
   const file = `${name}--${path.replaceAll(/[^a-z0-9]+/gi, '-').replaceAll(/^-|-$/g, '').slice(0, 60)}`;
   try {
     await go(page, path);
-    const said = await page.evaluate(look);
+    const said = await inside(page).evaluate(look);
     page.wrong.push(...said.wrong);
     page.before = new Set(said.wrong);
     ((lines[path] ??= {})[way.locale] ??= new Set());
@@ -205,7 +225,7 @@ async function visit(way, name, page, path) {
     if (way.keys) {
       await tabs(page);
       await opens(page, path);
-    }
+    } else if (way.opens) await opens(page, path);
   } catch (error) {
     page.wrong.push('failed: ' + String(error).slice(0, 300));
   }
@@ -227,6 +247,12 @@ for (const [name, way] of Object.entries(WAYS)) {
   }));
   const visitor = await open(way, null);
   if (!way.empty) for (const path of OUTSIDE) await visit({ ...way, keys: false }, name, visitor, path);
+  if (!way.empty) for (const { ulid, link, token: pass } of shared) {
+    visitor.inner = null;
+    await visit(way, name, visitor, `/p/${link}?lang=${way.locale}`);
+    await visit(way, name, visitor, `/embed-demo.html?dash=${ulid}&token=${encodeURIComponent(pass)}`);
+    visitor.inner = null;
+  }
   await visitor.context().close();
   console.log(name, 'done');
 }
@@ -238,6 +264,20 @@ const texts = new Set();
 for (const [path, by] of Object.entries(lines)) {
   const same = [...(by['pt-BR'] ?? [])].filter((line) => texts.has(line) || (by.en?.has(line) && /\b(the|of|and|with|is|are|your|this|to|by)\b/i.test(line)));
   if (same.length) report.push({ way: 'language', name: path, wrong: same.slice(0, 12) });
+}
+
+// What a browser says before it lets the studio be installed.
+{
+  const page = await open(WAYS['pt-phone-dark'], demo);
+  await go(page, '/home');
+  const devtools = await page.context().newCDPSession(page);
+  const { installabilityErrors } = await devtools.send('Page.getInstallabilityErrors');
+  const manifest = await devtools.send('Page.getAppManifest');
+  page.wrong.push(...installabilityErrors.filter((e) => e.errorId !== 'in-incognito').map((e) => 'cannot be installed: ' + JSON.stringify(e)), ...manifest.errors.map((e) => 'manifest: ' + e.message));
+  const written = manifest.data ? JSON.parse(manifest.data) : (page.wrong.push('no manifest'), {});
+  for (const icon of written.icons ?? []) { const r = await page.request.get(new URL(icon.src, at).href); if (!r.ok()) page.wrong.push(`${r.status()} ${icon.src}`); }
+  report.push({ way: 'installed', name: '/home', wrong: page.wrong });
+  await page.context().close();
 }
 
 writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 1));
