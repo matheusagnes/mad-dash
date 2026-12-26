@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"net/url"
 
@@ -92,7 +93,7 @@ var transformTools = []Tool{{
 			return nil, err
 		}
 		var home struct {
-			Source *string `json:"dataSourceUlid"`
+			Source jsontext.Value `json:"dataSourceUlid"`
 		}
 		if err := json.Unmarshal(found.Data, &home); err != nil {
 			return nil, err
