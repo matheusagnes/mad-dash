@@ -154,6 +154,8 @@ const (
 	LakeEngineOff         = "lake.engine_off"
 	LakeEngineMemory      = "lake.engine_memory"
 	LakeEngineFailed      = "lake.engine_failed"
+	LakeKeyUnknown        = "lake.key_unknown"    // somebody was erased with an APP_KEY that is not here any more
+	LakeKeyChanged        = "lake.key_changed"    // in the middle of a copy that makes codes
 	LakeSomethingLeft     = "lake.something_left" // of a person who was being erased
 	MaterializationFailed = "materialization.failed"
 )

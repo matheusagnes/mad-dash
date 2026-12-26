@@ -14,6 +14,7 @@ import (
 	"app/engine/lake"
 	"app/lakes"
 	"app/models"
+	"app/services"
 )
 
 const erasures = "/api/v1/lake/erasures"
@@ -137,6 +138,77 @@ func TestErasingThatFailsIsAskedAgain(t *testing.T) {
 	s.as(s.ana).PostJSON(erasures+"/"+failed.ULID+"/again", nil).AssertStatus(http.StatusConflict)
 	if count, err := model.Query[models.AuditEvent]().WhereEq("action", models.LakePersonGone).Count(s.client.Context()); err != nil || count != 2 {
 		t.Errorf("the trail has %d orders, %v", count, err)
+	}
+}
+
+// Whoever runs the server changed APP_KEY. The codes are of the one from before.
+func TestAnotherKeyDoesNotBringAPersonBack(t *testing.T) {
+	s := open(t, nil)
+	table := s.show(s.make(nil))
+	settings := &services.From(s.client.Context()).Settings
+	before := settings.Key
+	coded := func() string {
+		s.t.Helper()
+
+		return s.engine.has(s.ana.Organization.ULID, "orders", "cpf")
+	}
+	old := coded()
+	s.erase(table, "cpf", "529.982.247-25")
+
+	settings.Key, settings.PreviousKeys = "another", []string{before}
+	table = s.show(s.copy(table, nil))
+	if last(table) != "published" || table.LastRun.Kind != models.LakeWhole {
+		t.Errorf("codes of two keys are in one table: %s, %s", last(table), table.LastRun.Kind)
+	}
+	s.has("customer", "<nil> Bia")
+	for _, code := range strings.Fields(coded()) {
+		if code != "<nil>" && strings.Contains(old, code) {
+			t.Errorf("the code %s is of the key from before", code)
+		}
+	}
+	s.copy(table, nil)
+	if again := s.show(table); again.LastRun.Kind == models.LakeWhole {
+		t.Error("the whole table is copied each time")
+	}
+
+	// Without it nobody can tell who she is, so nothing is copied and nobody is looked for.
+	settings.PreviousKeys = nil
+	s.copy(table, map[string]any{"whole": true})
+	s.is(table, "failed lake.key_unknown")
+	s.has("customer", "<nil> Bia")
+	if signals := s.as(s.ana).Get("/api/v1/operations/content").AssertOK().Body; !strings.Contains(string(signals), "lake_key_unknown") {
+		t.Errorf("nobody is told: %s", signals)
+	}
+
+	settings.Key, settings.PreviousKeys = "a third one", []string{before}
+	s.as(s.ana).PostJSON("/api/v1/lake/people/search", map[string]any{"values": []string{"1"}}).AssertStatus(http.StatusConflict)
+	s.copy(table, nil)
+	s.is(table, "published")
+	s.has("customer", "<nil> Bia")
+	if found := s.where("52998224725"); len(found.Places) > 0 {
+		t.Errorf("she is in %+v", found.Places)
+	}
+
+	// The list of who was erased is of no use without the key.
+	settings.PreviousKeys = nil
+	if _, err := lakes.Repeat(s.client.Context()); err == nil || !strings.Contains(err.Error(), "APP_PREVIOUS_KEYS") {
+		t.Errorf("a backup would come back with her: %v", err)
+	}
+}
+
+func TestACopyDoesNotMixTheCodesOfTwoKeys(t *testing.T) {
+	s := open(t, map[string]string{"MD_LAKE_PART_ROWS": "1"})
+	table := s.make(nil)
+	s.wake()
+	s.is(table, "reading")
+	settings := &services.From(s.client.Context()).Settings
+	settings.Key, settings.PreviousKeys = "another", []string{settings.Key}
+	first := s.show(table).LastRun.ULID
+	for range 10 {
+		s.wake()
+	}
+	if run := s.show(table).LastRun; run.ULID == first || run.Status != models.LakePublished || run.Kind != models.LakeWhole {
+		t.Errorf("%+v", run)
 	}
 }
 

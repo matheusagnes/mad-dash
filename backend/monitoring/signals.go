@@ -74,6 +74,9 @@ func ofCopy(dataset *models.Dataset, now time.Time, age time.Duration) *Signal {
 func ofLake(table *models.LakeTable, last *models.LakeRun, now time.Time) Signal {
 	state := table.State(last, now)
 	signal := Signal{Attention, "lake_" + string(state), api.Time(table.PublishedAt)}
+	if state == models.LakeBroken && last.Error != nil && *last.Error == api.LakeKeyUnknown {
+		signal.Code = "lake_key_unknown"
+	}
 	switch state {
 	case models.LakeOK:
 		signal.State = Fine

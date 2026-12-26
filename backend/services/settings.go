@@ -38,6 +38,9 @@ import (
 // config/mad-dash.php and config/demo.php.
 type Settings struct {
 	Key string // APP_KEY, to sign what goes out and has to come back
+	// PreviousKeys are the ones that it had before, from APP_PREVIOUS_KEYS. The framework opens with
+	// them what was encrypted then.
+	PreviousKeys []string
 
 	RegistrationEnabled bool // MD_REGISTRATION_ENABLED
 	AuthPerMinute       int  // MD_AUTH_PER_MINUTE
@@ -269,7 +272,7 @@ func settings(env *config.Env) Settings {
 	}
 
 	return Settings{
-		Key: env.String("APP_KEY"),
+		Key: env.String("APP_KEY"), PreviousKeys: list(env.String("APP_PREVIOUS_KEYS")),
 
 		RegistrationEnabled: env.Bool("MD_REGISTRATION_ENABLED", true),
 		AuthPerMinute:       env.Int("MD_AUTH_PER_MINUTE", 5),

@@ -129,6 +129,9 @@ jobs:
           install -d -m 700 /tmp/lake
           docker run -d --name lake --user "$(id -u):$(id -g)" --network none --read-only --cap-drop ALL \
             --memory 3g --tmpfs /tmp:mode=1777,size=2g -v /tmp/lake:/data/lake mad-lake:ci
+      # Here and not while Playwright waits for the server, which it does not do for long.
+      - run: go build . ./tests/browser
+        working-directory: backend
       - working-directory: frontend
         run: |
           npm ci

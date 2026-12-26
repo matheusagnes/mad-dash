@@ -96,7 +96,9 @@ func signsIn(hide *lake.Hider, table *models.LakeTable, field lake.Field, values
 	for _, value := range values {
 		signs = append(signs, lake.Sign{Table: table.Name, Column: field.Name, Value: value})
 		if field.Type == lake.Text {
-			signs = append(signs, lake.Sign{Table: table.Name, Column: field.Name, Value: hide.Code(value)})
+			for _, code := range hide.Codes(value) {
+				signs = append(signs, lake.Sign{Table: table.Name, Column: field.Name, Value: code})
+			}
 		}
 	}
 
@@ -126,6 +128,20 @@ func all(values []string) []string {
 	return slices.Compact(every)
 }
 
+// readable refuses to look for a person where the codes are the ones of a key that is not here: not
+// finding them would not say that they are not there.
+func readable(hide *lake.Hider, tables []models.LakeTable) error {
+	for i := range tables {
+		if with := tables[i].CodedWith; hasCodes(&tables[i]) && with != nil && !knows(hide, []string{*with}) {
+			return api.Fail(http.StatusConflict, api.LakeKeyUnknown,
+				fmt.Sprintf("The codes of %q were made with an APP_KEY that is not here. Copy the table again, or give the key back in APP_PREVIOUS_KEYS.", tables[i].Label),
+				map[string]string{"table": tables[i].Label})
+		}
+	}
+
+	return nil
+}
+
 // Search tells where somebody is, in every table of the lake.
 func Search(ctx context.Context, values []string) (*Trace, error) {
 	engine, err := Must(ctx)
@@ -137,6 +153,9 @@ func Search(ctx context.Context, values []string) (*Trace, error) {
 		return nil, err
 	}
 	hide, every, trace := hider(ctx), all(values), &Trace{Places: []Place{}, Mentions: []Mention{}}
+	if err := readable(hide, tables); err != nil {
+		return nil, err
+	}
 	var signs []lake.Sign
 	var of []int // the place of each sign
 	labels := map[string]string{}
@@ -203,9 +222,13 @@ func Erase(ctx context.Context, values []string, chosen []Chosen) (*models.LakeE
 		return nil, err
 	}
 	hide, every := hider(ctx), all(values)
-	codes := make([]string, len(every))
-	for i, value := range every {
-		codes[i] = hide.Code(value)
+	if err := readable(hide, tables); err != nil {
+		return nil, err
+	}
+	// With every key: a backup from before may have the codes of another one.
+	var codes []string
+	for _, value := range every {
+		codes = append(codes, hide.Codes(value)...)
 	}
 	_, sources, err := Around(ctx, tables)
 	if err != nil {
@@ -232,7 +255,7 @@ func Erase(ctx context.Context, values []string, chosen []Chosen) (*models.LakeE
 	if err != nil {
 		return nil, err
 	}
-	erasure := &models.LakeErasure{RequestedBy: tenant.Author(ctx), Status: models.LakeErasing, Signs: db.NewJSON(signs), Sealed: &sealed}
+	erasure := &models.LakeErasure{RequestedBy: tenant.Author(ctx), Status: models.LakeErasing, Signs: db.NewJSON(signs), Prints: db.NewJSON(hide.Prints()), Sealed: &sealed}
 
 	return erasure, ordered(ctx, erasure, func(ctx context.Context) error { return tenant.Create(ctx, erasure) })
 }
@@ -496,6 +519,9 @@ func hiderOf(ctx context.Context, source *models.DataSource, table *models.LakeT
 			if sign.SourceULID != source.ULID || sign.SourceTable != table.SourceTable {
 				continue
 			}
+			if !knows(hide, erasures[i].Prints.V) {
+				return nil, problem(api.LakeKeyUnknown) // they would come back, and nobody would know
+			}
 			if hide.Erased[sign.Column] == nil {
 				hide.Erased[sign.Column] = map[string]bool{}
 			}
@@ -513,13 +539,14 @@ func hiderOf(ctx context.Context, source *models.DataSource, table *models.LakeT
 type Gone struct {
 	Organization string            `json:"organization"`
 	ULID         string            `json:"ulid"`
+	Prints       []string          `json:"prints"`
 	Signs        []models.LakeSign `json:"signs"`
 }
 
 // Everybody gives each erasure of the installation.
 func Everybody(ctx context.Context, give func(Gone) error) error {
 	return eachErasure(ctx, func(ctx context.Context, erasure *models.LakeErasure) error {
-		return give(Gone{tenant.Organization(ctx).ULID, erasure.ULID, erasure.Signs.V})
+		return give(Gone{tenant.Organization(ctx).ULID, erasure.ULID, erasure.Prints.V, erasure.Signs.V})
 	})
 }
 
@@ -554,13 +581,16 @@ func Remember(ctx context.Context, gone Gone) (bool, error) {
 		return false, err
 	}
 
-	return true, tenant.Create(ctx, &models.LakeErasure{ULID: gone.ULID, Status: models.LakeErased, Signs: db.NewJSON(gone.Signs)})
+	return true, tenant.Create(ctx, &models.LakeErasure{ULID: gone.ULID, Status: models.LakeErased, Prints: db.NewJSON(gone.Prints), Signs: db.NewJSON(gone.Signs)})
 }
 
 // Repeat erases again everybody who was erased, from a lake that came from a backup.
 func Repeat(ctx context.Context) (int, error) {
 	count := 0
 	err := eachErasure(ctx, func(ctx context.Context, erasure *models.LakeErasure) error {
+		if !knows(hider(ctx), erasure.Prints.V) {
+			return errors.New("somebody was erased with an APP_KEY that is not here: put it in APP_PREVIOUS_KEYS, and run this again")
+		}
 		count++
 
 		return eraseFrom(ctx, erasure, date.Now(ctx), func(table *affected, field lake.Field, codes []string) ([]string, error) {
@@ -581,7 +611,7 @@ func behind(ctx context.Context, table, column string, codes []string) ([]string
 	var values []string
 	err = services.From(ctx).Databases.Extract(ctx, home, "SELECT DISTINCT CAST("+quoted(column)+" AS VARCHAR) FROM "+quoted(table), nil, func(row []any) error {
 		text, ok := row[0].(string)
-		if ok && (slices.Contains(codes, text) || slices.Contains(codes, hide.Code(text))) {
+		if ok && (slices.Contains(codes, text) || slices.ContainsFunc(hide.Codes(text), func(code string) bool { return slices.Contains(codes, code) })) {
 			values = append(values, text)
 		}
 
