@@ -15,6 +15,7 @@ import {
   GripVertical,
   Image as ImageIcon,
   Maximize2,
+  MessageSquare,
   MoreVertical,
   Pencil,
   RefreshCw,
@@ -27,6 +28,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { useUiStore } from '@/app/ui-store';
 import { useChatStore } from '@/features/assistant/chat-store';
+import { CommentMark } from '@/features/comments/components/CommentMark';
 import { download, useMayDownload } from '@/features/downloads/api';
 import { useReach } from '@/features/organizations/queries';
 import { cn } from '@/lib/cn';
@@ -240,6 +242,9 @@ interface Props {
   onExpand?: (widgetUlid: string) => void;
   onRemove?: (widgetUlid: string) => void;
   onArrange?: () => void;
+  /** How many conversations go on about it. */
+  comments?: number;
+  onComment?: () => void;
 }
 
 export function WidgetCell({
@@ -250,6 +255,8 @@ export function WidgetCell({
   onExpand,
   onRemove,
   onArrange,
+  comments = 0,
+  onComment,
 }: Props) {
   const [dataDetailsOpen, setDataDetailsOpen] = useState(false);
   const { t, i18n } = useTranslation('dash');
@@ -439,6 +446,20 @@ export function WidgetCell({
             ),
             onSelect: () => void query.refetch(),
           },
+          ...(onComment
+            ? [
+                {
+                  key: 'comment',
+                  label:
+                    comments > 0
+                      ? t('comments:countHere', { count: comments })
+                      : t('comments:here'),
+                  icon: <MessageSquare aria-hidden className="h-3 w-3" />,
+                  onSelect: onComment,
+                  opensHere: true,
+                },
+              ]
+            : []),
           // Ad-hoc exploration seeded with THIS widget's spec — the natural
           // next move after "why is that number like that?".
           ...(mayQuestion
@@ -576,6 +597,7 @@ export function WidgetCell({
               </span>
             </span>
           )}
+          {onComment && comments > 0 && <CommentMark inline count={comments} onOpen={onComment} />}
         </div>
       )}
 
