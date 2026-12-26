@@ -75,7 +75,7 @@ func Warm(ctx context.Context, board *models.Dashboard) (*Warmed, error) {
 	now := date.Now(ctx)
 	warmed.DurationMS = now.Sub(began).Milliseconds()
 
-	return warmed, model.Update(ctx, board, db.Values{"cache_warmed_at": now, "updated_at": board.UpdatedAt})
+	return warmed, model.Update(ctx, board, db.Values{"cache_warmed_at": now, "updated_at": tenant.SameMoment})
 }
 
 // warm gives false for a widget whose rows are not the same for everybody.

@@ -428,7 +428,7 @@ func TestParametersHaveToBeTheOnesOfTheTable(t *testing.T) {
 		t.Error("a copy with the age of an order serves on another day")
 	}
 	sundays := aging
-	sundays.Today.Week = 6
+	sundays.Week = 6
 	if newCopy(t, aging).Fingerprint() == newCopy(t, sundays).Fingerprint() {
 		t.Error("a copy with weeks from Monday serves who begins them on Sunday")
 	}
