@@ -1615,14 +1615,14 @@
       "removeTitle": "Excluir o envio {{name}}?",
       "removeHint": "Nada mais é enviado. O que já está em {{service}} continua lá.",
       "reasons": {
-        "unauthorized": "O serviço recusou o acesso. Reconecte em Dados > Contas conectadas.",
         "access": "Quem salvou o envio não pode mais ver tudo isto. Revise e salve de novo.",
         "query": "Não foi possível ler a tabela. Abra a análise e confira.",
         "too_many": "A tabela tem mais linhas do que um envio leva. Filtre a análise: uma parte nunca é enviada como se fosse tudo.",
         "cells": "A tabela não cabe em uma planilha do Google. Filtre, tire colunas ou use o BigQuery.",
         "spreadsheet": "A planilha foi apagada ou o acesso a ela foi retirado. Edite o envio e peça para criar outra.",
         "dataset": "O conjunto de dados não existe, ou a conta de serviço não o alcança.",
-        "table_taken": "Já existe no BigQuery uma tabela com este nome que não é deste envio. Escolha outro nome."
+        "table_taken": "Já existe no BigQuery uma tabela com este nome que não é deste envio. Escolha outro nome.",
+        "unauthorized": "O serviço recusou o acesso. Reconecte em Dados > Contas conectadas."
       },
       "access": "As linhas são lidas com o acesso de quem salvou por último. Se essa pessoa perder o acesso, o envio para."
     }
@@ -3481,6 +3481,7 @@
         "confirm": "Abrir por inteiro"
       },
       "uploads": "Esta conexão guarda as planilhas de todos, por isso só pode ser aberta por regras.",
+      "lake": "Cada tabela copiada segue as regras da conexão de onde veio, também depois de aberta aqui.",
       "tables": "Tabelas com regra",
       "noRules": "Nenhuma tabela tem regra. Se proteger agora, só quem administra continua vendo esta conexão.",
       "effects": "As outras tabelas ficam fechadas. Análises em SQL deixam de abrir para quem não administra, e links públicos e incorporações param de mostrar estes dados.",
@@ -6650,9 +6651,17 @@
           "running": "Inspecionando a tabela gerada…",
           "done": "Tabela gerada inspecionada"
         },
-        "create_transform": {
-          "running": "Criando uma tabela gerada…",
-          "done": "Tabela gerada criada"
+        "propose_transform": {
+          "running": "Montando uma tabela gerada…",
+          "done": "Plano de tabela pronto para a sua decisão"
+        },
+        "get_transform_plan": {
+          "running": "Vendo o que foi decidido sobre a tabela…",
+          "done": "Plano da tabela consultado"
+        },
+        "cancel_transform_plan": {
+          "running": "Desistindo do plano da tabela…",
+          "done": "Plano da tabela retirado"
         },
         "run_transform": {
           "running": "Pedindo para gerar de novo…",
@@ -8976,7 +8985,10 @@
       "python_changed": "Ligou ou desligou o Python nas tabelas",
       "transform_opened": "Abriu uma tabela gerada para mais pessoas",
       "transform_closed": "Voltou a restringir uma tabela gerada",
-      "transform_schedule_changed": "Mudou um horário de tabelas geradas"
+      "transform_schedule_changed": "Mudou um horário de tabelas geradas",
+      "transform_plan_proposed": "Propôs um plano de tabela gerada",
+      "transform_plan_approved": "Aprovou um plano de tabela gerada",
+      "transform_plan_refused": "Recusou um plano de tabela gerada"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -8992,6 +9004,7 @@
       "customer": "cliente",
       "study": "pesquisa",
       "lake_plan": "plano de cópia",
+      "transform_plan": "plano de tabela gerada",
       "post": "post",
       "post_profile": "página de publicação",
       "post_link": "link de aprovação",
@@ -12715,7 +12728,8 @@
       "button": "Abrir para mais pessoas",
       "close": "Voltar a restringir",
       "ask": "Abrir “{{table}}” para mais pessoas?",
-      "askHint": "Todos que veem o lake vão ver todas as linhas e colunas desta tabela, mesmo quem não vê as conexões de onde elas vieram. A decisão fica na auditoria e vale para a consulta de agora: se ela mudar, a tabela se fecha de novo."
+      "askHint": "Todos que veem o lake vão ver todas as linhas e colunas desta tabela, mesmo quem não vê as conexões de onde elas vieram. A decisão fica na auditoria e vale para a consulta de agora: se ela mudar, a tabela se fecha de novo.",
+      "ruled": "Só administradores. As linhas vêm de uma conexão com regras de acesso, e esta tabela não segue essas regras: quem a vê, vê todas as linhas. Um administrador pode abri-la."
     },
     "versions": {
       "title": "Versões",
@@ -12757,6 +12771,76 @@
         "filled": "Linhas sem valor em {{columns}}: {{found}}."
       }
     },
+    "inspect": {
+      "open": "Inspecionar",
+      "title": "“{{table}}” saiu certa?",
+      "subtitle": "De onde ela veio, o que cada junção achou e o que há em cada coluna.",
+      "notMade": "Esta tabela ainda não foi gerada. Quando tiver linhas, elas aparecem aqui.",
+      "looking": "Olhando as tabelas. Na primeira vez pode levar alguns segundos.",
+      "again": "Tentar de novo o que faltou",
+      "slow": "Demorou mais do que uma inspeção pode. O que já foi lido fica guardado: tente de novo para continuar dali.",
+      "failed": "Não foi possível ler os números agora.",
+      "attention": {
+        "title": "Vale conferir",
+        "none": "Nada aqui chamou atenção.",
+        "changed": "A consulta mudou, e as linhas ainda são da anterior. O que depende da consulta aparece depois que a tabela for gerada de novo.",
+        "unread": "A consulta não pode mais ser lida, então nada se diz das junções nem de onde vieram as colunas.",
+        "repeats": "{{rows}} de {{left}} acharam mais de uma em {{right}}, até {{most}}. Elas se repetem, e uma soma sobre elas conta mais do que devia. São {{after}} depois da junção.",
+        "noPairs": "Nenhuma linha de {{left}} achou par em {{right}}. Confira as colunas comparadas.",
+        "allEmpty": "A coluna {{column}} está vazia em todas as linhas.",
+        "newer": "{{table}} mudou depois que esta tabela foi gerada. Os números dela são os de agora."
+      },
+      "tables": {
+        "title": "De onde veio e o que saiu",
+        "columns": "Colunas",
+        "none": "A consulta não lê nenhuma tabela do lake."
+      },
+      "joins": {
+        "title": "Junções",
+        "hint": "Contadas nas tabelas inteiras, antes das condições da consulta.",
+        "none": "A consulta não junta tabelas.",
+        "others_one": "Há mais 1 junção em uma parte da consulta que não é lida aqui, como dentro de uma condição. Não se sabe nada dela.",
+        "others_other": "Há mais {{count}} junções em partes da consulta que não são lidas aqui, como dentro de uma condição. Não se sabe nada delas.",
+        "kind": {
+          "inner": "{{left}} com {{right}}, só as linhas com par",
+          "left": "Tudo de {{left}}, com o que houver de {{right}}",
+          "right": "Tudo de {{right}}, com o que houver de {{left}}",
+          "full": "Tudo de {{left}} e tudo de {{right}}"
+        },
+        "repeats": "Esta junção repete linhas: {{many}} acharam mais de uma. Eram {{before}}, e são {{after}} depois dela.",
+        "matched": "Achou par",
+        "aloneStays": "Sem par: fica, sem nada da outra",
+        "aloneLeaves": "Sem par: fica de fora",
+        "empty": "Sem valor para comparar",
+        "most": "cada uma aparece até {{most}} vezes",
+        "after": "Depois da junção: {{rows}}.",
+        "sampled": "Estimado com 1 em cada {{count}} valores.",
+        "unknown": {
+          "cross": "Esta junta cada linha com todas as da outra, então não há pares para contar.",
+          "part": "Um dos lados é uma consulta dentro desta, e não uma tabela. Não se sabe quantas linhas acharam par.",
+          "condition": "A condição não é só de colunas iguais, ou não está claro de qual tabela elas são. Não se sabe quantas linhas acharam par.",
+          "kind": "Junções deste tipo não são contadas aqui.",
+          "hidden": "Uma coluna desta junção está escondida no catálogo, então não há números.",
+          "types": "As colunas são de tipos diferentes e são convertidas para comparar. Não se sabe quantas linhas acharam par.",
+          "many": "A consulta tem muitas junções, e só as primeiras são contadas."
+        }
+      },
+      "columns": {
+        "title": "O que há em cada coluna",
+        "sampled": "Os números são de uma amostra de {{rows}} linhas, tirada da tabela toda.",
+        "more_one": "Mais 1 coluna não está aqui.",
+        "more_other": "Mais {{count}} colunas não estão aqui.",
+        "hidden_one": "1 coluna está escondida no catálogo.",
+        "hidden_other": "{{count}} colunas estão escondidas no catálogo.",
+        "empty": "Vazio",
+        "distinct": "Distintos",
+        "min": "Menor",
+        "max": "Maior",
+        "blank": "(texto em branco)",
+        "origin": "Veio de",
+        "originUnread": "Não foi possível ler agora os números de onde ela veio."
+      }
+    },
     "flow": {
       "views": "Como ver a consulta",
       "view": {
@@ -12776,6 +12860,13 @@
       "drag": "Ou arraste um passo para cima de um bloco:",
       "dragLink": "Arraste até o bloco que vai ler este",
       "run": "Ver o resultado",
+      "seeRows": "Ver as linhas e contar",
+      "counting": "Contando as linhas…",
+      "notCounted": "Não deu para contar as linhas.",
+      "comesFrom": "Entram de {{block}}",
+      "goesOut": "Saem",
+      "multiplies_one": "Esta junção multiplica linhas: {{keys}} valor de {{columns}} aparece mais de uma vez em {{block}}, e cada linha com ele vira várias. As somas depois dela podem contar a mesma linha mais de uma vez.",
+      "multiplies_other": "Esta junção multiplica linhas: {{keys}} valores de {{columns}} aparecem mais de uma vez em {{block}}, e cada linha com um deles vira várias. As somas depois dela podem contar a mesma linha mais de uma vez.",
       "isResult": "Vira a tabela",
       "isUnfinished": "Falta terminar",
       "readsFrom": "Lê de: {{what}}.",
@@ -12937,77 +13028,33 @@
         "summary": "Falta terminar um número de “{{block}}”.",
         "sql": "O SQL de “{{block}}” não é uma consulta inteira.",
         "other": "O bloco “{{block}}” não está certo."
-      }
+      },
+      "rowsAt": "As linhas desta pergunta aparecem em: {{what}}."
     },
-    "inspect": {
-      "open": "Inspecionar",
-      "title": "“{{table}}” saiu certa?",
-      "subtitle": "De onde ela veio, o que cada junção achou e o que há em cada coluna.",
-      "notMade": "Esta tabela ainda não foi gerada. Quando tiver linhas, elas aparecem aqui.",
-      "looking": "Olhando as tabelas. Na primeira vez pode levar alguns segundos.",
-      "again": "Tentar de novo o que faltou",
-      "slow": "Demorou mais do que uma inspeção pode. O que já foi lido fica guardado: tente de novo para continuar dali.",
-      "failed": "Não foi possível ler os números agora.",
-      "attention": {
-        "title": "Vale conferir",
-        "none": "Nada aqui chamou atenção.",
-        "changed": "A consulta mudou, e as linhas ainda são da anterior. O que depende da consulta aparece depois que a tabela for gerada de novo.",
-        "unread": "A consulta não pode mais ser lida, então nada se diz das junções nem de onde vieram as colunas.",
-        "repeats": "{{rows}} de {{left}} acharam mais de uma em {{right}}, até {{most}}. Elas se repetem, e uma soma sobre elas conta mais do que devia. São {{after}} depois da junção.",
-        "noPairs": "Nenhuma linha de {{left}} achou par em {{right}}. Confira as colunas comparadas.",
-        "allEmpty": "A coluna {{column}} está vazia em todas as linhas.",
-        "newer": "{{table}} mudou depois que esta tabela foi gerada. Os números dela são os de agora."
+    "plan": {
+      "title": "Plano de tabela gerada",
+      "subtitle": "Um assistente montou este plano. Nada é gerado enquanto uma pessoa não aprovar.",
+      "new": "Gerar a tabela {{table}}",
+      "change": "Mudar a tabela {{table}}",
+      "waiting_one": "Uma tabela gerada espera a sua decisão",
+      "waiting_other": "{{count}} tabelas geradas esperam a sua decisão",
+      "columns": "Colunas",
+      "changedColumn": "Coluna de mudança",
+      "key": "Chave",
+      "overlap": "Relido a cada vez",
+      "checks": "Conferências",
+      "sameQuestion": "A pergunta de que a tabela é feita continua a mesma.",
+      "wasQuestion": "Hoje a tabela é feita de uma pergunta do explorador. Aprovado o plano, ela passa a ser feita da consulta abaixo.",
+      "queryNow": "A consulta de hoje",
+      "approve": "Aprovar e gerar",
+      "approveChange": "Aprovar a mudança",
+      "did": {
+        "approve": "Aprovado.",
+        "refuse": "Recusado. Nada mudou."
       },
-      "tables": {
-        "title": "De onde veio e o que saiu",
-        "columns": "Colunas",
-        "none": "A consulta não lê nenhuma tabela do lake."
-      },
-      "joins": {
-        "title": "Junções",
-        "hint": "Contadas nas tabelas inteiras, antes das condições da consulta.",
-        "none": "A consulta não junta tabelas.",
-        "others_one": "Há mais 1 junção em uma parte da consulta que não é lida aqui, como dentro de uma condição. Não se sabe nada dela.",
-        "others_other": "Há mais {{count}} junções em partes da consulta que não são lidas aqui, como dentro de uma condição. Não se sabe nada delas.",
-        "kind": {
-          "inner": "{{left}} com {{right}}, só as linhas com par",
-          "left": "Tudo de {{left}}, com o que houver de {{right}}",
-          "right": "Tudo de {{right}}, com o que houver de {{left}}",
-          "full": "Tudo de {{left}} e tudo de {{right}}"
-        },
-        "repeats": "Esta junção repete linhas: {{many}} acharam mais de uma. Eram {{before}}, e são {{after}} depois dela.",
-        "matched": "Achou par",
-        "aloneStays": "Sem par: fica, sem nada da outra",
-        "aloneLeaves": "Sem par: fica de fora",
-        "empty": "Sem valor para comparar",
-        "most": "cada uma aparece até {{most}} vezes",
-        "after": "Depois da junção: {{rows}}.",
-        "sampled": "Estimado com 1 em cada {{count}} valores.",
-        "unknown": {
-          "cross": "Esta junta cada linha com todas as da outra, então não há pares para contar.",
-          "part": "Um dos lados é uma consulta dentro desta, e não uma tabela. Não se sabe quantas linhas acharam par.",
-          "condition": "A condição não é só de colunas iguais, ou não está claro de qual tabela elas são. Não se sabe quantas linhas acharam par.",
-          "kind": "Junções deste tipo não são contadas aqui.",
-          "hidden": "Uma coluna desta junção está escondida no catálogo, então não há números.",
-          "types": "As colunas são de tipos diferentes e são convertidas para comparar. Não se sabe quantas linhas acharam par.",
-          "many": "A consulta tem muitas junções, e só as primeiras são contadas."
-        }
-      },
-      "columns": {
-        "title": "O que há em cada coluna",
-        "sampled": "Os números são de uma amostra de {{rows}} linhas, tirada da tabela toda.",
-        "more_one": "Mais 1 coluna não está aqui.",
-        "more_other": "Mais {{count}} colunas não estão aqui.",
-        "hidden_one": "1 coluna está escondida no catálogo.",
-        "hidden_other": "{{count}} colunas estão escondidas no catálogo.",
-        "empty": "Vazio",
-        "distinct": "Distintos",
-        "min": "Menor",
-        "max": "Maior",
-        "blank": "(texto em branco)",
-        "origin": "Veio de",
-        "originUnread": "Não foi possível ler agora os números de onde ela veio."
-      }
+      "see": "Ver a tabela",
+      "description": "Para que serve",
+      "tags": "Etiquetas"
     }
   },
   "dataTests": {

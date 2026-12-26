@@ -117,6 +117,10 @@ type Field struct {
 	Type string `json:"type"`
 	// Open is what it says of a person, when it is there as it is.
 	Open Personal `json:"open,omitzero"`
+	// From is the column of the database that its rows came from, and As how they were copied. It is
+	// empty when nobody knows, or when some of the rows came from another one.
+	From string    `json:"from,omitzero"`
+	As   Treatment `json:"as,omitzero"`
 }
 
 // Check is something that has to be true after a delivery.

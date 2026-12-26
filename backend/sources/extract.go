@@ -12,9 +12,6 @@ import (
 // Extract gives each row of a query that package lake wrote, as the database sent it. The run
 // of the copy is its history: a large table takes thousands of these.
 func (d *Databases) Extract(ctx context.Context, source *models.DataSource, sql string, args []any, row func(row []any) error) error {
-	if source.RowSecurityEnabled {
-		return rowaccess.Refused("row_scope_not_copied")
-	}
 	to, err := d.connection(ctx, source)
 	if err != nil {
 		return err

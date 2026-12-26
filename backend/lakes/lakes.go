@@ -33,7 +33,7 @@ func Must(ctx context.Context) (*lake.Client, error) {
 }
 
 // Source gives a data source that may be copied by the member. A copy has every row, so nobody
-// whose rows are restricted makes one, and a source with rules for its rows has none.
+// whose rows are restricted makes one.
 func Source(ctx context.Context, may *permissions.Permissions, ulid string) (*models.DataSource, error) {
 	source, err := tenant.Query[models.DataSource](ctx).WhereEq("ulid", ulid).First(ctx)
 	if err != nil {
@@ -41,9 +41,6 @@ func Source(ctx context.Context, may *permissions.Permissions, ulid string) (*mo
 	}
 	if err := may.MustEdit(models.DataSourceSubject, source.ID); err != nil {
 		return nil, err
-	}
-	if source.RowSecurityEnabled {
-		return nil, rowaccess.Refused("row_scope_not_copied")
 	}
 	if err := rowaccess.MustReadAll(ctx, &source); err != nil {
 		return nil, err
@@ -190,14 +187,10 @@ func otherCodes(ctx context.Context, table *models.LakeTable) bool {
 	return hasCodes(table) && table.CodedWith != nil && *table.CodedWith != hider(ctx).Prints()[0]
 }
 
-// Forget is for a source that is not the same database any more, or whose rows nobody may
-// copy: the next copy of its tables is a whole one.
+// Forget is for a source that is not the same database any more: the next copy of its tables is a
+// whole one.
 func Forget(ctx context.Context, source *models.DataSource) error {
 	values := db.Values{"mark": nil, "past_from": date.Now(ctx)}
-	if source.RowSecurityEnabled {
-		// The next tidying deletes the tables that were never published.
-		values["published_at"], values["rows"], values["bytes"], values["fields"] = nil, nil, nil, nil
-	}
 	count, err := tenant.Query[models.LakeTable](ctx).WhereEq("data_source_id", source.ID).Update(ctx, values)
 	if err == nil && count > 0 {
 		tell(ctx)

@@ -73,6 +73,7 @@ const transform = (edited: Partial<Transform> = {}): Transform => ({
   tags: [],
   checks: [],
   opening: null,
+  ruled: false,
   converts: null,
   rows: 12,
   publishedAt: '2026-12-26T09:01:00Z',
@@ -404,6 +405,14 @@ describe('who sees it', () => {
     expect(await screen.findByText('Quem vê')).toBeInTheDocument();
     await screen.findByText('Versão 1');
     expect(screen.queryByRole('button', { name: 'Abrir para mais pessoas' })).toBeNull();
+  });
+
+  it('says why a table with rows that have rules is closed', async () => {
+    role = 'admin';
+    serve([transform({ ruled: true })]);
+    open('/transforms/one');
+    expect(await screen.findByText(/esta tabela não segue essas regras/)).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Abrir para mais pessoas' })).toBeEnabled();
   });
 
   it('is opened by an administrator, who is told what it means', async () => {

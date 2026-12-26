@@ -245,8 +245,15 @@ Delete takes one away.
 - A block that is not finished does not change the query, and the table cannot be saved until it is. The page says
   what is missing, and which blocks the table is not made of.
 - The formulas of **Calculate**, and a condition that is written by hand, are in the SQL of the lake.
+- **See the rows and count them** shows the first 50 rows that a block gives, how many go in and how many go out.
+  Counting reads all of them, so it only happens when somebody asks, within the time that a question to the lake
+  has; past it there is no number, and never a part of one. It asks as the person who looks, who has to be able to make tables of
+  all that is in the lake.
+- For a join, the count also says how many of its keys are in the second table more than once. Each row with one
+  of them becomes several, and a sum after the join would count it as many times: the page warns about it.
 - A table that is made of a question over a model shows the question as blocks. **Change in the explorer** opens it
-  there, and **Use in the table** brings it back: it stays a question, so that the table goes on following the model.
+  there, with the rows of each step, and **Use in the table** brings it back: it stays a question, so that the table goes on following the model. Its rows
+  show, and are counted, at the end of each part of the question, which is where they are put together.
 
 Where SQL is not enough, a table can be made by [Python](python.md), if an administrator allows it.
 
@@ -347,8 +354,13 @@ with at most 10 of them at a time.
   with `SELECT *`, and not in a condition. The engine takes it away from the question. A mask or a code is
   there, as for everybody. This is also so in researches and for the assistant of the visitors of a dashboard: a card
   that shows such a column has no answer for them.
-- With the permission to make them, an agent can also make a [generated table](#tables-made-of-others) and make it
-  again. It cannot change its query nor delete it. The chat asks a person first.
+- With the permission to make them, an agent can also write a plan for a
+  [generated table](#tables-made-of-others), a new one or another query for one that is there, in SQL or in blocks. Nothing is made
+  until a person approves it: in the chat, at the link, or at **Generated tables**, where the ones that wait are listed. The rules are the
+  ones above: the person reads the blocks, the query, its columns and what each thing is now; the checks that a table has stay; and
+  whoever approves needs the permission and to see everything that the table is made of. An approved table can be made again by an agent, and not deleted.
+- An agent does not see columns with personal data. When the query of its plan has `SELECT *`, the person who
+  approves may see more columns than the agent did: then the plan is written again with all of them, and they read it before anything is made.
 - Everything that comes from a database, names included, goes to the model marked as data that is not to be
   obeyed, with at most 200 characters of each text.
 
@@ -356,12 +368,40 @@ with at most 10 of them at a time.
 
 Editors copy the tables of the data sources that they may edit, and only administrators take a copy
 away. Whoever does not see a data source does not see its copies, neither in **Data › Lake** nor when
-they ask the data source of the lake: for them the table does not exist. A data source with
-[rules for its rows](studio-row-security.md) cannot be copied, because a copy has every row, and the
-copies from before it had them are only for administrators.
+they ask the data source of the lake: for them the table does not exist.
 
 Nothing else closes for them. The models as files, a solution package, the versions of a dashboard and how
 a delivery went leave out, or refuse, only what reads the tables of others.
+
+### Rules for rows and columns
+
+A copy follows the [data access rules](studio-row-security.md) of the data source that it came from, as they are now:
+who reads there only the orders of the south reads only those in the lake, and a column that a rule hides from somebody
+is not in the copy for them. Nothing has to be written again, and a rule that changes counts from the next question.
+
+- Only administrators copy a data source with rules, because a copy has every row.
+- A copy is closed to everybody else when its table has no rule, when nobody reviewed its data source since the
+  connection changed, and when the column of the rule is not in the lake as it is: left out, masked or turned
+  into a code. Copy that column as it is.
+- The rows are of when they were copied. An order that went from one seller to another is of the first one until the
+  next copy.
+- What counts is the column of the database that the rows in the lake came from, and not the choice of now: a change
+  in the columns of a copy opens nothing until the rows are copied again. A column is not there for who has rules
+  while some of its rows came from another one, or after it is gone from the database.
+- Where [the roles of the database](studio-row-security.md#with-the-roles-of-the-database) say what each person reads,
+  a copy is only for administrators: mad-dash does not know those rules. One of them may open a table made of it.
+- When two schemas have rules for tables of one name, the copy is only as open as both let it be.
+- The rules are about what somebody reads now, whichever version of the table that is: [going back](#when-something-wrong-was-copied)
+  brings no row that a rule closes today.
+- Who reads only some of the rows does not see the page of the copy, how many rows a period has, its versions, or
+  the inspection of a table made of it. These numbers are about every row.
+- Values are compared letter by letter. In a database that reads `South` and `south` as the same, a rule for one of them
+  gives fewer rows in the lake, and never more.
+- The lake is a connection as the others, so when protection is turned on it is closed until an administrator opens
+  it, in the same dialog. It may also have rules of its own, to close more of a copy. They never open what the
+  rules of the source close, and while the lake has them no [generated table](#tables-made-of-others) is made.
+- A generated table has other rows than the ones that the rules are about. It is only for administrators until one of
+  them opens it, and its page tells why.
 
 ### Customers
 

@@ -570,6 +570,13 @@ export const router = createBrowserRouter([
                 }),
               },
               {
+                path: '/lake/transform-plans/:ulid',
+                lazy: async () => ({
+                  Component: (await import('@/features/transforms/pages/TransformPlanPage'))
+                    .TransformPlanPage,
+                }),
+              },
+              {
                 path: '/lake/:ulid',
                 lazy: async () => ({
                   Component: (await import('@/features/lake/pages/LakeTablePage')).LakeTablePage,

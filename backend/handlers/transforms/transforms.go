@@ -68,6 +68,10 @@ func summaries(r *web.Request, all []models.Transform, places map[int64]*models.
 	if err != nil {
 		return nil, err
 	}
+	ruled, err := transforms.Ruled(r, all)
+	if err != nil {
+		return nil, err
+	}
 	words := services.From(r).Databases.MayReadErrors(r)
 	for i := range all {
 		one := &all[i]
@@ -82,7 +86,7 @@ func summaries(r *web.Request, all []models.Transform, places map[int64]*models.
 		if shown[i], err = one.Summary(places[one.DataSourceID].ULID, dataset, run); err != nil {
 			return nil, err
 		}
-		shown[i].Opening = openings[one.ID]
+		shown[i].Opening, shown[i].Ruled = openings[one.ID], ruled[one.ID]
 		if at := slices.IndexFunc(of, func(d models.Dataset) bool {
 			return one.ConvertsID != nil && d.ID == *one.ConvertsID && d.DeletedAt == nil
 		}); at >= 0 {
@@ -207,28 +211,15 @@ func read(r *web.Request, more ...input.Field) (input.Data, *transforms.Wish, er
 	if data.StringOrNil("code") != nil {
 		sql = "sometimes|"
 	}
-	data, err = data.Validate(r, slices.Concat(more, []input.Field{
+	data, err = data.Validate(r, slices.Concat(more, fields(), []input.Field{
 		input.F("label", "required|string|max:120"),
-		input.F("description", "sometimes|nullable|string|max:2000"),
+		input.F("mode", "required|string", input.In(models.TransformWhole, models.TransformChanged)),
 		input.F("sql", sql+"nullable|string|max:65535"),
 		input.F("code", "sometimes|nullable|string|max:100000"),
 		input.F("reads", "sometimes|list|max:20"),
 		input.F("reads.*", "required|string|max:63"),
 		input.F("datasetUlid", "sometimes|nullable|string|max:26"),
 		input.F("question", "required_with:datasetUlid|nullable|array"),
-		input.F("mode", "required|string", input.In(models.TransformWhole, models.TransformChanged)),
-		input.F("changedColumn", "sometimes|nullable|string|max:191"),
-		input.F("overlap", "sometimes|integer|min:0|max:1000000000"),
-		input.F("key", "sometimes|list|max:20"),
-		input.F("key.*", "required|string|max:191"),
-		input.F("tags", "sometimes|list|max:20"),
-		input.F("tags.*", "required|string|max:40"),
-		input.F("checks", "sometimes|list|max:20"),
-		input.F("checks.*.kind", "required|string", input.In("unique", "filled", "rows", "drop")),
-		input.F("checks.*.columns", "sometimes|list|max:20"),
-		input.F("checks.*.columns.*", "required|string|max:191"),
-		input.F("checks.*.limit", "sometimes|integer|min:0"),
-		input.F("checks.*.holds", "sometimes|boolean"),
 	})...)
 	if err != nil {
 		return data, nil, err
@@ -237,16 +228,7 @@ func read(r *web.Request, more ...input.Field) (input.Data, *transforms.Wish, er
 	if overlap := data.IntOrNil("overlap"); overlap != nil {
 		wish.Overlap = *overlap
 	}
-	chosen, _ := data.Get("checks")
-	list, _ := chosen.([]any)
-	for i := range list {
-		at := fmt.Sprintf("checks.%d.", i)
-		check := lake.Check{Kind: data.String(at + "kind"), Columns: data.Strings(at + "columns"), Holds: data.Bool(at + "holds")}
-		if limit := data.IntOrNil(at + "limit"); limit != nil {
-			check.Limit = *limit
-		}
-		wish.Checks = append(wish.Checks, check)
-	}
+	wish.Checks = checks(data)
 	if code := data.StringOrNil("code"); code != nil {
 		wish.Code, wish.Reads, wish.ByService = code, data.Strings("reads"), r.User[models.User]().Service
 
@@ -268,6 +250,41 @@ func read(r *web.Request, more ...input.Field) (input.Data, *transforms.Wish, er
 	wish.Question, _ = data.Get("question")
 
 	return data, wish, nil
+}
+
+// fields are what somebody may say of how a table is made.
+func fields() []input.Field {
+	return []input.Field{
+		input.F("description", "sometimes|nullable|string|max:2000"),
+		input.F("changedColumn", "sometimes|nullable|string|max:191"),
+		input.F("overlap", "sometimes|integer|min:0|max:1000000000"),
+		input.F("key", "sometimes|list|max:20"),
+		input.F("key.*", "required|string|max:191"),
+		input.F("tags", "sometimes|list|max:20"),
+		input.F("tags.*", "required|string|max:40"),
+		input.F("checks", "sometimes|list|max:20"),
+		input.F("checks.*.kind", "required|string", input.In("unique", "filled", "rows", "drop")),
+		input.F("checks.*.columns", "sometimes|list|max:20"),
+		input.F("checks.*.columns.*", "required|string|max:191"),
+		input.F("checks.*.limit", "sometimes|integer|min:0"),
+		input.F("checks.*.holds", "sometimes|boolean"),
+	}
+}
+
+func checks(data input.Data) []lake.Check {
+	var all []lake.Check
+	chosen, _ := data.Get("checks")
+	list, _ := chosen.([]any)
+	for i := range list {
+		at := fmt.Sprintf("checks.%d.", i)
+		check := lake.Check{Kind: data.String(at + "kind"), Columns: data.Strings(at + "columns"), Holds: data.Bool(at + "holds")}
+		if limit := data.IntOrNil(at + "limit"); limit != nil {
+			check.Limit = *limit
+		}
+		all = append(all, check)
+	}
+
+	return all
 }
 
 func Destroy(r *web.Request) *web.Response {

@@ -27,6 +27,16 @@ func Write(f *Flow) (string, error) {
 	if len(ordered) == 1 && result.Kind == SQL {
 		return result.SQL, nil
 	}
+	with, err := parts(ordered)
+
+	return with + "SELECT * FROM " + quoted(result.ID), err
+}
+
+// parts is the WITH of some blocks.
+func parts(ordered []*Block) (string, error) {
+	if len(ordered) == 0 {
+		return "", nil
+	}
 	parts := make([]string, len(ordered))
 	for i, block := range ordered {
 		body, err := block.body()
@@ -35,16 +45,12 @@ func Write(f *Flow) (string, error) {
 		}
 		parts[i] = quoted(block.ID) + " AS (\n" + body + "\n)"
 	}
-	with := ""
-	if len(parts) > 0 {
-		with = "WITH " + strings.Join(parts, ",\n") + "\n"
-	}
-	sql := with + "SELECT * FROM " + quoted(result.ID)
-	if len(sql) > maxSQL {
-		return "", &Problem{f.Result, "long", "The query of these blocks is too long."}
+	with := "WITH " + strings.Join(parts, ",\n") + "\n"
+	if len(with) > maxSQL {
+		return "", &Problem{"", "long", "The query of these blocks is too long."}
 	}
 
-	return sql, nil
+	return with, nil
 }
 
 // Until is the part of a flow that one of its blocks is made of.

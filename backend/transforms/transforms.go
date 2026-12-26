@@ -145,14 +145,28 @@ type Wish struct {
 	Checks        []lake.Check
 	// Converts is the model that the SQL was written from.
 	Converts *models.Dataset
+
+	columns []string // of the answer, for who asks
 }
+
+// settling is what else has to be true, or happen, for a change to be kept. It runs in the transaction of
+// the change, with the organization held.
+type settling func(ctx context.Context, made *models.Transform) error
 
 var tableName = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,62}$`)
 
+func badName() error {
+	return refused("name", "name", "The name of a table has small letters, digits and _, and begins with a letter.")
+}
+
 // Create makes a transform, and leaves its first run in the queue.
 func Create(ctx context.Context, source *models.DataSource, wish *Wish) (*models.Transform, error) {
+	return create(ctx, source, wish, nil)
+}
+
+func create(ctx context.Context, source *models.DataSource, wish *Wish, settle settling) (*models.Transform, error) {
 	if !tableName.MatchString(wish.Name) {
-		return nil, refused("name", "name", "The name of a table has small letters, digits and _, and begins with a letter.")
+		return nil, badName()
 	}
 	made := &models.Transform{DataSourceID: source.ID, Name: wish.Name, CreatedBy: tenant.Author(ctx)}
 	if err := wish.on(ctx, source, made); err != nil {
@@ -176,6 +190,11 @@ func Create(ctx context.Context, source *models.DataSource, wish *Wish) (*models
 		if err := tenant.Create(ctx, made); err != nil {
 			return err
 		}
+		if settle != nil {
+			if err := settle(ctx, made); err != nil {
+				return err
+			}
+		}
 		if err := remember(ctx, made, nil, nil); err != nil {
 			return err
 		}
@@ -194,10 +213,10 @@ func Create(ctx context.Context, source *models.DataSource, wish *Wish) (*models
 
 // Edit changes one. What changes the rows makes all of them again.
 func Edit(ctx context.Context, source *models.DataSource, made *models.Transform, wish *Wish) error {
-	return edit(ctx, source, made, wish, nil)
+	return edit(ctx, source, made, wish, nil, nil)
 }
 
-func edit(ctx context.Context, source *models.DataSource, made *models.Transform, wish *Wish, restored *int64) error {
+func edit(ctx context.Context, source *models.DataSource, made *models.Transform, wish *Wish, restored *int64, settle settling) error {
 	before, edited := *made, *made
 	if err := wish.on(ctx, source, &edited); err != nil {
 		return err
@@ -207,6 +226,11 @@ func edit(ctx context.Context, source *models.DataSource, made *models.Transform
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		if err := tenant.Lock(ctx); err != nil {
 			return err
+		}
+		if settle != nil {
+			if err := settle(ctx, made); err != nil {
+				return err
+			}
 		}
 		if err := inOrder(ctx, &edited); err != nil {
 			return err
@@ -354,6 +378,7 @@ func (w *Wish) on(ctx context.Context, source *models.DataSource, made *models.T
 	for i, column := range answer {
 		columns[i] = column.Name
 	}
+	w.columns = columns
 	if name := repeated(columns); name != "" {
 		return refused("sql", "columns", fmt.Sprintf("Each column needs a name of its own, and %q is not one.", name))
 	}

@@ -1037,15 +1037,17 @@ func TestWhoMayCopy(t *testing.T) {
 	s.as(s.eva).PostJSON(at+"/runs", nil).AssertStatus(http.StatusNotFound)
 }
 
-func TestASourceWithRulesForItsRowsIsNotCopied(t *testing.T) {
+// A copy has every row, so it is made by who reads all of them.
+func TestASourceWithRulesForItsRowsIsCopiedByAnAdministrator(t *testing.T) {
 	s := open(t, nil)
 	table := s.make(nil)
 	if err := model.Update(s.client.Context(), &s.source, db.Values{"row_security_enabled": true}); err != nil {
 		t.Fatal(err)
 	}
-	s.as(s.ana).PostJSON(tables, s.wish(nil)).AssertStatus(http.StatusForbidden)
-	s.as(s.ana).PostJSON(tables+"/"+table.ULID+"/runs", nil).AssertStatus(http.StatusForbidden)
+	s.as(s.eva).PostJSON(tables, s.wish(nil)).AssertStatus(http.StatusForbidden)
+	s.as(s.eva).PostJSON(tables+"/"+table.ULID+"/runs", nil).AssertStatus(http.StatusNotFound)
 	s.as(s.eva).Get(tables + "/" + table.ULID).AssertStatus(http.StatusNotFound)
+	s.is(s.copy(table, nil), "published")
 	// The schedule does not ask who it is, and finds out in the run.
 	if _, err := model.Query[models.LakeTable]().WhereEq("ulid", table.ULID).Update(s.client.Context(), db.Values{"next_at": time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)}); err != nil {
 		t.Fatal(err)
@@ -1053,8 +1055,8 @@ func TestASourceWithRulesForItsRowsIsNotCopied(t *testing.T) {
 	if err := lakes.Tick(s.client.Context()); err != nil {
 		t.Fatal(err)
 	}
-	s.is(table, "failed lake.no_source")
-	if len(s.engine.got) != 1 {
+	s.is(table, "published")
+	if len(s.engine.got) != 3 {
 		t.Errorf("%d deliveries", len(s.engine.got))
 	}
 }
