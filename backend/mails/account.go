@@ -224,3 +224,18 @@ func PostNeedsYou(ctx context.Context, from Brand, user *models.User, post, prof
 		Brand:  from,
 	}.queue(ctx, user)
 }
+
+// TablesNotMade tells which generated tables a schedule could not make.
+func TablesNotMade(ctx context.Context, from Brand, user *models.User, organization string, tables []string, studio string) error {
+	subject := lang.Get(ctx, "A generated table was not made: :name", "name", tables[0])
+	if len(tables) > 1 {
+		subject = lang.Get(ctx, ":count generated tables were not made", "count", len(tables))
+
+		Subject: subject,
+		Text: []string{
+			lang.Get(ctx, "These tables of :organization were not made at their time. Their dashboards still show the rows from before.", "organization", organization),
+			strings.Join(tables, ", "),
+			lang.Get(ctx, "You will only get another email about them if they work again and then fail."),
+		},
+		Action: lang.Get(ctx, "See what happened"), URL: studio + "/transforms",
+		Ending: lang.Get(ctx, "You receive this because you made one of these tables, or because you are an administrator."),

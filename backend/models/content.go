@@ -16,6 +16,8 @@ const (
 	CollectionKind Kind = "collection"
 	SnippetKind    Kind = "snippet" // it only has a folder
 	TimelineKind   Kind = "timeline"
+	// TransformKind only has versions.
+	TransformKind Kind = "transform"
 	// MetricKind has a badge of its own, and nobody stars or pins one.
 	MetricKind Kind = "metric"
 )

@@ -19,7 +19,11 @@ import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
 import { ErrorBox, useProblem } from '../components/ErrorBox';
+import { ModelOffer } from '../components/ModelOffer';
+import { Opening } from '../components/Opening';
 import { StateBadge } from '../components/StateBadge';
+import { Tags } from '../components/TagsField';
+import { Versions } from '../components/Versions';
 import { isRunning, stateOf } from '../lib/state';
 import {
   useCancelTransform,
@@ -73,6 +77,7 @@ function Generated({ made }: { made: Transform }) {
         </Button>
         <h1 className="min-w-0 break-words text-xl font-semibold text-foreground">{made.label}</h1>
         <StateBadge state={stateOf(made)} />
+        <Tags tags={made.tags} />
         <div className="ml-auto flex flex-wrap gap-2">
           {running && run ? (
             <Button
@@ -139,6 +144,8 @@ function Generated({ made }: { made: Transform }) {
         </div>
       )}
 
+      {made.converts && <ModelOffer made={made} model={made.converts} />}
+
       <dl className="grid grid-cols-2 gap-4 rounded-lg border border-border p-4 text-sm sm:grid-cols-3">
         <Fact name={t('name')} value={made.name} />
         <Fact name={t('last')} value={say.moment(made.publishedAt)} />
@@ -165,7 +172,7 @@ function Generated({ made }: { made: Transform }) {
           </dd>
         </div>
       </dl>
-      <p className="text-sm text-muted-foreground">{t('whoSees')}</p>
+      <Opening made={made} />
 
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold">{t('query')}</h2>
@@ -189,6 +196,7 @@ function Generated({ made }: { made: Transform }) {
         )}
       </section>
       <Runs made={made} />
+      <Versions made={made} />
     </>
   );
 }

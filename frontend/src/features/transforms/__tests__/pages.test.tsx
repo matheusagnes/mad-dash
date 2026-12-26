@@ -10,7 +10,7 @@ import { tableNameOf } from '../lib/state';
 import { EditTransformPage, NewTransformPage } from '../pages/TransformFormPage';
 import { TransformPage } from '../pages/TransformPage';
 import { TransformsPage } from '../pages/TransformsPage';
-import type { AskedQuestion, Transform, TransformRun } from '../types';
+import type { AskedQuestion, Transform, TransformRun, Version } from '../types';
 
 vi.hoisted(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -67,6 +67,9 @@ const transform = (edited: Partial<Transform> = {}): Transform => ({
   key: [],
   reads: ['orders'],
   from: [],
+  tags: [],
+  opening: null,
+  converts: null,
   rows: 12,
   publishedAt: '2026-12-26T09:01:00Z',
   lastRun: run(),
@@ -75,8 +78,20 @@ const transform = (edited: Partial<Transform> = {}): Transform => ({
   ...edited,
 });
 
+const version = (number: number): Version => ({
+  version: number,
+  label: 'Vendas por mês',
+  description: null,
+  changes: number === 1 ? [] : [{ changed: ['query'] }],
+  restoredFrom: null,
+  createdBy: { ulid: 'U', name: 'Ana' },
+  createdAt: '2026-12-26T09:00:00Z',
+  content: { sql: `SELECT ${number}`, mode: 'whole', tags: [] },
+});
+
 const server = setupTestServer();
 let sent: Record<string, unknown>[];
+let role: string;
 function serve(all: Transform[], home: string | null = HOME) {
   const base = '*/api/v1/transforms';
   const take = async ({ request }: { request: Request }) => {
@@ -84,6 +99,19 @@ function serve(all: Transform[], home: string | null = HOME) {
     return HttpResponse.json({ data: transform() });
   };
   server.use(
+    http.get('*/api/v1/auth/me', () =>
+      HttpResponse.json({ data: { organizations: [{ ulid: 'O', current: true, role }] } }),
+    ),
+    http.get('*/api/v1/transform-schedules', () => HttpResponse.json({ data: [] })),
+    http.post('*/api/v1/transform-schedules', take),
+    http.get(`${base}/:ulid/versions`, () =>
+      HttpResponse.json({ data: [version(2), version(1)], meta: { total: 2 } }),
+    ),
+    http.post(`${base}/:ulid/versions/:version/restore`, ({ params }) => {
+      sent.push({ restored: params.version });
+      return HttpResponse.json({ data: transform() });
+    }),
+    http.put(`${base}/:ulid/opening`, take),
     http.get('*/api/v1/lake', () => HttpResponse.json({ data: { dataSourceUlid: home } })),
     http.get(`${base}/limits`, () => HttpResponse.json({ data: { rows: 50_000, seconds: 540 } })),
     http.get(base, () => HttpResponse.json({ data: all })),
@@ -136,6 +164,7 @@ function open(route: string, state?: AskedQuestion) {
 beforeAll(async () => void (await i18n.changeLanguage('pt-BR')));
 beforeEach(() => {
   sent = [];
+  role = 'editor';
 });
 
 describe('the list', () => {
@@ -157,6 +186,23 @@ describe('the list', () => {
   });
 });
 
+it('keeps a schedule for the tables with a label', async () => {
+  serve([transform({ tags: ['noite'] })]);
+  const user = userEvent.setup();
+  open('/transforms');
+  await user.click(await screen.findByRole('button', { name: 'Novo horário' }));
+  await user.type(screen.getByLabelText('Nome'), 'De madrugada');
+  await user.click(screen.getByRole('button', { name: 'Acrescentar a etiqueta noite' }));
+  await user.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() =>
+    expect(sent[0]).toMatchObject({
+      name: 'De madrugada',
+      tags: ['noite'],
+      schedule: { kind: 'daily', hour: 6 },
+    }),
+  );
+});
+
 describe('making one', () => {
   it('asks for the column and the key only after the query ran', async () => {
     serve([]);
@@ -170,6 +216,8 @@ describe('making one', () => {
     await user.click(screen.getByRole('button', { name: /Executar/ }));
     await waitFor(() => expect(only).toBeEnabled());
     await user.click(only);
+    await user.type(screen.getByLabelText('Etiquetas (opcional)'), 'Toda  Noite{Enter}');
+    expect(screen.getByRole('button', { name: 'Tirar a etiqueta toda noite' })).toBeVisible();
     const save = screen.getByRole('button', { name: 'Criar e gerar agora' });
     expect(save).toBeDisabled();
     await user.selectOptions(screen.getByLabelText('Coluna que mostra o que mudou'), 'day');
@@ -187,6 +235,7 @@ describe('making one', () => {
           changedColumn: 'day',
           overlap: 24,
           key: ['id'],
+          tags: ['toda noite'],
         },
       ]),
     );
@@ -240,6 +289,36 @@ describe('one of them', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Refazer tudo' }));
     await waitFor(() => expect(sent).toEqual([{ whole: true }]));
   });
+});
+
+describe('who sees it', () => {
+  it('is not for an editor to decide', async () => {
+    serve([transform()]);
+    open('/transforms/one');
+    expect(await screen.findByText('Quem vê')).toBeInTheDocument();
+    await screen.findByText('Versão 1');
+    expect(screen.queryByRole('button', { name: 'Abrir para mais pessoas' })).toBeNull();
+  });
+
+  it('is opened by an administrator, who is told what it means', async () => {
+    role = 'admin';
+    serve([transform()]);
+    const user = userEvent.setup();
+    open('/transforms/one');
+    await user.click(await screen.findByRole('button', { name: 'Abrir para mais pessoas' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('vão ver todas as linhas');
+    expect(sent).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Abrir para mais pessoas' }));
+    await waitFor(() => expect(sent).toEqual([{ open: true }]));
+  });
+});
+
+it('goes back to a version, but not to the one of now', async () => {
+  serve([transform()]);
+  open('/transforms/one');
+  await userEvent.click(await screen.findByRole('button', { name: 'Voltar à versão 1' }));
+  await waitFor(() => expect(sent).toEqual([{ restored: '1' }]));
+  expect(screen.queryByRole('button', { name: 'Voltar à versão 2' })).toBeNull();
 });
 
 it('gives a table a name that a database takes', () => {

@@ -103,6 +103,10 @@ const (
 	TransformAdded   AuditAction = "transform_added"
 	TransformEdited  AuditAction = "transform_changed"
 	TransformRemoved AuditAction = "transform_removed"
+	// To more people than the ones who see what the table is made of.
+	TransformOpened AuditAction = "transform_opened"
+	TransformClosed AuditAction = "transform_closed"
+	TimesChanged    AuditAction = "transform_schedule_changed"
 
 	// A post goes from PostConfirmed, by a person, to one of the other three.
 	PostConfirmed     AuditAction = "post_confirmed"
@@ -137,6 +141,7 @@ var AuditActions = []AuditAction{
 	LakePlanned, LakePlanLetIn, LakePlanDropped,
 	TransformAdded, TransformEdited, TransformRemoved,
 	PostConfirmed, PostCancelled, PostWentOut, PostDidNot, PostInDoubt, PostResolved, PostReviewed, PostLoginChanged, PostProfileChange,
+	TransformOpened, TransformClosed, TimesChanged,
 	KeyCreated, KeyChanged, KeyRevoked, AgentActed,
 	ContentApplied, ContentProposed, RepositoryChanged, SourceReplaced,
 }

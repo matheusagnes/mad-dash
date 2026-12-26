@@ -462,7 +462,8 @@ var quiet = strings.Fields(`
 	/api/v1/transforms/{ulid} /api/v1/transforms/{ulid}/runs
 	/api/v1/timelines/{ulid}/public-links
 	/api/v1/writes/{ulid} /api/v1/writes/{ulid}/records /api/v1/writes/{ulid}/changes
-	/api/v1/posts/{post} /api/v1/posts/files/{file}/content /api/v1/posts/logins/{login}/profiles /api/v1/posts/logins/{login}/files /api/v1/posts/profiles/{profile}/choices`)
+	/api/v1/posts/{post} /api/v1/posts/files/{file}/content /api/v1/posts/logins/{login}/profiles /api/v1/posts/logins/{login}/files /api/v1/posts/profiles/{profile}/choices
+	/api/v1/transforms/{ulid}/versions`)
 
 // refusing are the ones that have no answer here: nobody can be let out of the organization
 // to read what has rules, nor copy it, a card in SQL asks nothing that the explorer knows, and
@@ -801,6 +802,8 @@ var writes = strings.Fields(`
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/cancel POST /api/v1/lake/tables/{ulid}/runs/{run}/publish
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/discard
 	POST /api/v1/transforms PUT /api/v1/transforms/{ulid} POST /api/v1/transforms/{ulid}/runs POST /api/v1/transforms/{ulid}/runs/{run}/cancel
+	POST /api/v1/transforms/from-model POST /api/v1/transforms/{ulid}/model POST /api/v1/transforms/{ulid}/versions/{version}/restore PUT /api/v1/transforms/{ulid}/opening
+	POST /api/v1/transform-schedules PUT /api/v1/transform-schedules/{ulid} POST /api/v1/transform-schedules/{ulid}/runs
 	POST /api/v1/lake/plans/{ulid}/refuse POST /api/v1/lake/plans/{ulid}/approve
 	POST /api/v1/lake/people/search POST /api/v1/lake/erasures POST /api/v1/lake/erasures/{ulid}/again
 	POST /api/v1/datasources PATCH /api/v1/datasources/{ulid} PUT /api/v1/datasources/{ulid}/access

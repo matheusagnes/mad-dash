@@ -180,6 +180,7 @@ const (
 	TransformColumnMissing = "transform.column_missing" // the key or the date of change is not in the answer
 	TransformColumnMark    = "transform.column_mark"    // what tells the new rows is not a date nor a whole number
 	TransformColumnType    = "transform.column_type"    // of a kind that is not kept
+	TransformOriginFailed  = "transform.origin_failed"  // a table that it reads was not made in this round
 	TransformNoSpace       = "transform.no_space"
 
 	// Why a copy to the lake failed.
