@@ -308,7 +308,8 @@ export function WidgetCell({
   // offers that too, or does only that when the numbers open nothing. The date comes from the
   // bucket LABEL the server drew — the studio never re-derives one.
   const [markAt, setMarkAt] = useState<string | null>(null);
-  const { isClosed } = useReach();
+  const { isClosed, inside } = useReach();
+  const mayQuestion = inside ? inside.includes('ask') : !isClosed;
   const temporalLabels = editMode || isClosed || table.reading.path ? null : temporalAxisOf(block);
   const markEvent = (target: Target) =>
     temporalLabels && target.kind === 'item'
@@ -373,18 +374,31 @@ export function WidgetCell({
   const actions: CellAction[] = [
     ...(editMode
       ? [
-          {
-            key: 'ask',
-            label: t('assistant:widgetActions.ask'),
-            icon: <Sparkles aria-hidden className="h-3 w-3" />,
-            onSelect: askAssistant,
-          },
-          {
-            key: 'edit',
-            label: t('assistant:widgetActions.edit'),
-            icon: <Pencil aria-hidden className="h-3 w-3" />,
-            onSelect: () => void navigate(`/widgets/${item.widget}/edit`),
-          },
+          ...(isClosed
+            ? []
+            : [
+                {
+                  key: 'ask',
+                  label: t('assistant:widgetActions.ask'),
+                  icon: <Sparkles aria-hidden className="h-3 w-3" />,
+                  onSelect: askAssistant,
+                },
+              ]),
+          ...(mayQuestion
+            ? [
+                {
+                  key: 'edit',
+                  label: t('assistant:widgetActions.edit'),
+                  icon: <Pencil aria-hidden className="h-3 w-3" />,
+                  onSelect: () =>
+                    void navigate(
+                      inside
+                        ? `/explore?widget=${item.widget}&dashboard=${dashUlid}`
+                        : `/widgets/${item.widget}/edit`,
+                    ),
+                },
+              ]
+            : []),
           ...(onArrange
             ? [
                 {
@@ -427,9 +441,8 @@ export function WidgetCell({
           },
           // Ad-hoc exploration seeded with THIS widget's spec — the natural
           // next move after "why is that number like that?".
-          ...(isClosed
-            ? []
-            : [
+          ...(mayQuestion
+            ? [
                 {
                   key: 'explore',
                   label: t('explore:fromWidget.action'),
@@ -440,7 +453,8 @@ export function WidgetCell({
                       ? void openInExplorer(WHOLE)
                       : void navigate(`/explore?widget=${item.widget}`),
                 },
-              ]),
+              ]
+            : []),
           ...(hasMenu(block, points ? query.data?.meta : null)
             ? [
                 {

@@ -11,6 +11,7 @@ import { InsideApp } from './InsideApp';
 
 const HOST = 'https://erp.example';
 const entered: string[] = [];
+const created: unknown[] = [];
 let can: string[] = [];
 const page = (items: object[]) => ({
   data: items,
@@ -33,7 +34,15 @@ setupTestServer(
     HttpResponse.json({
       data: {
         user: { ulid: 'U1', name: 'Pia', email: 'pia@one.example', locale: 'en', timezone: 'UTC' },
-        organizations: [{ ulid: 'O1', name: 'One', role: 'viewer', current: true, can }],
+        organizations: [
+          {
+            ulid: 'O1',
+            name: 'One',
+            role: can.includes('edit') ? 'editor' : 'viewer',
+            current: true,
+            can,
+          },
+        ],
       },
     }),
   ),
@@ -42,6 +51,13 @@ setupTestServer(
       data: [{ ulid: 'C1', name: 'Finance', parent: null, parentUlid: null, color: null }],
     }),
   ),
+  http.get('*/api/v1/datasets', () =>
+    HttpResponse.json(page([{ ulid: 'M1', name: 'Sales model', dataSource: { name: 'Base' } }])),
+  ),
+  http.post('*/api/v1/dashboards', async ({ request }) => {
+    created.push(await request.json());
+    return HttpResponse.json({ error: { code: 'x', message: 'Not now.' } }, { status: 422 });
+  }),
   http.get('*/api/v1/dashboards', () =>
     HttpResponse.json(page([{ ulid: 'D1', name: 'Sales', description: null, favorite: false }])),
   ),
@@ -60,7 +76,7 @@ const says = (message: object, origin = HOST) =>
 
 beforeEach(() => {
   can = [];
-  entered.length = told.length = 0;
+  entered.length = told.length = created.length = 0;
   keepNothing();
   vi.spyOn(window, 'parent', 'get').mockReturnValue(host);
 });
@@ -97,6 +113,27 @@ describe('the pages of a person inside of another system', () => {
     await says({ type: 'host:enter', jwt: 'one', locale: 'en' });
     expect(await screen.findByText('Choose a dashboard on this page.')).toBeInTheDocument();
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+  });
+
+  it('starts in the questions when they are all that it was given', async () => {
+    can = ['ask'];
+    open();
+    await says({ type: 'host:enter', jwt: 'one', locale: 'en' });
+    expect(await screen.findByRole('button', { name: /Sales model/ })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Tables' })).not.toBeInTheDocument();
+  });
+
+  it('makes a dashboard in the folder that is open, only with the editor', async () => {
+    can = ['browse', 'edit'];
+    open();
+    await says({ type: 'host:enter', jwt: 'one', locale: 'en' });
+    await userEvent.click(await screen.findByRole('link', { name: 'Finance' }));
+    await userEvent.click(screen.getByRole('button', { name: 'New dashboard' }));
+    expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name of the dashboard' }), 'Plan');
+    await userEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(created).toEqual([{ name: 'Plan', collectionUlid: 'C1' }]));
+    expect(screen.queryByRole('link', { name: 'New question' })).not.toBeInTheDocument();
   });
 
   it('says that it did not work, and works with the next word', async () => {

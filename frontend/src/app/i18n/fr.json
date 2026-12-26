@@ -2065,7 +2065,12 @@
       "folders": "Dossiers",
       "notFound": "Aucun tableau de bord avec ce nom.",
       "empty": "Il n’y a pas encore de tableaux de bord ici.",
-      "more": "{{shown}} sur {{total}} affichés. Recherchez par nom pour trouver les autres."
+      "more": "{{shown}} sur {{total}} affichés. Recherchez par nom pour trouver les autres.",
+      "ask": "Nouvelle question",
+      "new": "Nouveau tableau de bord",
+      "newName": "Nom du tableau de bord",
+      "create": "Créer",
+      "backToDashboard": "Retour au tableau de bord"
     }
   },
   "auth": {
@@ -9816,6 +9821,14 @@
       "notices": {
         "title": "Recevoir des avis",
         "hint": "La personne demande le tableau de bord par e-mail et des avis sur un chiffre, uniquement à sa propre adresse."
+      },
+      "ask": {
+        "title": "Poser ses propres questions",
+        "hint": "La personne choisit un modèle et en tire un tableau ou un graphique, sans SQL. Seulement pour les membres de l’organisation, jamais pour les personnes d’un client."
+      },
+      "edit": {
+        "title": "Modifier les tableaux de bord",
+        "hint": "Qui est déjà éditeur ici modifie, publie et crée aussi des tableaux de bord là-bas. Partager, déplacer et supprimer restent dans le studio."
       }
     },
     "used": "Utilisé pour la dernière fois le {{date}}",
@@ -9838,7 +9851,7 @@
     "name": "Nom",
     "nameExample": "Portail client",
     "mayInside": "Dans la page de votre système",
-    "mayInsideHint": "Là-bas tout le monde ne fait que lire, même les administrateurs d’ici.",
+    "mayInsideHint": "Là-bas tout le monde ne fait que lire, même les administrateurs d’ici, sauf si vous activez « Modifier les tableaux de bord ».",
     "people": "Personnes et studio",
     "create": "Connecter",
     "secret": "Gardez le secret",

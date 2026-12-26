@@ -2065,7 +2065,12 @@
       "folders": "Folders",
       "notFound": "No dashboard with this name.",
       "empty": "There are no dashboards here yet.",
-      "more": "Showing {{shown}} of {{total}}. Search by name to find the others."
+      "more": "Showing {{shown}} of {{total}}. Search by name to find the others.",
+      "ask": "New question",
+      "new": "New dashboard",
+      "newName": "Name of the dashboard",
+      "create": "Create",
+      "backToDashboard": "Back to the dashboard"
     }
   },
   "auth": {
@@ -9816,6 +9821,14 @@
       "notices": {
         "title": "Get notices",
         "hint": "The person asks for the dashboard by email and for notices of a number, only to their own address."
+      },
+      "ask": {
+        "title": "Ask their own questions",
+        "hint": "They choose a model and build a table or a chart from it, without SQL. Only for people of the organization, and never for the people of a customer."
+      },
+      "edit": {
+        "title": "Change dashboards",
+        "hint": "Whoever is already an editor here also changes, publishes and creates dashboards there. Sharing, moving and deleting stay in the studio."
       }
     },
     "used": "Last used on {{date}}",
@@ -9838,7 +9851,7 @@
     "name": "Name",
     "nameExample": "Customer portal",
     "mayInside": "Inside the page of your system",
-    "mayInsideHint": "Everybody only reads there, also whoever is an administrator here.",
+    "mayInsideHint": "Everybody only reads there, also who is an administrator here, unless you turn on “Change dashboards”.",
     "people": "People and studio",
     "create": "Connect",
     "secret": "Keep the secret",

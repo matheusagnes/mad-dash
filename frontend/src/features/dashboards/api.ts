@@ -125,7 +125,7 @@ export const dashboardsApi = {
   get: (ulid: string, mode?: 'draft') =>
     api.get<Dashboard>(`/api/v1/dashboards/${ulid}${query({ mode })}`),
 
-  create: (payload: { name: string; description?: string }) =>
+  create: (payload: { name: string; description?: string; collectionUlid?: string }) =>
     api.post<Dashboard>('/api/v1/dashboards', payload),
 
   /** The options of a filter that are read from the data, for the values of the others. */

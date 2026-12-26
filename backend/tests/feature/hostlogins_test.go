@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"app/access"
 	"app/models"
@@ -264,12 +265,16 @@ func TestARouteIsClosedToAPageUntilItIsGiven(t *testing.T) {
 			a.pia.User.Email: {"customer": a.kilo.ulid, "can": given}, a.eva.User.Email: {"can": given},
 		} {
 			client, reached := h.opens(who, claims), 0
+			var theirs []string // the people of a customer never ask nor edit, whatever the system says
+			if can != "" && (who == a.eva.User.Email || can != models.CanAsk && can != models.CanEdit) {
+				theirs = access.ForPages[can]
+			}
 			eachRoute(t, "/api/v1/", func(route, method, address string) {
 				name := names[route]
 				if slices.Contains(open, route) {
 					return
 				}
-				if slices.Contains(access.ForPages[""], name) || slices.Contains(access.ForPages[can], name) {
+				if slices.Contains(access.ForPages[""], name) || slices.Contains(theirs, name) {
 					reached++
 
 					return
@@ -282,18 +287,31 @@ func TestARouteIsClosedToAPageUntilItIsGiven(t *testing.T) {
 					t.Errorf("%s (%s) answers %d in a page with %q: %.200s", route, name, answer.Status, can, answer.Body)
 				}
 			})
-			want := len(access.ForPages[""])
-			if can != "" {
-				want += len(access.ForPages[can])
-			}
-			if reached != want {
-				t.Errorf("%d of the %d routes of %q exist", reached, want, can)
+			if want := len(access.ForPages[""]) + len(theirs); reached != want {
+				t.Errorf("%d of the %d routes of %q exist for %s", reached, want, can, who)
 			}
 		}
 	}
+	// What says who sees something, or reaches a database, is only of the studio.
+	closed := []string{
+		"datasources", "schema", "sso", "scim", "members", "invitations", "groups", "grants", "access", "row", "api-keys", "tokens", "share", "public-link",
+		"embed-token", "integration", "letterheads", "customers", "audit", "settings", "copies", "sql", "destroy", "rollback",
+	}
+	personal := []string{
+		"v1.dashboards.chosen-filters.destroy", "v1.governance.favorites.destroy", "v1.exports.destroy",
+		"v1.dashboards.notices.subscription.destroy", "v1.dashboards.notices.alerts.destroy",
+	}
 	for can, routes := range access.ForPages {
+		for _, name := range routes {
+			if !slices.Contains(personal, name) && slices.ContainsFunc(strings.Split(name, "."), func(part string) bool { return slices.Contains(closed, part) }) {
+				t.Errorf("%q opens %s in a page", can, name)
+			}
+		}
 		if can != "" && !slices.Contains(models.HostAbilities, can) {
 			t.Errorf("%q cannot be given", can)
+		}
+		if can == models.CanAsk || can == models.CanEdit {
+			continue // never for them
 		}
 		for _, name := range routes {
 			if !strings.HasPrefix(name, "v1.auth.") && !slices.Contains(access.ForCustomers, name) {
@@ -301,6 +319,118 @@ func TestARouteIsClosedToAPageUntilItIsGiven(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestAPageAsksAndEditsOnlyForWhoMay is about Eva, who edits and takes care of Kilo.
+func TestAPageAsksAndEditsOnlyForWhoMay(t *testing.T) {
+	a := openClientele(t, map[string]string{"MD_AUTH_PER_MINUTE": "1000"})
+	h := a.host(t, nil)
+	can := func(what ...string) map[string]any { return map[string]any{"can": what} }
+	question := func(more map[string]any) map[string]any {
+		body := map[string]any{"name": "Asked there", "kind": "model", "datasetUlid": a.kilo.dataset, "spec": tableOf("region", "revenue")}
+		stdmaps.Copy(body, more)
+
+		return body
+	}
+	nobody := func(who string, client *laraveltest.Client) {
+		t.Helper()
+		me := client.Get("/api/v1/auth/me").AssertOK().Body
+		contains(t, me, `"role":"viewer"`)
+		lacks(t, me, `"edit"`)
+		for what, answer := range map[string]*webtest.Response{
+			"a dashboard": client.PatchJSON(a.kilo.board, map[string]any{"name": "Changed"}), "a publication": client.PostJSON(a.kilo.board+"/publish", nil),
+			"a card": client.PostJSON(widgets, question(nil)), "a new dashboard": client.PostJSON(dashboards, map[string]any{"name": "New"}),
+		} {
+			if answer.Status != http.StatusNotFound {
+				t.Errorf("%s changes %s: %d %s", who, what, answer.Status, answer.Body)
+			}
+		}
+	}
+
+	eva := h.opens(a.eva.User.Email, can("ask", "edit"))
+	me := eva.Get("/api/v1/auth/me").AssertOK().Body
+	contains(t, me, `"role":"editor"`)
+	contains(t, me, `"can":["ask","edit"]`)
+	contains(t, me, `"abilities":[]`)
+	eva.PostJSON(widgets+"/preview", question(nil)).AssertOK()
+	made := ulidOf(t, eva.PostJSON(widgets, question(map[string]any{"collectionUlid": a.kilo.collection})).AssertStatus(http.StatusCreated).Body)
+	contains(t, eva.Get(widgets+"/"+made).AssertOK().Body, `"dimensions"`)
+	eva.PatchJSON(widgets+"/"+made, map[string]any{"spec": tableOf("region", "")}).AssertOK()
+	board := a.kilo.board
+	eva.PatchJSON(board, map[string]any{"name": "kilo renamed", "layout": showing(made)}).AssertOK()
+	lacks(t, a.as(a.pia).Get(board).AssertOK().Body, made) // it is a draft until somebody publishes it
+	eva.PostJSON(board+"/publish", nil).AssertOK()
+	contains(t, a.as(a.pia).Get(board).AssertOK().Body, made)
+	eva.PostJSON(dashboards, map[string]any{"name": "Made there", "collectionUlid": a.kilo.collection}).AssertStatus(http.StatusCreated)
+
+	// SQL is neither written nor read there, nor the tables that a model is made of.
+	typed := a.made(widgets, map[string]any{
+		"name": "Typed", "kind": "sql", "dataSourceUlid": a.kilo.source.ULID, "collectionUlid": a.kilo.collection,
+		"spec": map[string]any{"sql": "SELECT region FROM orders", "display": map[string]any{"type": "table"}},
+	})
+	shown := eva.Get(widgets + "/" + typed).AssertOK().Body
+	lacks(t, shown, "SELECT")
+	contains(t, shown, `"withheld":true`)
+	contains(t, a.as(a.eva).Get(widgets+"/"+typed).AssertOK().Body, "SELECT")
+	// Only the text is withheld: whoever sees the dashboard sees the rows, there as in the studio.
+	eva.PatchJSON(board, map[string]any{"layout": showing(made, typed)}).AssertOK()
+	eva.PostJSON(board+"/publish", nil).AssertOK()
+	reads := h.opens(a.pia.User.Email, map[string]any{"customer": a.kilo.ulid})
+	for who, client := range map[string]*laraveltest.Client{"an editor": eva, "somebody of the customer": reads} {
+		drawn := client.Get(widgets + "/" + typed + "/render?dash=" + strings.TrimPrefix(board, dashboards+"/")).AssertOK().Body
+		lacks(t, drawn, "SELECT")
+		if !strings.Contains(string(drawn), `"rows":[{`) {
+			t.Errorf("%s does not see the rows of a card made with SQL: %.300s", who, drawn)
+		}
+	}
+	for _, address := range []string{"/api/v1/datasets", "/api/v1/datasets/" + a.kilo.dataset} {
+		body := eva.Get(address).AssertOK().Body
+		contains(t, body, `"name":"revenue"`)
+		lacks(t, body, "orders")
+		lacks(t, body, `"column"`)
+	}
+	written := map[string]any{"kind": "sql", "dataSourceUlid": a.kilo.source.ULID, "datasetUlid": nil, "spec": map[string]any{"sql": "SELECT 1 AS one", "display": map[string]any{"type": "table"}}}
+	joined := tableOf("region", "revenue")
+	joined["query"].(map[string]any)["joins"] = []any{map[string]any{"source": map[string]any{"table": "orders"}, "name": "other", "on": []any{map[string]any{"left": "region", "right": "region"}}}}
+	for what, answer := range map[string]*webtest.Response{
+		"trying SQL":              eva.PostJSON(widgets+"/preview", question(written)),
+		"saving SQL":              eva.PostJSON(widgets, question(written)),
+		"turning a card into SQL": eva.PatchJSON(widgets+"/"+made, written),
+		"changing SQL":            eva.PatchJSON(widgets+"/"+typed, map[string]any{"spec": map[string]any{"sql": "SELECT 1 AS one", "display": map[string]any{"type": "table"}}}),
+		"trying a table":          eva.PostJSON(widgets+"/preview", question(map[string]any{"datasetUlid": nil, "dataSourceUlid": a.kilo.source.ULID, "table": "orders"})),
+		"the fields of a table":   eva.Get("/api/v1/questions/source?table=orders&dataSource=" + a.kilo.source.ULID),
+		"trying a joined table":   eva.PostJSON(widgets+"/preview", question(map[string]any{"spec": joined})),
+		"saving a joined table":   eva.PostJSON(widgets, question(map[string]any{"spec": joined})),
+		"moving a dashboard":      eva.PatchJSON(board, map[string]any{"collectionUlid": nil, "confirmAccess": true}),
+		"moving a card":           eva.PatchJSON(widgets+"/"+made, map[string]any{"collectionUlid": nil, "confirmAccess": true}),
+		"giving a card away":      eva.PatchJSON(widgets+"/"+made, map[string]any{"ownerUlid": a.bob.User.ULID}),
+	} {
+		if answer.Status != http.StatusForbidden {
+			t.Errorf("%s answers %d: %.200s", what, answer.Status, answer.Body)
+		}
+	}
+	for _, address := range []string{a.zulu.board, widgets + "/" + a.zulu.card, "/api/v1/datasets/" + a.zulu.dataset} {
+		refused(t, eva.Get(address), http.StatusNotFound, "resource.not_found")
+	}
+	refused(t, eva.PatchJSON(a.zulu.board, map[string]any{"name": "Changed"}), http.StatusNotFound, "resource.not_found")
+
+	// One without the other.
+	asking := h.opens(a.eva.User.Email, can("ask"))
+	asking.PostJSON(widgets+"/preview", question(nil)).AssertOK()
+	nobody("somebody who only asks", asking)
+	refused(t, h.opens(a.eva.User.Email, can("edit")).PostJSON(widgets+"/preview", question(nil)), http.StatusNotFound, "resource.not_found")
+
+	// Whoever does not edit in the studio does not edit there, nor who stops editing meanwhile.
+	reader := tests.Join(t, a.client, "rita@staff.example.com", models.Viewer, &a.ana.Organization)
+	nobody("a reader", h.opens(reader.User.Email, can("ask", "edit")))
+	pia := h.opens(a.pia.User.Email, map[string]any{"customer": a.kilo.ulid, "can": []string{"ask", "edit"}})
+	nobody("somebody of a customer", pia)
+	refused(t, pia.PostJSON(widgets+"/preview", question(nil)), http.StatusNotFound, "resource.not_found")
+	refused(t, pia.Get("/api/v1/datasets"), http.StatusNotFound, "resource.not_found")
+	if _, err := db.Table("organization_user").WhereEq("user_id", a.eva.User.ID).Update(a.client.Context(), db.Values{"role": models.Viewer}); err != nil {
+		t.Fatal(err)
+	}
+	nobody("who does not edit any more", eva)
 }
 
 func TestChangingASystemEndsWhatItOpened(t *testing.T) {

@@ -14,7 +14,8 @@ import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { useCreateDataset } from '@/features/datasets/queries';
 import { dashboardsApi } from '@/features/dashboards/api';
-import { useDashboardList } from '@/features/dashboards/queries';
+import { useDashboard, useDashboardList } from '@/features/dashboards/queries';
+import { useReach } from '@/features/organizations/queries';
 import { appendWidget, normalizeDoc } from '@/features/dashboards/lib/layout';
 import { useCreateWidget, useUpdateWidget, useWidget } from '@/features/widgets/queries';
 import type { Widget, WidgetSpec } from '@/features/widgets/types';
@@ -45,20 +46,28 @@ export function SaveQuestionDialog({
   onOpenChange,
   question,
   defaultName,
+  dashboard: from = null,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   question: ExploreQuestion;
   defaultName: string;
+  /** The one that the question is being made for. */
+  dashboard?: string | null;
 }) {
   const { t } = useTranslation('explore');
   const navigate = useNavigate();
   const [name, setName] = useState(defaultName);
-  const [dashboard, setDashboard] = useState(NO_DASHBOARD);
+  const [dashboard, setDashboard] = useState(from ?? NO_DASHBOARD);
   const [onlyThere, setOnlyThere] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const dashboards = useDashboardList('');
+  const { inside } = useReach();
+  // A page that lists no dashboards still knows the one it came from.
+  const dashboards = useDashboardList('', '', {}, inside === null || inside.includes('browse'));
+  const items = dashboards.data?.items ?? [];
+  const origin = useDashboard(from && !items.some(({ ulid }) => ulid === from) ? from : '').data;
+  const choices = origin ? [origin, ...items] : items;
   const createWidget = useCreateWidget();
   const createDataset = useCreateDataset();
   const schema = useExploreSchema(
@@ -72,6 +81,11 @@ export function SaveQuestionDialog({
   const [replacing, setReplacing] = useState(true);
   const updateWidget = useUpdateWidget(question.widget ?? '');
 
+  /** A page inside another system has no editor of cards. */
+  const leave = async (widget: string, board: string | null) => {
+    if (inside === null) await navigate(`/widgets/${widget}/edit`);
+    else if (board) await navigate(`/dashboards/${board}/edit`);
+  };
   const failed = (error: unknown) => toast.error(errorText(error, t('save.failed')));
 
   const replace = async (widget: Widget, spec: WidgetSpec) => {
@@ -80,7 +94,7 @@ export function SaveQuestionDialog({
       await updateWidget.mutateAsync({ spec: replacingSpec(question, spec) });
       toast.success(t('save.saved'));
       onOpenChange(false);
-      await navigate(`/widgets/${widget.ulid}/edit`);
+      await leave(widget.ulid, from);
     } catch (error) {
       failed(error);
     } finally {
@@ -124,7 +138,7 @@ export function SaveQuestionDialog({
 
       toast.success(t('save.saved'));
       onOpenChange(false);
-      await navigate(`/widgets/${widget.ulid}/edit`);
+      await leave(widget.ulid, dashboard === NO_DASHBOARD ? null : dashboard);
     } catch (error) {
       failed(error);
     } finally {
@@ -174,7 +188,7 @@ export function SaveQuestionDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={NO_DASHBOARD}>{t('save.noDashboard')}</SelectItem>
-                {(dashboards.data?.items ?? []).map((item) => (
+                {choices.map((item) => (
                   <SelectItem key={item.ulid} value={item.ulid}>
                     {item.name}
                   </SelectItem>

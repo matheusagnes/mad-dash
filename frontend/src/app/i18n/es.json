@@ -2065,7 +2065,12 @@
       "folders": "Carpetas",
       "notFound": "Ningún panel con este nombre.",
       "empty": "Todavía no hay paneles aquí.",
-      "more": "Mostrando {{shown}} de {{total}}. Busque por nombre para encontrar los otros."
+      "more": "Mostrando {{shown}} de {{total}}. Busque por nombre para encontrar los otros.",
+      "ask": "Nueva pregunta",
+      "new": "Nuevo panel",
+      "newName": "Nombre del panel",
+      "create": "Crear",
+      "backToDashboard": "Volver al panel"
     }
   },
   "auth": {
@@ -9816,6 +9821,14 @@
       "notices": {
         "title": "Recibir avisos",
         "hint": "La persona pide el panel por correo y avisos de un número, solo a su propia dirección."
+      },
+      "ask": {
+        "title": "Hacer sus propias preguntas",
+        "hint": "La persona elige un modelo y arma una tabla o un gráfico, sin SQL. Solo para quien es de la organización, nunca para las personas de un cliente."
+      },
+      "edit": {
+        "title": "Cambiar paneles",
+        "hint": "Quien ya es editor aquí también cambia, publica y crea paneles allí. Compartir, mover y eliminar siguen en el estudio."
       }
     },
     "used": "Usado por última vez el {{date}}",
@@ -9838,7 +9851,7 @@
     "name": "Nombre",
     "nameExample": "Portal del cliente",
     "mayInside": "Dentro de la página de su sistema",
-    "mayInsideHint": "Allí todos solo leen, también quien es administrador aquí.",
+    "mayInsideHint": "Allí todos solo leen, también quien es administrador aquí, a menos que actives “Cambiar paneles”.",
     "people": "Personas y estudio",
     "create": "Conectar",
     "secret": "Guarde el secreto",

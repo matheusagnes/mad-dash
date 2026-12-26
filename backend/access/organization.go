@@ -51,9 +51,9 @@ func (Organization) enter(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 	if user.Inside != nil {
-		// Whoever has more in the studio still only reads in the page of another system.
-		reader := *chosen
-		reader.Role, chosen = models.Viewer, &reader
+		if chosen, err = inPage(r, user, chosen); err != nil {
+			return web.Fail(err)
+		}
 	}
 	ctx := tenant.WithMembership(r.Context(), chosen)
 	as := seenAs
@@ -71,8 +71,10 @@ func (Organization) enter(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := Lend(r, chosen); err != nil {
-		return web.Fail(err)
+	if user.Inside == nil {
+		if err := Lend(r, chosen); err != nil {
+			return web.Fail(err)
+		}
 	}
 
 	// A person who only reads still has stars and first steps of their own. A key has not.
