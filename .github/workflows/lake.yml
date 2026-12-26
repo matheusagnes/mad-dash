@@ -160,7 +160,7 @@ jobs:
           ./docker/bootstrap.sh --lake
           export MD_IMAGE=mad-dash:ci MD_LAKE_IMAGE=mad-lake:ci
           compose="docker compose --env-file docker/.env.prod -f docker/compose.small.yml"
-          $compose up -d --no-build --wait app
+          $compose up -d --no-build --wait
           $compose ps lake --format '{{.State}}' | grep running
           $compose exec -T app mad-dash mad-dash:tidy-lakes
           $compose down -v
