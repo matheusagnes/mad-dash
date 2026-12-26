@@ -112,7 +112,7 @@ func TestQuotesHaveTheirDatesAndTheirSource(t *testing.T) {
 		readings[name] = reading
 	}
 	card := &Card{Quotes: []string{"ipca", "usd", "selic", "eur"}}
-	want := `IPCA no mês: 0.0036 (nov/2026 · Banco Central do Brasil) [out/2026 0.0014]
+	want := `IPCA no mês: 0.0036 (nov 2026 · Banco Central do Brasil) [out 2026 0.0014]
 Dólar (venda): 5.6779 (24/12/2026 · Banco Central do Brasil) [23/12/2026 5.6568]
 Selic (meta ao ano): 0.1375 (26/12/2026 · Banco Central do Brasil)
 Euro (venda):  ()`
@@ -149,7 +149,7 @@ func TestTheWeatherIsOfTheHoursOfTheReader(t *testing.T) {
 	want := `Caxias do Sul (RS): 31 °C (Chuva fraca · vento 18 km/h · 12:00 · MET Norway)
 Hoje: 19 – 31 °C (3,5 mm de chuva)
 Amanhã: 25 – 25 °C (0,0 mm de chuva)
-seg: 22 – 24 °C (3,0 mm de chuva)`
+seg., 28/12: 22 – 24 °C (3,0 mm de chuva)`
 	if got := items(t, card.WeatherBlock("pt-BR", forecast, now)); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
