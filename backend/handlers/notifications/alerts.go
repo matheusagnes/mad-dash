@@ -92,7 +92,7 @@ func presentAlerts(ctx context.Context, w *models.Widget, rows ...models.WidgetA
 		if err != nil {
 			return nil, err
 		}
-		how := deliveries.ShowAlert(ctx, guard.Alert(w), row)
+		how := deliveries.ShowAlert(ctx, guard.Card(w), row)
 		shown[i] = alert{
 			ULID: row.ULID, MetricPath: row.MetricPath, Operator: row.Operator, Threshold: row.Threshold, Aggregation: row.Aggregation,
 			Recipients: append([]string{}, row.Recipients.V...), Groups: to.groupULIDs(), Channels: to.channelULIDs(),
