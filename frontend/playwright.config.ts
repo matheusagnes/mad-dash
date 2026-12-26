@@ -30,11 +30,9 @@ const containerSpecs = [
  *   1. Backend on http://localhost:8000, migrated and seeded with the demo
  *      content the specs depend on (Sales Demo dashboard, demo login):
  *
- *        cd backend
- *        php artisan migrate:fresh --force
- *        ../backend-go/app.sh migrate --force
- *        ../backend-go/app.sh db:seed demo
- *        php artisan serve
+ *        backend-go/app.sh migrate
+ *        backend-go/app.sh db:seed demo
+ *        SERVER_PORT=8000 MD_AUTH_PER_MINUTE=60 backend-go/app.sh serve
  *
  *   2. Frontend: nothing to start manually — the webServer block below boots
  *      the Vite dev server on :7410 (which proxies /api to :8000) and reuses
@@ -44,13 +42,9 @@ const containerSpecs = [
  * Unit tests are untouched: vitest only includes src/**\/*.test.ts(x), so
  * nothing in e2e/ runs under `npm test`.
  *
- * Auth and first-value specs use real credentials. Start the isolated test
- * backend with enough budget for registrations and retries:
- *
- *   MD_AUTH_PER_MINUTE=60 php artisan serve
- *
- * Keep the production default on reachable installations. Demo sessions are
- * cached per API endpoint and reused by the remaining specs.
+ * Auth and first-value specs use real credentials, so they need the larger
+ * MD_AUTH_PER_MINUTE above. Keep the default on reachable installations. Demo
+ * sessions are cached per API endpoint and reused by the remaining specs.
  */
 export default defineConfig({
   testDir: './e2e',

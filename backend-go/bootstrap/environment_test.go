@@ -13,7 +13,7 @@ import (
 // Every settings file the product ships must start this server as it is.
 func TestTheServerStartsWithTheSettingsOfAnInstallation(t *testing.T) {
 	for name, file := range map[string]string{
-		"development": "../../backend/.env.example",
+		"development": "../.env.example",
 		"production":  "../../docker/.env.prod.example",
 	} {
 		t.Run(name, func(t *testing.T) {

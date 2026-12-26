@@ -8,10 +8,7 @@ import path from 'node:path';
  * A link is `/p/{token}`, a path the dev server knows nothing about — it
  * would 404 before React ever boots. Serving public.html for anything under
  * /p/ (and leaving the URL alone, so main.tsx can still read the token out of
- * location.pathname) is the dev twin of the production rewrite documented in
- * docs/self-hosting.md:
- *
- *   location /p/ { try_files /public.html =404; }
+ * location.pathname) is what the server does in production (backend-go/studio).
  */
 function publicLinkRewrite(): Plugin {
   return {
@@ -95,15 +92,12 @@ export default defineConfig({
       // SAME-ORIGIN IN DEV, ON PURPOSE. The studio, the embed iframe and the
       // /p/{token} public page all fetch relative `/api/...` URLs, so the dev
       // server has to be the one origin that answers both the HTML and the
-      // API — exactly like the single-origin production deployment
-      // (docker/Caddyfile). Handing the SPA a cross-origin VITE_API_URL
-      // instead would kill the public-link channel outright: its router
-      // deliberately carries NO CORS layer (bootstrap/app.php), and
-      // config/cors.php covers only `api/v1/*`.
+      // API — exactly like production. Handing the SPA a cross-origin
+      // VITE_API_URL instead would kill the public-link channel outright: it
+      // deliberately answers without CORS headers.
       //
       // MD_API_PROXY_TARGET points this at whichever port the API is on —
-      // `./dev.sh` sets it to the port it just started; the default matches a
-      // bare `php artisan serve`.
+      // `./dev.sh` sets it to the port it just started.
       '/api': {
         target: process.env.MD_API_PROXY_TARGET || 'http://localhost:8000',
         changeOrigin: true,

@@ -43,9 +43,9 @@ bold "mad-dash dev — studio :$APP_PORT · api :$API_PORT"
 export APP_URL="http://localhost:$APP_PORT" MD_STUDIO_URL="http://localhost:$APP_PORT" MD_MCP_URL="http://localhost:$API_PORT"
 
 info "building the backend and preparing its database…"
-"$ROOT/backend-go/app.sh" migrate --force > "$LOG_DIR/backend.log"
+"$ROOT/backend-go/app.sh" migrate --force > "$LOG_DIR/backend.log" 2>&1
 # What is already there stays as it is.
-"$ROOT/backend-go/app.sh" db:seed demo --force >> "$LOG_DIR/backend.log"
+"$ROOT/backend-go/app.sh" db:seed demo --force >> "$LOG_DIR/backend.log" 2>&1
 ok "demo ready (demo@mad-dash.dev / mad-dash-demo)"
 
 if [ ! -d "$ROOT/frontend/node_modules" ]; then
