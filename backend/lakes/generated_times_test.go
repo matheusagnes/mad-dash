@@ -161,6 +161,7 @@ func TestATableThatFailsStopsTheOnesMadeOfItAndIsToldOnce(t *testing.T) {
 	emails.AssertQueued(func(m mails.Account, _ mail.QueuedEmail) bool {
 		return strings.Contains(m.Subject, "Sales") && m.Text[1] == "Sales"
 	})
+	s.as(s.ana).PutJSON("/api/v1/organizations/members/"+s.ana.User.ULID+"/operational-monitoring", map[string]any{"enabled": true}).AssertOK()
 	monitored := s.as(s.ana).Get("/api/v1/organizations/current/operational-diagnostics?category=transforms").AssertOK().Body
 	if !strings.Contains(monitored, `"Sales"`) || !strings.Contains(monitored, `"Top"`) || strings.Contains(monitored, `"Free"`) {
 		t.Errorf("the monitoring has %s", monitored)
@@ -399,7 +400,9 @@ func TestAModelBecomesATable(t *testing.T) {
 	answer := func() string {
 		t.Helper()
 
-		return s.as(s.ana).PostJSON("/api/v1/datasets/"+dataset.ULID+"/preview", map[string]any{"dimensions": []any{map[string]any{"field": "buyer"}}, "metrics": []string{"bought"}}).AssertOK().Body
+		return s.as(s.ana).PostJSON("/api/v1/datasets/"+dataset.ULID+"/preview", map[string]any{"query": map[string]any{
+			"dimensions": []any{map[string]any{"field": "buyer"}}, "metrics": []string{"bought"},
+		}}).AssertOK().Body
 	}
 	before := rowsOf(t, answer())
 	for who, want := range map[string]int{s.eva.Token: http.StatusForbidden, s.bia.Token: http.StatusNotFound} {
