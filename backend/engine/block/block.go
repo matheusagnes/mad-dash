@@ -55,6 +55,17 @@ type KPI struct {
 	Format *model.Format `json:"format,omitzero"`
 	Info   string        `json:"info,omitzero"`
 	Color  string        `json:"color,omitzero"`
+
+	Comparisons []Comparison `json:"comparisons,omitzero"`
+}
+
+// Comparison is under a number. Dir and Tone are for the ones that say how much it changed.
+type Comparison struct {
+	Label  string        `json:"label"`
+	Value  string        `json:"value"` // empty when there is nothing to compare with
+	Format *model.Format `json:"format,omitzero"`
+	Dir    string        `json:"dir,omitzero"` // up, down
+	Tone   widget.Tone   `json:"tone,omitzero"`
 }
 
 // Item is one labeled number: a bar, a slice or a step.
@@ -149,7 +160,7 @@ type ValueSeries struct {
 	Name    string        `json:"name"`
 	Color   string        `json:"color"`
 	Values  []float64     `json:"values"`
-	Missing []int         `json:"-"` // the values that are zero because there was none
+	Missing []int         `json:"missing,omitzero"` // the values that are zero because there was none
 	Format  *model.Format `json:"format,omitzero"`
 }
 
@@ -169,7 +180,7 @@ type PointSeries struct {
 	Name    string        `json:"name"`
 	Color   string        `json:"color"`
 	Points  []float64     `json:"points"`
-	Missing []int         `json:"-"` // as in ValueSeries
+	Missing []int         `json:"missing,omitzero"` // as in ValueSeries
 	Dashed  *bool         `json:"dashed,omitzero"`
 	Area    *bool         `json:"area,omitzero"`
 	Format  *model.Format `json:"format,omitzero"`
@@ -309,7 +320,7 @@ type Trend struct {
 	Header
 	Value         float64       `json:"value"`
 	Points        []float64     `json:"points"`
-	Missing       []int         `json:"-"` // as in ValueSeries
+	Missing       []int         `json:"missing,omitzero"` // as in ValueSeries
 	Invert        bool          `json:"invert"`
 	Title         string        `json:"title,omitzero"`
 	Label         string        `json:"label,omitzero"`
@@ -323,6 +334,7 @@ type Trend struct {
 	Accent        string        `json:"accent,omitzero"`
 	Variant       string        `json:"variant,omitzero"`
 	Spark         string        `json:"spark,omitzero"`
+	Comparisons   []Comparison  `json:"comparisons,omitzero"`
 	Marks
 }
 

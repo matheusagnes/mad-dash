@@ -257,6 +257,22 @@ func (n node) annotate() *Annotate {
 }
 
 // columns is the map of a widget. Without a single choice in it there is none.
+func (n node) comparisons() []Comparison {
+	var list []Comparison
+	for _, item := range n.items("must be a list of {col, label}.") {
+		if !item.isObject() {
+			item.refuse("must be an object.")
+		}
+		comparison := Comparison{Col: item.at("col").column(), Label: item.at("label").words()}
+		if comparison.Col == "" {
+			item.at("col").refuse("must be a column name.")
+		}
+		list = append(list, comparison)
+	}
+
+	return list
+}
+
 func (n node) columns() *Map {
 	if !n.object("must be an object.") {
 		return nil
@@ -273,6 +289,8 @@ func (n node) columns() *Map {
 		SubCol:    n.at("subCol").column(),
 		TitleCol:  n.at("titleCol").column(),
 		RightCol:  n.at("rightCol").column(),
+
+		Comparisons: n.at("comparisons").comparisons(),
 	}
 	for _, item := range n.at("series").items("must be a list of {name, col}.") {
 		role, _ := item.at("role").value.(string)
@@ -308,6 +326,9 @@ func (n node) columns() *Map {
 			Tone:     choice(item.at("tone"), "", tones...),
 			Info:     item.at("info").words(),
 			Color:    item.at("color").color(),
+
+			Invert:      item.at("invert").flag(),
+			Comparisons: item.at("comparisons").comparisons(),
 		})
 	}
 	for _, item := range n.at("columns").items("must be a list of {key, label}.") {

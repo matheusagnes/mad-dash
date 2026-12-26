@@ -18,10 +18,8 @@
 import type { BlockType, ResultColumn, WellMapping } from '../types';
 
 export function suggestViz(mapping: WellMapping, columns: ResultColumn[]): BlockType | null {
-  const dim = mapping.labelCol
-    ? (columns.find((c) => c.name === mapping.labelCol) ?? null)
-    : null;
-  const metricCount = mapping.valueCols.length;
+  const dim = mapping.labelCol ? (columns.find((c) => c.name === mapping.labelCol) ?? null) : null;
+  const metricCount = mapping.valueCols.length + (mapping.calculations?.length ?? 0);
 
   if (!mapping.labelCol && metricCount === 0) return null;
   if (!mapping.labelCol) return 'kpis';

@@ -46,6 +46,10 @@ func (s *Spec) Refs() []string {
 		for _, value := range s.Pivot.Values {
 			add(value.Metric)
 		}
+		for _, calculation := range s.Pivot.Calculations {
+			add(calculation.Metric)
+			add(calculation.Date)
+		}
 		for _, filter := range s.Pivot.Filters {
 			add(filter.Field)
 		}

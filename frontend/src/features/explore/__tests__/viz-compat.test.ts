@@ -125,7 +125,7 @@ describe('viz gating', () => {
           { kind: 'aggregate', metric: 'revenue' },
         ]),
       ),
-    ).toEqual({ labelCol: 'country', valueCols: ['revenue'] });
+    ).toEqual({ labelCol: 'country', valueCols: ['revenue'], calculations: [] });
   });
 
   it('falls back to table only when the current viz stopped fitting', () => {

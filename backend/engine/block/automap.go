@@ -1,6 +1,7 @@
 package block
 
 import (
+	"cmp"
 	"slices"
 
 	"app/engine/result"
@@ -29,18 +30,23 @@ func AutoMap(t widget.Type, columns []Column) *widget.Map {
 	case widget.Bar, widget.Donut, widget.Funnel, widget.Progress, widget.Stages:
 		return &widget.Map{LabelCol: label, ValueCol: valueFor(label, numbers, names)}
 	case widget.Bars, widget.Combo:
-		return &widget.Map{LabelCol: label, Series: seriesFor(label, numbers, names)}
+		return &widget.Map{LabelCol: label, Series: seriesFor(label, numbers, names, columns)}
 	case widget.Line, widget.Area:
-		return &widget.Map{XCol: x, Series: seriesFor(x, numbers, names)}
+		return &widget.Map{XCol: x, Series: seriesFor(x, numbers, names, columns)}
 	case widget.Trend:
-		return &widget.Map{XCol: x, ValueCol: valueFor(x, numbers, names)}
+		value := valueFor(x, numbers, names)
+
+		return &widget.Map{XCol: x, ValueCol: value, Comparisons: comparisonsOf(value, columns)}
 	case widget.KPIs:
 		if len(numbers) == 0 {
 			numbers = names
 		}
 		m := &widget.Map{}
 		for _, name := range numbers {
-			m.Items = append(m.Items, widget.KPI{Label: name, Col: name})
+			column := columns[slices.Index(names, name)]
+			if column.Of == "" || !slices.Contains(names, column.Of) {
+				m.Items = append(m.Items, widget.KPI{Label: labelOf(name, columns), Col: name, Comparisons: comparisonsOf(name, columns)})
+			}
 		}
 
 		return m
@@ -68,6 +74,23 @@ func AutoMap(t widget.Type, columns []Column) *widget.Map {
 	return &widget.Map{}
 }
 
+func comparisonsOf(name string, columns []Column) []widget.Comparison {
+	var list []widget.Comparison
+	for _, column := range columns {
+		if column.Of == name {
+			list = append(list, widget.Comparison{Col: column.Name})
+		}
+	}
+
+	return list
+}
+
+func labelOf(name string, columns []Column) string {
+	i := slices.IndexFunc(columns, func(c Column) bool { return c.Name == name })
+
+	return cmp.Or(columns[i].Label, name)
+}
+
 func first(lists ...[]string) string {
 	for _, list := range lists {
 		if len(list) > 0 {
@@ -92,14 +115,14 @@ func valueFor(label string, numbers, names []string) string {
 	return first(numbers)
 }
 
-func seriesFor(label string, numbers, names []string) []widget.Series {
+func seriesFor(label string, numbers, names []string, columns []Column) []widget.Series {
 	others := slices.DeleteFunc(slices.Clone(numbers), func(name string) bool { return name == label })
 	if len(others) == 0 {
 		others = []string{valueFor(label, numbers, names)}
 	}
 	var series []widget.Series
 	for _, name := range others {
-		series = append(series, widget.Series{Name: name, Col: name})
+		series = append(series, widget.Series{Name: labelOf(name, columns), Col: name})
 	}
 
 	return series

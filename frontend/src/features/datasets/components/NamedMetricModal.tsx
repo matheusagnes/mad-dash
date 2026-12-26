@@ -1,7 +1,7 @@
 /**
  * Named-metric modal — a field put together (aggregation, field and the rows that
  * count), or a calculation with other metrics, with its value as it is typed. Field options depend on the aggregation:
- * sum/avg take numeric fields; min/max also dates; count/countDistinct any
+ * numbers only for most; min/max also dates; count/countDistinct any
  * field, and count alone offers the '*' pseudo-field (client mirror of the
  * engine/model rule).
  */
@@ -53,6 +53,7 @@ interface FormErrors {
   name?: string;
   label?: string;
   field?: string;
+  percentile?: string;
   filter?: string;
   expression?: string;
 }
@@ -92,6 +93,7 @@ export function NamedMetricModal({ open, onOpenChange, initial }: NamedMetricMod
   const [semantics, setSemantics] = useState<FieldSemantics>({});
   const [agg, setAgg] = useState<MetricAgg>('sum');
   const [field, setField] = useState('');
+  const [percentile, setPercentile] = useState('90');
   const [filter, setFilter] = useState<MetricFilter[]>([]);
   const [errors, setErrors] = useState<FormErrors>({});
 
@@ -112,6 +114,7 @@ export function NamedMetricModal({ open, onOpenChange, initial }: NamedMetricMod
       });
       setAgg(aggregated?.agg ?? 'sum');
       setField(aggregated?.field ?? '');
+      setPercentile(String(aggregated?.percentile ?? 90));
       setFilter(aggregated?.filter ?? []);
       setErrors({});
     }
@@ -141,7 +144,12 @@ export function NamedMetricModal({ open, onOpenChange, initial }: NamedMetricMod
     label: label.trim(),
     ...(kind === 'calculated'
       ? { expression: expression.trim() }
-      : { agg, field, ...(filter.length > 0 ? { filter } : {}) }),
+      : {
+          agg,
+          field,
+          ...(agg === 'percentile' ? { percentile: Number(percentile) } : {}),
+          ...(filter.length > 0 ? { filter } : {}),
+        }),
     ...semantics,
   };
   // The value does not wait for a label, nor for a name when nobody can read it yet.
@@ -154,7 +162,13 @@ export function NamedMetricModal({ open, onOpenChange, initial }: NamedMetricMod
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
         const key = issue.path[0];
-        if (key === 'name' || key === 'label' || key === 'field' || key === 'expression')
+        if (
+          key === 'name' ||
+          key === 'label' ||
+          key === 'field' ||
+          key === 'expression' ||
+          key === 'percentile'
+        )
           next[key] ??= issue.message;
         if (key === 'filter') next.filter ??= t('metricsTab.filterInvalid');
       }
@@ -288,6 +302,31 @@ export function NamedMetricModal({ open, onOpenChange, initial }: NamedMetricMod
                   )}
                 </div>
               </div>
+
+              {agg === 'percentile' && (
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="metric-percentile">{t('metricsTab.percentile')}</Label>
+                  <Input
+                    id="metric-percentile"
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="any"
+                    className="w-32"
+                    value={percentile}
+                    aria-describedby="metric-percentile-help"
+                    onChange={(event) => setPercentile(event.target.value)}
+                  />
+                  <p id="metric-percentile-help" className="text-xs text-muted-foreground">
+                    {t('metricsTab.percentileHelp', { value: percentile })}
+                  </p>
+                  {errors.percentile && (
+                    <p role="alert" className="text-xs text-destructive">
+                      {errors.percentile}
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div className="flex flex-col gap-2">
                 <p className="text-sm font-medium text-foreground">{t('metricsTab.filterTitle')}</p>

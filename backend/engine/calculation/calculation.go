@@ -13,6 +13,7 @@ import (
 	"math"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -34,7 +35,9 @@ type Plan struct {
 	NoPeriod bool
 
 	question sqlgen.Question
-	time     int // the dimension with the dates, or -1
+	kinds    []model.FieldType // of the dimensions
+	every    []int             // the places of all of them
+	time     int               // the dimension with the dates, or -1
 	bucket   string
 	parts    []part
 	sorted   bool // here, by a calculation
@@ -60,6 +63,12 @@ type term struct {
 
 // source is a metric in the answer to one of the questions.
 type source struct{ question, metric int }
+
+// TooManyGroups refuses to calculate over a part of the groups.
+func TooManyGroups(most int) error {
+	return failure.New(failure.TooManyGroups, "There are too many groups to calculate over. Add a filter, or group by something larger.",
+		failure.Details("max", most))
+}
 
 // New plans the answer to a question with calculations. Its filters have their values.
 func New(m *sqlgen.Model, question sqlgen.Question, options sqlgen.Options) (*Plan, error) {
@@ -102,14 +111,14 @@ func resolve(m *sqlgen.Model, question sqlgen.Question) (sqlgen.Question, error)
 	for i := range question.Calculations {
 		c := &question.Calculations[i]
 		refuse := func(reason, message string, args ...any) (sqlgen.Question, error) {
-			return question, failure.New(failure.Invalid, fmt.Sprintf("Calculation '%s': ", c.Name)+fmt.Sprintf(message, args...),
+			return question, failure.New(failure.Calculation, fmt.Sprintf("Calculation '%s': ", c.Name)+fmt.Sprintf(message, args...),
 				failure.Details("reason", reason, "calculation", c.Name))
 		}
 		switch {
 		case !model.IsName(c.Name):
-			return refuse("calculation_name", "the name must have letters, digits and _, and not begin with a digit.")
+			return refuse("name", "the name must have letters, digits and _, and not begin with a digit.")
 		case taken[c.Name] || m.Metric(c.Name) != nil || m.Field(c.Name) != nil:
-			return refuse("calculation_name", "the name is already taken.")
+			return refuse("name", "the name is already taken.")
 		case m.Metric(c.Metric) == nil:
 			return question, m.UnknownMetric(c.Metric)
 		}
@@ -118,17 +127,17 @@ func resolve(m *sqlgen.Model, question sqlgen.Question) (sqlgen.Question, error)
 
 		switch {
 		case c.Kind == sqlgen.RunningTotal && at < 0, c.Kind == sqlgen.MovingAverage && at < 0:
-			return refuse("calculation_needs_date", "it goes along time, so the question has to be grouped by a date.")
+			return refuse("needs_date", "it goes along time, so the question has to be grouped by a date.")
 		case c.Kind == sqlgen.RunningTotal && (!adds || overlaps(m, question.Dimensions[at], c.Metric)):
-			return refuse("calculation_not_additive", "'%s' of two periods is not the sum of the ones of each, so it cannot be accumulated.", c.Metric)
+			return refuse("not_additive", "'%s' of two periods is not the sum of the ones of each, so it cannot be accumulated.", c.Metric)
 		case c.Kind == sqlgen.Share && !adds:
-			return refuse("calculation_not_additive", "'%s' of two groups is not the sum of the ones of each, so a group is not a part of it.", c.Metric)
+			return refuse("not_additive", "'%s' of two groups is not the sum of the ones of each, so a group is not a part of it.", c.Metric)
 		case c.Restart != "" && !fits(bucket, c.Restart):
-			return refuse("calculation_unit", "it cannot go back to zero each %s, with groups of one %s.", c.Restart, bucket)
+			return refuse("unit", "it cannot go back to zero each %s, with groups of one %s.", c.Restart, bucket)
 		}
 		for _, name := range c.Within {
 			if place(question.Dimensions, name) < 0 {
-				return refuse("calculation_within", "'%s' is not one of the groups of the question.", name)
+				return refuse("within", "'%s' is not one of the groups of the question.", name)
 			}
 		}
 		if !c.Kind.Compares() {
@@ -140,7 +149,7 @@ func resolve(m *sqlgen.Model, question sqlgen.Question) (sqlgen.Question, error)
 				c.Back, c.Unit = 1, bucket
 			}
 			if !fits(bucket, c.Unit) {
-				return refuse("calculation_unit", "groups of one %s cannot be compared with %d %s before.", bucket, c.Back, c.Unit)
+				return refuse("unit", "groups of one %s cannot be compared with %d %s before.", bucket, c.Back, c.Unit)
 			}
 			// The weeks of last year began on other days.
 			if weeks := map[string]int{"month": 4, "quarter": 13, "year": 52}[c.Unit]; bucket == "week" && weeks > 0 {
@@ -151,7 +160,7 @@ func resolve(m *sqlgen.Model, question sqlgen.Question) (sqlgen.Question, error)
 		}
 		if c.Date != "" {
 			if !isDate(m, c.Date) {
-				return refuse("calculation_needs_date", "'%s' is not a date.", c.Date)
+				return refuse("needs_date", "'%s' is not a date.", c.Date)
 			}
 
 			continue
@@ -159,7 +168,7 @@ func resolve(m *sqlgen.Model, question sqlgen.Question) (sqlgen.Question, error)
 		for _, filter := range question.Filters {
 			if isDate(m, filter.Field) && filter.Field != c.Date {
 				if c.Date != "" {
-					return refuse("calculation_date", "there are filters on '%s' and on '%s'. Say which one is the period.", c.Date, filter.Field)
+					return refuse("date", "there are filters on '%s' and on '%s'. Say which one is the period.", c.Date, filter.Field)
 				}
 				c.Date = filter.Field
 			}
@@ -215,6 +224,13 @@ func fits(bucket, unit string) bool {
 func plan(m *sqlgen.Model, question sqlgen.Question, options sqlgen.Options) (*Plan, error) {
 	p := &Plan{question: question}
 	p.time, p.bucket = dates(m, question.Dimensions)
+	for i, dimension := range question.Dimensions {
+		kind := model.Date
+		if field := m.Field(dimension.Field); dimension.Bucket == "" && field != nil {
+			kind = field.Type
+		}
+		p.kinds, p.every = append(p.kinds, kind), append(p.every, i)
+	}
 
 	first := question
 	first.Metrics, first.Calculations = slices.Clone(question.Metrics), nil
@@ -430,11 +446,11 @@ func (p *Plan) values(part *part, answers [][][]any) func(row []any) any {
 	case sqlgen.Previous, sqlgen.Change, sqlgen.ChangePercent:
 		groups := map[string]any{}
 		for _, row := range answers[part.from.question] {
-			groups[p.key(row, 0, "")] = row[dimensions+part.from.metric]
+			groups[p.moved(row, 0, "")] = row[dimensions+part.from.metric]
 		}
 
 		return func(row []any) any {
-			before := groups[p.key(row, -part.Back, part.Unit)]
+			before := groups[p.moved(row, -part.Back, part.Unit)]
 			if part.Kind == sqlgen.Previous {
 				return before
 			}
@@ -452,19 +468,19 @@ func (p *Plan) values(part *part, answers [][][]any) func(row []any) any {
 	case sqlgen.RunningTotal:
 		totals := p.accumulate(part, answers)
 
-		return func(row []any) any { return totals[p.key(row, 0, "")] }
+		return func(row []any) any { return totals[p.moved(row, 0, "")] }
 	case sqlgen.MovingAverage:
 		return p.moving(part, answers)
 	case sqlgen.Share:
 		wholes := map[string]float64{}
 		for _, row := range answers[part.from.question] {
 			whole, _ := result.Float(row[len(part.within)+part.from.metric])
-			wholes[key(row[:len(part.within)])] = whole
+			wholes[p.key(row, part.within)] = whole
 		}
 
 		return func(row []any) any {
 			value, ok := now(row)
-			if whole := wholes[key(at(row, part.within))]; ok && whole != 0 {
+			if whole := wholes[p.key(at(row, part.within), part.within)]; ok && whole != 0 {
 				return value / whole
 			}
 
@@ -474,7 +490,7 @@ func (p *Plan) values(part *part, answers [][][]any) func(row []any) any {
 
 	places := p.places(part, answers)
 
-	return func(row []any) any { return places[p.key(row, 0, "")] }
+	return func(row []any) any { return places[p.moved(row, 0, "")] }
 }
 
 // clean takes the noise of a difference out, as in 0.30000000000000004 - 0.1.
@@ -519,7 +535,7 @@ func (p *Plan) accumulate(part *part, answers [][][]any) map[string]any {
 			if n, ok := result.Float(row[dimensions+term.metric]); ok {
 				current.total, current.found = current.total+n, true
 			}
-			if key := p.key(row, 0, ""); current.found {
+			if key := p.moved(row, 0, ""); current.found {
 				sums[key] += current.total * term.times
 				totals[key] = clean(sums[key])
 			}
@@ -539,7 +555,7 @@ func (p *Plan) moving(part *part, answers [][][]any) func(row []any) any {
 		if !ok || date == "" {
 			continue
 		}
-		values[p.key(row, 0, "")] = n
+		values[p.moved(row, 0, "")] = n
 		if series := p.series(row); first[series] == "" || date < first[series] {
 			first[series] = date
 		}
@@ -553,7 +569,7 @@ func (p *Plan) moving(part *part, answers [][][]any) func(row []any) any {
 		began := first[p.series(row)]
 		sum, count := 0.0, 0
 		for back := range part.Periods {
-			n, ok := values[p.key(row, -back, p.bucket)]
+			n, ok := values[p.moved(row, -back, p.bucket)]
 			// Nothing was sold in a week without sales, once there were some.
 			if ok || part.adds && began != "" && period.Add(day, p.bucket, -back).Format(time.DateOnly) >= began {
 				sum, count = sum+n, count+1
@@ -577,8 +593,8 @@ func (p *Plan) places(part *part, answers [][][]any) map[string]any {
 	wholes := map[string][]entry{}
 	for _, row := range answers[part.from.question] {
 		if n, ok := result.Float(row[dimensions+part.from.metric]); ok {
-			whole := key(at(row, part.within))
-			wholes[whole] = append(wholes[whole], entry{p.key(row, 0, ""), n})
+			whole := p.key(at(row, part.within), part.within)
+			wholes[whole] = append(wholes[whole], entry{p.moved(row, 0, ""), n})
 		}
 	}
 	places := map[string]any{}
@@ -623,34 +639,39 @@ func (p *Plan) date(row []any) string {
 
 // series is the group of a row without its date.
 func (p *Plan) series(row []any) string {
-	groups := slices.Clone(row[:len(p.question.Dimensions)])
+	groups := slices.Clone(row[:len(p.every)])
 	groups[p.time] = nil
 
-	return key(groups)
+	return p.key(groups, p.every)
 }
 
-// key tells the groups of the rows apart, as they are or some units later.
-func (p *Plan) key(row []any, count int, unit string) string {
-	groups := row[:len(p.question.Dimensions)]
-	if p.time < 0 {
-		return key(groups)
-	}
-	groups = slices.Clone(groups)
-	date := p.date(row)
-	if day, err := time.Parse(time.DateOnly, date); err == nil && count != 0 {
-		date = period.Add(day, unit, count).Format(time.DateOnly)
-	}
-	if groups[p.time] != nil {
-		groups[p.time] = date
+// moved is the key of the same group some units later.
+func (p *Plan) moved(row []any, count int, unit string) string {
+	groups := slices.Clone(row[:len(p.every)])
+	if day, err := time.Parse(time.DateOnly, p.date(row)); err == nil && count != 0 {
+		groups[p.time] = period.Add(day, unit, count).Format(time.DateOnly)
 	}
 
-	return key(groups)
+	return p.key(groups, p.every)
 }
 
-func key(values []any) string {
+// key tells the groups of the rows apart, by the values of some dimensions. A copy of a
+// model may have answered one of the questions and the database another, and they do not
+// write numbers and dates in the same way.
+func (p *Plan) key(row []any, dimensions []int) string {
 	var out strings.Builder
-	for _, value := range values {
-		fmt.Fprintf(&out, "%T %q ", value, fmt.Sprint(value))
+	for i, dimension := range dimensions {
+		value := row[i]
+		text := fmt.Sprint(value)
+		switch p.kinds[dimension] {
+		case model.Number:
+			if n, ok := result.Float(value); ok {
+				text = strconv.FormatFloat(n, 'g', -1, 64)
+			}
+		case model.Date:
+			text = text[:min(len(text), len(time.DateOnly))]
+		}
+		fmt.Fprintf(&out, "%t %q ", value == nil, text)
 	}
 
 	return out.String()

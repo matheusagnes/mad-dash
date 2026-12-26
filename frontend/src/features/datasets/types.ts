@@ -77,7 +77,18 @@ export interface FieldSemantics {
   formatOptions?: FormatOptions;
 }
 
-export const METRIC_AGGS = ['sum', 'avg', 'count', 'min', 'max', 'countDistinct'] as const;
+export const METRIC_AGGS = [
+  'sum',
+  'avg',
+  'count',
+  'min',
+  'max',
+  'countDistinct',
+  'median',
+  'percentile',
+  'stddev',
+  'variance',
+] as const;
 export type MetricAgg = (typeof METRIC_AGGS)[number];
 
 /** engine/sqlgen op allowlist (client mirror). */
@@ -199,6 +210,8 @@ export interface AggregatedMetric extends FieldSemantics {
   agg: MetricAgg;
   /** A declared field name, or '*' (rows) — valid only with agg 'count'. */
   field: string;
+  /** Between 0 and 100, only with agg 'percentile': 90 is above 90% of the values. */
+  percentile?: number;
   filter?: MetricFilter[];
 }
 

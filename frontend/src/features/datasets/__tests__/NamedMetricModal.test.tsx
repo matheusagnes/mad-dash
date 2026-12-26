@@ -87,6 +87,24 @@ describe('Metric conditions', () => {
   });
 });
 
+describe('A percentile', () => {
+  it('asks for a number between 0 and 100', async () => {
+    const close = editMetric([]);
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Agregação' }), 'percentile');
+    const input = screen.getByRole('spinbutton', { name: 'Percentil' });
+    await user.clear(input);
+    await user.type(input, '100');
+    await user.click(screen.getByRole('button', { name: 'Salvar métrica' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('entre 0 e 100');
+    expect(close).not.toHaveBeenCalled();
+    await user.clear(input);
+    await user.type(input, '95');
+    await user.click(screen.getByRole('button', { name: 'Salvar métrica' }));
+    expect(saved()).toMatchObject({ agg: 'percentile', percentile: 95 });
+  });
+});
+
 describe('A metric calculated with others', () => {
   const revenue: AggregatedMetric = { name: 'revenue', label: 'Receita', agg: 'sum', field: 'total' };
 

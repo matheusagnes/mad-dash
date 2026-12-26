@@ -71,8 +71,8 @@ func ParseCalculations(value any) ([]Calculation, error) {
 	for i, item := range items {
 		c, problem := parseCalculation(item)
 		if problem != "" {
-			return nil, failure.New(failure.Invalid, fmt.Sprintf("calculations[%d]%s", i, problem),
-				failure.Details("reason", "calculation", "index", i))
+			return nil, failure.New(failure.Calculation, fmt.Sprintf("calculations[%d]%s", i, problem),
+				failure.Details("reason", "shape", "index", i))
 		}
 		out = append(out, c)
 	}

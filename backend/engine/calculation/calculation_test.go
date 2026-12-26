@@ -209,20 +209,20 @@ func TestRefusals(t *testing.T) {
 	m := shop(t, "sales")
 	const byMonth = `"dimensions":[{"field":"day","bucket":"month"}],"metrics":["revenue"],`
 	for text, reason := range map[string]string{
-		`{"dimensions":["shop"],"calculations":[{"name":"a","metric":"revenue","kind":"running_total"}]}`:              "calculation_needs_date",
-		`{"dimensions":["shop"],"calculations":[{"name":"a","metric":"revenue","kind":"moving_average","periods":3}]}`: "calculation_needs_date",
-		`{` + byMonth + `"calculations":[{"name":"a","metric":"buyers","kind":"running_total"}]}`:                      "calculation_not_additive",
-		`{` + byMonth + `"calculations":[{"name":"a","metric":"ticket","kind":"share"}]}`:                              "calculation_not_additive",
-		`{` + byMonth + `"calculations":[{"name":"a","metric":"revenue","kind":"change","back":7,"unit":"day"}]}`:      "calculation_unit",
-		`{` + byMonth + `"calculations":[{"name":"a","metric":"revenue","kind":"running_total","restart":"week"}]}`:    "calculation_unit",
-		`{` + byMonth + `"calculations":[{"name":"a","metric":"revenue","kind":"rank","within":["shop"]}]}`:            "calculation_within",
-		`{` + byMonth + `"calculations":[{"name":"orders","metric":"revenue","kind":"rank"}]}`:                         "calculation_name",
-		`{` + byMonth + `"calculations":[{"name":"a b","metric":"revenue","kind":"rank"}]}`:                            "calculation_name",
-		`{"metrics":["revenue"],"calculations":[{"name":"a","metric":"revenue","kind":"change","date":"shop"}]}`:       "calculation_needs_date",
+		`{"dimensions":["shop"],"calculations":[{"name":"a","metric":"revenue","kind":"running_total"}]}`:              "needs_date",
+		`{"dimensions":["shop"],"calculations":[{"name":"a","metric":"revenue","kind":"moving_average","periods":3}]}`: "needs_date",
+		`{` + byMonth + `"calculations":[{"name":"a","metric":"buyers","kind":"running_total"}]}`:                      "not_additive",
+		`{` + byMonth + `"calculations":[{"name":"a","metric":"ticket","kind":"share"}]}`:                              "not_additive",
+		`{` + byMonth + `"calculations":[{"name":"a","metric":"revenue","kind":"change","back":7,"unit":"day"}]}`:      "unit",
+		`{` + byMonth + `"calculations":[{"name":"a","metric":"revenue","kind":"running_total","restart":"week"}]}`:    "unit",
+		`{` + byMonth + `"calculations":[{"name":"a","metric":"revenue","kind":"rank","within":["shop"]}]}`:            "within",
+		`{` + byMonth + `"calculations":[{"name":"orders","metric":"revenue","kind":"rank"}]}`:                         "name",
+		`{` + byMonth + `"calculations":[{"name":"a b","metric":"revenue","kind":"rank"}]}`:                            "name",
+		`{"metrics":["revenue"],"calculations":[{"name":"a","metric":"revenue","kind":"change","date":"shop"}]}`:       "needs_date",
 		// An order is in the days of all the visits to its shop.
-		`{"dimensions":["visit"],"calculations":[{"name":"a","metric":"revenue","kind":"running_total"}]}`: "calculation_not_additive",
+		`{"dimensions":["visit"],"calculations":[{"name":"a","metric":"revenue","kind":"running_total"}]}`: "not_additive",
 		`{"metrics":["revenue"],"filters":[{"field":"day","op":"=","value":"today"},{"field":"visit","op":"=","value":"today"}],
-			"calculations":[{"name":"a","metric":"revenue","kind":"change"}]}`: "calculation_date",
+			"calculations":[{"name":"a","metric":"revenue","kind":"change"}]}`: "date",
 	} {
 		_, err := calculation.New(m, parse(t, text), options)
 		var refused *failure.Error

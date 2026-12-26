@@ -35,7 +35,8 @@ var semantic = []Tool{{
 }, {
 	Name: "create_dataset",
 	Description: "Create a semantic model (dataset) over a connection: tables, joins, named fields and metrics. " +
-		"A metric is {name, label, agg, field, filter?}, or {name, label, expression} to calculate with other metrics: " +
+		"A metric is {name, label, agg, field, filter?} with agg sum, avg, count, countDistinct, min, max, median, stddev, variance " +
+		"or percentile (and percentile: 90), or {name, label, expression} to calculate with other metrics: " +
 		"\"revenue / orders\", or \"revenue / total(revenue)\" for the share of each group. " +
 		"To see how a definition is written, read one with get_dataset.",
 	Minimum: models.Editor,

@@ -123,6 +123,7 @@ export function namedMetricSchema(t: TFunction<'models'>) {
       ...semanticShape,
       agg: z.enum(METRIC_AGGS).optional(),
       field: z.string().optional(),
+      percentile: z.number().optional(),
       // The server reads it: which metrics exist, and whether it ends.
       expression: z.string().optional(),
       filter: z
@@ -168,6 +169,14 @@ export function namedMetricSchema(t: TFunction<'models'>) {
       if (!metric[path]?.trim()) {
         const message = calculated ? 'validation.expressionRequired' : 'validation.fieldRequired';
         ctx.addIssue({ code: 'custom', path: [path], message: t(message) });
+      }
+      const { percentile = 0 } = metric;
+      if (metric.agg === 'percentile' && !(percentile > 0 && percentile < 100)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['percentile'],
+          message: t('validation.percentile'),
+        });
       }
     });
 }

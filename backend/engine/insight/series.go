@@ -56,6 +56,11 @@ func seriesOf(b block.Block) []series {
 			if value, ok := numbers([]any{item.Value}); ok && item.Label != "" {
 				all = append(all, series{name: item.Label, values: value, format: item.Format})
 			}
+			for _, c := range item.Comparisons {
+				if value, ok := numbers([]any{c.Value}); ok {
+					all = append(all, series{name: item.Label + ": " + c.Label, values: value, format: c.Format})
+				}
+			}
 		}
 
 		return all

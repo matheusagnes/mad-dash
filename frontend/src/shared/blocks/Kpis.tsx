@@ -1,34 +1,8 @@
 import type { CSSProperties } from 'react';
-import type { Kpi, KpisBlock } from './types';
-import { formatNumber } from './format';
+import type { KpisBlock } from './types';
+import { canonicalValue } from './format';
+import { Comparisons } from './Comparisons';
 import { InfoHint } from './InfoHint';
-
-/**
- * The server sends `value` as a CANONICAL, locale-free string (engine/block
- * never locale-formats). When the item carries a descriptor and the value is
- * a plain number, re-render it in the viewer's locale; anything else — an
- * already-formatted string, a non-numeric value — passes through untouched.
- *
- * The pass-through is deliberate and stays: a KPI reading `2026` is a year and
- * a KPI reading `4587` is an order number, and localizing every numeric string
- * would print `2.026` and `4.587`. Deciding whether a value is a MEASURE needs
- * the column's name and the shape of the whole column, neither of which
- * survives into a single KPI item — so the server decides and says so with a
- * descriptor (model widgets inherit it from the dataset field's semanticType,
- * SQL widgets get it inferred by App\Services\Widgets\SqlColumnFormats). No
- * descriptor means "nothing here proves this is a measure", and the honest
- * rendering of that is the raw value.
- *
- * An EMPTY value is not a missing item: engine/block emits '' for a null
- * metric precisely so the box survives and can show a placeholder instead of
- * vanishing from the grid.
- */
-function kpiValue(k: Kpi): string | null {
-  if (k.value.trim() === '') return null;
-  if (!k.format) return k.value;
-  const n = Number(k.value);
-  return Number.isFinite(n) ? formatNumber(n, k.format) : k.value;
-}
 
 export function Kpis({ block }: { block: KpisBlock }) {
   const boxed = block.variant === 'boxed';
@@ -43,7 +17,7 @@ export function Kpis({ block }: { block: KpisBlock }) {
         }
       >
         {block.items.map((k, i) => {
-          const value = kpiValue(k);
+          const value = canonicalValue(k);
           return (
             <div
               className={'kpi tone-' + (k.tone ?? 'neutral') + (boxed ? ' kpi-boxed' : '')}
@@ -67,6 +41,7 @@ export function Kpis({ block }: { block: KpisBlock }) {
                 ) : null}
                 {k.sub ? <span className="kpi-sub">{k.sub}</span> : null}
               </div>
+              <Comparisons items={k.comparisons} empty={empty} />
             </div>
           );
         })}

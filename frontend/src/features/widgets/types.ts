@@ -1,3 +1,4 @@
+import type { Calculation } from './lib/calculations';
 import type { ResourcePermissions } from '@/features/access/permissions';
 /**
  * Frontend mirror of the backend widgets contract.
@@ -275,6 +276,7 @@ export interface ModelQuery {
   filters: ModelFilterSpec[];
   orderBy: ModelOrderBy[];
   limit?: number;
+  calculations?: Calculation[];
 }
 
 export interface PeriodGoal {
@@ -331,6 +333,8 @@ export interface PivotQuery {
   values: PivotValueSpec[];
   options?: PivotOptions;
   filters?: ModelFilterSpec[];
+  /** Shown after the values. */
+  calculations?: Calculation[];
 }
 
 /** Canonical widgets.spec for kind=pivot. display carries no type (the block
@@ -484,4 +488,6 @@ export interface WellMapping {
   labelCol: string | null;
   /** Metric well (values / series) — ordered numeric columns. */
   valueCols: string[];
+  /** Calculations over the values. Numbers show them under the value. */
+  calculations?: string[];
 }

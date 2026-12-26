@@ -74,10 +74,12 @@ export function compatColumns(definition: DatasetDefinition | null): ResultColum
 export function modelCompatMapping(model: {
   dimensions: Array<{ field: string }>;
   metrics: Array<{ ref: string }>;
+  calculations: Array<{ name: string }>;
 }): WellMapping {
   return {
     labelCol: model.dimensions[0]?.field ?? null,
     valueCols: model.metrics.map((m) => m.ref),
+    calculations: model.calculations.map((c) => c.name),
   };
 }
 

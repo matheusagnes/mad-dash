@@ -20,8 +20,10 @@
 import { useState, type CSSProperties } from 'react';
 import type { BlockEvent, TrendBlock } from './types';
 import { collapseEventMarkers, markerBudget } from './annotations';
+import { Comparisons } from './Comparisons';
 import { EventCard } from './EventCard';
 import { formatNumber, getBlockLocale } from './format';
+import { gaps } from './gaps';
 import { InfoHint } from './InfoHint';
 
 const VW = 100;
@@ -29,12 +31,14 @@ const VH = 28;
 
 /** Series → [x, y] pairs in the viewBox, oldest left. Flat series ride the
  *  vertical middle (a zero span would divide by zero). */
-function sparkXY(points: number[]): Array<[number, number]> {
-  const min = Math.min(...points);
-  const max = Math.max(...points);
-  const span = max - min;
+function sparkXY(points: Array<number | null>): Array<[number, number]> {
+  const known = points.filter((p) => p !== null);
+  const min = Math.min(...known);
+  const span = Math.max(...known) - min;
   const step = VW / (points.length - 1);
-  return points.map((p, i) => [i * step, span === 0 ? VH / 2 : VH - ((p - min) / span) * VH]);
+  return points.flatMap((p, i) =>
+    p === null ? [] : [[i * step, span === 0 ? VH / 2 : VH - ((p - min) / span) * VH]],
+  );
 }
 
 const fmt = (xy: Array<[number, number]>) =>
@@ -80,7 +84,7 @@ export function Trend({ block }: { block: TrendBlock }) {
         })}%`;
 
   const kpi = variant === 'kpi';
-  const xy = points.length > 1 && spark !== 'none' ? sparkXY(points) : null;
+  const xy = points.length > 1 && spark !== 'none' ? sparkXY(gaps(points, block.missing)) : null;
 
   const delta = (
     <span className={kpi ? 'trend-pill' : 'trend-delta'} aria-label={deltaText}>
@@ -118,7 +122,7 @@ export function Trend({ block }: { block: TrendBlock }) {
 
         <div className="trend-main">
           <div className="trend-val">
-            {formatNumber(value, block.format)}
+            {block.missing?.includes(points.length - 1) ? '—' : formatNumber(value, block.format)}
             {unit && <span className="trend-unit">{unit}</span>}
           </div>
           {!kpi && (
@@ -132,6 +136,7 @@ export function Trend({ block }: { block: TrendBlock }) {
           {previousValue !== undefined && !kpi && (
             <div className="trend-prev">{formatNumber(previousValue, block.format)}</div>
           )}
+          <Comparisons items={block.comparisons} />
         </div>
 
         {xy && (

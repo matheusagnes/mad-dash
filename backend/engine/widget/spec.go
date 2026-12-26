@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"app/engine/calculation"
 	"app/engine/failure"
 	"app/engine/guard"
 	"app/engine/model"
@@ -236,7 +237,7 @@ func (s *Spec) checkDisplay(root node) {
 	// The columns of a SELECT are not known before it runs, unless somebody placed them.
 	metrics := -1
 	if s.Kind == Model {
-		metrics = len(s.Query.Metrics)
+		metrics = len(s.Query.Metrics) + len(s.Query.Calculations)
 	}
 	style := &s.Display.Style
 
@@ -412,8 +413,18 @@ func (s *Spec) Check(m *sqlgen.Model, engine string) error {
 		return err
 	}
 	question.Filters = withValues(m, question.Filters)
-	if _, err := sqlgen.Build(m, question, engine, options); err != nil {
-		return err
+	questions := []sqlgen.Question{question}
+	if len(question.Calculations) > 0 {
+		plan, err := calculation.New(m, question, options)
+		if err != nil {
+			return err
+		}
+		questions = plan.Questions
+	}
+	for _, question := range questions {
+		if _, err := sqlgen.Build(m, question, engine, options); err != nil {
+			return err
+		}
 	}
 	if s.Display.Type == Trend && !overTime(m, question.Dimensions) {
 		return failure.New(failure.InvalidWidget,
