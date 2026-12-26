@@ -259,6 +259,13 @@ func FuzzSplit(f *testing.F) {
 			if !slices.Equal(quoted(before), quoted(after)) {
 				t.Fatalf("%s: %q does not carry the same as %q", engine, limited, sql)
 			}
+			if bare, from, rows := RowsAsked(limited); engine == "sybase" {
+				if from != 0 || rows < 0 || rows > 11 || strings.TrimSpace(bare) == "" {
+					t.Fatalf("%s: %q asks for %d rows after %d", engine, limited, rows, from)
+				}
+
+				continue
+			}
 			if number := regexp.MustCompile(`\b(11|[0-9])\b`); !number.MatchString(code(after)) {
 				t.Fatalf("%s: the limit is not code in %q", engine, limited)
 			}
@@ -268,4 +275,27 @@ func FuzzSplit(f *testing.F) {
 
 func quoted(pieces []Piece) []Piece {
 	return slices.DeleteFunc(slices.Clone(pieces), func(piece Piece) bool { return piece.Kind != Quoted })
+}
+
+func TestTheRowsOfANoteAreNeverMore(t *testing.T) {
+	for _, c := range []struct {
+		sql              string
+		from, rows       int
+		wantFrom, wanted int
+	}{
+		{"SELECT 1", 5, 10, 5, 10},
+		{"/*md:rows 0 3*/\nSELECT 1", 0, 10, 0, 3},
+		{"/*md:rows 2 8*/\nSELECT 1", 5, 10, 7, 3},
+		{"/*md:rows 0 1*/\nSELECT 1", 5, 10, 5, 0},
+		{"/*md:rows 0 0*/\nSELECT 1", 0, 10, 0, 0},
+		{"/*md:rows -9 9*/\nSELECT 1", 0, 10, 0, 10},
+		{"/*md:rows 0 99999999999*/\nSELECT 1", 0, 10, 0, 10},
+	} {
+		if _, from, rows := RowsAsked(AskRows(c.sql, c.from, c.rows)); from != c.wantFrom || rows != c.wanted {
+			t.Errorf("%q from %d for %d asks for %d after %d", c.sql, c.from, c.rows, rows, from)
+		}
+	}
+	if sql, _, rows := RowsAsked("SELECT 1"); sql != "SELECT 1" || rows != -1 {
+		t.Errorf("%q wants %d", sql, rows)
+	}
 }

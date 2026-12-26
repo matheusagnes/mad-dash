@@ -29,18 +29,19 @@ const rowsNote = "/*md:rows %d %d*/\n"
 // AskRows adds the note, which is about the rows that an earlier one left.
 func AskRows(sql string, from, rows int) string {
 	sql, skip, most := RowsAsked(sql)
-	if most > 0 {
+	if most >= 0 {
 		rows = max(0, min(rows, most-from))
 	}
 
 	return fmt.Sprintf(rowsNote, skip+from, rows) + sql
 }
 
-// RowsAsked takes the note away from a query: how many rows it wants after the first ones, or zero
-// for all of them.
+// RowsAsked takes the note away from a query: how many rows it wants after the first ones, or -1
+// for all of them. A person may write a note too, which asks for fewer rows and never for more.
 func RowsAsked(sql string) (bare string, from, rows int) {
-	if n, _ := fmt.Sscanf(sql, rowsNote, &from, &rows); n < 2 {
-		return sql, 0, 0
+	const most = 1 << 30
+	if n, _ := fmt.Sscanf(sql, rowsNote, &from, &rows); n < 2 || from < 0 || rows < 0 || from > most || rows > most {
+		return sql, 0, -1
 	}
 	_, bare, _ = strings.Cut(sql, "\n")
 
@@ -108,7 +109,7 @@ func Inside(sql, engine string) (with, body string, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	if _, _, rows := RowsAsked(c.sql); rows > 0 {
+	if _, _, rows := RowsAsked(c.sql); rows >= 0 {
 		return "", "", failure.New(failure.Invalid, "This database cannot sort or filter the first rows of a query. Take its limit away.",
 			failure.Details("reason", "limit_inside"))
 	}

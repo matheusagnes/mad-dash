@@ -501,15 +501,18 @@ func (c *sybaseConnection) QueryContext(ctx context.Context, query string, args 
 		}
 	}
 	query, from, most := sqltext.RowsAsked(query)
-	if most > 0 {
-		query = fmt.Sprintf("set rowcount %d\n%s", from+most, query)
+	if most >= 0 {
+		query = fmt.Sprintf("set rowcount %d\n%s", max(1, from+most), query) // zero is no limit
+		if most == 0 {
+			from++
+		}
 	} else if c.counts {
 		c.counts = false
 		if err := c.do(ctx, "set rowcount 0"); err != nil {
 			return nil, err
 		}
 	}
-	c.counts = most > 0
+	c.counts = most >= 0
 	rows := &sybaseRows{connection: c, skip: from}
 	rows.leave = context.AfterFunc(ctx, func() {
 		c.network.SetDeadline(time.Now().Add(time.Second))
