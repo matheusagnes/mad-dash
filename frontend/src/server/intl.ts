@@ -111,17 +111,37 @@ export function createIntl(data: Record<string, LocaleData>) {
       if (!this.way) throw new RangeError(`No chart writes dates with ${key}`);
     }
 
-    /** Always in UTC, as the charts ask. */
-    format(value: Date | number): string {
-      const date = new Date(value);
+    private parts(date: Date) {
       const day = String(date.getUTCDate());
-      const said = {
+      return {
         day: this.way.twoDigits ? day.padStart(2, '0') : day,
         month: this.way.months[date.getUTCMonth()],
         year: String(date.getUTCFullYear()),
         weekday: this.way.weekdays[date.getUTCDay()],
       };
+    }
+
+    /** Always in UTC, as the charts ask. */
+    format(value: Date | number): string {
+      const said = this.parts(new Date(value));
       return this.way.parts.map((it) => (typeof it === 'string' ? it : said[it.part])).join('');
+    }
+
+    formatRange(from: Date, to: Date): string {
+      const [first, last] = [this.parts(from), this.parts(to)];
+      const changed = (['year', 'month', 'day'] as const).find(
+        (part) => first[part] !== last[part],
+      );
+      if (!changed) return this.format(from);
+      const seen = new Set<string>();
+      return this.way.ranges[changed]
+        .map((it) => {
+          if (typeof it === 'string') return it;
+          const said = seen.has(it.part) ? last : first;
+          seen.add(it.part);
+          return said[it.part];
+        })
+        .join('');
     }
   }
 

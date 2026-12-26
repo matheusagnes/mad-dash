@@ -1,5 +1,9 @@
 import { CardGeometryDialog } from '../components/CardGeometryDialog';
 import { LinkCardDialog } from '../components/LinkCardDialog';
+import { PictureCardDialog } from '../components/PictureCardDialog';
+import { useDashboardLook } from '@/features/brand/studio-look';
+import { ThemeSelect } from '@/features/brand/ThemeSelect';
+import { usePictures } from '../hooks/usePictures';
 import type { AnyLayoutItem, TextItem } from '../types';
 // Dashboard editor: drag/resize canvas over the DRAFT layout with debounced
 // autosave (700ms + flush on unmount), saved/pending/error recovery, Discard
@@ -28,6 +32,7 @@ import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { XrayBanner } from '@/features/browse/components/XrayBanner';
 import { SubscriptionsModal } from '@/features/notifications/components/SubscriptionsModal';
 import { DashboardCacheModal } from '@/features/settings/components/DashboardCacheModal';
+import { gapOf } from '@/shared/look';
 import { Button } from '@/shared/ui/button';
 import {
   DropdownMenu,
@@ -74,8 +79,8 @@ function DashboardEditor() {
   const [subscriptionsOpen, setSubscriptionsOpen] = useState(false);
   const [cacheOpen, setCacheOpen] = useState(false);
   const [arranging, setArranging] = useState<AnyLayoutItem | null>(null);
-  /** The link card in the dialog. */
-  const [link, setLink] = useState<TextItem | 'new' | null>(null);
+  /** The link or the picture in the dialog. */
+  const [link, setLink] = useState<TextItem | 'new' | 'picture' | null>(null);
   /** Device preview — narrows the canvas so the author sees the reflow. */
   const [previewViewport, setPreviewViewport] = useState<PreviewViewport>('desktop');
   const toggleAssistant = useUiStore((s) => s.toggleAssistant);
@@ -85,6 +90,8 @@ function DashboardEditor() {
   const query = useDashboard(ulid, 'draft');
   const dashboard = query.data;
   const updateMutation = useUpdateDashboard(ulid);
+  const loadPicture = usePictures(ulid, true);
+  useDashboardLook(dashboard?.look);
 
   const draftLayout = useEditorStore((s) => s.draftLayout);
   const draftTabs = useEditorStore((s) => s.draftTabs);
@@ -254,6 +261,9 @@ function DashboardEditor() {
                 {t('text.callout')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setLink('new')}>{t('text.link')}</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setLink('picture')}>
+                {t('text.image')}
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <Button variant="outline" onClick={() => setFiltersOpen(true)}>
@@ -268,6 +278,11 @@ function DashboardEditor() {
           <RefreshIntervalSelect
             value={dashboard.refreshIntervalS}
             onChange={(refreshIntervalS) => updateMutation.mutate({ refreshIntervalS })}
+            disabled={updateMutation.isPending}
+          />
+          <ThemeSelect
+            value={dashboard.theme}
+            onChange={(theme) => updateMutation.mutate({ theme })}
             disabled={updateMutation.isPending}
           />
           <ViewportPreviewToggle value={previewViewport} onChange={setPreviewViewport} />
@@ -295,6 +310,8 @@ function DashboardEditor() {
         />
 
         <Canvas
+          loadPicture={loadPicture}
+          gap={gapOf(dashboard.look)}
           dashUlid={ulid}
           doc={doc}
           tabId={activeTabId}
@@ -315,7 +332,20 @@ function DashboardEditor() {
           dashboard feeds, and what it reads from. */}
         <LineagePanel node={`dashboard:${ulid}`} className="mt-6" />
 
-        {link && (
+        {link !== null && (link === 'picture' || (link !== 'new' && link.variant === 'image')) && (
+          <PictureCardDialog
+            dashUlid={ulid}
+            item={link === 'picture' ? undefined : link}
+            load={loadPicture}
+            onSave={({ text, ...fields }) =>
+              link === 'picture'
+                ? addTextItem('image', text, fields)
+                : updateTextItem(link.id, { text, ...fields })
+            }
+            onClose={() => setLink(null)}
+          />
+        )}
+        {link !== null && link !== 'picture' && (link === 'new' || link.variant === 'link') && (
           <LinkCardDialog
             dashUlid={ulid}
             item={link === 'new' ? undefined : link}

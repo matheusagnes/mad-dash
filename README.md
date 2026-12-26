@@ -194,14 +194,19 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 
 ### Share
 
-- **Embed** — drop a published dashboard into any product via iframe. Short-lived
+- **Embed** — drop a published dashboard, or one card of it, into any page with one script
+  and one tag, or with the React SDK. Your page can change the filters. Short-lived
   **scoped JWTs**, **locked parameters as row-level security** (mint per customer; they
   can only ever see their rows), per-dashboard origin allowlists, instant revocation and
   key rotation. The embedded page receives rendered blocks only — never SQL, schemas or
   credentials. [Host guide →](docs/embedding.md)
-- **Public links** — an anonymous `/p/{token}` page on your own origin, GET-only, behind
-  its own throttle, serving the published snapshot and nothing else. Revocable in one
-  click; re-enabling mints a different token.
+- **Public links** — an anonymous `/p/{token}` page of a dashboard or of one card, serving
+  the published snapshot and nothing else, with a password and a last day if you want, and a
+  count of visits. Revocable in one click; re-enabling mints a different token.
+  [Reference →](docs/public-links.md)
+- **Your brand** — name, logo, icon, color and font in the page to sign in, the studio, emails,
+  public links and embeds, and saved themes that a dashboard or an embed names. Colors that
+  nobody could read are refused. [Reference →](docs/brand-and-themes.md)
 - **Published artifacts have an author's language.** An admin picks the workspace's
   **Idioma de publicação**, and the public page and the embed speak it — while every
   studio user keeps reading the studio in their own. A `?lang=` on a public URL, or the
@@ -215,8 +220,8 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   attempt, distinguish channel failures from incomplete reports and link to the
   relevant settings. Digests can attach **CSV/XLSX** per
   widget, webhooks arrive as a documented JSON payload signed with **HMAC-SHA256**, and
-  any dashboard exports to a multi-page **PDF** (searchable vector tables, rasterized
-  charts) from the studio or a public link. [Reference →](docs/notifications.md)
+  any dashboard exports to a multi-page **PDF** that says what the screen says, from the
+  studio, the API or a public link. [Reference →](docs/notifications.md)
 - **Insight digests** — a subscription can mail what *changed* instead of what *is*.
   Anomaly detection runs first and is **deterministic**: period-over-period against the
   same weekday, a robust z-score (median/MAD) against a seasonality-aware band, the
@@ -464,6 +469,8 @@ mad-dash/
 | [sign-in providers](docs/sign-in-providers.md) | Google, Microsoft, GitHub and LDAP |
 | [operational-monitoring](docs/operational-monitoring.md) | explicitly authorized partner portfolio, recorded health signals and customer switching per tab |
 | [api-keys](docs/api-keys.md) | keys for the servers of a customer: roles, expiry, what a key may not do |
+| [public links](docs/public-links.md) | dashboards and cards for anyone with the address: password, last day, visits |
+| [brand and themes](docs/brand-and-themes.md) | name, logo, icon, color, font, saved themes and pictures in dashboards |
 | [embedding](docs/embedding.md) | iframe embeds, scoped JWTs, locked params, the embedded assistant |
 | [assistant](docs/assistant.md) | the Studio assistant: BYOK keys, its tools, its limits |
 | [mcp](docs/mcp.md) | the MCP Gateway for external agents |

@@ -62,6 +62,7 @@ var dashboardTools = []Tool{{
 		{Name: "layout", Type: object, Description: "The whole new {tabs, items}."},
 		{Name: "filters", Type: list, Description: "The whole new list of filters."},
 		{Name: "refreshIntervalS", Type: integer, Description: "How often an open dashboard reads the data again: 30, 60, 300, 900 or 1800 seconds. 0 turns it off."},
+		{Name: "theme", Type: text, Description: "The name of a saved theme, which has to exist. An empty text goes back to the usual look."},
 	},
 	run: updateDashboard,
 }, {
@@ -112,26 +113,34 @@ var dashboardTools = []Tool{{
 	},
 }}
 
+// onlyCard goes in the tools that show something outside.
+var onlyCard = Argument{Name: "widgetUlid", Type: text, Description: "Open ONLY this card, and not the dashboard that it is on. The card has to be in what is published."}
+
 var sharing = []Tool{{
 	Name: "share_dashboard",
 	Description: `Get an address that opens a dashboard without an account: this is the "send me a link" tool. ` +
-		"It publishes first when the dashboard was never published. The address NEVER expires, and is the same one each time, " +
-		"until revoke_public_link. ANYONE who has it sees the data.",
+		"It publishes first when the dashboard was never published. The address is the same one each time, " +
+		"until revoke_public_link, and does not end without lastDay. ANYONE who has it sees the data, unless a person " +
+		"gives it a password in the studio.",
 	Minimum: models.Editor,
 	Exposes: true,
 	Arguments: []Argument{
 		board, {Name: "publishIfNeeded", Type: boolean, Description: "Publish the draft when nothing was ever published. True by default."},
+		onlyCard, {Name: "lastDay", Type: text, Description: "The last day in which it works, as 2027-01-31. Empty for no end. Left as it is without it."},
 		{Name: "downloads", Type: boolean, Description: "Whether who sees it may download the results. On by default, unless this person may not download."},
 	},
 	run: share,
 }, {
-	Name:        "revoke_public_link",
-	Description: "Make the public address of a dashboard stop working at once. share_dashboard makes a DIFFERENT one after this.",
-	Minimum:     models.Editor,
-	Exposes:     true,
-	Arguments:   []Argument{board},
+	Name: "revoke_public_link",
+	Description: "Make the public address of a dashboard, or the one of a card of it, stop working at once. " +
+		"share_dashboard makes a DIFFERENT one after this.",
+	Minimum:   models.Editor,
+	Exposes:   true,
+	Arguments: []Argument{board, {Name: "widgetUlid", Type: text, Description: "The card, when the address is only of it."}},
 	run: func(c *call) (any, error) {
-		_, err := c.send(c, request{handler: dashboards.DestroyLink, path: at(c.text("dashboardUlid"))})
+		_, err := c.send(c, request{
+			handler: dashboards.DestroyLink, path: at(c.text("dashboardUlid")), query: url.Values{"widget": {c.text("widgetUlid")}},
+		})
 
 		return map[string]bool{"revoked": true}, err
 	},
@@ -148,12 +157,14 @@ var sharing = []Tool{{
 		{Name: "subject", Type: text, Description: "Who it is for, to tell the tokens apart later."},
 		{Name: "params", Type: object, Description: "Values that the viewer cannot change, by the key of the filter."},
 		{Name: "allow", Type: list, Description: "Keys of the filters that the viewer MAY change."},
+		onlyCard,
 		{Name: "downloads", Type: boolean, Description: "Whether who sees it may download the results. On by default, unless this person may not download."},
+		{Name: "theme", Type: text, Description: "The name of a saved theme, in place of the one of the dashboard."},
 	},
 	run: func(c *call) (any, error) {
 		given, err := c.send(c, request{
 			handler: dashboards.StoreToken, limits: []web.Middleware{access.ThrottleQueries{}},
-			path: at(c.text("dashboardUlid")), body: c.only("ttl", "subject", "params", "allow", "downloads"),
+			path: at(c.text("dashboardUlid")), body: c.outside("ttl", "subject", "params", "allow", "downloads", "theme"),
 		})
 
 		return given.Data, err
@@ -194,7 +205,7 @@ func (c *call) version(asked request) (any, error) {
 }
 
 func updateDashboard(c *call) (any, error) {
-	path, body := at(c.text("dashboardUlid")), c.only("name", "description", "layout", "filters", "refreshIntervalS")
+	path, body := at(c.text("dashboardUlid")), c.only("name", "description", "layout", "filters", "refreshIntervalS", "theme")
 	if seconds, sent := c.number("refreshIntervalS"); sent && seconds == 0 {
 		body["refreshIntervalS"] = jsontext.Value("null")
 	}
@@ -234,7 +245,7 @@ func updateDashboard(c *call) (any, error) {
 }
 
 func share(c *call) (any, error) {
-	link := request{handler: dashboards.StoreLink, path: at(c.text("dashboardUlid")), body: c.only("downloads")}
+	link := request{handler: dashboards.StoreLink, path: at(c.text("dashboardUlid")), body: c.outside("downloads", "lastDay")}
 	published := false
 	given, err := c.send(c, link)
 	if err != nil && api.Envelope(err).Code == api.DashboardNotPublished && string(c.sent["publishIfNeeded"]) != "false" {
@@ -250,12 +261,22 @@ func share(c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	address, err := pick("url", "createdAt")(given.Data)
+	address, err := pick("url", "widget", "lastDay", "hasPassword", "createdAt")(given.Data)
 
 	return struct {
 		Link         jsontext.Value `json:"link"`
 		PublishedNow bool           `json:"publishedNow"`
 	}{address, published}, err
+}
+
+// outside is only, with the card that is shown by itself.
+func (c *call) outside(names ...string) arguments {
+	body := c.only(names...)
+	if card := c.sent["widgetUlid"]; card != nil {
+		body["widget"] = card
+	}
+
+	return body
 }
 
 // mayShare looks before anything is published for a link that would be refused.

@@ -39,7 +39,7 @@
     "New sign-in to your account": "Novo acesso à sua conta",
     "No relevant change in the series analyzed.": "Nenhuma mudança relevante nas séries analisadas.",
     "No rows.": "Nenhuma linha.",
-    "Open mad-dash": "Abrir o mad-dash",
+    "Open :name": "Abrir o :name",
     "Open the dashboard": "Abrir o painel",
     "Open the widget": "Abrir o widget",
     "Scheduled digest of :link.": "Resumo programado de :link.",
@@ -70,9 +70,22 @@
     "dashboard digest": "resumo do painel",
     "first row": "primeira linha",
     "latest date: :date": "data mais recente: :date",
-    "mad-dash test notification": "Notificação de teste do mad-dash",
+    ":name test notification": "Notificação de teste do :name",
     "maximum": "máximo",
     "minimum": "mínimo",
     "sum": "soma",
-    "time since the latest date": "tempo desde a data mais recente"
+    "time since the latest date": "tempo desde a data mais recente",
+    "Not sent any more: :name": "Não é mais enviado: :name",
+    "Nothing more is sent for :name: whoever saved it does not have the access that it needs any more, or the dashboard lost a filter that it uses.": "Nada mais é enviado de :name: quem salvou não tem mais o acesso necessário, ou o painel perdeu um filtro que o envio usa.",
+    "It goes on by itself when that is solved. Somebody with access can also open it and save it again.": "O envio volta sozinho quando isso for resolvido. Quem tem acesso também pode abrir e salvar de novo.",
+    "You receive this because you saved it, or because you own the organization. It is sent once.": "Você recebe este aviso porque salvou o envio ou porque é dono da organização. Ele é mandado uma vez só.",
+    "Filters: :filters": "Filtros: :filters",
+    "Chart of :name. It is in the dashboard too.": "Gráfico de :name. Ele também está no painel.",
+    "count": "contagem",
+    "rows": "linhas",
+    "The PDF could not be made this time. The dashboard is here: :url": "O PDF não pôde ser feito desta vez. O painel está aqui: :url",
+    ":count rows": {
+        "one": ":count linha",
+        "other": ":count linhas"
+    }
 }

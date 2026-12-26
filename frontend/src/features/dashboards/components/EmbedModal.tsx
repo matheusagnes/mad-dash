@@ -23,7 +23,13 @@ import { Label } from '@/shared/ui/label';
 import { toast } from '@/shared/ui/sonner';
 import { Switch } from '@/shared/ui/switch';
 import { embedSnippet } from '../lib/embed-snippet';
-import { useCreateEmbedToken, useEmbedTokens, useRevokeEmbedToken } from '../queries';
+import {
+  useCreateEmbedToken,
+  useEmbedTokens,
+  usePublishedCards,
+  useRevokeEmbedToken,
+} from '../queries';
+import { CardChoice } from './CardChoice';
 import type { Dashboard, EmbedTokenPayload } from '../types';
 
 const TTL_OPTIONS = [900, 3600, 86400, 604800] as const;
@@ -54,6 +60,8 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
   const mayDownload = useMayDownload();
   const [wantsDownloads, setDownloads] = useState(true);
   const downloads = wantsDownloads && mayDownload;
+  const cards = usePublishedCards(dashboard.ulid, dashboard.publishedVersion ?? null);
+  const [card, setCard] = useState<string | null>(null);
   const [snippet, setSnippet] = useState<string | null>(null);
 
   const tokensQuery = useEmbedTokens(dashboard.ulid, open);
@@ -77,6 +85,7 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
     );
     const payload: EmbedTokenPayload = {
       ttl,
+      ...(card === null ? {} : { widget: card }),
       ...(subject.trim() ? { subject: subject.trim() } : {}),
       ...(Object.keys(params).length > 0 ? { params } : {}),
       ...(allowed.size > 0 ? { allow: [...allowed] } : {}),
@@ -85,16 +94,16 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
       downloads,
     };
     createMutation.mutate(payload, {
-      onSuccess: ({ token, expiresIn }) => {
+      onSuccess: ({ token }) => {
         const embedOrigin = import.meta.env.VITE_EMBED_ORIGIN ?? window.location.origin;
-        const apiBase = import.meta.env.VITE_API_URL || window.location.origin;
+        const apiOrigin = import.meta.env.VITE_API_URL || embedOrigin;
         setSnippet(
           embedSnippet({
             embedOrigin,
-            apiBase,
-            dashboardUlid: dashboard.ulid,
+            apiOrigin,
+            dashboard: dashboard.ulid,
+            widget: card,
             token,
-            expiresIn,
           }),
         );
       },
@@ -131,6 +140,8 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+          <CardChoice id="embed-card" cards={cards} value={card} onChange={setCard} />
+
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="embed-ttl" className="text-xs">
@@ -315,6 +326,12 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
                       {token.jti.slice(0, 10)}…
                     </span>
                     {token.subject && <span className="truncate">{token.subject}</span>}
+                    {token.widget && (
+                      <span className="max-w-40 shrink-0 truncate rounded border px-1 text-[10px] text-muted-foreground">
+                        {cards.find((one) => one.ulid === token.widget)?.name ??
+                          t('cardChoice.gone')}
+                      </span>
+                    )}
                     {token.ai === true && (
                       <span className="shrink-0 rounded border px-1 text-[10px] text-muted-foreground">
                         {tAi('embedToken.badge')}

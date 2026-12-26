@@ -32,8 +32,7 @@ need a real HTTP origin.
    ```
 
 3. Make sure this page's origin is allowed — the dashboard's `allowed_origins`
-   (Share modal) or `MD_EMBED_ALLOWED_ORIGINS` — and that the mad-dash build's
-   `VITE_EMBED_ALLOWED_ORIGINS` includes it too.
+   (Share modal) or `MD_EMBED_ALLOWED_ORIGINS`.
 4. Paste the `baseUrl`, dashboard ULID and token into the bar, press **Mount**,
    and watch the log.
 

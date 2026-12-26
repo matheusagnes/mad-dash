@@ -162,6 +162,10 @@ export function formatNumber(value: number, f?: BlockFormat): string {
   return `${f.prefix ?? ''}${text}${f.suffix ?? ''}`;
 }
 
+/** A number with at most two decimals, whatever it counts. */
+export const formatPlain = (value: number): string =>
+  formatter('plain:most', { maximumFractionDigits: 2 }).format(value);
+
 function numericOf(f: BlockFormat | undefined): BlockFormat | undefined {
   return f && (f.kind === 'currency' || f.kind === 'percent' || f.kind === 'number')
     ? f

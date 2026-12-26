@@ -46,10 +46,13 @@ tokens in memory, so changing props on an old scope is insufficient. Previously
 issued tokens can remain valid for up to 300 seconds; earlier revocation requires
 the host to retain and revoke token JTIs through mad-dash.
 
-5. Allow the ERP's parent origin in `VITE_EMBED_ALLOWED_ORIGINS` on the mad-dash
-   frontend, keeping the Studio origin for previews. Rebuild that frontend after
-   changes. A same-origin React/Laravel host is assumed here. Cross-origin SPA
-   cookie and CSRF configuration is a separate authentication setup.
+5. Allow the ERP's site in the dashboard's **Share → Embed**, or in
+   `MD_EMBED_ALLOWED_ORIGINS` of mad-dash for all of them. A same-origin
+   React/Laravel host is assumed here. Cross-origin SPA cookie and CSRF
+   configuration is a separate authentication setup.
+   If the pages of the ERP send a `Content-Security-Policy`, add the address of
+   mad-dash to `frame-src`. Nothing else is needed: the SDK is part of your own
+   build, and the iframe asks its own server.
 6. Copy `tests/Feature/MadDashEmbedTest.php` into the host's tests and run
    `php artisan test --filter=MadDashEmbedTest` with an isolated test database.
    The test creates its own example membership tables and fakes upstream HTTP.

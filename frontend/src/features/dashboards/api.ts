@@ -44,6 +44,8 @@ export interface DashboardUpdatePayload {
   filters?: DashboardFilterDef[];
   /** null = auto-refresh off. Server whitelist: 30 | 60 | 300 | 900 | 1800. */
   refreshIntervalS?: number | null;
+  /** The name of a saved theme. null = the usual look. Live, like the cadence. */
+  theme?: string | null;
   /** Timeline ulids annotating this dashboard's charts. null = every timeline
    *  that applies (the default), [] = event markers off here. A LIVE setting,
    *  never part of the version snapshot. */
@@ -206,13 +208,15 @@ export const dashboardsApi = {
    * link untouched) and DELETE revokes for good — re-creating afterwards
    * mints a different token, which is what makes revocation meaningful.
    */
-  getPublicLink: (ulid: string) =>
-    api.get<PublicLink | null>(`/api/v1/dashboards/${ulid}/public-link`),
+  publicLinks: (ulid: string) => api.get<PublicLink[]>(`/api/v1/dashboards/${ulid}/public-links`),
 
   createPublicLink: (ulid: string, payload: PublicLinkPayload = {}) =>
     api.post<PublicLink>(`/api/v1/dashboards/${ulid}/public-link`, payload),
 
-  revokePublicLink: (ulid: string) => api.delete<null>(`/api/v1/dashboards/${ulid}/public-link`),
+  revokePublicLink: (ulid: string, widget: string | null) =>
+    api.delete<null>(
+      `/api/v1/dashboards/${ulid}/public-link${query({ widget: widget ?? undefined })}`,
+    ),
 
   createEmbedToken: (ulid: string, payload: EmbedTokenPayload) =>
     api.post<EmbedTokenCreated>(`/api/v1/dashboards/${ulid}/embed-token`, payload),

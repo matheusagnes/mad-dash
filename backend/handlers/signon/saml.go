@@ -99,7 +99,8 @@ func Login(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 
-		return web.HTML(page).WithCookie(cookie).WithHeader("Cache-Control", "no-store").WithHeader("X-Frame-Options", "DENY")
+		return web.HTML(page).WithCookie(cookie).WithHeader("Cache-Control", "no-store").
+			WithHeader("X-Frame-Options", "DENY").WithHeader("Content-Security-Policy", saml.Policy)
 	}
 	trust, err := connection.Trust(r, settings.URL)
 	if err != nil {

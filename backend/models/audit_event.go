@@ -45,6 +45,11 @@ const (
 	SignInRulesChanged AuditAction = "sign_in_rules_changed"
 	SignOnChanged      AuditAction = "sign_on_changed"
 
+	BrandChanged AuditAction = "brand_changed"
+	ThemeCreated AuditAction = "theme_created"
+	ThemeChanged AuditAction = "theme_changed"
+	ThemeDeleted AuditAction = "theme_deleted"
+
 	KeyCreated AuditAction = "key_created"
 	KeyChanged AuditAction = "key_changed"
 	KeyRevoked AuditAction = "key_revoked"
@@ -56,6 +61,7 @@ var AuditActions = []AuditAction{
 	LinkOpened, LinkChanged, LinkClosed, ShareChanged, TokenIssued, TokenRevoked,
 	MemberInvited, InviteCancelled, MemberAdded, MemberRole, MemberRemoved, MemberAttributed, MemberMonitoring, SessionsEnded, FactorWasReset,
 	GroupCreated, GroupChanged, GroupDeleted, AccessChanged, DataRulesChanged, ProtectionChanged, SignInRulesChanged, SignOnChanged,
+	BrandChanged, ThemeCreated, ThemeChanged, ThemeDeleted,
 	KeyCreated, KeyChanged, KeyRevoked,
 }
 

@@ -22,6 +22,9 @@ export const isolatedSpecs = [
   '**/table-export.spec.ts',
 ];
 
+/** Looks at the pages as the server gives them: run by playwright.policy.config.ts. */
+export const policySpec = '**/policy.spec.ts';
+
 /** Needs a language model: run by playwright.assistant.config.ts. */
 export const assistantSpec = '**/assistant.spec.ts';
 
@@ -49,7 +52,7 @@ export const assistantSpec = '**/assistant.spec.ts';
  */
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: ['**/demo-sessions.spec.ts', assistantSpec, ...isolatedSpecs],
+  testIgnore: ['**/demo-sessions.spec.ts', assistantSpec, policySpec, ...isolatedSpecs],
   globalSetup: './e2e/global-setup.ts',
   timeout: 30_000,
   fullyParallel: true,

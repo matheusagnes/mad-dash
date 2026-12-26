@@ -10,6 +10,7 @@ import (
 	"app/handlers/accounts"
 	"app/handlers/agents"
 	"app/handlers/apikeys"
+	"app/handlers/appearance"
 	"app/handlers/assistant"
 	"app/handlers/audit"
 	"app/handlers/browse"
@@ -319,7 +320,9 @@ func boards(route *routing.Router) {
 		route.Get("/", dashboards.Index).Name("index")
 		editor.Post("/", dashboards.Store).Name("store")
 		route.Get("/{ulid}", dashboards.Show).Name("show")
+		route.Get("/{ulid}/pictures/{picture}", dashboards.Picture).Name("pictures.show")
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/filters/{key}/options", dashboards.Options).Name("filters.options")
+		route.Middleware(access.ThrottleQueries{}).Post("/{ulid}/exports", exports.StoreBoard).Name("exports.store")
 		route.Put("/{ulid}/chosen-filters", dashboards.KeepChosen).Name("chosen-filters.update")
 		route.Delete("/{ulid}/chosen-filters", dashboards.ForgetChosen).Name("chosen-filters.destroy")
 		editor.Patch("/{ulid}", dashboards.Update).Name("update")
@@ -330,6 +333,7 @@ func boards(route *routing.Router) {
 		editor.Post("/{ulid}/versions/{version}/rollback", dashboards.Rollback).Name("versions.rollback")
 		route.Get("/{ulid}/share", dashboards.ShowShare).Name("share.show")
 		editor.Put("/{ulid}/share", dashboards.UpdateShare).Name("share.update")
+		editor.Get("/{ulid}/public-links", dashboards.IndexLinks).Name("public-link.index")
 		route.Get("/{ulid}/public-link", dashboards.ShowLink).Name("public-link.show")
 		editor.Post("/{ulid}/public-link", dashboards.StoreLink).Name("public-link.store")
 		editor.Delete("/{ulid}/public-link", dashboards.DestroyLink).Name("public-link.destroy")
@@ -412,6 +416,7 @@ func notices(route *routing.Router) {
 		editor.Post("/", notifications.StoreSubscription).Name("store")
 		editor.Patch("/{subscription}", notifications.UpdateSubscription).Name("update")
 		editor.Delete("/{subscription}", notifications.DestroySubscription).Name("destroy")
+		editor.Middleware(access.ThrottleQueries{}).Post("/{subscription}/send", notifications.SendSubscription).Name("send")
 	})
 }
 
@@ -516,6 +521,16 @@ func inside(route *routing.Router) {
 		admin.Get("/current/audit", audit.Index).Name("audit.index")
 		admin.Middleware(access.ThrottleQueries{}).Get("/current/audit/file", audit.File).Name("audit.file")
 		people.Put("/current/sign-in-rules", organizations.UpdateSignInRules).Name("sign-in-rules.update")
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		editor.Middleware(access.ThrottleQueries{}).Post("/current/pictures", appearance.StorePicture).Name("pictures.store")
+		admin.Get("/current/brand", appearance.ShowBrand).Name("brand.show")
+		admin.Put("/current/brand", appearance.UpdateBrand).Name("brand.update")
+		admin.Middleware(access.ThrottleQueries{}).Post("/current/brand/files", appearance.StoreBrandFile).Name("brand.files.store")
+		editor.Get("/current/themes", appearance.IndexThemes).Name("themes.index")
+		admin.Post("/current/themes", appearance.StoreTheme).Name("themes.store")
+		admin.Post("/current/themes/check", appearance.CheckTheme).Name("themes.check")
+		admin.Put("/current/themes/{theme}", appearance.UpdateTheme).Name("themes.update")
+		admin.Delete("/current/themes/{theme}", appearance.DestroyTheme).Name("themes.destroy")
 		people.Get("/current/sign-ins", members.IndexSignIns).Name("sign-ins")
 		people.Put("/members/{userUlid}/operational-monitoring", monitoring.Allow).Name("members.operational-monitoring")
 

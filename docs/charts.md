@@ -7,7 +7,7 @@ in a public link and for an agent. The browser only paints them. The keys that a
 script writes are in [`widget-spec.md`](../backend/tools/reference/widget-spec.md), which is also
 the MCP resource.
 
-Emails and chat messages have numbers and not charts, so the colors do not reach them.
+The charts of emails and of Slack messages are drawn with these colors too, always on white.
 
 The files with the rows of a table have the column of the goal and the numbers as they are written on
 the screen, and no colors: a file is for working with the numbers.
@@ -114,7 +114,8 @@ ones of the product in the studio, in embedded dashboards and in public links. O
 admins change them (`PATCH /api/v1/organizations/current` with `palette`, a list of `#rrggbb`, or
 `null` for the ones of the product). The screen warns about a color that is hard to see over the
 light or over the dark background. When the page of a customer sends an accent
-(`host:init.theme.accent`), it stays the first color of the charts there.
+(`host:init.theme.accent`), it stays the first color of the charts there. A
+[theme](brand-and-themes.md#themes) with colors of its own for the charts comes before these.
 
 ## What visitors are not told
 

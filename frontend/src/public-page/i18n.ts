@@ -25,6 +25,7 @@
  */
 import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { addPdfTexts } from '@/shared/export/pdf-texts';
 import { addFilterTexts } from '@/shared/filters/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
 import { addTableTexts } from '@/shared/table/texts';
@@ -34,8 +35,6 @@ import { setBlockLocale } from '@/shared/blocks/format';
 const resources = {
   'pt-BR': {
     pub: {
-      goalPeriod: 'Período da meta: {{from}} a {{to}}',
-      goalProgress: '{{value}} de {{target}} · {{percent}} da meta',
       loading: 'Carregando dashboard…',
       error: 'Não foi possível carregar o dashboard.',
       retry: 'Tentar novamente',
@@ -72,6 +71,16 @@ const resources = {
         goneDesc:
           'Este link público não existe mais ou foi revogado. Peça um novo a quem compartilhou o dashboard.',
       },
+      password: {
+        title: 'Este link tem senha',
+        desc: 'Digite a senha que você recebeu de quem compartilhou.',
+        label: 'Senha',
+        open: 'Abrir',
+        opening: 'Abrindo…',
+        wrong: 'A senha não é esta. Confira e tente de novo.',
+        tooMany: 'Muitas tentativas. Espere um pouco e tente de novo.',
+        failed: 'Não foi possível abrir. Tente de novo.',
+      },
       assistant: {
         title: 'Assistente',
         launch: 'Abrir o assistente do dashboard',
@@ -104,28 +113,12 @@ const resources = {
         version: 'versão publicada {{version}}',
         readonly: 'Visualização pública somente leitura',
       },
-      pdf: {
-        button: 'Exportar PDF',
-        progress: 'Gerando PDF… {{done}} de {{total}}',
-        cancel: 'Cancelar',
-        cancelled: 'Exportação cancelada.',
-        failed: 'Não foi possível gerar o PDF.',
-        generatedAt: 'Gerado em {{when}}',
-        filters: 'Filtros',
-        noFilters: 'Sem filtros aplicados',
-        chartFailed: 'Não foi possível desenhar este gráfico',
-        noData: 'Sem dados carregados',
-        page: 'Página {{page}} de {{total}}',
-        moreRows: '+{{count}} linhas não exibidas',
-      },
       // The one string a CHART draws by itself: the collapsed event marker.
       marker: { more: '+{{count}} eventos' },
     },
   },
   en: {
     pub: {
-      goalPeriod: 'Goal period: {{from}} to {{to}}',
-      goalProgress: '{{value}} of {{target}} · {{percent}} of goal',
       loading: 'Loading dashboard…',
       error: 'Could not load the dashboard.',
       retry: 'Try again',
@@ -162,6 +155,16 @@ const resources = {
         goneDesc:
           'This public link no longer exists or has been revoked. Ask whoever shared the dashboard for a new one.',
       },
+      password: {
+        title: 'This link has a password',
+        desc: 'Type the password that you got from whoever shared it.',
+        label: 'Password',
+        open: 'Open',
+        opening: 'Opening…',
+        wrong: 'This is not the password. Check it and try again.',
+        tooMany: 'Too many attempts. Wait a little and try again.',
+        failed: 'It could not be opened. Try again.',
+      },
       assistant: {
         title: 'Assistant',
         launch: 'Open the dashboard assistant',
@@ -194,27 +197,11 @@ const resources = {
         version: 'published version {{version}}',
         readonly: 'Read-only public view',
       },
-      pdf: {
-        button: 'Export PDF',
-        progress: 'Building PDF… {{done}} of {{total}}',
-        cancel: 'Cancel',
-        cancelled: 'Export cancelled.',
-        failed: 'Could not build the PDF.',
-        generatedAt: 'Generated {{when}}',
-        filters: 'Filters',
-        noFilters: 'No filters applied',
-        chartFailed: 'This chart could not be drawn',
-        noData: 'No data loaded',
-        page: 'Page {{page}} of {{total}}',
-        moreRows: '+{{count}} rows not shown',
-      },
       marker: { more: '+{{count}} events' },
     },
   },
   es: {
     pub: {
-      goalPeriod: 'Período de la meta: {{from}} a {{to}}',
-      goalProgress: '{{value}} de {{target}} · {{percent}} de la meta',
       loading: 'Cargando dashboard…',
       error: 'No se pudo cargar el dashboard.',
       retry: 'Intentar de nuevo',
@@ -251,6 +238,16 @@ const resources = {
         goneDesc:
           'Este enlace público ya no existe o fue revocado. Pídele uno nuevo a quien compartió el dashboard.',
       },
+      password: {
+        title: 'Este enlace tiene contraseña',
+        desc: 'Escribe la contraseña que te dio quien lo compartió.',
+        label: 'Contraseña',
+        open: 'Abrir',
+        opening: 'Abriendo…',
+        wrong: 'Esa no es la contraseña. Revísala e inténtalo de nuevo.',
+        tooMany: 'Demasiados intentos. Espera un poco e inténtalo de nuevo.',
+        failed: 'No se pudo abrir. Inténtalo de nuevo.',
+      },
       assistant: {
         title: 'Asistente',
         launch: 'Abrir el asistente del dashboard',
@@ -282,20 +279,6 @@ const resources = {
       foot: {
         version: 'versión publicada {{version}}',
         readonly: 'Vista pública de solo lectura',
-      },
-      pdf: {
-        button: 'Exportar PDF',
-        progress: 'Generando PDF… {{done}} de {{total}}',
-        cancel: 'Cancelar',
-        cancelled: 'Exportación cancelada.',
-        failed: 'No se pudo generar el PDF.',
-        generatedAt: 'Generado el {{when}}',
-        filters: 'Filtros',
-        noFilters: 'Sin filtros aplicados',
-        chartFailed: 'No se pudo dibujar este gráfico',
-        noData: 'Sin datos cargados',
-        page: 'Página {{page}} de {{total}}',
-        moreRows: '+{{count}} filas no mostradas',
       },
       marker: { more: '+{{count}} eventos' },
     },
@@ -372,6 +355,7 @@ void publicI18n.use(initReactI18next).init({
 addPeriodTexts(publicI18n);
 addTableTexts(publicI18n);
 addFilterTexts(publicI18n);
+addPdfTexts(publicI18n);
 
 /**
  * Adopt the workspace's publishing language once the snapshot names one.

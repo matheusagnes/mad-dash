@@ -6,7 +6,7 @@ import i18n from '@/app/i18n';
 import { toast } from '@/shared/ui/sonner';
 
 export interface Download {
-  format: 'csv' | 'xlsx' | 'png' | 'pdf';
+  format: 'csv' | 'xlsx' | 'png';
   widget?: string;
   dashboard?: string;
   /** What is being edited, and not what readers see. */

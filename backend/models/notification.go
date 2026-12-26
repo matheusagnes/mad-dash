@@ -76,7 +76,7 @@ func (a *WidgetAlert) Creating(ctx context.Context) error {
 	return nil
 }
 
-// DashboardSubscription sends a dashboard every day, week or month, as RunAsUserID sees it.
+// DashboardSubscription sends a dashboard every hour, day, week or month, as RunAsUserID sees it.
 type DashboardSubscription struct {
 	model.Model
 
@@ -88,21 +88,28 @@ type DashboardSubscription struct {
 	Insight        *db.JSON[InsightOptions] `json:"-" db:"insight_json"`
 	Recipients     db.JSON[[]string]        `json:"-"`
 	Attachments    *db.JSON[[]string]       `json:"-"` // of sheet.Format
-	ScheduleKind   string                   `json:"-"` // with the next ones, a schedule.Schedule
-	Hour           int64                    `json:"-"`
-	Weekday        *int64                   `json:"-"`
-	Monthday       *int64                   `json:"-"`
-	Timezone       string                   `json:"-"`
-	Enabled        bool                     `json:"-"`
-	RunAsUserID    *int64                   `json:"-"`
-	ExecutionBound bool                     `json:"-"`
-	LastSentAt     *time.Time               `json:"-"`
-	LastDelivery   *db.JSON[DeliveryState]  `json:"-"`
-	CreatedBy      *int64                   `json:"-"`
-	CreatedAt      time.Time                `json:"-"`
-	UpdatedAt      time.Time                `json:"-"`
-	DeletedAt      *time.Time               `json:"-"`
-	DeletedBy      *int64                   `json:"-"`
+	// Filters are values of the filters of the dashboard, by their keys. A period like
+	// last-30-days is counted from the day of each delivery.
+	Filters        *db.JSON[map[string]string] `json:"-"`
+	Charts         bool                        `json:"-"` // as pictures in the message
+	OnlyWithRows   bool                        `json:"-"` // nothing is sent when every card is empty
+	Subject        *string                     `json:"-"` // of the email, in place of the name of the dashboard
+	ReplyTo        *string                     `json:"-"`
+	ScheduleKind   string                      `json:"-"` // with the next ones, a schedule.Schedule
+	Hour           int64                       `json:"-"`
+	Weekday        *int64                      `json:"-"`
+	Monthday       *int64                      `json:"-"`
+	Timezone       string                      `json:"-"`
+	Enabled        bool                        `json:"-"`
+	RunAsUserID    *int64                      `json:"-"`
+	ExecutionBound bool                        `json:"-"`
+	LastSentAt     *time.Time                  `json:"-"`
+	LastDelivery   *db.JSON[DeliveryState]     `json:"-"`
+	CreatedBy      *int64                      `json:"-"`
+	CreatedAt      time.Time                   `json:"-"`
+	UpdatedAt      time.Time                   `json:"-"`
+	DeletedAt      *time.Time                  `json:"-"`
+	DeletedBy      *int64                      `json:"-"`
 }
 
 type InsightOptions struct {
@@ -150,5 +157,6 @@ type DeliveryContents struct {
 	UnavailableWidgets int   `json:"unavailableWidgets"`
 	OmittedWidgets     int   `json:"omittedWidgets"`
 	AttachmentWarnings int   `json:"attachmentWarnings"`
+	PDFFailed          bool  `json:"pdfFailed"`
 	Version            int64 `json:"version"`
 }

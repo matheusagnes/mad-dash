@@ -67,4 +67,19 @@ describe.each(LOCALES)('in %s', (locale) => {
       );
     expect(using(own, locale, write)).toEqual(using(real, locale, write));
   });
+
+  it('writes the same periods', () => {
+    const write = () => {
+      const format = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+      return [0, 1, 20, 31, 90, 340, 700].flatMap((days) =>
+        Array.from({ length: 12 }, (_, month) =>
+          format.formatRange(
+            new Date(Date.UTC(2025, month, 3)),
+            new Date(Date.UTC(2025, month, 3 + days)),
+          ),
+        ),
+      );
+    };
+    expect(using(own, locale, write)).toEqual(using(real, locale, write));
+  });
 });

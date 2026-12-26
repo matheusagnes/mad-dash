@@ -9,14 +9,17 @@
 // is.
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PdfButton } from '@/shared/export/PdfButton';
+import { BrandLogo } from '@/shared/layout/BrandLogo';
 import { applyPublishedLocale } from './i18n';
-import { normalizeDoc } from './lib/layout';
+import { isTextItem, normalizeDoc } from './lib/layout';
 import { usePublicStore } from './store';
 import { PublicCanvas } from './components/PublicCanvas';
 import { PublicFilterBar } from './components/PublicFilterBar';
 import { PublicFullscreen } from './components/PublicFullscreen';
-import { PublicPdfButton } from './components/PublicPdfButton';
+import { PublicPassword } from './components/PublicPassword';
 import { PublicTabBar } from './components/PublicTabBar';
+import { PIcon } from './components/icons';
 
 // The assistant is an OPT-IN capability of the link (meta.ai), so its whole
 // module graph is a separate chunk fetched only after a snapshot comes back
@@ -24,6 +27,8 @@ import { PublicTabBar } from './components/PublicTabBar';
 // that folder — not even `import type` — or the chunk would be inlined back
 // into the public entry for every visitor (guarded by assistant/__tests__/lazy).
 const PublicAssistantPanel = lazy(() => import('./assistant/PublicAssistantPanel'));
+
+const API = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
 
 function BootScreen({ label }: { label: string }) {
   return (
@@ -40,11 +45,20 @@ export function PublicApp() {
   const dashboard = usePublicStore((s) => s.dashboard);
   const fullscreenId = usePublicStore((s) => s.fullscreenId);
   const error = usePublicStore((s) => s.error);
+  const pdf = usePublicStore((s) => s.pdf);
 
   /** Read-only tab selection (null = the document's first/implicit tab). */
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   // Either stored shape: pre-tabs snapshots are still a bare item list.
-  const doc = useMemo(() => normalizeDoc(dashboard?.layout), [dashboard?.layout]);
+  const doc = useMemo(() => {
+    const whole = normalizeDoc(dashboard?.layout);
+    if (dashboard?.single !== true) return whole;
+    // The page already has the name of the only card.
+    const items = whole.items.map((item) =>
+      isTextItem(item) ? item : { ...item, style: { ...item.style, hideTitle: true } },
+    );
+    return { ...whole, items };
+  }, [dashboard?.layout, dashboard?.single]);
   const tabId = activeTabId ?? doc.tabs[0]?.id ?? null;
 
   // The document title is the dashboard's name: a shared link that sits in a
@@ -99,6 +113,8 @@ export function PublicApp() {
     return <BootScreen label={t('loading')} />;
   }
 
+  if (status === 'locked') return <PublicPassword />;
+
   // Terminal: revoked, disabled, unknown or unpublished — all one 404 by
   // design, so there is deliberately nothing to retry and nothing to infer.
   if (status === 'gone') {
@@ -130,10 +146,15 @@ export function PublicApp() {
     <div className="embed-app pub-app" tabIndex={-1}>
       <header className="pub-head">
         <div className="pub-head-text">
+          {dashboard.brand && (
+            <BrandLogo brand={dashboard.brand} base={API} name={dashboard.brand.name ?? ''} />
+          )}
           <h1 className="pub-title">{dashboard.name}</h1>
           {dashboard.description && <p className="pub-desc">{dashboard.description}</p>}
         </div>
-        <PublicPdfButton />
+        {dashboard.downloads !== false && (
+          <PdfButton name={dashboard.name} icon={<PIcon name="file" size={12} />} make={pdf} />
+        )}
       </header>
       <PublicFilterBar
         defs={dashboard.filters}

@@ -30,6 +30,9 @@ func line(text string) string { return strings.Join(strings.Fields(text), " ") }
 
 func (w writer) subject(m Message) string {
 	title := line(m.Title)
+	if m.Subject != "" {
+		return line(m.Subject)
+	}
 	switch m.Kind {
 	case Alert:
 		return w.text("Alert: :title :condition", "title", title, "condition", w.condition(*m.Condition))
@@ -37,9 +40,11 @@ func (w writer) subject(m Message) string {
 		return title + " — " + w.summary(m.Report)
 	case Digest:
 		return title + " — " + w.text("dashboard digest")
+	case Stopped:
+		return w.text("Not sent any more: :name", "name", title)
 	}
 
-	return w.text("mad-dash test notification")
+	return w.text(":name test notification", "name", m.Brand.Title())
 }
 
 var symbols = map[insight.Operator]string{
@@ -60,6 +65,14 @@ func (w writer) amount(value float64, of insight.Aggregation) string {
 
 func (w writer) condition(c Condition) string {
 	rule := c.Rule
+	if rule.Aggregation == insight.Rows {
+		count := lang.Choice(w.ctx, int(c.Reading.Value), ":count row", ":count rows")
+		if rule.Operator == insight.Above && rule.Threshold == 0 {
+			return count
+		}
+
+		return count + " " + symbols[rule.Operator] + " " + w.Exact(rule.Threshold)
+	}
 	text := w.amount(c.Reading.Value, rule.Aggregation) + " " + symbols[rule.Operator] + " " + w.amount(rule.Threshold, rule.Aggregation)
 	if compared := c.Reading.Comparison; compared != nil {
 		text += w.comparison(compared)
@@ -89,9 +102,20 @@ func (w writer) aggregation(aggregation insight.Aggregation) string {
 		return w.text("change from the period before")
 	case insight.AgeHours:
 		return w.text("time since the latest date")
+	case insight.Rows:
+		return w.text("count")
 	}
 
 	return string(aggregation)
+}
+
+// watched is the name of what the rule looks at.
+func (w writer) watched(rule insight.Rule) string {
+	if rule.Aggregation == insight.Rows {
+		return w.text("rows")
+	}
+
+	return rule.Metric
 }
 
 type metric struct {
@@ -106,7 +130,7 @@ func (w writer) metrics(m Message) []metric {
 	all := []metric{}
 	if c := m.Condition; c != nil {
 		value := c.Reading.Value
-		all = append(all, metric{c.Rule.Metric, value, w.amount(value, c.Rule.Aggregation), string(c.Rule.Aggregation)})
+		all = append(all, metric{w.watched(c.Rule), value, w.amount(value, c.Rule.Aggregation), string(c.Rule.Aggregation)})
 	}
 	for _, headline := range m.Headlines {
 		label, aggregate := headline.Metric, "value"
@@ -128,6 +152,9 @@ func (w writer) metrics(m Message) []metric {
 // notes say what is missing from the files.
 func (w writer) notes(m Message) []string {
 	notes := []string{}
+	if m.PDFFailed {
+		notes = append(notes, w.text("The PDF could not be made this time. The dashboard is here: :url", "url", m.URL))
+	}
 	for _, file := range m.TooLarge {
 		notes = append(notes, w.text(":file (:size) is over the limit of :limit and was not attached. It is in the dashboard: :url",
 			"file", file.Name, "size", w.bytes(file.Size), "limit", w.bytes(m.Limit), "url", m.URL))
@@ -187,6 +214,9 @@ func label(widget, metric string) string {
 
 // finding says what is, and not that it happened now: an alert may be met for weeks.
 func (w writer) finding(f insight.Finding) string {
+	if f.Aggregation == insight.Rows {
+		f.Metric = "value" // the condition says that it is about the rows
+	}
 	name, value, at := label(f.Widget, f.Metric), w.Number(f.Value, f.Format), w.Date(f.At)
 	switch f.Kind {
 	case insight.Crossed:

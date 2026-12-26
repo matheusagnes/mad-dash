@@ -7,6 +7,7 @@
  */
 import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { addPdfTexts } from '@/shared/export/pdf-texts';
 import { addFilterTexts } from '@/shared/filters/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
 import { addTableTexts } from '@/shared/table/texts';
@@ -14,8 +15,6 @@ import { addTableTexts } from '@/shared/table/texts';
 const resources = {
   'pt-BR': {
     embed: {
-      goalPeriod: 'Período da meta: {{from}} a {{to}}',
-      goalProgress: '{{value}} de {{target}} · {{percent}} da meta',
       connecting: 'Conectando…',
       loading: 'Carregando dashboard…',
       error: 'Não foi possível carregar o dashboard.',
@@ -55,6 +54,8 @@ const resources = {
         expiredTitle: 'Sessão expirada',
         expiredDesc:
           'O acesso a este dashboard expirou. A página que o incorporou precisa renovar o token.',
+        siteTitle: 'Este site não pode mostrar este dashboard',
+        siteDesc: 'Quem publicou o dashboard precisa autorizar o endereço deste site.',
       },
       assistant: {
         title: 'Assistente',
@@ -91,8 +92,6 @@ const resources = {
   },
   en: {
     embed: {
-      goalPeriod: 'Goal period: {{from}} to {{to}}',
-      goalProgress: '{{value}} of {{target}} · {{percent}} of goal',
       connecting: 'Connecting…',
       loading: 'Loading dashboard…',
       error: 'Could not load the dashboard.',
@@ -132,6 +131,8 @@ const resources = {
         expiredTitle: 'Session expired',
         expiredDesc:
           'Access to this dashboard has expired. The embedding page must refresh the token.',
+        siteTitle: 'This site may not show this dashboard',
+        siteDesc: 'Whoever published the dashboard has to allow the address of this site.',
       },
       assistant: {
         title: 'Assistant',
@@ -167,8 +168,6 @@ const resources = {
   },
   es: {
     embed: {
-      goalPeriod: 'Período de la meta: {{from}} a {{to}}',
-      goalProgress: '{{value}} de {{target}} · {{percent}} de la meta',
       connecting: 'Conectando…',
       loading: 'Cargando dashboard…',
       error: 'No se pudo cargar el dashboard.',
@@ -208,6 +207,8 @@ const resources = {
         expiredTitle: 'Sesión expirada',
         expiredDesc:
           'El acceso a este dashboard expiró. La página que lo incrustó debe renovar el token.',
+        siteTitle: 'Este sitio no puede mostrar este dashboard',
+        siteDesc: 'Quien publicó el dashboard debe autorizar la dirección de este sitio.',
       },
       assistant: {
         title: 'Asistente',
@@ -271,3 +272,4 @@ void embedI18n.use(initReactI18next).init({
 addPeriodTexts(embedI18n);
 addTableTexts(embedI18n);
 addFilterTexts(embedI18n);
+addPdfTexts(embedI18n);

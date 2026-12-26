@@ -21,6 +21,8 @@ trap 'exit 0' INT TERM
 
 rm -rf "$state"
 mkdir -p "$state/files"
+# With the built frontend, the server gives the pages too, as in the image.
+[ -z "${STUDIO_FILES:-}" ] || ln -s "$STUDIO_FILES" "$state/frontend"
 # The second program is what e2e/instance.ts runs.
 (cd "$(dirname "$0")/../../backend" && go build -o "$state/app" . && go build -o "$state/browser" ./tests/browser)
 cd "$state"

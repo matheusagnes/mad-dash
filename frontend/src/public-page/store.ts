@@ -11,10 +11,13 @@
 // Filter changes re-render ONLY the cells whose resolved params actually
 // changed (paramsKey comparison), exactly as in the embed.
 import { create } from 'zustand';
+import { type FileInTheMaking, makePdf } from '@/shared/export/follow';
 import type { Asked, Choices } from '@/shared/filters/filters';
-import { type ColumnSummary, isPart, type Reading, turned, wholeOf } from '@/shared/table/reading';
+import { type ColumnSummary, type Reading, turned } from '@/shared/table/reading';
+import { teamsHere } from '@/shared/team-browser';
 import type { Block } from '@/shared/blocks/types';
 import { applyPalette } from '@/shared/blocks/palette';
+import { fontCss, lookCss, showIcon, writeStyle } from '@/shared/look';
 import { PublicApi, PublicApiError } from './api';
 import { widgetItems } from './lib/layout';
 import {
@@ -25,7 +28,7 @@ import {
 } from './lib/params';
 import type { PublicDashboard, PublicRenderMeta } from './types';
 
-export type PublicStatus = 'loading' | 'ready' | 'error' | 'gone';
+export type PublicStatus = 'loading' | 'ready' | 'error' | 'gone' | 'locked';
 export type CellStatus = 'loading' | 'ready' | 'error';
 
 export interface CellState {
@@ -58,14 +61,22 @@ interface PublicState {
 
   start(apiBase: string, token: string): void;
   loadDashboard(): Promise<void>;
+  /** Opens a link that has a password. Rejects when it is another one. */
+  unlock(password: string): Promise<void>;
   renderCell(widgetUlid: string): Promise<void>;
   /** Sort, filter or turn the page of a table. */
   readTable(widgetUlid: string, reading: Reading): void;
   summarize(widgetUlid: string, column: string): Promise<ColumnSummary>;
-  /** The table with as many rows as a file made here may have. */
-  wholeBlock(widgetUlid: string): Promise<Block | undefined>;
+  /** The dashboard as a file, with the filters as they are. */
+  pdf(
+    locale: string,
+    onProgress: (file: FileInTheMaking) => void,
+    signal: AbortSignal,
+  ): Promise<Blob>;
+  /** One of the pictures in the dashboard. */
+  picture(ulid: string): Promise<Blob>;
   /** Rejects when the server does not let a file be made. */
-  askDownload(format: 'csv' | 'xlsx' | 'pdf', widgetUlid?: string): Promise<void>;
+  askDownload(format: 'csv' | 'xlsx', widgetUlid?: string): Promise<void>;
   /** Changes some filters together, so each card is asked for once. */
   applyFilters(changes: FilterValues): void;
   choices(key: string, asked: Asked): Promise<Choices>;
@@ -79,6 +90,8 @@ interface PublicState {
 // Module-level wiring (not state): keeping the api instance out of the store
 // means JSON.stringify(state) can never leak it and tests can bind a fake.
 let api: PublicApi | null = null;
+/** Whether this page already said that somebody is here. */
+let isCounted = false;
 
 /** Test seam: swap the API instance (store.test.ts binds a fake). */
 export function bindApi(instance: PublicApi | null): void {
@@ -96,7 +109,8 @@ export const usePublicStore = create<PublicState>((set, get) => {
     const isApi = e instanceof PublicApiError;
     const code = isApi ? e.code : 'public.unexpected';
     const message = e instanceof Error ? e.message : 'Unexpected error';
-    set({ status: isApi && e.status === 404 ? 'gone' : 'error', error: { code, message } });
+    const statuses: Record<number, PublicStatus> = { 401: 'locked', 404: 'gone' };
+    set({ status: (isApi && statuses[e.status]) || 'error', error: { code, message } });
   }
 
   /** What a cell asks for now. Other filters give another table, seen from its first page. */
@@ -172,12 +186,31 @@ export const usePublicStore = create<PublicState>((set, get) => {
             ),
           };
         }
-        applyPalette(dashboard.palette);
+        const { look, brand } = dashboard;
+        const base = get().apiBase.replace(/\/api\/public\/v1\/?$/, '');
+        writeStyle('look', look ? lookCss(look) : '');
+        writeStyle('font', fontCss(brand, base));
+        showIcon(brand, base);
+        if (look && look.mode !== 'auto') {
+          document.documentElement.setAttribute('data-theme', look.mode);
+        }
+        applyPalette(look?.palette ?? dashboard.palette);
         set({ dashboard, cells, status: 'ready', error: null });
         for (const item of renderable) void get().renderCell(item.widget);
+        if (!isCounted) {
+          isCounted = true;
+          // A visit that is not counted is no reason to tell the visitor anything.
+          api.visited(teamsHere()).catch(() => undefined);
+        }
       } catch (e) {
         fail(e);
       }
+    },
+
+    async unlock(password) {
+      await api?.unlock(password);
+      set({ status: 'loading', error: null });
+      await get().loadDashboard();
     },
 
     async renderCell(widgetUlid) {
@@ -202,9 +235,9 @@ export const usePublicStore = create<PublicState>((set, get) => {
         patch({ status: 'ready', block: res.block, name: res.widget.name, meta: res.meta });
       } catch (e) {
         if (isStale()) return;
-        // A 404 on a CELL means the link itself died (revoked mid-session) —
-        // one dead cell would be a lie about the rest of the page.
-        if (e instanceof PublicApiError && e.status === 404) {
+        // A 404 on a CELL means the link itself died (revoked mid-session), and a 401
+        // that its password changed — one dead cell would be a lie about the rest.
+        if (e instanceof PublicApiError && (e.status === 404 || e.status === 401)) {
           fail(e);
           return;
         }
@@ -231,16 +264,19 @@ export const usePublicStore = create<PublicState>((set, get) => {
       return api.summarize(widgetUlid, column, asked.params, asked.filters, asked.reading ?? {});
     },
 
-    async askDownload(format, widgetUlid) {
-      await api?.download(format, widgetUlid);
+    async pdf(locale, onProgress, signal) {
+      const from = api;
+      if (!from) throw new Error('There is no dashboard');
+      return makePdf(from, get().filterValues, locale, onProgress, signal);
     },
 
-    async wholeBlock(widgetUlid) {
-      const { block, meta } = get().cells[widgetUlid] ?? {};
-      const asked = askFor(widgetUlid);
-      if (!api || !asked || !isPart(meta?.table)) return block;
-      const { params, filters, reading } = asked;
-      return (await api.renderWidget(widgetUlid, params, filters, wholeOf(reading ?? {}))).block;
+    async picture(ulid) {
+      if (!api) throw new Error('There is no dashboard');
+      return api.picture(ulid);
+    },
+
+    async askDownload(format, widgetUlid) {
+      await api?.download(format, widgetUlid);
     },
 
     applyFilters(changes) {
