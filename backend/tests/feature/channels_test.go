@@ -436,7 +436,7 @@ var loud = strings.Fields(`
 // connection, a model, a card or a dashboard. Any other fails the test until it is here.
 var quiet = strings.Fields(`
 	/api/v1/ai/conversations/{conversation} /api/v1/ai/reviews/{conversation} /api/v1/ai/studies/{ulid} /api/v1/ai/studies/{ulid}/file
-	/api/v1/exports/{ulid} /api/v1/exports/{ulid}/file
+	/api/v1/exports/{ulid} /api/v1/exports/{ulid}/file /api/v1/live
 	/api/v1/widgets/{widget}/closed-reports /api/v1/widgets/{widget}/closed-reports/{report}/file
 
 	/api/v1/auth/saml/{connection}/login /api/v1/auth/saml/{connection}/metadata /api/v1/auth/saml/{connection}/logout
