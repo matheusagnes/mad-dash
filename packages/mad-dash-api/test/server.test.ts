@@ -27,7 +27,7 @@ it.skipIf(url === undefined)('creates and reads a dashboard with a key', async (
     password: 'mad-dash-demo',
   });
   const { key } = await person(
-    '/api-keys',
+    '/organizations/current/api-keys',
     { name: 'Client test', role: 'editor', ttlDays: 1, scopes: ['dashboards:write'] },
     token,
   );
