@@ -358,7 +358,7 @@ func TestARouteIsClosedToCustomersUntilSomebodyOpensIt(t *testing.T) {
 		return ""
 	}
 	// The ones of the account of a person, or of nobody.
-	personal := []string{"v1.auth.", "v1.me.", "v1.health", "v1.ready", "v1.invitations.", "v1.demo.", "v1.operations.organizations"}
+	personal := []string{"v1.auth.", "v1.me.", "v1.health", "v1.ready", "v1.invitations.", "v1.demo.", "v1.operations.organizations", "v1.openapi"}
 	open := 0
 	eachRoute(t, "/api/v1/", func(route, method, address string) {
 		_, uri, _ := strings.Cut(route, " ")
