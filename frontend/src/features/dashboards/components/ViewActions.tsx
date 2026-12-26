@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import type { PdfProgress } from '@/features/exports/useDashboardPdf';
 import { Button } from '@/shared/ui/button';
 import {
   DropdownMenu,
@@ -38,7 +39,7 @@ interface Props {
   onPresent: () => void;
   onRefresh: () => void;
   refreshing: boolean;
-  pdfProgress: { done: number; total: number } | null;
+  pdfProgress: PdfProgress | null;
   onCancelPdf: () => void;
 }
 
@@ -138,7 +139,7 @@ export function ViewActions({
         <div className="flex flex-wrap items-center gap-2" role="status" aria-live="polite">
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden />
           <span className="text-xs text-muted-foreground">
-            {t('pdf.progress', { done: pdfProgress.done, total: pdfProgress.total })}
+            {pdfProgress.total > 0 ? t('pdf.progress', { ...pdfProgress }) : t('pdf.waiting')}
           </span>
           <Button variant="ghost" size="sm" onClick={onCancelPdf}>
             {t('pdf.cancel')}

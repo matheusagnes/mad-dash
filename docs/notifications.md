@@ -3,14 +3,14 @@
 mad-dash pushes data out four ways: **scheduled dashboard digests**, **threshold
 alerts on a widget**, **PDF exports**, and the **CSV/XLSX download** on a single
 widget. The first two share one concept — a *notification channel*, the destination a
-message is delivered to; the last two are client-side and instant.
+message is delivered to; the last two are for who is looking at the dashboard.
 
 | | Where you create it | What it sends |
 |---|---|---|
 | Channels | Settings › Notificações | — (destinations, reused everywhere) |
 | Subscriptions | a dashboard → **Assinaturas** | the published dashboard, on a schedule |
 | Alerts | a widget → **Alertas** | a message when one number crosses a threshold |
-| PDF export | a dashboard → **Exportar PDF** | a multi-page PDF, right now, in your browser |
+| PDF export | a dashboard → **Exportar PDF** | the whole dashboard on pages, made by the server |
 | CSV / XLSX | a widget → fullscreen → **Exportar** | that widget's table, right now, in your browser |
 | Every row of a table | a widget → fullscreen → **Exportar todas as linhas** | a file that the queue makes, see [reading a table](analysis-editor.md#all-the-rows-in-a-file) |
 
@@ -650,34 +650,44 @@ followed: save the final address.
 
 ## PDF export
 
-**Exportar PDF** on a dashboard (studio and public `/p/{token}` pages) builds a
-multi-page PDF in the browser — nothing is sent to the server, and no headless browser
-is needed on the host.
+**Exportar PDF** on a dashboard, in the studio and on a public link, gives the whole dashboard
+on A4 pages, with the filters as they are on the screen. The server makes it in the queue, and
+the page tells how many cards are done and may stop it.
 
-What is in it:
+- The first page has the name, from when the data is and the filters in effect. Each tab starts
+  on a new page, and every page has its number.
+- The cards keep their places and say what the screen says: the same charts, colors, goals,
+  marks, totals and notices, because the same code draws them (`frontend/src/server`). Texts,
+  headings and callouts are there too. A card that hides without rows is hidden here.
+- The text can be searched and copied. A table goes on over the next pages with its header, up
+  to 250 rows and 30 columns; what stays out is written under it, and
+  [exporting the table](analysis-editor.md#all-the-rows-in-a-file) gives everything.
+- A card that cannot be drawn, or that the reader may not see, has a warning in its place and
+  does not keep the others from the file. Without a single card there is no file, and the
+  reason is told.
 
-- a cover header with the dashboard name, the generation timestamp in **your** timezone,
-  and the **active filter values**, so a PDF that circulates by email still says what it
-  was filtered to;
-- one section per tab, each starting on a new page;
-- charts rasterized from what is on screen;
-- tables as **real vector text** — so the PDF is searchable and selectable, not a stack
-  of screenshots.
+The file has what its reader may see when it is made: a member their rows and cards, a visitor
+what the public link shows, with the locks of the author. It is only of who asked, or of who has
+the link, and it is not handed over any more after the access is lost or the link is turned off.
+The one of a member stays for a day and is in the list of files; the one of a visitor for an
+hour. Visitors who ask for the same at the same time get the same file, and one link has at most
+three in the making.
 
-Two honest limits. Only the tab you are looking at has mounted charts, so widgets on
-other tabs export as their (searchable) table rather than as a picture — the same rule
-the XLSX export already follows: whatever is loaded, no extra queries. And text cards
-are not drawn; the PDF carries widgets.
+An embed has no PDF: its token only reads. The language is the one of the page, `pt-BR`, `en` or
+`es`.
 
-The export runs with a progress indicator and can be cancelled. If one chart cannot be
-rasterized it is skipped with a placeholder rather than failing the whole document. The
-PDF machinery is lazy-loaded: the code is downloaded the first time someone exports, and
-never ships in the embed bundle.
+```text
+POST /api/v1/dashboards/{dashboard}/exports        {"locale":"pt-BR","filters":{"country":"BR"}}
+GET  /api/v1/exports/{export}                      {"status":"running","rows":4,"total":9,…}
+GET  /api/v1/exports/{export}/file
 
-Scheduled PDF delivery by email is **not** implemented: rendering a dashboard
-server-side would require a headless browser on every self-hosted install, which is a
-dependency this project deliberately does not take. Subscriptions attach CSV/XLSX
-instead.
+POST /api/public/v1/dashboards/{token}/exports     {"locale":"pt-BR","filters":{…}}
+GET  /api/public/v1/dashboards/{token}/exports/{export}
+GET  /api/public/v1/dashboards/{token}/exports/{export}/file
+```
+
+`rows` and `total` count cards here. An editor may send `"mode":"draft"` for the draft. The
+programs and limits are in [configuration](configuration.md#files-with-all-the-rows-of-a-table).
 
 ---
 

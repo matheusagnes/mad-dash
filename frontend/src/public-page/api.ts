@@ -9,6 +9,7 @@
 // the same-origin public API with it. That is safe precisely because the
 // token grants exactly one thing: read access to one published snapshot.
 import { type Asked, askedParams, type Choices, choicesFrom } from '@/shared/filters/filters';
+import type { FileInTheMaking } from '@/shared/export/follow';
 import type { ColumnSummary, Reading } from '@/shared/table/reading';
 import { validateBlock } from '@/shared/blocks/contract/validate';
 import type { PublicDashboard, PublicRenderResult } from './types';
@@ -49,14 +50,14 @@ export class PublicApi {
     this.token = token;
   }
 
-  private async get<T>(path: string): Promise<Envelope<T>> {
+  private async send(path: string, init: RequestInit = {}): Promise<Response> {
     let response: Response;
     try {
       response = await fetch(
         `${this.apiBase}/dashboards/${encodeURIComponent(this.token)}${path}`,
         {
-          method: 'GET',
-          headers: { Accept: 'application/json' },
+          ...init,
+          headers: { Accept: 'application/json', ...init.headers },
           // Same-origin page, anonymous channel: never attach cookies, so a
           // signed-in visitor's session can never widen what this page reads.
           credentials: 'omit',
@@ -66,14 +67,13 @@ export class PublicApi {
       throw new PublicApiError(0, 'http.network', 'Network request failed');
     }
 
-    let json: unknown = null;
-    try {
-      json = await response.json();
-    } catch {
-      // Non-JSON body (proxy error page, …) — handled below via status.
-    }
-
     if (!response.ok) {
+      let json: unknown = null;
+      try {
+        json = await response.json();
+      } catch {
+        // Not JSON, like the error page of a proxy: the status says it.
+      }
       const err = (
         json as { error?: { code?: string; message?: string; details?: unknown } } | null
       )?.error;
@@ -84,7 +84,29 @@ export class PublicApi {
         err?.details,
       );
     }
-    return json as Envelope<T>;
+    return response;
+  }
+
+  private async get<T>(path: string): Promise<Envelope<T>> {
+    return (await (await this.send(path)).json()) as Envelope<T>;
+  }
+
+  /** Asks for the dashboard in PDF, which the server makes in the background. */
+  async askPdf(filters: Record<string, string>, locale: string): Promise<FileInTheMaking> {
+    const response = await this.send('/exports', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filters, locale }),
+    });
+    return ((await response.json()) as Envelope<FileInTheMaking>).data;
+  }
+
+  async findPdf(ulid: string): Promise<FileInTheMaking> {
+    return (await this.get<FileInTheMaking>(`/exports/${ulid}`)).data;
+  }
+
+  async pdf(ulid: string): Promise<Blob> {
+    return (await this.send(`/exports/${ulid}/file`)).blob();
   }
 
   /**

@@ -18,7 +18,7 @@ type file struct {
 	ULID   string  `json:"ulid"`
 	Name   string  `json:"name"`
 	Status string  `json:"status"`
-	Cards  int     `json:"cards"` // the ones that are drawn
+	Rows   int     `json:"rows"` // the cards that are drawn
 	Total  *int    `json:"total"`
 	Error  *string `json:"error"`
 }

@@ -3632,20 +3632,12 @@
     "exportFailed": "The export failed. Try again.",
     "pdf": {
       "button": "Export PDF",
-      "progress": "Building PDF… {{done}} of {{total}}",
+      "waiting": "PDF in the queue…",
+      "progress": "Building PDF… {{done}} of {{total}} cards",
       "cancel": "Cancel",
       "cancelled": "Export cancelled.",
       "done": "PDF ready.",
-      "failed": "Could not build the PDF.",
-      "chartsFailed_one": "{{count}} chart could not be drawn — the PDF shows a note instead.",
-      "chartsFailed_other": "{{count}} charts could not be drawn — the PDF shows a note instead.",
-      "generatedAt": "Generated {{when}}",
-      "filters": "Filters",
-      "noFilters": "No filters applied",
-      "chartFailed": "This chart could not be drawn",
-      "noData": "No data loaded",
-      "page": "Page {{page}} of {{total}}",
-      "moreRows": "+{{count}} rows not shown"
+      "failed": "Could not build the PDF."
     },
     "list": {
       "searchPlaceholder": "Search dashboards…",
@@ -4199,7 +4191,7 @@
     },
     "export": {
       "too_many": "You already have three files being made. Wait for one to finish, or cancel one.",
-      "too_large": "The table is too large for a PDF. Filter the rows, or export to Excel or CSV.",
+      "too_large": "It is too large for a PDF. Use filters, or export the tables in Excel or CSV.",
       "no_pdf": "This installation cannot make PDF files: the Typst program is missing on the server. Choose another format, or ask whoever runs the installation."
     },
     "version": {
@@ -5618,7 +5610,13 @@
     "downloadNamed": "Download {{name}}",
     "cancelNamed": "Cancel {{name}}",
     "deleteNamed": "Delete {{name}}",
-    "failed": "The file could not be made. Try again."
+    "failed": "The file could not be made. Try again.",
+    "cards": {
+      "running": "{{rows}} cards so far",
+      "runningOf": "{{rows}} of {{total}} cards",
+      "ready_one": "Dashboard with {{rows}} card · available until {{until}}",
+      "ready_other": "Dashboard with {{rows}} cards · available until {{until}}"
+    }
   },
   "history": {
     "open": "History",

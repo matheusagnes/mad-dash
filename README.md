@@ -215,8 +215,8 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   attempt, distinguish channel failures from incomplete reports and link to the
   relevant settings. Digests can attach **CSV/XLSX** per
   widget, webhooks arrive as a documented JSON payload signed with **HMAC-SHA256**, and
-  any dashboard exports to a multi-page **PDF** (searchable vector tables, rasterized
-  charts) from the studio or a public link. [Reference →](docs/notifications.md)
+  any dashboard exports to a multi-page **PDF** that says what the screen says, from the
+  studio, the API or a public link. [Reference →](docs/notifications.md)
 - **Insight digests** — a subscription can mail what *changed* instead of what *is*.
   Anomaly detection runs first and is **deterministic**: period-over-period against the
   same weekday, a robust z-score (median/MAD) against a seasonality-aware band, the

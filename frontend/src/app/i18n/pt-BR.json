@@ -3632,20 +3632,12 @@
     "exportFailed": "A exportação falhou. Tente de novo.",
     "pdf": {
       "button": "Exportar PDF",
-      "progress": "Gerando PDF… {{done}} de {{total}}",
+      "waiting": "PDF na fila…",
+      "progress": "Gerando PDF… {{done}} de {{total}} cartões",
       "cancel": "Cancelar",
       "cancelled": "Exportação cancelada.",
       "done": "PDF gerado.",
-      "failed": "Não foi possível gerar o PDF.",
-      "chartsFailed_one": "{{count}} gráfico não pôde ser desenhado — o PDF traz um aviso no lugar dele.",
-      "chartsFailed_other": "{{count}} gráficos não puderam ser desenhados — o PDF traz um aviso no lugar deles.",
-      "generatedAt": "Gerado em {{when}}",
-      "filters": "Filtros",
-      "noFilters": "Sem filtros aplicados",
-      "chartFailed": "Não foi possível desenhar este gráfico",
-      "noData": "Sem dados carregados",
-      "page": "Página {{page}} de {{total}}",
-      "moreRows": "+{{count}} linhas não exibidas"
+      "failed": "Não foi possível gerar o PDF."
     },
     "list": {
       "searchPlaceholder": "Buscar dashboards…",
@@ -4199,7 +4191,7 @@
     },
     "export": {
       "too_many": "Você já tem três arquivos sendo feitos. Espere um terminar ou cancele um.",
-      "too_large": "A tabela é grande demais para um PDF. Filtre as linhas, ou exporte em Excel ou CSV.",
+      "too_large": "É grande demais para um PDF. Use filtros, ou exporte as tabelas em Excel ou CSV.",
       "no_pdf": "Esta instalação não faz PDF: falta o programa Typst no servidor. Escolha outro formato, ou peça a quem cuida da instalação."
     },
     "version": {
@@ -5618,7 +5610,13 @@
     "downloadNamed": "Baixar {{name}}",
     "cancelNamed": "Cancelar {{name}}",
     "deleteNamed": "Excluir {{name}}",
-    "failed": "O arquivo não pôde ser feito. Tente de novo."
+    "failed": "O arquivo não pôde ser feito. Tente de novo.",
+    "cards": {
+      "running": "{{rows}} cartões até agora",
+      "runningOf": "{{rows}} de {{total}} cartões",
+      "ready_one": "Dashboard com {{rows}} cartão · disponível até {{until}}",
+      "ready_other": "Dashboard com {{rows}} cartões · disponível até {{until}}"
+    }
   },
   "history": {
     "open": "Histórico",

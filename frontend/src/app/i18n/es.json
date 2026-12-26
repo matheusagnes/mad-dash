@@ -3632,20 +3632,12 @@
     "exportFailed": "La exportación falló. Inténtalo de nuevo.",
     "pdf": {
       "button": "Exportar PDF",
-      "progress": "Generando PDF… {{done}} de {{total}}",
+      "waiting": "PDF en la cola…",
+      "progress": "Generando PDF… {{done}} de {{total}} tarjetas",
       "cancel": "Cancelar",
       "cancelled": "Exportación cancelada.",
       "done": "PDF generado.",
-      "failed": "No se pudo generar el PDF.",
-      "chartsFailed_one": "{{count}} gráfico no se pudo dibujar — el PDF muestra un aviso en su lugar.",
-      "chartsFailed_other": "{{count}} gráficos no se pudieron dibujar — el PDF muestra un aviso en su lugar.",
-      "generatedAt": "Generado el {{when}}",
-      "filters": "Filtros",
-      "noFilters": "Sin filtros aplicados",
-      "chartFailed": "No se pudo dibujar este gráfico",
-      "noData": "Sin datos cargados",
-      "page": "Página {{page}} de {{total}}",
-      "moreRows": "+{{count}} filas no mostradas"
+      "failed": "No se pudo generar el PDF."
     },
     "list": {
       "searchPlaceholder": "Buscar dashboards…",
@@ -4199,7 +4191,7 @@
     },
     "export": {
       "too_many": "Ya tienes tres archivos en curso. Espera a que termine uno o cancela uno.",
-      "too_large": "La tabla es demasiado grande para un PDF. Filtre las filas, o exporte a Excel o CSV.",
+      "too_large": "Es demasiado grande para un PDF. Use filtros, o exporte las tablas en Excel o CSV.",
       "no_pdf": "Esta instalación no hace PDF: falta el programa Typst en el servidor. Elija otro formato, o pídaselo a quien administra la instalación."
     },
     "version": {
@@ -5618,7 +5610,13 @@
     "downloadNamed": "Descargar {{name}}",
     "cancelNamed": "Cancelar {{name}}",
     "deleteNamed": "Eliminar {{name}}",
-    "failed": "No se pudo hacer el archivo. Inténtalo de nuevo."
+    "failed": "No se pudo hacer el archivo. Inténtalo de nuevo.",
+    "cards": {
+      "running": "{{rows}} tarjetas hasta ahora",
+      "runningOf": "{{rows}} de {{total}} tarjetas",
+      "ready_one": "Dashboard con {{rows}} tarjeta · disponible hasta {{until}}",
+      "ready_other": "Dashboard con {{rows}} tarjetas · disponible hasta {{until}}"
+    }
   },
   "history": {
     "open": "Historial",

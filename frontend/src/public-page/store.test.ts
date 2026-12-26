@@ -262,8 +262,6 @@ it('reads a table by pages, and starts again when the filters change', async () 
     page: 4,
     sort,
   });
-  await usePublicStore.getState().wholeBlock('w1');
-  expect(api.renderWidget.mock.lastCall![3]).toEqual({ size: 1000, sort });
 
   expect(filterValues).toEqual({});
   usePublicStore.getState().applyFilters({ region: 'sul' });

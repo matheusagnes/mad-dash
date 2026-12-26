@@ -11,8 +11,9 @@
 // Filter changes re-render ONLY the cells whose resolved params actually
 // changed (paramsKey comparison), exactly as in the embed.
 import { create } from 'zustand';
+import { type FileInTheMaking, followFile } from '@/shared/export/follow';
 import type { Asked, Choices } from '@/shared/filters/filters';
-import { type ColumnSummary, isPart, type Reading, turned, wholeOf } from '@/shared/table/reading';
+import { type ColumnSummary, type Reading, turned } from '@/shared/table/reading';
 import type { Block } from '@/shared/blocks/types';
 import { applyPalette } from '@/shared/blocks/palette';
 import { PublicApi, PublicApiError } from './api';
@@ -62,8 +63,12 @@ interface PublicState {
   /** Sort, filter or turn the page of a table. */
   readTable(widgetUlid: string, reading: Reading): void;
   summarize(widgetUlid: string, column: string): Promise<ColumnSummary>;
-  /** The table with as many rows as a file made here may have. */
-  wholeBlock(widgetUlid: string): Promise<Block | undefined>;
+  /** The dashboard as a file, with the filters as they are. */
+  pdf(
+    locale: string,
+    onProgress: (file: FileInTheMaking) => void,
+    signal: AbortSignal,
+  ): Promise<Blob>;
   /** Changes some filters together, so each card is asked for once. */
   applyFilters(changes: FilterValues): void;
   choices(key: string, asked: Asked): Promise<Choices>;
@@ -229,12 +234,12 @@ export const usePublicStore = create<PublicState>((set, get) => {
       return api.summarize(widgetUlid, column, asked.params, asked.filters, asked.reading ?? {});
     },
 
-    async wholeBlock(widgetUlid) {
-      const { block, meta } = get().cells[widgetUlid] ?? {};
-      const asked = askFor(widgetUlid);
-      if (!api || !asked || !isPart(meta?.table)) return block;
-      const { params, filters, reading } = asked;
-      return (await api.renderWidget(widgetUlid, params, filters, wholeOf(reading ?? {}))).block;
+    async pdf(locale, onProgress, signal) {
+      const from = api;
+      if (!from) throw new Error('There is no dashboard');
+      const asked = await from.askPdf(get().filterValues, locale);
+      const { ulid } = await followFile(asked, (one) => from.findPdf(one), onProgress, signal);
+      return from.pdf(ulid);
     },
 
     applyFilters(changes) {

@@ -7,19 +7,18 @@
 // only mirrors that with a Publicado/Rascunho badge + share/embed/versions
 // affordances.
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { SubscriptionsModal } from '@/features/notifications/components/SubscriptionsModal';
 import { useSessionStore } from '@/features/auth/session-store';
-import { useCurrentOrganization } from '@/features/settings/queries';
+import { useDashboardPdf } from '@/features/exports/useDashboardPdf';
 import { toast } from '@/shared/ui/sonner';
 import { blockToRows } from '@/shared/blocks/blockToRows';
 import { downloadXlsx, type XlsxSheet } from '@/shared/export/xlsx';
 import { hasNoRows } from '@/shared/blocks/card-style';
-import { sayFilter } from '@/shared/filters/filters';
 import { isPart, wholeOf } from '@/shared/table/reading';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -44,9 +43,8 @@ import { usePresenting } from '../hooks/usePresenting';
 import { dashboardsApi } from '../api';
 import { parseDrillLanding } from '../lib/drill';
 import { xlsxSheetName } from '../lib/export';
-import { isWidgetItem, itemsForTab, normalizeDoc, widgetItems } from '../lib/layout';
+import { normalizeDoc, widgetItems } from '../lib/layout';
 import {
-  defaultValueOf,
   effectiveFilterDefs,
   paramsForWidget,
   dashboardFiltersForWidget,
@@ -61,7 +59,6 @@ export function DashboardViewPage() {
   const demo = useSessionStore((state) => state.user?.demo);
   const { ulid = '' } = useParams();
   const { t, i18n } = useTranslation('dash');
-  const organization = useCurrentOrganization();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -70,9 +67,7 @@ export function DashboardViewPage() {
   const [subscriptionsOpen, setSubscriptionsOpen] = useState(false);
   /** Read-only tab selection (null = the document's first/implicit tab). */
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
-  /** Non-null while a PDF export runs — drives the inline progress + cancel. */
-  const [pdfProgress, setPdfProgress] = useState<{ done: number; total: number } | null>(null);
-  const pdfAbort = useRef<AbortController | null>(null);
+  const pdf = useDashboardPdf(ulid);
 
   const query = useDashboard(ulid);
   const dashboard = query.data;
@@ -225,104 +220,6 @@ export function DashboardViewPage() {
     downloadXlsx(`${xlsxSheetName(dashboard.name)}.xlsx`, sheets);
   };
 
-  /**
-   * PDF: one section per tab, every LOADED cell as a table, and a chart image
-   * for the cells that are mounted right now. Only the visible tab has DOM
-   * nodes to snapshot — the others still export, as searchable tables, which
-   * beats both silently dropping them and forcing a tab tour on the user.
-   */
-  const pdfSections = async () => {
-    const tabs: Array<{ id: string | null; title: string | null }> =
-      doc.tabs.length > 0
-        ? doc.tabs.map((tab) => ({ id: tab.id, title: tab.title }))
-        : [{ id: null, title: null }];
-
-    const sections = await Promise.all(
-      tabs.map(async ({ id, title }) => {
-        const items = itemsForTab(doc, id).filter(isWidgetItem);
-        const found = await Promise.all(items.map(loaded));
-        return {
-          title,
-          widgets: found.flatMap((data, i) =>
-            data && !(items[i].style?.hideEmpty && hasNoRows(data.meta))
-              ? [
-                  {
-                    name: data.widget.name,
-                    element: document.querySelector<HTMLElement>(
-                      `[data-widget="${items[i].widget}"]`,
-                    ),
-                    table: blockToRows(data.block),
-                  },
-                ]
-              : [],
-          ),
-        };
-      }),
-    );
-    return sections.filter((section) => section.widgets.length > 0);
-  };
-
-  const exportPdf = async () => {
-    if (!dashboard || pdfProgress !== null) return;
-
-    const sections = await pdfSections().catch(() => null);
-    if (!sections) {
-      toast.error(t('pdf.failed'));
-      return;
-    }
-    if (sections.length === 0) {
-      toast.info(t('exportEmpty'));
-      return;
-    }
-
-    const controller = new AbortController();
-    pdfAbort.current = controller;
-    setPdfProgress({ done: 0, total: sections.reduce((n, s) => n + s.widgets.length, 0) });
-
-    try {
-      // Lazy on purpose: the PDF writer is only downloaded when someone asks
-      // for a PDF (see src/pdf/export.ts).
-      const pdf = await import('@/pdf/export');
-      const result = await pdf.exportDashboardPdf({
-        filename: `${xlsxSheetName(dashboard.name)}.pdf`,
-        name: dashboard.name,
-        generatedAt: pdf.formatGeneratedAt(new Date(), i18n.language),
-        filters: defs
-          .map((def) => ({ def, value: filterValues[def.key] ?? defaultValueOf(def) }))
-          .filter(({ value }) => value !== '' && value !== '..')
-          .map(({ def, value }) => ({
-            label: def.label,
-            value: sayFilter(def, value, i18n, organization.data?.timezone, { withDates: true }),
-          })),
-        sections,
-        signal: controller.signal,
-        onProgress: (done, total) => setPdfProgress({ done, total }),
-        backgroundColor:
-          getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() ||
-          '#ffffff',
-        labels: {
-          generatedAt: (when) => t('pdf.generatedAt', { when }),
-          filters: t('pdf.filters'),
-          noFilters: t('pdf.noFilters'),
-          chartFailed: t('pdf.chartFailed'),
-          noData: t('pdf.noData'),
-          page: (page, total) => t('pdf.page', { page, total }),
-          moreRows: (count) => t('pdf.moreRows', { count }),
-        },
-      });
-
-      toast.success(t('pdf.done'));
-      if (result.failed > 0) toast.warning(t('pdf.chartsFailed', { count: result.failed }));
-    } catch (error) {
-      if (error instanceof Error && error.name === 'PdfExportCancelled')
-        toast.info(t('pdf.cancelled'));
-      else toast.error(t('pdf.failed'));
-    } finally {
-      pdfAbort.current = null;
-      setPdfProgress(null);
-    }
-  };
-
   if (query.isPending) {
     return (
       <div className="mx-auto max-w-6xl">
@@ -394,12 +291,12 @@ export function DashboardViewPage() {
               onSubscribe={() => setSubscriptionsOpen(true)}
               onEmbed={() => setEmbedOpen(true)}
               onExportXlsx={() => void exportXlsx().catch(() => toast.error(t('exportFailed')))}
-              onExportPdf={() => void exportPdf()}
+              onExportPdf={() => void pdf.start(filterValues)}
               onPresent={start}
               onRefresh={() => void refresh()}
               refreshing={refreshing}
-              pdfProgress={pdfProgress}
-              onCancelPdf={() => pdfAbort.current?.abort()}
+              pdfProgress={pdf.progress}
+              onCancelPdf={() => pdf.cancel()}
             />
           </div>
         </div>
