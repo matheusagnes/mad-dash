@@ -421,6 +421,9 @@ func TestWhatEachGrantLetsPeopleAsk(t *testing.T) {
 		"sql: a query": func() *webtest.Response {
 			return editor.PostJSON("/api/v1/datasources/"+source.ULID+"/query", map[string]any{"sql": "SELECT 1"})
 		},
+		"sql: the columns of a model": func() *webtest.Response {
+			return editor.PostJSON("/api/v1/datasets/probe", map[string]any{"dataSourceUlid": source.ULID, "sql": "SELECT region FROM orders"})
+		},
 		"sql: a card":              func() *webtest.Response { return made(editor, "Mine", typed()) },
 		"sql: a preview":           func() *webtest.Response { return editor.PostJSON(widgets+"/preview", typed()) },
 		"sql: a card that changes": func() *webtest.Response { return editor.PatchJSON(widgets+"/"+fromTable, typed()) },

@@ -131,6 +131,11 @@ omitting it preserves existing group grants for older API clients. Supplying an
 empty array clears the group selection. Unknown or foreign group IDs fail the
 entire update with `validation.failed`.
 
+For a connection, `userQueries` and `groupQueries` map the same ULIDs to `none`, `builder` or `sql`,
+and the answers have `queries` in each member and group. What is not sent stays as it is, and a new
+grant starts with `sql`. The connection itself says `permissions.queries` to whoever may ask
+less than SQL.
+
 Optional `userPermissions` and `groupPermissions` map selected ULIDs to `view`,
 `edit` or `manage`. An entry for an unselected identity or an unsupported level
 fails the whole update. Omitting these maps preserves existing levels; new grants

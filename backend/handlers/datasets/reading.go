@@ -60,6 +60,9 @@ func Probe(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := may.MustAsk(source.ID, true); err != nil {
+		return web.Fail(err)
+	}
 	params, _ := data.Get("params")
 	today, err := tenant.Today(r)
 	if err != nil {
