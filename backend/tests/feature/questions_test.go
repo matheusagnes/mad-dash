@@ -4,8 +4,10 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 
 	"app/models"
 	"app/tests"
@@ -49,9 +51,9 @@ type reuse struct {
 }
 
 // reused has two models of one database, and a saved question in a collection.
-func reused(t *testing.T) *reuse {
+func reused(t *testing.T, variables map[string]string) *reuse {
 	t.Helper()
-	client := tests.New(t, nil)
+	client := tests.New(t, variables)
 	r := &reuse{client: client, ana: tests.Join(t, client, "ana@example.com", models.Owner, nil)}
 	r.eva = tests.Join(t, client, "eva@example.com", models.Editor, &r.ana.Organization)
 	r.leo = tests.Join(t, client, "leo@example.com", models.Viewer, &r.ana.Organization)
@@ -83,7 +85,7 @@ func (r *reuse) restrict() {
 }
 
 func TestAQuestionJoinsOtherSources(t *testing.T) {
-	r := reused(t)
+	r := reused(t, nil)
 	editor, reader, stranger := r.client.WithToken(r.eva.Token), r.client.WithToken(r.leo.Token), r.client.WithToken(r.bia.Token)
 	ask := func(spec map[string]any) map[string]any {
 		return map[string]any{"kind": "model", "datasetUlid": r.sales.ULID, "spec": spec}
@@ -131,7 +133,7 @@ func TestAQuestionJoinsOtherSources(t *testing.T) {
 }
 
 func TestWhatAQuestionCanReadIsTold(t *testing.T) {
-	r := reused(t)
+	r := reused(t, nil)
 	reader, stranger := r.client.WithToken(r.leo.Token), r.client.WithToken(r.bia.Token)
 	contains(t, reader.Get(questions+"/source?model="+r.regions.ULID).AssertOK().Body, `{"name":"called","label":"Region","type":"string"}`)
 	contains(t, reader.Get(questions+"/source?widget="+r.ofSales).AssertOK().Body, `{"name":"revenue"`)
@@ -167,7 +169,7 @@ func TestWhatAQuestionCanReadIsTold(t *testing.T) {
 
 // Whoever loses the saved question loses the ones that read it: their numbers would tell of it.
 func TestAQuestionClosesWithWhatItReads(t *testing.T) {
-	r := reused(t)
+	r := reused(t, nil)
 	reader := r.client.WithToken(r.leo.Token)
 	second := r.make(t, "Second", about(r.ofSales), nil)
 	third := r.make(t, "Third", about(second), nil)
@@ -195,7 +197,7 @@ func TestAQuestionClosesWithWhatItReads(t *testing.T) {
 }
 
 func TestAQuestionDoesNotReadItself(t *testing.T) {
-	r := reused(t)
+	r := reused(t, nil)
 	second := r.make(t, "Second", about(r.ofSales), nil)
 	third := r.make(t, "Third", about(second), nil)
 	answer := r.owner.PatchJSON(widgets+"/"+second, map[string]any{"spec": about(third)})
@@ -213,7 +215,7 @@ func TestAQuestionDoesNotReadItself(t *testing.T) {
 
 // What is published goes on as it was, and the draft tells what is missing.
 func TestAPublishedQuestionKeepsWhatItReads(t *testing.T) {
-	r := reused(t)
+	r := reused(t, nil)
 	reader := r.client.WithToken(r.leo.Token)
 	second := r.make(t, "Second", about(r.ofSales), nil)
 	board := arranged(t, r.client, r.ana, "Reuse", second)
@@ -235,7 +237,7 @@ func TestAPublishedQuestionKeepsWhatItReads(t *testing.T) {
 }
 
 func TestACardThatIsOnlyOnItsDashboard(t *testing.T) {
-	r := reused(t)
+	r := reused(t, nil)
 	editor, reader, stranger := r.client.WithToken(r.eva.Token), r.client.WithToken(r.leo.Token), r.client.WithToken(r.bia.Token)
 	board := arranged(t, r.client, r.ana, "Mine")
 	other := arranged(t, r.client, r.ana, "Other")
@@ -276,4 +278,62 @@ func TestACardThatIsOnlyOnItsDashboard(t *testing.T) {
 	r.owner.PatchJSON(other, map[string]any{"layout": showing(card)}).AssertOK()
 	r.owner.Delete(board).AssertNoContent()
 	r.owner.Get(widgets + "/" + card).AssertOK()
+}
+
+// However many answers a question reads, the database gets one statement, and the limits of time
+// and of rows are the ones of any other.
+func TestAQuestionOfManyAnswersIsOneStatement(t *testing.T) {
+	r := reused(t, map[string]string{"MD_STATEMENT_TIMEOUT_MS": "500"})
+	(&told{t: t, source: r.source}).exec(tickets)
+	_, of := modeled(t, r.client, r.ana, r.source, ticketModel())
+	each := r.make(t, "Each", map[string]any{"display": map[string]any{"type": "table"}, "query": map[string]any{
+		"dimensions": []string{"id"}, "metrics": []string{"revenue"},
+	}}, map[string]any{"datasetUlid": of.ULID})
+	ask := func(op string, query map[string]any) *laraveltest.Response {
+		var joins []any
+		for _, name := range []string{"a", "b", "c", "d", "e"} {
+			joins = append(joins, map[string]any{"name": name, "type": "inner", "source": map[string]any{"widget": each}, "on": []any{
+				map[string]any{"left": "id", "op": op, "right": "id"},
+			}})
+		}
+		query["joins"] = joins
+		answer := r.owner.PostJSON(widgets+"/preview", map[string]any{
+			"kind": "model", "datasetUlid": of.ULID, "spec": map[string]any{"display": map[string]any{"type": "table"}, "query": query},
+		})
+		sent, err := model.Query[models.QueryRun]().WhereEq("source", "preview").Count(r.client.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sent != 1 {
+			t.Errorf("%d statements", sent)
+		}
+		if _, err := model.Query[models.QueryRun]().WhereEq("source", "preview").Delete(r.client.Context()); err != nil {
+			t.Fatal(err)
+		}
+
+		return answer
+	}
+	whole := ask("=", map[string]any{"dimensions": []string{"id", "e__revenue"}}).AssertOK().Body
+	contains(t, whole, `"truncated":true`)
+	began := time.Now()
+	contains(t, ask("!=", map[string]any{"metrics": []string{"revenue"}}).Body, `"code":"query.timeout"`)
+	if took := time.Since(began); took > 5*time.Second {
+		t.Errorf("it took %s", took)
+	}
+}
+
+func TestAnEmbedTellsWhatItsLocksDoNotReach(t *testing.T) {
+	r := reused(t, nil)
+	joined := r.make(t, "Bosses", joinedTo(map[string]any{"model": r.regions.ULID}, "called", "boss"), map[string]any{"datasetUlid": r.sales.ULID})
+	board := arranged(t, r.client, r.ana, "Portal", r.ofSales, joined)
+	layout := showing(r.ofSales, joined)
+	for _, item := range layout["items"].([]any) {
+		item.(map[string]any)["bindings"] = map[string]any{"place": map[string]string{"target": "field", "field": "region", "op": "="}}
+	}
+	r.owner.PatchJSON(board, map[string]any{"layout": layout, "filters": []any{
+		map[string]any{"key": "place", "label": "Place", "type": "text"},
+	}}).AssertOK()
+	r.owner.PostJSON(board+"/publish", nil).AssertOK()
+	contains(t, r.owner.PostJSON(board+"/embed-token", map[string]any{"params": map[string]string{"place": "north"}}).AssertStatus(http.StatusCreated).Body, `"readsOthers":["Bosses"]`)
+	lacks(t, r.owner.PostJSON(board+"/embed-token", nil).AssertStatus(http.StatusCreated).Body, "readsOthers")
 }

@@ -51,6 +51,8 @@ func Source(r *web.Request) *web.Response {
 	return api.OK(shown)
 }
 
+var errOne = api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "Send one of: model, widget, table.")
+
 // read finds what the request names, of what the member may know of. A table has no ULID, so
 // it comes with its data source, and is only for who writes models.
 func read(r *web.Request) (*models.DataSource, sqlgen.Source, *permissions.Permissions, error) {
@@ -74,6 +76,8 @@ func read(r *web.Request) (*models.DataSource, sqlgen.Source, *permissions.Permi
 	named := sqlgen.Source{Model: data.String("model"), Widget: data.String("widget"), Table: data.String("table")}
 	var id int64
 	switch named {
+	case sqlgen.Source{}:
+		return nil, named, nil, errOne
 	case sqlgen.Source{Model: named.Model}:
 		dataset, err := content.Find[models.Dataset](r, may, named.Model)
 		if err != nil {
@@ -94,7 +98,7 @@ func read(r *web.Request) (*models.DataSource, sqlgen.Source, *permissions.Permi
 
 		return source, named, may, err
 	default:
-		return nil, named, nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "Send one of: model, widget, table.", nil)
+		return nil, named, nil, errOne
 	}
 	source, err := sourceOf(r, id)
 

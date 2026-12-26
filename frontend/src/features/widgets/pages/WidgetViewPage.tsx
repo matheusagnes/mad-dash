@@ -2,7 +2,7 @@ import { ReaderInfo } from '@/shared/layout/ReaderInfo';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { FileSpreadsheet, RefreshCw } from 'lucide-react';
+import { Compass, FileSpreadsheet, RefreshCw } from 'lucide-react';
 import { useSessionStore } from '@/features/auth/session-store';
 import { useMayDownload } from '@/features/downloads/api';
 import { ExportModal } from '@/features/exports/components/ExportModal';
@@ -75,6 +75,14 @@ function AnalysisReader({ widget }: { widget: Widget }) {
             <Button variant="outline" onClick={() => setExporting(true)}>
               <FileSpreadsheet aria-hidden className="h-4 w-4" />
               {t('exports:open')}
+            </Button>
+          )}
+          {widget.kind === 'model' && !widget.dashboard && (
+            <Button asChild variant="outline">
+              <Link to={`/explore?question=${widget.ulid}`}>
+                <Compass aria-hidden className="h-4 w-4" />
+                {t('explore:fromQuestion.action')}
+              </Link>
             </Button>
           )}
           {role !== null &&

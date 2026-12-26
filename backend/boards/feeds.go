@@ -32,9 +32,9 @@ const (
 type Feed struct {
 	Name    string
 	Widget  *models.Widget  // nil for a model or a table, and for one that was erased
-	Dataset *models.Dataset // a table is one that is not stored
+	Dataset *models.Dataset // a table is one that is not stored; nil for a question about another
 	Spec    *widget.Spec    // the question, nil for a model or a table
-	model   *sqlgen.Model   // of Dataset, as it is written
+	model   *sqlgen.Model   // of Dataset, as it is written, and nil without it
 }
 
 // feeds are the ones of a card, each after the ones that it reads.
@@ -95,11 +95,17 @@ func (f *feeds) open(engine string, today time.Time, view func(*sqlgen.Model) *s
 	opened := map[sqlgen.Source]*sqlgen.Model{}
 	for _, source := range f.order {
 		feed := f.of[source]
-		params, err := sqlgen.ResolveParams(feed.model, nil, today)
-		if err != nil {
-			return nil, err
+		m := feed.model
+		if m != nil {
+			params, err := sqlgen.ResolveParams(m, nil, today)
+			if err != nil {
+				return nil, err
+			}
+			m = view(m).Filled(params)
+		} else {
+			m = opened[*feed.Spec.Questions()[0].Source]
 		}
-		m := view(feed.model).Filled(params).Among(opened)
+		m = m.Among(opened)
 		if feed.Spec != nil {
 			values, err := feed.Spec.Values(nil, today)
 			if err != nil {
@@ -172,6 +178,9 @@ func (c *Card) Sees(may *permissions.Permissions) bool {
 // rule about rows can be put into.
 func (c *Card) typed() bool {
 	return slices.ContainsFunc(c.Feeds(), func(feed *Feed) bool {
+		if feed.model == nil {
+			return false
+		}
 		definition := feed.model.Definition()
 
 		return definition.IsSQL()
@@ -195,7 +204,9 @@ func (c *Card) Typed() bool {
 func (c *Card) Written() []any {
 	written := []any{}
 	for _, feed := range c.Feeds() {
-		written = append(written, feed.Dataset.Definition)
+		if feed.Dataset != nil {
+			written = append(written, feed.Dataset.Definition)
+		}
 		if feed.Widget != nil {
 			written = append(written, feed.Widget.Spec)
 		}
@@ -240,20 +251,20 @@ func kept(ctx context.Context, source *models.DataSource) finder {
 			return nil, failure.New(failure.InvalidWidget, "'"+w.Name+"' is only for one dashboard. Put it in the library to read it in another question.",
 				failure.Details("reason", "source_private"))
 		}
-		if w.DatasetID == nil {
-			return nil, notASource(w.Name)
+		var dataset *models.Dataset
+		if w.DatasetID != nil {
+			found, err := tenant.Query[models.Dataset](ctx).WhereEq("id", *w.DatasetID).First(ctx)
+			if err != nil {
+				return nil, missing(err)
+			}
+			dataset = &found
 		}
-		dataset, err := tenant.Query[models.Dataset](ctx).WhereEq("id", *w.DatasetID).First(ctx)
-		if err != nil {
-			return nil, missing(err)
+		feed, err := answerOf(w.Name, dataset, w.Kind, w.Spec)
+		if feed != nil {
+			feed.Widget = &w
 		}
-		feed, err := feedOf(w.Name, &dataset)
-		if err != nil {
-			return nil, err
-		}
-		feed.Widget = &w
 
-		return feed, feed.asks(w.Kind, w.Spec)
+		return feed, err
 	}
 }
 
@@ -272,21 +283,33 @@ func feedOf(name string, dataset *models.Dataset) (*Feed, error) {
 	return &Feed{Name: name, Dataset: dataset, model: m}, err
 }
 
-// asks puts in the feed the question of a widget. Only a question to a model has an answer that
-// another one can read: the cells of a table with two axes, and what is calculated once the
-// database answered, are not rows of anything.
-func (f *Feed) asks(kind, stored string) error {
-	var err error
-	if f.Spec, err = specOf(kind, stored); err != nil {
-		return err
+// answerOf is the question of a widget, about a model or, without one, about another question.
+// Only its rows can be read: the cells of a table with two axes, and what is calculated once
+// the database answered, are not rows of anything.
+func answerOf(name string, dataset *models.Dataset, kind, stored string) (*Feed, error) {
+	spec, err := specOf(kind, stored)
+	if err != nil {
+		return nil, err
 	}
-	if f.Spec.Query == nil || f.Spec.Goal != nil || slices.ContainsFunc(f.Spec.Questions(), func(q sqlgen.Question) bool {
+	if spec.Query == nil || spec.Goal != nil || slices.ContainsFunc(spec.Questions(), func(q sqlgen.Question) bool {
 		return len(q.Calculations) > 0 || slices.ContainsFunc(q.Dimensions, sqlgen.Dimension.NeedsStep)
 	}) {
-		return notASource(f.Name)
+		return nil, notASource(name)
 	}
+	if dataset == nil {
+		if !spec.AsksQuestion() {
+			return nil, nil // its model was erased
+		}
 
-	return nil
+		return &Feed{Name: name, Spec: spec}, nil
+	}
+	feed, err := feedOf(name, dataset)
+	if err != nil {
+		return nil, err
+	}
+	feed.Spec = spec
+
+	return feed, nil
 }
 
 func notASource(name string) error {
@@ -324,6 +347,9 @@ func (c *Card) feed(ctx context.Context, may *permissions.Permissions) error {
 	}
 	rows := known[c.Source.ID]
 	for _, feed := range c.Feeds() {
+		if feed.model == nil {
+			continue
+		}
 		if err := feed.model.Closed(rows); err != nil {
 			return err
 		}
@@ -383,9 +409,11 @@ func (s *snapshot) keepFeeds(card *Card) {
 	}
 	for source, feed := range card.feeds.of {
 		frozen := &frozenFeed{Name: feed.Name}
-		if feed.Dataset.ID == 0 {
+		switch {
+		case feed.Dataset == nil:
+		case feed.Dataset.ID == 0:
 			frozen.Definition = jsontext.Value(feed.Dataset.Definition)
-		} else {
+		default:
 			frozen.Dataset = &feed.Dataset.ULID
 			s.Datasets[feed.Dataset.ULID] = &frozenDataset{feed.Dataset.Name, jsontext.Value(feed.Dataset.Definition), feed.Dataset.Version}
 		}
@@ -403,7 +431,10 @@ func (d *Document) frozenFeeds() finder {
 		if frozen == nil {
 			return nil, nil
 		}
-		dataset := &models.Dataset{Definition: string(frozen.Definition)}
+		var dataset *models.Dataset
+		if frozen.Definition != nil {
+			dataset = &models.Dataset{Definition: string(frozen.Definition)}
+		}
 		if frozen.Dataset != nil {
 			of := d.version.Datasets[*frozen.Dataset]
 			if of == nil {
@@ -411,12 +442,11 @@ func (d *Document) frozenFeeds() finder {
 			}
 			dataset = &models.Dataset{ULID: *frozen.Dataset, Name: of.Name, Definition: string(of.Definition), Version: of.Version}
 		}
-		feed, err := feedOf(frozen.Name, dataset)
-		if err != nil || frozen.Spec == nil {
-			return feed, err
+		if frozen.Spec == nil {
+			return feedOf(frozen.Name, dataset)
 		}
 
-		return feed, feed.asks(frozen.Kind, string(frozen.Spec))
+		return answerOf(frozen.Name, dataset, frozen.Kind, string(frozen.Spec))
 	}
 }
 
@@ -429,7 +459,7 @@ func (d *Document) placed(ctx context.Context) finder {
 		if err != nil || feed == nil {
 			return feed, err
 		}
-		if feed.Dataset.ULID != "" {
+		if feed.Dataset != nil && feed.Dataset.ULID != "" {
 			if feed.Dataset, err = d.Dataset(ctx, feed.Dataset.ULID); err != nil {
 				return nil, err
 			}

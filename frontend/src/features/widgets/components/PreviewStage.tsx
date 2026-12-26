@@ -28,6 +28,7 @@ import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { draftSpec, isModelRunnable, isPivotRunnable, useBuilderStore } from '../builder-store';
 import { applyDisplay } from '../lib/apply-display';
+import { scopeOf, scopeUlid } from '../lib/scope';
 import { querySpecHash } from '../lib/spec-hash';
 import { mappingSatisfies } from '../lib/spec-map';
 import { useWidgetPreview, widgetKeys } from '../queries';
@@ -52,20 +53,13 @@ export function useTierAPreview(): TierAPreview {
   const spec = useMemo(() => draftSpec(draft, kind), [draft, kind]);
   const targetHash = useMemo(() => querySpecHash(spec), [spec]);
 
-  const scopeUlid =
-    kind === 'pivot'
-      ? draft.pivot.datasetUlid
-      : kind === 'model'
-        ? draft.model.datasetUlid
-        : draft.dataSourceUlid;
+  const scope = scopeOf(kind, draft);
   const enabled =
     kind === 'pivot'
-      ? draft.pivot.datasetUlid !== null && isPivotRunnable(draft.pivot)
+      ? isPivotRunnable(draft.pivot)
       : kind === 'model'
-        ? draft.model.datasetUlid !== null && isModelRunnable(draft.model)
-        : draft.sql.lastRunText !== null &&
-          draft.dataSourceUlid !== null &&
-          mappingSatisfies(draft.display.type, draft.mapping);
+        ? isModelRunnable(draft.model)
+        : draft.sql.lastRunText !== null && mappingSatisfies(draft.display.type, draft.mapping);
 
   // Debounced hash: the queryKey trails the draft by 400ms while typing…
   const [debouncedHash, setDebouncedHash] = useState(targetHash);
@@ -78,13 +72,12 @@ export function useTierAPreview(): TierAPreview {
   // …but jumps immediately when the target result is already cached
   // (undo/redo replays hit the cache with zero delay and zero network).
   const targetCached =
-    queryClient.getQueryData(widgetKeys.preview(scopeUlid ?? '', targetHash)) !== undefined;
+    queryClient.getQueryData(widgetKeys.preview(scopeUlid(scope), targetHash)) !== undefined;
   const effectiveHash = targetCached ? targetHash : debouncedHash;
 
   const query = useWidgetPreview({
     kind,
-    dataSourceUlid: draft.dataSourceUlid,
-    datasetUlid: kind === 'pivot' ? draft.pivot.datasetUlid : draft.model.datasetUlid,
+    scope,
     spec,
     queryHash: effectiveHash,
     enabled,

@@ -434,6 +434,16 @@ and bindings that failed.
 - **Locked params as row-level security** — the `params` minted into the token are
   applied server-side with highest precedence. Nothing inside the iframe (or a viewer
   tampering with requests) can unset or override them.
+- **What locked params do not reach** — they choose rows of the question of a card, and not
+  of the other sources that it reads. In a card that [joins another
+  source](explore.md#join-another-source), or that asks about a saved question, the joined
+  table, model or question is read whole, and its rows can be of other customers. Join by
+  the customer too (`customer_id = customer_id`, keeping only rows of the question), so that
+  a row of the source only shows next to one that the lock let through, or put the join in
+  the model, whose rows the lock does choose. The answer that makes a token lists these cards
+  in `readsOthers`, and the studio shows them next to the snippet. The data access rules of a
+  connection hold in every source of a question, but they are about members: a connection
+  that has them is not embedded at all.
 - **Scope guard** — an embed token can only render widgets that are part of the pinned
   published snapshot's layout; anything else is 403. Requesting draft state is
   impossible on this channel.

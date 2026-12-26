@@ -340,6 +340,8 @@ export interface EmbedTokenPayload {
 export interface EmbedTokenCreated {
   token: string;
   expiresIn: number;
+  /** Cards that read sources which the locked values do not filter. */
+  readsOthers?: string[];
 }
 
 // ---- widgets (library + render) ----

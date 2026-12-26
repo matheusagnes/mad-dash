@@ -226,9 +226,11 @@ export const dashboardsApi = {
 
   revokeEmbedToken: (jti: string) => api.delete<null>(`/api/v1/embed-tokens/${jti}`),
 
-  /** Org widget library (AddWidgetModal). Paginated upstream; one page is
-   *  plenty for the M1 picker. */
-  widgets: async (params: { search?: string; kind?: string } = {}): Promise<WidgetSummary[]> => {
+  /** Org widget library (AddWidgetModal), or with `dashboard` the widgets that are only for it.
+   *  Paginated upstream; one page is plenty for the M1 picker. */
+  widgets: async (
+    params: { search?: string; kind?: string; dashboard?: string } = {},
+  ): Promise<WidgetSummary[]> => {
     const envelope = await http<WidgetSummary[]>(
       `/api/v1/widgets${query({ ...params, perPage: 100 })}`,
       { method: 'GET' },

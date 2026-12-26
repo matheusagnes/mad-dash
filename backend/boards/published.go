@@ -140,6 +140,20 @@ func NotSeen() error {
 	return api.Fail(http.StatusForbidden, api.AuthForbidden, "You do not have access to this content.")
 }
 
+// ReadsOthers are the cards that read something besides their model. A filter chooses rows of
+// the question, and not of what it reads.
+func (d *Document) ReadsOthers() ([]string, error) {
+	var names []string
+	err := d.eachCard(func(_ string, card *Card) {
+		if len(card.Spec.Sources()) > 0 {
+			names = append(names, card.Name)
+		}
+	})
+	slices.Sort(names)
+
+	return names, err
+}
+
 func (d *Document) eachCard(see func(ulid string, card *Card)) error {
 	for _, frozen := range d.Frozen() {
 		card := Card{Kind: frozen.Kind}

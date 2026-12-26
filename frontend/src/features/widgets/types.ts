@@ -365,7 +365,41 @@ export interface ModelOrderBy {
 }
 
 /** The compiled-query request the semantic layer resolves by ref lookup. */
+/** What a question reads besides a model: only one of them. */
+export interface QuestionSource {
+  model?: string;
+  /** A saved question. */
+  widget?: string;
+  /** Of the same connection. */
+  table?: string;
+}
+
+export const JOIN_TYPES = ['left', 'inner', 'right', 'full'] as const;
+export type JoinType = (typeof JOIN_TYPES)[number];
+
+export const MATCH_OPS = ['=', '!=', '<', '<=', '>', '>='] as const;
+export type MatchOp = (typeof MATCH_OPS)[number];
+
+/** Each side is an expression: over the fields of the question, and over the ones of the source. */
+export interface JoinMatch {
+  left: string;
+  op: MatchOp;
+  right: string;
+}
+
+/** Its fields are in the question as `<name>__<field>`. */
+export interface QuestionJoin {
+  name: string;
+  label?: string;
+  type: JoinType;
+  source: QuestionSource;
+  on: JoinMatch[];
+}
+
 export interface ModelQuery {
+  /** The saved question that it is about, in place of a model. */
+  source?: QuestionSource;
+  joins?: QuestionJoin[];
   dimensions: ModelDimensionSpec[];
   /** Named-metric names from the dataset, or numeric field refs (default agg). */
   metrics: string[];
@@ -380,7 +414,7 @@ export interface ModelQuery {
   steps?: ModelStep[];
 }
 
-export type ModelStep = Partial<Omit<ModelQuery, 'steps'>>;
+export type ModelStep = Partial<Omit<ModelQuery, 'steps' | 'source'>>;
 
 export interface PeriodGoal {
   field: string;
@@ -439,6 +473,8 @@ export interface PivotQuery {
   calculations?: Calculation[];
   /** The question whose answer the table is made from. Absent: the rows of the model. */
   from?: Partial<ModelQuery>;
+  source?: QuestionSource;
+  joins?: QuestionJoin[];
   columns?: CalculatedField[];
   measures?: NamedMetric[];
 }
@@ -500,6 +536,8 @@ export interface WidgetSummary {
   dataset?: WidgetDatasetRef | null;
   /** The folder this widget is filed under (null/absent = uncollected). */
   collection?: CollectionRef | null;
+  /** The only dashboard that it is for. Null: it is in the library. */
+  dashboard?: { ulid: string; name: string } | null;
   specHash: string | null;
   createdAt: string | null;
   updatedAt: string | null;
@@ -525,6 +563,8 @@ export interface WidgetPayload {
   spec: WidgetSpec;
   /** `null` is nobody. */
   ownerUlid?: string | null;
+  /** Only for this dashboard, and `null` puts it in the library. */
+  dashboardUlid?: string | null;
 }
 
 export interface PageMeta {
@@ -592,6 +632,8 @@ export interface PreviewMeta {
   dataSource?: string;
   rollup?: { ulid: string; name: string };
   materializedAt?: string;
+  /** Tables whose rows a join repeated, and that were counted once all the same. */
+  joins?: { fanoutSafe: boolean; dedupedAliases: string[] };
 }
 
 export interface PreviewResult {

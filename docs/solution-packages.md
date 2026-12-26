@@ -123,7 +123,8 @@ author explicitly wrote inside a query, URL template or description.
 Unknown format versions, extra top-level/entry properties, duplicate keys, dangling
 references and malformed layouts are refused. Ordinary semantic/spec validators
 check model and widget definitions, including the read-only SQL guard. Limits are
-8 MB, 30 sources, 100 models, 200 widgets and 30 dashboards. The export traversal
+8 MB, 30 sources, 100 models, 200 widgets and 30 dashboards. A card that joins or asks other
+sources is refused (`question_sources`): the file has no place for them yet. The export traversal
 also stops at 360 total dependencies. Large solutions should be split into packages.
 
 | Endpoint | Payload / result |

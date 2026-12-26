@@ -13,7 +13,9 @@ export const HANDOFF_KEY = 'md.explore.handoff';
 
 export interface BuilderHandoff {
   kind: WidgetKind;
-  datasetUlid: string;
+  /** Null for a question about a saved one, which is in `spec`. */
+  datasetUlid: string | null;
+  dataSourceUlid: string | null;
   name: string;
   spec: WidgetSpec;
 }
@@ -40,11 +42,13 @@ export function takeHandoff(): BuilderHandoff | null {
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null) return null;
     const handoff = parsed as Partial<BuilderHandoff>;
-    if (typeof handoff.datasetUlid !== 'string' || typeof handoff.kind !== 'string') return null;
+    if (typeof (handoff.datasetUlid ?? handoff.dataSourceUlid) !== 'string') return null;
+    if (typeof handoff.kind !== 'string') return null;
     if (typeof handoff.spec !== 'object' || handoff.spec === null) return null;
     return {
       kind: handoff.kind,
-      datasetUlid: handoff.datasetUlid,
+      datasetUlid: handoff.datasetUlid ?? null,
+      dataSourceUlid: handoff.dataSourceUlid ?? null,
       name: typeof handoff.name === 'string' ? handoff.name : '',
       spec: handoff.spec,
     };

@@ -63,6 +63,7 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
   const cards = usePublishedCards(dashboard.ulid, dashboard.publishedVersion ?? null);
   const [card, setCard] = useState<string | null>(null);
   const [snippet, setSnippet] = useState<string | null>(null);
+  const [readsOthers, setReadsOthers] = useState<string[]>([]);
 
   const tokensQuery = useEmbedTokens(dashboard.ulid, open);
   const createMutation = useCreateEmbedToken(dashboard.ulid);
@@ -94,7 +95,8 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
       downloads,
     };
     createMutation.mutate(payload, {
-      onSuccess: ({ token }) => {
+      onSuccess: ({ token, readsOthers: cards }) => {
+        setReadsOthers(cards ?? []);
         const embedOrigin = import.meta.env.VITE_EMBED_ORIGIN ?? window.location.origin;
         const apiOrigin = import.meta.env.VITE_API_URL || embedOrigin;
         setSnippet(
@@ -285,6 +287,13 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
             {t('embedModal.generate')}
           </Button>
 
+          {snippet && readsOthers.length > 0 && (
+            <p role="alert" className="rounded-md border border-amber-500/50 p-2 text-xs">
+              {t('embedModal.readsOthers', {
+                cards: new Intl.ListFormat(i18n.language).format(readsOthers),
+              })}
+            </p>
+          )}
           {snippet && (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">

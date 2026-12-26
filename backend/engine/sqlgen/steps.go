@@ -86,10 +86,11 @@ func (m *Model) Written(question Question) (*Model, Question, error) {
 	columns, measures, joins, source := question.Columns, question.Measures, question.Joins, question.Source
 	question.Columns, question.Measures, question.Joins, question.Source = nil, nil, nil, nil
 	if source != nil {
-		var err error
-		if m, err = m.source(*source); err != nil {
+		from, err := m.source(*source)
+		if err != nil {
 			return nil, Question{}, err
 		}
+		m = from.Among(m.sources)
 	}
 	if len(joins) > 0 {
 		var err error

@@ -11,7 +11,7 @@
  */
 import type { FieldType } from '@/features/datasets/types';
 import type { Calculation } from './calculations';
-import { writtenOf, type WrittenQuery } from './steps';
+import { asksQuestion, writtenOf, type WrittenQuery } from './steps';
 import { groupingOf, type Grouping } from './grouping';
 import type {
   BlockType,
@@ -86,7 +86,8 @@ export const emptyModel = (): ModelDraft => ({
 /** ≥1 dimension OR ≥1 metric — the model preview/save gate. */
 export function isModelRunnable(model: ModelDraft): boolean {
   if (model.goal && (model.dimensions.length !== 0 || model.metrics.length !== 1)) return false;
-  return model.dimensions.length > 0 || model.metrics.length > 0;
+  // Without any, the answer to a saved question is kept whole.
+  return model.dimensions.length > 0 || model.metrics.length > 0 || asksQuestion(model.written);
 }
 
 // ---- draft → spec ----

@@ -37,7 +37,7 @@ it('focuses result actions, keeps focus through refresh and restores it on Escap
   const user = userEvent.setup();
   const detail = vi.fn();
   const filter = vi.fn();
-  const props = { catalog: [], runnable: true, onFilterBy: filter, onDetail: detail };
+  const props = { catalog: [], runnable: true, joins: false, onFilterBy: filter, onDetail: detail };
   const view = render(<ResultStage preview={preview} {...props} />);
   const source = screen.getByRole('button', { name: /^Explore data:/ });
   source.focus();

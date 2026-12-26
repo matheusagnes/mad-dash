@@ -717,7 +717,11 @@
       "pickConnection": "Elige una conexión para ver sus tablas.",
       "noTables": "No hay ninguna tabla explorable en esta conexión.",
       "readerSubtitle": "Elige un modelo y haz tu pregunta. No se guarda ni cambia nada para los demás.",
-      "readerNoModels": "Cuando el equipo cree un modelo y te dé acceso, aparecerá aquí."
+      "readerNoModels": "Cuando el equipo cree un modelo y te dé acceso, aparecerá aquí.",
+      "questions": "Preguntas guardadas",
+      "noQuestions": "Todavía no hay preguntas guardadas",
+      "noQuestionsHint": "Guarda un análisis sobre un modelo y aparecerá aquí para que otra pregunta parta de su respuesta.",
+      "searchQuestions": "Buscar una pregunta guardada"
     },
     "steps": {
       "addFilter": "Filtrar",
@@ -739,7 +743,8 @@
       "addCalculation": "Calcular",
       "segment": "Segmento",
       "filterAfter": "Después de resumir",
-      "addColumn": "Columna"
+      "addColumn": "Columna",
+      "addJoin": "Unir"
     },
     "trail": {
       "label": "Pasos de la pregunta",
@@ -803,9 +808,10 @@
       "failed": "No se pudo guardar.",
       "defaultName": "Pregunta sobre {{source}}",
       "tableUnavailable": "Esa tabla ya no está disponible en esta conexión.",
-      "noDataset": "Esta pregunta no tiene un modelo donde guardarse.",
       "over": "Actualizar “{{name}}”",
-      "overHint": "Cambia la pregunta y mantiene la apariencia. Desactívalo para guardar un análisis nuevo."
+      "overHint": "Cambia la pregunta y mantiene la apariencia. Desactívalo para guardar un análisis nuevo.",
+      "onlyThere": "Solo en este dashboard",
+      "onlyThereHint": "No aparece en la lista de análisis. Puedes ponerlo en la biblioteca después."
     },
     "fromWidget": {
       "unsupported": "Este widget usa SQL: ábrelo en el editor completo.",
@@ -913,6 +919,37 @@
         "count": "Cantidad de {{field}}",
         "countDistinct": "{{field}} (valores diferentes)"
       }
+    },
+    "join": {
+      "hint": "Elige qué unir a la pregunta. Solo aparece lo que está en la misma conexión.",
+      "search": "Buscar modelo, pregunta o tabla",
+      "nothing": "Nada encontrado en esta conexión.",
+      "suggested": "Combinan con la pregunta",
+      "label": "Nombre de esta fuente en la pregunta",
+      "other": "Elegir otra fuente",
+      "on": "Unir cuando",
+      "left": "Campo de la pregunta, condición {{n}}",
+      "op": "Comparación, condición {{n}}",
+      "right": "Campo de {{source}}, condición {{n}}",
+      "pickField": "Elige el campo",
+      "formula": "ej.: lower(email)",
+      "writeFormula": "Escribir una fórmula…",
+      "addMatch": "Otra condición",
+      "removeMatch": "Quitar la condición {{n}}",
+      "type": "Qué filas quedan",
+      "types": {
+        "left": "Todas las de la pregunta",
+        "inner": "Solo las que combinan",
+        "right": "Todas las de {{source}}",
+        "full": "Todas, de los dos lados"
+      },
+      "repeats": "Puede haber más de una fila de {{source}} para cada fila de la pregunta. Los números que la pregunta ya tenía siguen contando cada fila una vez.",
+      "repeatedOnce": "La unión repite filas. En los números, cada fila se contó una sola vez.",
+      "repeated": "La unión repite filas y algún número puede haber contado la misma fila más de una vez. Revísalo antes de usarlo.",
+      "nothingSaved": "Ninguna pregunta guardada con ese nombre."
+    },
+    "fromQuestion": {
+      "action": "Preguntar sobre este resultado"
     }
   },
   "cache": {
@@ -3996,7 +4033,8 @@
       "inUse": "ya en el panel",
       "selected_one": "{{count}} seleccionado",
       "selected_other": "{{count}} seleccionados",
-      "add": "Agregar"
+      "add": "Agregar",
+      "own": "solo de este dashboard"
     },
     "publishBar": {
       "neverPublished": "Nunca publicado",
@@ -4203,7 +4241,8 @@
       "error": "No se pudo generar el token.",
       "downloads": "Quien lo ve puede descargar",
       "downloadsHint": "Hoja de cálculo y CSV de lo que está en pantalla. Si está desactivado, los botones desaparecen y la API lo rechaza.",
-      "noDownloads": "sin descargas"
+      "noDownloads": "sin descargas",
+      "readsOthers": "Los valores bloqueados no filtran las otras fuentes que estas tarjetas unen o leen: {{cards}}. Comprueba que no aparezca ninguna fila de otro cliente, o une también por el cliente."
     },
     "drill": {
       "trail": "Ruta de drill-down",
@@ -4457,6 +4496,18 @@
     },
     "theme": {
       "unreadable": "Con estos colores, las personas no podrían leer lo que está escrito."
+    },
+    "question": {
+      "sourceMissing": "Lo que esta pregunta lee ya no existe.",
+      "sourceCycle": "Una pregunta no puede leer su propia respuesta: {{path}}.",
+      "sourceKind": "La respuesta de ese análisis no puede leerse en otra pregunta: es SQL, tabla dinámica o tiene cálculos.",
+      "sourceDepth": "Esta pregunta lee demasiadas otras. Une menos fuentes.",
+      "sourcePrivate": "Ese análisis es solo de un dashboard. Ponlo en la biblioteca para usarlo en otra pregunta.",
+      "sourceHidden": "Esta pregunta lee algo a lo que no tienes acceso.",
+      "joinName": "La pregunta ya tiene una fuente con ese nombre.",
+      "joinTypes": "Los dos lados de la condición tienen tipos distintos y nunca combinan.",
+      "joinEquality": "Al menos una condición tiene que ser de igualdad.",
+      "joinTwice": "Solo una unión de cada etapa puede mantener todas las filas de la otra fuente."
     }
   },
   "assistant": {
@@ -4888,13 +4939,22 @@
         "published_other": "Sigue en la versión publicada de {{count}} dashboards. Solo se puede borrar para siempre después de publicarlos de nuevo sin este widget.",
         "reattach": "Al restaurarlo, el widget vuelve a la biblioteca, pero hay que añadirlo de nuevo al dashboard.",
         "returns_one": "Vuelve directo a {{count}} dashboard que todavía lo referencia.",
-        "returns_other": "Vuelve directo a {{count}} dashboards que todavía lo referencian."
+        "returns_other": "Vuelve directo a {{count}} dashboards que todavía lo referencian.",
+        "parentTrashed": "Este widget es solo de un dashboard que está en la papelera. Restaura el dashboard primero.",
+        "sources_one": "{{count}} pregunta guardada lee esta y está sin datos.",
+        "sources_other": "{{count}} preguntas guardadas leen esta y están sin datos.",
+        "sourcesBack_one": "{{count}} pregunta guardada que lee esta vuelve a funcionar.",
+        "sourcesBack_other": "{{count}} preguntas guardadas que leen esta vuelven a funcionar."
       },
       "dataset": {
         "widgets_one": "{{count}} widget depende de este modelo y está sin datos.",
         "widgets_other": "{{count}} widgets dependen de este modelo y están sin datos.",
         "reenabled_one": "{{count}} widget vuelve a funcionar.",
-        "reenabled_other": "{{count}} widgets vuelven a funcionar."
+        "reenabled_other": "{{count}} widgets vuelven a funcionar.",
+        "sources_one": "{{count}} pregunta guardada une este modelo y está sin datos.",
+        "sources_other": "{{count}} preguntas guardadas unen este modelo y están sin datos.",
+        "sourcesBack_one": "{{count}} pregunta guardada que une este modelo vuelve a funcionar.",
+        "sourcesBack_other": "{{count}} preguntas guardadas que unen este modelo vuelven a funcionar."
       },
       "datasource": {
         "widgets_one": "{{count}} widget lee de esta conexión.",
@@ -5925,6 +5985,12 @@
       "change": "Responsable: {{name}}. Cambiar",
       "saved": "Responsable guardado.",
       "failed": "No se pudo guardar el responsable."
+    },
+    "library": {
+      "action": "Poner en la biblioteca",
+      "hint": "Está solo en “{{name}}”. En la biblioteca, otros dashboards y preguntas pueden usarlo.",
+      "done": "Ahora está en la biblioteca.",
+      "failed": "No se pudo poner en la biblioteca."
     }
   },
   "glossary": {

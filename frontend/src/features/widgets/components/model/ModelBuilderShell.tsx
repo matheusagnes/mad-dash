@@ -62,6 +62,7 @@ import type { WellMapping, Widget, WidgetPayload } from '../../types';
 import { InteractionsSection } from '../interactions/InteractionsSection';
 import { PreferencesPanel } from '../prefs/PreferencesPanel';
 import { PreviewDataTab, PreviewStage, useTierAPreview } from '../PreviewStage';
+import { scopeOf } from '../../lib/scope';
 import { StepsNotice } from '../StepsNotice';
 import { SpecSummaryBar } from '../SpecSummaryBar';
 import { VizTypeSwitcher } from '../VizTypeSwitcher';
@@ -103,7 +104,7 @@ export function ModelBuilderShell() {
   const saving = create.isPending || update.isPending;
 
   const runnable = isModelRunnable(draft.model);
-  const canSave = !saving && draft.model.datasetUlid !== null && runnable;
+  const canSave = !saving && scopeOf('model', draft) !== null && runnable;
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -176,12 +177,13 @@ export function ModelBuilderShell() {
   const save = useCallback(() => {
     const state = useBuilderStore.getState();
     const { draft: current } = state;
-    if (saving || current.model.datasetUlid === null || !isModelRunnable(current.model)) return;
+    const scope = scopeOf('model', current);
+    if (saving || scope === null || !isModelRunnable(current.model)) return;
 
     const payload: WidgetPayload = {
       name: current.name.trim() || t('untitled'),
       description: current.description.trim() === '' ? null : current.description.trim(),
-      datasetUlid: current.model.datasetUlid,
+      ...scope,
       kind: 'model',
       spec: draftSpec(current, 'model'),
     };

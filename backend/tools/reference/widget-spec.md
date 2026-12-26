@@ -115,6 +115,25 @@ column, to filter, sort or add to them. `columns`: `{name, label?, type, express
 first question. `calculations` go in the last step. The sum and the average of an average, of a
 distinct count or of a ratio are refused. In a pivot, `pivot.from` is the question before the table.
 
+### Joins and saved questions
+
+`query.joins`, also of a step or of a pivot, puts another source of the same connection next to the
+question:
+
+```json
+{"query": {"joins": [{"name": "customers", "type": "left", "source": {"model": "01JA…"},
+   "on": [{"left": "customer_id", "op": "=", "right": "id"}]}],
+  "dimensions": ["customers__city"], "metrics": ["revenue"]},
+ "display": {"type": "bar"}}
+```
+
+`source` has one of `model`, `widget` (a saved question) or `table`. `type`: `left`, `inner`,
+`right`, `full`. Each side of `on` is an expression, `op` one of `=`, `!=`, `<`, `<=`, `>`, `>=`.
+The fields are `<name>__<field>`, and the metrics of the source are not there: write them in
+`measures`. A row that is repeated by the join still counts once. `query.source`, as
+`{"widget": "01JB…"}`, asks a saved question in place of the model: send the `dataSourceUlid`, and no
+model.
+
 ## Periods
 
 Wherever a date goes, a period goes too. It is stored as it is written, and becomes dates
