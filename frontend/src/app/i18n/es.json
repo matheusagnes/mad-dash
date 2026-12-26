@@ -7041,6 +7041,12 @@
     "connecting": "Conectando…",
     "login": "Entrar en {{service}}",
     "loginHint": "Irá a la página de {{service}} y volverá aquí. Solo pedimos lectura, y su contraseña nunca pasa por aquí.",
+    "loginHintWrites": "Irá a la página de {{service}} y volverá aquí. Su contraseña nunca pasa por aquí.",
+    "writesToo": {
+      "ads": "Este servicio solo ofrece un permiso que también cambia campañas. Nosotros solo leemos.",
+      "other": "Este servicio solo ofrece un permiso que también cambia lo que hay allí. Nosotros solo leemos.",
+      "understood": "Entiendo"
+    },
     "next": "Continuar",
     "chosenAccounts_one": "{{count}} cuenta elegida",
     "chosenAccounts_other": "{{count}} cuentas elegidas",
