@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
@@ -611,5 +612,16 @@ func TestAProgramDoesNotReadWhatIsPersonal(t *testing.T) {
 	}
 	if got := p.query("SELECT count(email) FROM lake_readers"); got != "2" {
 		t.Errorf("the table has %s", got)
+	}
+
+	// What the rehearsal of a backup counts.
+	if tables, rows, err := lakes.Verify(p.client.Context()); err != nil || tables != 1 || rows != 2 {
+		t.Errorf("%d tables with %d rows, %v", tables, rows, err)
+	}
+	if _, err := model.Query[models.LakeTable]().Update(p.client.Context(), db.Values{"rows": 3}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := lakes.Verify(p.client.Context()); err == nil || strings.Contains(err.Error(), "lake_readers") {
+		t.Errorf("a table that lost a row gives %v", err)
 	}
 }

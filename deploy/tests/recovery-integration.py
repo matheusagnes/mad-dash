@@ -34,6 +34,10 @@ def call(address, path, body, token=""):
         return json.loads(response.read())["data"]
 
 
+def address_of(app):
+    return "http://" + r.docker("port", app, "8080").decode().split()[0]
+
+
 def get(address, path, token):
     request = urllib.request.Request(address + path, headers={"Accept": "application/json", "Authorization": f"Bearer {token}"})
     with urllib.request.urlopen(request, timeout=30) as response:
@@ -153,7 +157,7 @@ def main():
             app = r.docker(*compose, "ps", "-q", "app").decode().strip()
             source_ids = r.docker(*compose, "ps", "-q").decode().split()
             r.docker("exec", app, "mad-dash", "db:seed", "demo", "--force")
-            address = "http://" + r.docker("port", app, "8080").decode().split()[0]
+            address = address_of(app)
             token = call(address, "/api/v1/auth/login", {"email": "demo@mad-dash.dev", "password": "mad-dash-demo"})["token"]
             call(address, "/api/v1/notification-channels", {"name": "Recovery fixture", "type": "webhook",
                  "config": {"url": "https://example.com/fictional-recovery-secret"}}, token)
@@ -172,6 +176,7 @@ def main():
             assert check["saved_local_connections_checked"] >= 1 and check["sqlite_rows"] >= 2
             results["checks"]["restore"] = restored
             if table:
+                address = address_of(app)  # The backup stopped it, and Docker chose another port.
                 assert check["lake_tables_checked"] == 1 and check["lake_rows"] == table["rows"] > 1
                 results["checks"]["erased_people_stay_erased"] = another_machine(temp, args, project, address, token, table, app)
             cli("status", temp / "backup", "--drill-report", temp / "restore.json", "--output", temp / "operator-status.json")

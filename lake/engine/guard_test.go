@@ -262,14 +262,14 @@ func (b *builder) expression(depth int) string {
 // An assistant asks like this, and nothing that it writes may bring the column back.
 func TestAHiddenColumnIsNotThere(t *testing.T) {
 	folder := folderWith(t, `CREATE TABLE people AS SELECT range AS id, 'ana@example.com' AS "Email", 'SP' AS state FROM range(3)`,
-		"CREATE TABLE only AS SELECT 'ana@example.com' AS email")
+		"CREATE TABLE emails AS SELECT 'ana@example.com' AS email")
 	reader := open(t, func(o *Options) { o.Folder = folder })
-	blind := reader.without([]Hidden{{"people", "email"}, {"only", "email"}})
+	blind := reader.without([]Hidden{{"people", "email"}, {"emails", "email"}})
 	attacks := []string{
 		"SELECT email FROM people", `SELECT "EMAIL" FROM people`, "SELECT p.email FROM people p", "SELECT count(DISTINCT email) FROM people",
 		"SELECT id FROM people WHERE email LIKE 'a%'", "SELECT id FROM people ORDER BY email", "SELECT * EXCLUDE (id) REPLACE (email AS state) FROM people",
 		"SELECT p.id FROM people p JOIN (SELECT 'ana@example.com' AS email) v USING (email)",
-		"WITH people AS (SELECT * FROM people) SELECT email FROM people", "SELECT email FROM only", "SELECT count(*) FROM only",
+		"WITH people AS (SELECT * FROM people) SELECT email FROM people", "SELECT email FROM emails", "SELECT count(*) FROM emails",
 	}
 	for _, statement := range attacks {
 		if answer, err := blind.Query(t.Context(), statement, nil, 10); err == nil {

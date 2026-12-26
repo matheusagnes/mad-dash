@@ -151,7 +151,7 @@ func (d Database) deliver(t *testing.T, source transport.Source, name, columns s
 		kept = append(kept, lake.Column{Name: column, Type: kind, Treatment: lake.Keep})
 		delivery.Columns = append(delivery.Columns, lake.Field{Name: column, Type: kind})
 	}
-	file, err := lake.Create(filepath.Join(folder, part), kept, nil)
+	file, err := lake.Create(filepath.Join(folder, part), kept, &lake.Hider{})
 	if err != nil {
 		t.Fatal(err)
 	}
