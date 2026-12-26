@@ -6,7 +6,9 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"net/http"
 	"slices"
+	"strings"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -203,7 +205,7 @@ func Update(r *web.Request) *web.Response {
 		input.F("timelines", "sometimes|nullable|array|max:100"),
 		input.F("timelines.*", "string|size:26"),
 		input.F("collectionUlid", "sometimes|nullable|string|max:26"),
-		// The name of one. Any other is the usual look.
+		// The name of one. An empty one is the usual look.
 		input.F("theme", "sometimes|nullable|string|max:60"),
 	)
 	if err != nil {
@@ -228,6 +230,9 @@ func Update(r *web.Request) *web.Response {
 		}
 		if chosen != nil {
 			edited.ThemeID = &chosen.ID
+		} else if strings.TrimSpace(data.String("theme")) != "" {
+			return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "There is no theme with this name.",
+				map[string][]string{"theme": {"exists"}}))
 		}
 	}
 	if value, sent := data.Get("timelines"); sent {

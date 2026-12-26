@@ -62,7 +62,7 @@ var dashboardTools = []Tool{{
 		{Name: "layout", Type: object, Description: "The whole new {tabs, items}."},
 		{Name: "filters", Type: list, Description: "The whole new list of filters."},
 		{Name: "refreshIntervalS", Type: integer, Description: "How often an open dashboard reads the data again: 30, 60, 300, 900 or 1800 seconds. 0 turns it off."},
-		{Name: "theme", Type: text, Description: "The name of a saved theme. An empty text goes back to the usual look."},
+		{Name: "theme", Type: text, Description: "The name of a saved theme, which has to exist. An empty text goes back to the usual look."},
 	},
 	run: updateDashboard,
 }, {

@@ -5926,7 +5926,11 @@
       "sign_on_changed": "Changed the SSO",
       "key_created": "Created a key",
       "key_changed": "Changed a key",
-      "key_revoked": "Revoked a key"
+      "key_revoked": "Revoked a key",
+      "brand_changed": "Changed the brand",
+      "theme_created": "Created a theme",
+      "theme_changed": "Changed a theme",
+      "theme_deleted": "Deleted a theme"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -5934,7 +5938,8 @@
       "dataset": "model",
       "data_source": "connection",
       "collection": "collection",
-      "audit": "audit trail"
+      "audit": "audit trail",
+      "theme": "theme"
     },
     "details": {
       "role": "role",
@@ -5960,7 +5965,8 @@
       "accepted": "sent",
       "card": "card",
       "password": "password",
-      "until": "until"
+      "until": "until",
+      "changed": "changed"
     },
     "values": {
       "viewer": "viewer",
@@ -5974,6 +5980,15 @@
       "api": "API",
       "mcp": "agent",
       "scim": "company directory"
+    },
+    "parts": {
+      "name": "name",
+      "accent": "color",
+      "logo": "logo",
+      "logoDark": "logo for dark pages",
+      "icon": "icon",
+      "font": "font",
+      "theme": "usual theme"
     }
   },
   "brand": {

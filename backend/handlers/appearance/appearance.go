@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
+	"unicode"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -14,6 +16,7 @@ import (
 
 	"app/api"
 	"app/appearance"
+	"app/audit"
 	"app/engine/dashboard"
 	"app/engine/look"
 	"app/engine/media"
@@ -77,7 +80,7 @@ func UpdateBrand(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	data, err = data.Validate(r,
-		input.F("name", "sometimes|nullable|string|max:60"),
+		input.F("name", "sometimes|nullable|string|max:60", input.Matching(oneLine)),
 		input.F("accent", "sometimes|nullable|string", input.Matching(colorOrNone)),
 		input.F("logo", "sometimes|nullable|string|max:26"),
 		input.F("logoDark", "sometimes|nullable|string|max:26"),
@@ -89,6 +92,7 @@ func UpdateBrand(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	organization, err := appearance.Dress(r, func(ctx context.Context, b *models.Brand) error {
+		before := *b
 		if data.Has("name") {
 			b.Name = data.String("name")
 		}
@@ -107,16 +111,16 @@ func UpdateBrand(r *web.Request) *web.Response {
 			}
 		}
 		if data.Has("theme") {
-			b.Theme = data.String("theme")
-			if b.Theme == "" {
-				return nil
+			if b.Theme = data.String("theme"); b.Theme != "" {
+				if known, err := tenant.Query[models.Theme](ctx).WhereEq("ulid", b.Theme).Exists(ctx); err != nil {
+					return err
+				} else if !known {
+					return missing("theme")
+				}
 			}
-			known, err := tenant.Query[models.Theme](ctx).WhereEq("ulid", b.Theme).Exists(ctx)
-			if err == nil && !known {
-				err = missing("theme")
-			}
-
-			return err
+		}
+		if parts := changed(before, *b); len(parts) > 0 {
+			return audit.Record(ctx, models.BrandChanged, audit.OfOrganization(ctx), audit.Details{"changed": parts})
 		}
 
 		return nil
@@ -130,6 +134,34 @@ func UpdateBrand(r *web.Request) *web.Response {
 	}
 
 	return api.OK(shown)
+}
+
+// changed are the parts that are not the same in two brands.
+func changed(before, after models.Brand) []string {
+	file := func(f *models.BrandFile) string {
+		if f == nil {
+			return ""
+		}
+
+		return f.ULID
+	}
+	var parts []string
+	for _, part := range [][3]string{
+		{"name", before.Name, after.Name}, {"accent", before.Accent, after.Accent},
+		{"logo", file(before.Logo), file(after.Logo)}, {"logoDark", file(before.LogoDark), file(after.LogoDark)},
+		{"icon", file(before.Icon), file(after.Icon)}, {"font", file(before.Font), file(after.Font)}, {"theme", before.Theme, after.Theme},
+	} {
+		if part[1] != part[2] {
+			parts = append(parts, part[0])
+		}
+	}
+
+	return parts
+}
+
+// oneLine refuses what would end the line of a name: it goes in the subject of emails.
+func oneLine(text string) bool {
+	return !strings.ContainsFunc(text, func(r rune) bool { return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' })
 }
 
 func chosen(ctx context.Context, field, ulid string) (*models.BrandFile, error) {
@@ -210,7 +242,14 @@ func StoreTheme(r *web.Request) *web.Response {
 		return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "There are too many themes.", map[string][]string{"name": {"max"}}))
 	}
 	made := &models.Theme{Name: data.String("name"), Body: body}
-	if err := tenant.Create(r, made); err != nil {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := tenant.Create(ctx, made); err != nil {
+			return err
+		}
+
+		return audit.Record(ctx, models.ThemeCreated, audit.OfTheme(made), nil)
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 
@@ -226,7 +265,10 @@ func UpdateTheme(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Update(r, &found, db.Values{"name": data.String("name"), "body_json": body}); err != nil {
+	err = audit.Change(r, models.ThemeChanged, audit.OfTheme(&found), nil, func(ctx context.Context) error {
+		return model.Update(ctx, &found, db.Values{"name": data.String("name"), "body_json": body})
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 
@@ -248,7 +290,8 @@ func DestroyTheme(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Delete(r, &found); err != nil {
+	err = audit.Change(r, models.ThemeDeleted, audit.OfTheme(&found), nil, func(ctx context.Context) error { return model.Delete(ctx, &found) })
+	if err != nil {
 		return web.Fail(err)
 	}
 
@@ -393,13 +436,27 @@ func store(r *web.Request, purpose string, more ...input.Field) *web.Response {
 // ShowBrandFile gives a file of a brand to anybody. It never changes: another one has another
 // address.
 func ShowBrandFile(r *web.Request) *web.Response {
-	file, err := tenant.Unscoped[models.Attachment]("a brand is for everybody to see").
-		WhereEq("purpose", models.ForBrand).WhereEq("ulid", r.PathValue("ulid")).First(r)
+	ulid := r.PathValue("ulid")
+	found := tenant.Unscoped[models.Attachment]("a brand is for everybody to see").WhereEq("purpose", models.ForBrand).WhereEq("ulid", ulid)
+	tag := `"` + ulid + `"`
+	if strings.Contains(strings.Join(r.Header.Values("If-None-Match"), ","), tag) {
+		// Who already has it needs only to know that it is still there.
+		if known, err := found.Exists(r); err != nil {
+			return web.Fail(err)
+		} else if known {
+			return lasting(web.NoContent().WithStatus(http.StatusNotModified), tag)
+		}
+	}
+	file, err := found.First(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return give(&file).WithHeader("Cache-Control", "public, max-age=31536000, immutable").
+	return lasting(give(&file), tag)
+}
+
+func lasting(answer *web.Response, tag string) *web.Response {
+	return answer.WithHeader("Cache-Control", "public, max-age=31536000, immutable").WithHeader("ETag", tag).
 		// The page of a customer loads the font too.
 		WithHeader("Access-Control-Allow-Origin", "*")
 }

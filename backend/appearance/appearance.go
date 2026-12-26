@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -179,12 +178,18 @@ func Attach(ctx context.Context, purpose string, file *media.File) (*models.Atta
 		if err == nil {
 			kept = &same
 
-			return nil
+			// It counts as new, or it could be deleted before it is used.
+			return model.Update(ctx, kept, db.Values{"updated_at": date.Now(ctx)})
 		}
 		if !db.IsNotFound(err) {
 			return err
 		}
 		count, err := tenant.Query[models.Attachment](ctx).Count(ctx)
+		if err == nil && count >= maxAttachments {
+			var gone int64
+			gone, err = PrunePictures(ctx)
+			count -= int(gone)
+		}
 		if err != nil {
 			return err
 		}
@@ -263,7 +268,7 @@ func Dress(ctx context.Context, change func(ctx context.Context, brand *models.B
 		unused := tenant.Query[models.Attachment](ctx).WhereEq("purpose", models.ForBrand).WhereNotIn("ulid", used).
 			WhereGroup(func(q *model.Builder[models.Attachment]) *model.Builder[models.Attachment] {
 				return q.WhereIn("ulid", left).OrWhereGroup(func(q *model.Builder[models.Attachment]) *model.Builder[models.Attachment] {
-					return q.Where("created_at", "<", date.Now(ctx).Add(-24*time.Hour))
+					return q.Where("updated_at", "<", date.Now(ctx).Add(-unusedLasts))
 				})
 			})
 		_, err = unused.Delete(ctx)

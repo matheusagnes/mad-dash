@@ -29,6 +29,14 @@ func (ThrottleSignOn) Handle(r *web.Request, next web.Next) *web.Response {
 	return middleware.ThrottlePerMinute(120).WithBucket("md-sso").WithKey(r.IPNetwork()).Handle(r, next)
 }
 
+// ThrottleBrand is for the files of a brand, which are read from the database for anybody. A
+// browser asks for each one once.
+type ThrottleBrand struct{}
+
+func (ThrottleBrand) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(600).WithBucket("md-brand").WithKey(r.IPNetwork()).Handle(r, next)
+}
+
 // ThrottleInvitations is for the routes where someone from outside chooses who gets an
 // email from this server.
 type ThrottleInvitations struct{}

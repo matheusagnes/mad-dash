@@ -45,7 +45,7 @@ func visitors(route *routing.Router) {
 		visitor.Post("/downloads", outside.Download).Name("downloads.store")
 	})
 	// The page to sign in shows these, so they need no channel.
-	channel.Get(models.BrandFiles+"{ulid}", appearance.ShowBrandFile).Name("public.brand")
+	channel.Middleware(access.ThrottleBrand{}).Get(models.BrandFiles+"{ulid}", appearance.ShowBrandFile).Name("public.brand")
 	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.Channel{Name: models.PublicChannel}, access.ThrottleUnlocks{}).
 		Post("/dashboards/{token}/unlock", outside.Unlock).Name("unlock")
 	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.Channel{Name: models.PublicChannel}, access.PublicLink{}, access.ThrottleVisitors{}).

@@ -5926,7 +5926,11 @@
       "sign_on_changed": "Cambió el SSO",
       "key_created": "Creó una clave",
       "key_changed": "Cambió una clave",
-      "key_revoked": "Revocó una clave"
+      "key_revoked": "Revocó una clave",
+      "brand_changed": "Cambió la marca",
+      "theme_created": "Creó un tema",
+      "theme_changed": "Cambió un tema",
+      "theme_deleted": "Eliminó un tema"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -5934,7 +5938,8 @@
       "dataset": "modelo",
       "data_source": "conexión",
       "collection": "colección",
-      "audit": "registro de auditoría"
+      "audit": "registro de auditoría",
+      "theme": "tema"
     },
     "details": {
       "role": "rol",
@@ -5960,7 +5965,8 @@
       "accepted": "enviadas",
       "card": "tarjeta",
       "password": "contraseña",
-      "until": "hasta"
+      "until": "hasta",
+      "changed": "cambió"
     },
     "values": {
       "viewer": "lector",
@@ -5974,6 +5980,15 @@
       "api": "API",
       "mcp": "agente",
       "scim": "directorio de la empresa"
+    },
+    "parts": {
+      "name": "nombre",
+      "accent": "color",
+      "logo": "logo",
+      "logoDark": "logo para fondo oscuro",
+      "icon": "ícono",
+      "font": "fuente",
+      "theme": "tema predeterminado"
     }
   },
   "brand": {

@@ -2,15 +2,19 @@ package feature_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json/v2"
 	"image"
 	"image/color"
 	"image/png"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
@@ -19,6 +23,7 @@ import (
 
 	"app/mails"
 	"app/models"
+	"app/tenant"
 	"app/tests"
 )
 
@@ -265,8 +270,22 @@ func TestWhichThemeADashboardHas(t *testing.T) {
 	expect("with one of another organization", "Theirs", [3]string{"#b91c1c", "#b91c1c", "#b91c1c"})
 	owner.Delete(current + "/themes/" + made["Board"]).AssertNoContent()
 	expect("without its own", nil, [3]string{"#1d4ed8", "#1d4ed8", "#1d4ed8"})
-	if body := owner.PatchJSON(address, map[string]any{"theme": "Theirs"}).AssertOK().Body; strings.Contains(body, `"theme":"`) {
-		t.Errorf("the theme of another organization was taken: %s", body)
+	contains(t, owner.PatchJSON(address, map[string]any{"theme": "Token"}).AssertOK().Body, `"theme":"Token"`)
+	var refusals []string
+	for _, name := range []string{"Theirs", "Tokne"} {
+		answer := owner.PatchJSON(address, map[string]any{"theme": name})
+		refused(t, answer, http.StatusUnprocessableEntity, "validation.failed")
+		refusals = append(refusals, answer.Body)
+	}
+	if refusals[0] != refusals[1] {
+		t.Errorf("a theme of another organization is told apart: %s", refusals)
+	}
+	contains(t, owner.Get(address).AssertOK().Body, `"theme":"Token"`)
+	for _, none := range []any{"", nil} {
+		owner.PatchJSON(address, map[string]any{"theme": "Token"}).AssertOK()
+		if body := owner.PatchJSON(address, map[string]any{"theme": none}).AssertOK().Body; strings.Contains(body, `"theme":"`) {
+			t.Errorf("%v did not take the theme away: %s", none, body)
+		}
 	}
 }
 
@@ -337,6 +356,102 @@ func TestAPictureIsOfWhoSeesItsDashboard(t *testing.T) {
 	editor.PatchJSON(address, with(shown, "Another text")).AssertOK()
 }
 
+func TestAPictureThatNoDashboardHasIsDeleted(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	owner := client.WithToken(ana.Token)
+	send := func(shade uint8) string {
+		return stored(t, owner.Upload(current+"/pictures", nil, asFile("a.png", photo(t, shade))))
+	}
+	with := func(picture string) map[string]any {
+		return map[string]any{"layout": map[string]any{"tabs": []any{}, "items": []any{
+			map[string]any{"kind": "text", "id": "p1", "variant": "image", "picture": picture, "text": "", "x": 0, "y": 0, "w": 6, "h": 4},
+		}}}
+	}
+	published, draft, trashed := arranged(t, client, ana, "Published"), arranged(t, client, ana, "Draft"), arranged(t, client, ana, "Trashed")
+	ancient, inDraft, inTrash, unused, sentAgain := send(1), send(2), send(3), send(4), send(5)
+	logo := stored(t, owner.Upload(current+"/brand/files", url.Values{"kind": {"picture"}}, asFile("logo.png", photo(t, 6))))
+	owner.PatchJSON(published, with(ancient)).AssertOK()
+	owner.PostJSON(published+"/publish", nil).AssertOK()
+	owner.PatchJSON(published, map[string]any{"layout": map[string]any{"tabs": []any{}, "items": []any{}}}).AssertOK()
+	owner.PostJSON(published+"/publish", nil).AssertOK()
+	owner.PatchJSON(draft, with(inDraft)).AssertOK()
+	owner.PatchJSON(trashed, with(inTrash)).AssertOK()
+	owner.Delete(trashed).AssertNoContent()
+
+	left := func(want ...string) {
+		t.Helper()
+		client.Command("mad-dash:prune-pictures").AssertSuccessful()
+		got, err := tenant.Unscoped[models.Attachment]("a test").Pluck[string](client.Context(), "ulid")
+		if err != nil {
+			t.Fatal(err)
+		}
+		slices.Sort(got)
+		if slices.Sort(want); !slices.Equal(got, want) {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+	client.Travel(23 * time.Hour)
+	left(ancient, inDraft, inTrash, unused, sentAgain, logo)
+	if again := send(5); again != sentAgain {
+		t.Errorf("the same picture has two addresses: %s and %s", sentAgain, again)
+	}
+	client.Travel(2 * time.Hour)
+	left(ancient, inDraft, inTrash, sentAgain, logo)
+	client.Travel(25 * time.Hour)
+	left(ancient, inDraft, inTrash, logo)
+}
+
+func TestPicturesThatNobodyUsesMakeRoom(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	owner := client.WithToken(ana.Token)
+	ctx := tenant.WithOrganization(client.Context(), &ana.Organization)
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		for range 1000 {
+			if err := tenant.Create(ctx, &models.Attachment{Purpose: models.ForCard, Type: "image/png", Content: []byte("x")}); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	one := asFile("a.png", photo(t, 1))
+	refused(t, owner.Upload(current+"/pictures", nil, one), http.StatusUnprocessableEntity, "validation.failed")
+	client.Travel(25 * time.Hour)
+	stored(t, owner.Upload(current+"/pictures", nil, one))
+}
+
+func TestABrandIsNotReadAgain(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	owner := client.WithToken(ana.Token)
+	send := func(shade uint8) string {
+		return "/api/public/v1/brand/" + stored(t, owner.Upload(current+"/brand/files", url.Values{"kind": {"picture"}}, asFile("a.png", photo(t, shade))))
+	}
+	one, other := send(1), send(2)
+	tag := client.Get(one).AssertOK().Header.Get("ETag")
+	again := client.WithHeader("If-None-Match", tag).Get(one)
+	if again.Status != http.StatusNotModified || again.Body != "" || again.Header.Get("ETag") != tag || !strings.Contains(again.Header.Get("Cache-Control"), "immutable") {
+		t.Errorf("got %d with %d bytes and %v", again.Status, len(again.Body), again.Header)
+	}
+	client.WithHeader("If-None-Match", tag).Get(other).AssertOK()
+	gone := "/api/public/v1/brand/" + strings.Repeat("0", 26)
+	client.WithHeader("If-None-Match", `"`+strings.Repeat("0", 26)+`"`).Get(gone).AssertNotFound()
+
+	last := http.StatusOK
+	for range 601 {
+		last = client.WithIP("203.0.113.9").Get(gone).Status
+	}
+	if last != http.StatusTooManyRequests {
+		t.Errorf("one network may ask without end: %d", last)
+	}
+	client.WithIP("203.0.114.9").Get(one).AssertOK()
+}
+
 func TestAnEmailIsFromTheOrganization(t *testing.T) {
 	client := tests.New(t, nil)
 	emails := mailtest.New(client)
@@ -344,6 +459,9 @@ func TestAnEmailIsFromTheOrganization(t *testing.T) {
 	admin := client.WithToken(ana.Token)
 	logo := stored(t, admin.Upload(current+"/brand/files", url.Values{"kind": {"picture"}}, asFile("logo.png", photo(t, 200))))
 	contains(t, admin.PutJSON(current+"/brand", map[string]any{"name": "Acme <Insights>", "accent": "#c2410c", "logo": logo}).AssertOK().Body, `"mailLogo":true`)
+	for _, name := range []string{"Acme\r\nBcc: eve@evil.example", "Acme\nInsights", "Acme\u2028Insights", "Acme\x00"} {
+		refused(t, admin.PutJSON(current+"/brand", map[string]any{"name": name}), http.StatusUnprocessableEntity, "validation.failed")
+	}
 	admin.PostJSON(current+"/invitations", map[string]any{"email": "bia@example.com", "role": "editor"}).AssertStatus(http.StatusCreated)
 
 	emails.AssertQueued(func(m mails.OrganizationInvitation, email mail.QueuedEmail) bool {

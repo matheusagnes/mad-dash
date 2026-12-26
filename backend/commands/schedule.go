@@ -33,4 +33,5 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Command((&PruneSignIns{}).Name()).DailyAt("03:10").OnOneRunner()
 	s.Command((&PruneAudit{}).Name()).DailyAt("03:30").OnOneRunner()
 	s.Command((&PruneTrash{}).Name()).DailyAt("03:20").OnOneRunner()
+	s.Command((&PrunePictures{}).Name()).DailyAt("03:40").OnOneRunner()
 }

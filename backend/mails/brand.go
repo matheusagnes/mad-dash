@@ -2,6 +2,7 @@ package mails
 
 import (
 	"cmp"
+	"strings"
 
 	"go.laravel.com/mail"
 )
@@ -23,9 +24,11 @@ func (b Brand) Button() string { return cmp.Or(b.Accent, "#111827") }
 
 func (b Brand) ButtonText() string { return cmp.Or(b.OnAccent, "#ffffff") }
 
-// on puts the logo in a message. It goes inside of the email: many mail clients only ask for
-// a picture after a click, and an address of ours would tell when each email is read.
+// on keeps the subject in one line, whatever the names in it have, and puts the logo in a
+// message. It goes inside of the email: many mail clients only ask for a picture after a click,
+// and an address of ours would tell when each email is read.
 func (b Brand) on(message mail.Message) mail.Message {
+	message.Subject = strings.Join(strings.Fields(message.Subject), " ")
 	if b.Logo != nil {
 		message.Inline = map[string]mail.Attachment{"logo": mail.AttachData(b.Logo, "logo").WithMime(b.LogoType)}
 	}

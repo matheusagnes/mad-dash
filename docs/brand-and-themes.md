@@ -56,8 +56,8 @@ The first of these decides how a dashboard looks:
 3. the usual theme of the organization;
 4. the color of the brand.
 
-A name that does not exist is ignored, so a page of a customer never breaks because somebody
-renamed a theme. The page around an embed still has the last word on light or dark, and on the
+In an embed token, a name that does not exist is ignored, so a page of a customer never breaks
+because somebody renamed a theme. In a dashboard it is refused, and an empty name takes the theme away. The page around an embed still has the last word on light or dark, and on the
 highlight (`host:theme`). In the studio, light or dark is the choice of each person, and the theme
 gives the colors of that mode. A theme is live: changing it, or choosing another, needs no new version.
 
@@ -82,4 +82,7 @@ only a picture.
 | `POST /api/v1/organizations/current/pictures` | editor | multipart: `file` |
 | `GET /api/v1/dashboards/{ulid}/pictures/{picture}` | who opens it | the twins of visitors are under `/api/public/v1` and `/api/embed/v1` |
 
-An organization has up to 100 themes and 1,000 files.
+An organization has up to 100 themes and 1,000 files. A picture that no dashboard has, not in its
+draft, nor in an old version, nor in the trash, is deleted after a day.
+
+Changing the brand or a theme goes to the [audit trail](audit.md), with which parts changed.
