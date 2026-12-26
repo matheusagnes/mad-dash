@@ -31,6 +31,11 @@ const pt = {
   mapLoading: 'Carregando o mapa…',
   mapFailed: 'Não foi possível carregar o mapa.',
   retry: 'Tentar novamente',
+  zoom: 'Aproximar o mapa',
+  closer: 'Aproximar',
+  farther: 'Afastar',
+  wholeMap: 'Mapa inteiro',
+  points: (n: number) => (n === 1 ? '1 ponto' : `${formatNumber(n)} pontos`),
   offMap: 'Ainda sem lugar no desenho:',
   largest: 'Maiores:',
   moreRows: (n: number | null) =>
@@ -70,6 +75,28 @@ const pt = {
       n === 1
         ? '1 linha repete um município e ficou fora'
         : `${n} linhas repetem um município e ficaram fora`,
+    unknown_place: (n: number) =>
+      n === 1
+        ? '1 linha não é um lugar deste mapa e ficou fora'
+        : `${n} linhas não são lugares deste mapa e ficaram fora`,
+    repeated_place: (n: number) =>
+      n === 1
+        ? '1 linha repete um lugar e ficou fora'
+        : `${n} linhas repetem um lugar e ficaram fora`,
+    no_place: (n: number) =>
+      n === 1
+        ? '1 linha está sem localização e ficou fora'
+        : `${n} linhas estão sem localização e ficaram fora`,
+    outside_map: (n: number) =>
+      n === 1 ? '1 ponto fica fora deste mapa' : `${n} pontos ficam fora deste mapa`,
+    no_postal_codes: (n: number) =>
+      n === 1
+        ? '1 linha só tem CEP, e esta instalação não tem a tabela de CEPs'
+        : `${n} linhas só têm CEP, e esta instalação não tem a tabela de CEPs`,
+    many_points: (n: number) =>
+      n === 1
+        ? '1 ponto não coube: mostramos os maiores'
+        : `${n} pontos não couberam: mostramos os maiores`,
     no_number: (n: number) =>
       n === 1
         ? '1 linha está sem número e ficou fora'
@@ -135,6 +162,11 @@ const en: Texts = {
   mapLoading: 'Loading the map…',
   mapFailed: 'The map could not be loaded.',
   retry: 'Try again',
+  zoom: 'Zoom the map',
+  closer: 'Zoom in',
+  farther: 'Zoom out',
+  wholeMap: 'Whole map',
+  points: (n) => (n === 1 ? '1 point' : `${formatNumber(n)} points`),
   offMap: 'Not in the drawing yet:',
   largest: 'Largest:',
   moreRows: (n) =>
@@ -174,6 +206,28 @@ const en: Texts = {
       n === 1
         ? '1 row repeats a municipality and was left out'
         : `${n} rows repeat a municipality and were left out`,
+    unknown_place: (n) =>
+      n === 1
+        ? '1 row is not a place of this map and was left out'
+        : `${n} rows are not places of this map and were left out`,
+    repeated_place: (n) =>
+      n === 1
+        ? '1 row repeats a place and was left out'
+        : `${n} rows repeat a place and were left out`,
+    no_place: (n) =>
+      n === 1
+        ? '1 row has no location and was left out'
+        : `${n} rows have no location and were left out`,
+    outside_map: (n) =>
+      n === 1 ? '1 point is outside of this map' : `${n} points are outside of this map`,
+    no_postal_codes: (n) =>
+      n === 1
+        ? '1 row has only a postal code, and this installation has no table of them'
+        : `${n} rows have only a postal code, and this installation has no table of them`,
+    many_points: (n) =>
+      n === 1
+        ? '1 point did not fit: these are the largest'
+        : `${n} points did not fit: these are the largest`,
     no_number: (n) =>
       n === 1
         ? '1 row has no number and was left out'
@@ -237,6 +291,11 @@ const es: Texts = {
   mapLoading: 'Cargando el mapa…',
   mapFailed: 'No se pudo cargar el mapa.',
   retry: 'Reintentar',
+  zoom: 'Acercar el mapa',
+  closer: 'Acercar',
+  farther: 'Alejar',
+  wholeMap: 'Mapa completo',
+  points: (n) => (n === 1 ? '1 punto' : `${formatNumber(n)} puntos`),
   offMap: 'Aún sin lugar en el dibujo:',
   largest: 'Mayores:',
   moreRows: (n) =>
@@ -276,6 +335,28 @@ const es: Texts = {
       n === 1
         ? '1 fila repite un municipio y quedó fuera'
         : `${n} filas repiten un municipio y quedaron fuera`,
+    unknown_place: (n) =>
+      n === 1
+        ? '1 fila no es un lugar de este mapa y quedó fuera'
+        : `${n} filas no son lugares de este mapa y quedaron fuera`,
+    repeated_place: (n) =>
+      n === 1
+        ? '1 fila repite un lugar y quedó fuera'
+        : `${n} filas repiten un lugar y quedaron fuera`,
+    no_place: (n) =>
+      n === 1
+        ? '1 fila no tiene ubicación y quedó fuera'
+        : `${n} filas no tienen ubicación y quedaron fuera`,
+    outside_map: (n) =>
+      n === 1 ? '1 punto está fuera de este mapa' : `${n} puntos están fuera de este mapa`,
+    no_postal_codes: (n) =>
+      n === 1
+        ? '1 fila solo tiene código postal, y esta instalación no tiene la tabla'
+        : `${n} filas solo tienen código postal, y esta instalación no tiene la tabla`,
+    many_points: (n) =>
+      n === 1
+        ? '1 punto no cupo: mostramos los mayores'
+        : `${n} puntos no cupieron: mostramos los mayores`,
     no_number: (n) =>
       n === 1
         ? '1 fila no tiene número y quedó fuera'
@@ -341,6 +422,11 @@ const fr: Texts = {
   retry: 'Réessayer',
   offMap: 'Pas encore placés sur le dessin :',
   largest: 'Les plus grands :',
+  zoom: 'Zoomer sur la carte',
+  closer: 'Zoomer',
+  farther: 'Dézoomer',
+  wholeMap: 'Carte entière',
+  points: (n) => (n === 1 ? '1 point' : `${formatNumber(n)} points`),
   moreRows: (n) =>
     n === null
       ? 'Il y a d’autres lignes, qui ne tiennent pas ici'
@@ -378,6 +464,28 @@ const fr: Texts = {
       n === 1
         ? '1 ligne répète une commune et a été écartée'
         : `${n} lignes répètent une commune et ont été écartées`,
+    unknown_place: (n) =>
+      n === 1
+        ? '1 ligne n’est pas un lieu de cette carte et a été écartée'
+        : `${n} lignes ne sont pas des lieux de cette carte et ont été écartées`,
+    repeated_place: (n) =>
+      n === 1
+        ? '1 ligne répète un lieu et a été écartée'
+        : `${n} lignes répètent un lieu et ont été écartées`,
+    no_place: (n) =>
+      n === 1
+        ? '1 ligne n’a pas de position et a été écartée'
+        : `${n} lignes n’ont pas de position et ont été écartées`,
+    outside_map: (n) =>
+      n === 1 ? '1 point est hors de cette carte' : `${n} points sont hors de cette carte`,
+    no_postal_codes: (n) =>
+      n === 1
+        ? '1 ligne n’a qu’un code postal, et cette installation n’en a pas la table'
+        : `${n} lignes n’ont qu’un code postal, et cette installation n’en a pas la table`,
+    many_points: (n) =>
+      n === 1
+        ? '1 point ne tenait pas\u00a0: voici les plus grands'
+        : `${n} points ne tenaient pas\u00a0: voici les plus grands`,
     no_number: (n) =>
       n === 1
         ? '1 ligne n’a pas de nombre et a été écartée'

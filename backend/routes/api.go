@@ -46,6 +46,7 @@ import (
 	"app/handlers/organizations"
 	"app/handlers/questions"
 	"app/handlers/reference"
+	"app/handlers/regions"
 	"app/handlers/rowpolicies"
 	"app/handlers/search"
 	"app/handlers/semanticcode"
@@ -398,6 +399,13 @@ func connections(route *routing.Router) {
 		editor.Post("/", letterheads.Store).Name("store")
 		editor.Patch("/{ulid}", letterheads.Update).Name("update")
 		editor.Delete("/{ulid}", letterheads.Destroy).Name("destroy")
+	})
+	route.Prefix("/regions").Name("regions.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		editor.Get("/", regions.Index).Name("index")
+		editor.Post("/", regions.Store).Name("store")
+		editor.Patch("/{ulid}", regions.Update).Name("update")
+		editor.Delete("/{ulid}", regions.Destroy).Name("destroy")
 	})
 	route.Prefix("/goals").Name("goals.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

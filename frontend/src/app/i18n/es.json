@@ -3740,7 +3740,8 @@
       "waterfall": "Cascada",
       "heatmap": "Mapa de calor",
       "calendar": "Calendario",
-      "map_br": "Mapa de Brasil",
+      "map_br": "Mapa",
+      "map_points": "Mapa de puntos",
       "radar": "Radar",
       "treemap": "Bloques",
       "sunburst": "Anillos",
@@ -4291,7 +4292,50 @@
       "states": "Estados de Brasil",
       "cities": "Municipios de {{uf}}",
       "stateHint": "La sigla, el nombre o el código del IBGE de cada estado.",
-      "cityHint": "El nombre de cada municipio, con o sin el estado, o el código del IBGE."
+      "cityHint": "El nombre de cada municipio, con o sin el estado, o el código del IBGE.",
+      "auto": "Automático: Brasil o el mundo",
+      "world": "Países del mundo",
+      "allMicro": "Microrregiones de Brasil",
+      "own": "Mapas de la organización",
+      "gone": "Este mapa fue eliminado",
+      "citiesGroup": "Municipios de un estado",
+      "microGroup": "Microrregiones de un estado",
+      "micro": "Microrregiones de {{uf}}",
+      "microHint": "El nombre de cada microrregión, con o sin el estado, o su código del IBGE.",
+      "worldHint": "El nombre de cada país en español, portugués, inglés o francés, o su sigla.",
+      "ownHint": "El nombre de cada lugar, como está en el archivo del mapa.",
+      "pointsHint": "Llama a las columnas lat y lng, en grados, o cep. Los puntos aparecen sobre este mapa.",
+      "failed": "No se pudieron cargar los mapas de la organización.",
+      "new": "Subir un mapa",
+      "edit": "Editar mapa",
+      "newHint": "Barrios, zonas de venta, sucursales: los contornos vienen de un archivo GeoJSON, y toda la organización puede usar el mapa.",
+      "editHint": "Lo que cambies aquí cambia en todos los análisis que usan este mapa.",
+      "file": "Archivo GeoJSON",
+      "fileHint": "Hasta 5 MB, con puntos en longitud y latitud. Guardamos solo los contornos y los nombres.",
+      "property": "Nombre de cada lugar",
+      "propertyHint": "El campo del archivo que tiene los mismos nombres que tus datos.",
+      "name": "Nombre del mapa",
+      "send": "Subir mapa",
+      "sending": "Subiendo…",
+      "places_one": "{{count}} lugar",
+      "places_other": "{{count}} lugares",
+      "deleted": "“{{name}}” fue a la papelera.",
+      "taken": "Ya existe un mapa con este nombre.",
+      "cells": "Cómo mostrar los puntos",
+      "cellsHint": "Con cuadrados, los puntos cercanos se vuelven uno, con su suma o cuántos son.",
+      "pins": "Un marcador para cada punto",
+      "across_one": "Cuadrados: {{count}} a lo ancho",
+      "across_other": "Cuadrados: {{count}} a lo ancho",
+      "wrong": {
+        "type": "Este archivo no es un GeoJSON con una lista de lugares.",
+        "count": "El mapa necesita de 1 a 1.500 lugares.",
+        "name": "Cada lugar necesita un nombre de hasta 120 letras. Este archivo no tiene un campo así.",
+        "shape": "El archivo solo puede tener contornos (Polygon o MultiPolygon).",
+        "projection": "Los puntos deben estar en longitud y latitud (WGS 84).",
+        "size": "El mapa es demasiado grande. Simplifica los contornos y súbelo de nuevo.",
+        "tooMany_one": "La organización ya tiene {{count}} mapa, el máximo.",
+        "tooMany_other": "La organización ya tiene {{count}} mapas, el máximo."
+      }
     },
     "goals": {
       "title": "Metas",
@@ -6069,7 +6113,8 @@
       "event": "Eventos",
       "term": "Glosario",
       "letterhead": "Membretes",
-      "goal": "Metas"
+      "goal": "Metas",
+      "region": "Mapas"
     },
     "deletedBy": "Eliminado por {{name}} · {{when}}",
     "deletedUnknown": "Eliminado {{when}}",
@@ -6162,6 +6207,9 @@
       "goal": {
         "cards": "Los gráficos que la usaban quedan sin la meta mientras no vuelve.",
         "back": "Los gráficos que la usaban vuelven a mostrar la meta."
+      },
+      "region": {
+        "cards": "Los análisis que lo usaban avisan que el mapa no existe hasta que vuelva."
       }
     },
     "empty": {
@@ -6527,7 +6575,8 @@
     "kinds": {
       "models": "Modelo",
       "widgets": "Análisis",
-      "dashboards": "Dashboard"
+      "dashboards": "Dashboard",
+      "maps": "Mapa"
     },
     "statuses": {
       "created": "Crear",
@@ -6556,7 +6605,11 @@
       "unknown_keys": "El paquete contiene propiedades no compatibles.",
       "question_sources": "Una pregunta de este dashboard une o consulta otras fuentes, y el paquete todavía no lo lleva. Quita la pregunta del dashboard primero.",
       "too_many_dependencies": "La solución supera el límite de dependencias por paquete.",
-      "unsupported_version": "Esta versión del paquete no es compatible. Actualiza mad-dash antes de importar."
+      "unsupported_version": "Esta versión del paquete no es compatible. Actualiza mad-dash antes de importar.",
+      "map_gone": "Una tarjeta muestra un mapa de la organización que ya no existe. Elige otro mapa en la tarjeta y exporta de nuevo.",
+      "map_in_trash": "El mapa está en la papelera del destino. Restáuralo o bórralo, y revisa de nuevo.",
+      "invalid_map": "El dibujo de este mapa no es válido. Exporta la solución de nuevo.",
+      "too_many_maps": "El destino ya tiene el máximo de mapas. Borra uno que nadie use."
     },
     "changed": "Cambios: {{fields}}",
     "fields": {
@@ -9441,7 +9494,8 @@
       "glossary": "término del glosario",
       "timelines": "línea de tiempo",
       "cards": "tarjeta",
-      "dashboards": "panel"
+      "dashboards": "panel",
+      "maps": "mapa"
     },
     "parts": {
       "color": "color",
@@ -9462,7 +9516,8 @@
       "filters": "filtros",
       "layout": "disposición",
       "parent": "colección que la contiene",
-      "official": "oficial"
+      "official": "oficial",
+      "drawing": "dibujo"
     },
     "reasons": {
       "review_stale": "Algo cambió desde que miraste. Revisa los cambios de nuevo.",
@@ -9488,7 +9543,8 @@
       "source_private": "Esta tarjeta lee otra que es solo de un dashboard. Lleve esa a la biblioteca.",
       "source_missing": "El modelo, la tarjeta o la tabla que esta tarjeta lee no está en esta conexión.",
       "source_cycle": "Esta tarjeta acaba leyendo su propia respuesta.",
-      "other": "El contenido del archivo no es válido: {{message}}"
+      "other": "El contenido del archivo no es válido: {{message}}",
+      "too_many_maps": "El destino ya tiene el máximo de mapas. Borra uno que nadie use."
     },
     "invalid": {
       "url": "Esta dirección no se puede usar. Empieza con https://, no lleva usuario ni contraseña y no es de una red interna.",

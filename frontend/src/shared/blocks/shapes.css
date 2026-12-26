@@ -195,6 +195,83 @@
   stroke-width: 2;
   outline: none;
 }
+.map-frame {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 260px;
+}
+.map-closer {
+  cursor: grab;
+  touch-action: none;
+}
+.map-closer:focus-visible {
+  outline: 2px solid var(--c-1);
+  outline-offset: -2px;
+}
+.map-zoom {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.map-zoom button {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--grid);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.map-zoom button:hover:not(:disabled) {
+  color: var(--ink);
+  border-color: var(--muted);
+}
+.map-zoom button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.map-ground {
+  fill: var(--surface-2);
+  stroke: var(--muted);
+  stroke-width: 0.7;
+  stroke-opacity: 0.6;
+}
+.map-pin,
+.map-square {
+  fill: color-mix(in srgb, var(--look-color) var(--look-mix), var(--surface));
+}
+.map-pin {
+  fill-opacity: 0.65;
+  stroke: var(--surface);
+  stroke-width: 1;
+}
+.map-square {
+  stroke: var(--surface);
+  stroke-width: 0.5;
+}
+.brazil-state,
+.map-ground,
+.map-pin,
+.map-square {
+  vector-effect: non-scaling-stroke;
+}
+.map-pin:hover,
+.map-pin:focus-visible,
+.map-square:hover,
+.map-square:focus-visible {
+  stroke: var(--ink);
+  stroke-width: 2;
+  outline: none;
+}
+
 .brazil-name {
   pointer-events: none;
   text-anchor: middle;

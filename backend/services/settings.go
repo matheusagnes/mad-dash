@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"go.laravel.com/config"
@@ -26,6 +27,7 @@ import (
 	"app/engine/model"
 	"app/engine/network"
 	"app/engine/paper"
+	"app/engine/places"
 	"app/engine/transport"
 	"app/ldap"
 	"app/models"
@@ -121,6 +123,9 @@ type Settings struct {
 	Embed EmbedSettings
 	// Sites are the ones whose pictures may be in a table, as https://name: MD_ALLOWED_SITES.
 	Sites []string
+	// Postal has where each postal code is, of the file in MD_POSTAL_CODES. It is nil without one,
+	// and read by the first map that asks.
+	Postal func() (*places.Postal, error)
 
 	Notify   notify.Settings
 	Channels int // MD_NOTIFY_MAX_CHANNELS, of an alert or a subscription
@@ -310,7 +315,8 @@ func settings(env *config.Env) Settings {
 		SAMLHandshake: time.Duration(env.Int("MD_SAML_HANDSHAKE_TTL", 600)) * time.Second,
 		SAMLOnLogin:   env.Bool("MD_SAML_SHOW_ON_LOGIN", true),
 
-		Sites: sites(env.String("MD_ALLOWED_SITES")),
+		Sites:  sites(env.String("MD_ALLOWED_SITES")),
+		Postal: sync.OnceValues(func() (*places.Postal, error) { return places.OpenPostal(env.String("MD_POSTAL_CODES")) }),
 
 		TrustedIPs: strings.Split(env.String("MD_OBSERVABILITY_TRUSTED_IPS", "127.0.0.1,::1"), ","),
 		ProbeToken: env.String("MD_PROBE_TOKEN"),

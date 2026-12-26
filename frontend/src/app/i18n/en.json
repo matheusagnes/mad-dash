@@ -3740,7 +3740,8 @@
       "waterfall": "Waterfall",
       "heatmap": "Heat map",
       "calendar": "Calendar",
-      "map_br": "Map of Brazil",
+      "map_br": "Map",
+      "map_points": "Points on a map",
       "radar": "Radar",
       "treemap": "Treemap",
       "sunburst": "Sunburst",
@@ -4291,7 +4292,50 @@
       "states": "States of Brazil",
       "cities": "Municipalities of {{uf}}",
       "stateHint": "The abbreviation, the name or the IBGE code of each state.",
-      "cityHint": "The name of each municipality, with or without the state, or its IBGE code."
+      "cityHint": "The name of each municipality, with or without the state, or its IBGE code.",
+      "auto": "Automatic: Brazil or the world",
+      "world": "Countries of the world",
+      "allMicro": "Microregions of Brazil",
+      "own": "Maps of the organization",
+      "gone": "This map was deleted",
+      "citiesGroup": "Municipalities of a state",
+      "microGroup": "Microregions of a state",
+      "micro": "Microregions of {{uf}}",
+      "microHint": "The name of each microregion, with or without its state, or its IBGE code.",
+      "worldHint": "The name of each country in English, Portuguese, Spanish or French, or its code.",
+      "ownHint": "The name of each place, as in the file of the map.",
+      "pointsHint": "Name the columns lat and lng, in degrees, or cep. The points go on this map.",
+      "failed": "The maps of the organization could not be loaded.",
+      "new": "Upload a map",
+      "edit": "Edit map",
+      "newHint": "Neighborhoods, sales areas, branches: the outlines come from a GeoJSON file, and everyone in the organization can use the map.",
+      "editHint": "What you change here changes in every analysis that uses this map.",
+      "file": "GeoJSON file",
+      "fileHint": "Up to 5 MB, with points in longitude and latitude. We keep only the outlines and the names.",
+      "property": "Name of each place",
+      "propertyHint": "The field of the file with the same names as your data.",
+      "name": "Name of the map",
+      "send": "Upload map",
+      "sending": "Uploading…",
+      "places_one": "{{count}} place",
+      "places_other": "{{count}} places",
+      "deleted": "“{{name}}” went to the trash.",
+      "taken": "There is already a map with this name.",
+      "cells": "How to show the points",
+      "cellsHint": "With squares, the points that are close become one, with their sum or how many they are.",
+      "pins": "A pin for each point",
+      "across_one": "Squares: {{count}} across",
+      "across_other": "Squares: {{count}} across",
+      "wrong": {
+        "type": "This file is not a GeoJSON with a list of places.",
+        "count": "A map needs from 1 to 1,500 places.",
+        "name": "Every place needs a name of up to 120 characters. This file has no field like that.",
+        "shape": "The file may only have outlines (Polygon or MultiPolygon).",
+        "projection": "The points must be in longitude and latitude (WGS 84).",
+        "size": "The map is too large. Simplify its outlines and send it again.",
+        "tooMany_one": "The organization already has {{count}} map, the most it can have.",
+        "tooMany_other": "The organization already has {{count}} maps, the most it can have."
+      }
     },
     "goals": {
       "title": "Goals",
@@ -6069,7 +6113,8 @@
       "event": "Events",
       "term": "Glossary",
       "letterhead": "Letterheads",
-      "goal": "Goals"
+      "goal": "Goals",
+      "region": "Maps"
     },
     "deletedBy": "Deleted by {{name}} · {{when}}",
     "deletedUnknown": "Deleted {{when}}",
@@ -6162,6 +6207,9 @@
       "goal": {
         "cards": "The charts that used it are without the goal until it is back.",
         "back": "The charts that used it show the goal again."
+      },
+      "region": {
+        "cards": "The analyses that used it say that the map is gone until it comes back."
       }
     },
     "empty": {
@@ -6527,7 +6575,8 @@
     "kinds": {
       "models": "Model",
       "widgets": "Analysis",
-      "dashboards": "Dashboard"
+      "dashboards": "Dashboard",
+      "maps": "Map"
     },
     "statuses": {
       "created": "Create",
@@ -6556,7 +6605,11 @@
       "unknown_keys": "The package contains unsupported properties.",
       "question_sources": "A question on this dashboard joins or asks other sources, and a package cannot carry that yet. Take it out of the dashboard first.",
       "too_many_dependencies": "The solution exceeds the dependency limit per package.",
-      "unsupported_version": "This package version is not supported. Update mad-dash before importing."
+      "unsupported_version": "This package version is not supported. Update mad-dash before importing.",
+      "map_gone": "A card shows a map of the organization that is gone. Choose another map in the card and export again.",
+      "map_in_trash": "The map is in the trash of the destination. Restore it, or erase it, and review again.",
+      "invalid_map": "The drawing of this map is not valid. Export the solution again.",
+      "too_many_maps": "The destination has as many maps as it can. Delete one that nobody uses."
     },
     "changed": "Changes: {{fields}}",
     "fields": {
@@ -9441,7 +9494,8 @@
       "glossary": "glossary term",
       "timelines": "timeline",
       "cards": "card",
-      "dashboards": "dashboard"
+      "dashboards": "dashboard",
+      "maps": "map"
     },
     "parts": {
       "color": "color",
@@ -9462,7 +9516,8 @@
       "filters": "filters",
       "layout": "layout",
       "parent": "collection around it",
-      "official": "official"
+      "official": "official",
+      "drawing": "drawing"
     },
     "reasons": {
       "review_stale": "Something changed since you looked. See the changes again.",
@@ -9488,7 +9543,8 @@
       "source_private": "This card reads one that is only for one dashboard. Move that one to the library.",
       "source_missing": "The model, the card or the table that this card reads is not in this connection.",
       "source_cycle": "This card ends up reading its own answer.",
-      "other": "What is in the file is not valid: {{message}}"
+      "other": "What is in the file is not valid: {{message}}",
+      "too_many_maps": "The destination has as many maps as it can. Delete one that nobody uses."
     },
     "invalid": {
       "url": "This address cannot be used. It begins with https://, has no user or password in it, and is not of an internal network.",

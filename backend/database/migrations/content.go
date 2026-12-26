@@ -235,6 +235,21 @@ func contentTables(ctx context.Context) error {
 			table.Unique("organization_id", "name")
 			table.Index("organization_id", "deleted_at")
 		}},
+		table{"region_maps", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("name").Length(80)
+			table.LongText("drawing")
+			table.Integer("places")
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+			table.SoftDeletes()
+			table.BigInteger("deleted_by").Nullable()
+
+			table.Unique("organization_id", "name")
+			table.Index("organization_id", "deleted_at")
+		}},
 		table{"metric_goals", func(table *schema.Blueprint) {
 			table.ID()
 			table.ULID("ulid").Unique()

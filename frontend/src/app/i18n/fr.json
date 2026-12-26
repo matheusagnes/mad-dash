@@ -3746,7 +3746,8 @@
       "sunburst": "Anneaux",
       "sankey": "Flux",
       "boxplot": "Distribution",
-      "gantt": "Chronologie"
+      "gantt": "Chronologie",
+      "map_points": "Points sur une carte"
     },
     "preview": {
       "emptyTitle": "Pas encore d’aperçu",
@@ -4291,7 +4292,50 @@
       "states": "États du Brésil",
       "cities": "Communes de {{uf}}",
       "stateHint": "Le sigle, le nom ou le code IBGE de chaque État.",
-      "cityHint": "Le nom de chaque commune, avec ou sans l’État, ou son code IBGE."
+      "cityHint": "Le nom de chaque commune, avec ou sans l’État, ou son code IBGE.",
+      "auto": "Automatique : Brésil ou monde",
+      "world": "Pays du monde",
+      "allMicro": "Microrégions du Brésil",
+      "own": "Cartes de l’organisation",
+      "gone": "Cette carte a été supprimée",
+      "citiesGroup": "Communes d’un État",
+      "microGroup": "Microrégions d’un État",
+      "micro": "Microrégions de {{uf}}",
+      "microHint": "Le nom de chaque microrégion, avec ou sans son État, ou son code IBGE.",
+      "worldHint": "Le nom de chaque pays en français, anglais, espagnol ou portugais, ou son code.",
+      "ownHint": "Le nom de chaque lieu, comme dans le fichier de la carte.",
+      "pointsHint": "Nommez les colonnes lat et lng, en degrés, ou cep. Les points vont sur cette carte.",
+      "failed": "Impossible de charger les cartes de l’organisation.",
+      "new": "Envoyer une carte",
+      "edit": "Modifier la carte",
+      "newHint": "Quartiers, zones de vente, agences : les contours viennent d’un fichier GeoJSON, et toute l’organisation peut utiliser la carte.",
+      "editHint": "Ce que vous changez ici change dans toutes les analyses qui utilisent cette carte.",
+      "file": "Fichier GeoJSON",
+      "fileHint": "Jusqu’à 5 Mo, avec des points en longitude et latitude. Nous ne gardons que les contours et les noms.",
+      "property": "Nom de chaque lieu",
+      "propertyHint": "Le champ du fichier qui a les mêmes noms que vos données.",
+      "name": "Nom de la carte",
+      "send": "Envoyer la carte",
+      "sending": "Envoi…",
+      "places_one": "{{count}} lieu",
+      "places_other": "{{count}} lieux",
+      "deleted": "« {{name}} » est dans la corbeille.",
+      "taken": "Une carte porte déjà ce nom.",
+      "cells": "Comment montrer les points",
+      "cellsHint": "Avec des carrés, les points proches n’en font qu’un, avec leur somme ou leur nombre.",
+      "pins": "Une épingle pour chaque point",
+      "across_one": "Carrés : {{count}} en largeur",
+      "across_other": "Carrés : {{count}} en largeur",
+      "wrong": {
+        "type": "Ce fichier n’est pas un GeoJSON avec une liste de lieux.",
+        "count": "Une carte a besoin de 1 à 1 500 lieux.",
+        "name": "Chaque lieu a besoin d’un nom de 120 caractères au plus. Ce fichier n’a aucun champ de ce genre.",
+        "shape": "Le fichier ne peut contenir que des contours (Polygon ou MultiPolygon).",
+        "projection": "Les points doivent être en longitude et latitude (WGS 84).",
+        "size": "La carte est trop grande. Simplifiez ses contours et renvoyez-la.",
+        "tooMany_one": "L’organisation a déjà {{count}} carte, le maximum possible.",
+        "tooMany_other": "L’organisation a déjà {{count}} cartes, le maximum possible."
+      }
     },
     "goals": {
       "title": "Objectifs",
@@ -6069,7 +6113,8 @@
       "event": "Événements",
       "term": "Glossaire",
       "letterhead": "Papiers à en-tête",
-      "goal": "Objectifs"
+      "goal": "Objectifs",
+      "region": "Cartes"
     },
     "deletedBy": "Supprimé par {{name}} · {{when}}",
     "deletedUnknown": "Supprimé {{when}}",
@@ -6162,6 +6207,9 @@
       "goal": {
         "cards": "Les graphiques qui l’utilisaient restent sans l’objectif jusqu’à son retour.",
         "back": "Les graphiques qui l’utilisaient affichent de nouveau l’objectif."
+      },
+      "region": {
+        "cards": "Les analyses qui l’utilisaient disent que la carte n’est plus là jusqu’à son retour."
       }
     },
     "empty": {
@@ -6527,7 +6575,8 @@
     "kinds": {
       "models": "Modèle",
       "widgets": "Analyse",
-      "dashboards": "Tableau de bord"
+      "dashboards": "Tableau de bord",
+      "maps": "Carte géographique"
     },
     "statuses": {
       "created": "Créer",
@@ -6556,7 +6605,11 @@
       "unknown_keys": "Le paquet contient des propriétés non prises en charge.",
       "question_sources": "Une question de ce tableau de bord joint ou interroge d’autres sources, et un paquet ne peut pas encore la transporter. Retirez-la d’abord du tableau de bord.",
       "too_many_dependencies": "La solution dépasse la limite de dépendances par paquet.",
-      "unsupported_version": "Cette version de paquet n’est pas prise en charge. Mettez à jour mad-dash avant d’importer."
+      "unsupported_version": "Cette version de paquet n’est pas prise en charge. Mettez à jour mad-dash avant d’importer.",
+      "map_gone": "Une analyse montre une carte de l’organisation qui n’existe plus. Choisissez une autre carte dans l’analyse et exportez de nouveau.",
+      "map_in_trash": "La carte est dans la corbeille de la destination. Restaurez-la ou effacez-la, puis vérifiez de nouveau.",
+      "invalid_map": "Le dessin de cette carte n’est pas valide. Exportez de nouveau la solution.",
+      "too_many_maps": "La destination a déjà le maximum de cartes. Supprimez-en une que personne n’utilise."
     },
     "changed": "Changements : {{fields}}",
     "fields": {
@@ -9441,7 +9494,8 @@
       "glossary": "terme du glossaire",
       "timelines": "chronologie",
       "cards": "carte",
-      "dashboards": "tableau de bord"
+      "dashboards": "tableau de bord",
+      "maps": "carte géographique"
     },
     "parts": {
       "color": "couleur",
@@ -9462,7 +9516,8 @@
       "filters": "filtres",
       "layout": "disposition",
       "parent": "collection parente",
-      "official": "officiel"
+      "official": "officiel",
+      "drawing": "dessin"
     },
     "reasons": {
       "review_stale": "Quelque chose a changé depuis votre consultation. Regardez de nouveau les changements.",
@@ -9488,7 +9543,8 @@
       "source_private": "Cette carte en lit une réservée à un seul tableau de bord. Déplacez celle-ci dans la bibliothèque.",
       "source_missing": "Le modèle, la carte ou la table que lit cette carte n’est pas dans cette connexion.",
       "source_cycle": "Cette carte finit par lire sa propre réponse.",
-      "other": "Le contenu du fichier n’est pas valide : {{message}}"
+      "other": "Le contenu du fichier n’est pas valide : {{message}}",
+      "too_many_maps": "La destination a déjà le maximum de cartes. Supprimez-en une que personne n’utilise."
     },
     "invalid": {
       "url": "Cette adresse ne peut pas être utilisée. Elle commence par https://, ne contient ni utilisateur ni mot de passe et n’est pas d’un réseau interne.",

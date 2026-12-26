@@ -15,6 +15,7 @@ import (
 	"app/engine/dashboard"
 	"app/engine/failure"
 	"app/engine/ordered"
+	"app/engine/places"
 	"app/engine/widget"
 	"app/input"
 	"app/models"
@@ -145,6 +146,28 @@ func readTheme(ctx context.Context, it item, now *models.Theme) (*models.Theme, 
 	}
 	next := starting(now)
 	next.Name, next.Body = it.key, string(body)
+
+	return next, nil
+}
+
+func (w *work) readMap(ctx context.Context, it item, now *models.RegionMap) (*models.RegionMap, error) {
+	if _, err := check(ctx, it, input.F("name", "required|string|max:80"), input.F("drawing", "required|array")); err != nil {
+		return nil, err
+	}
+	drawing, _ := it.document.Get("drawing")
+	sent, err := json.Marshal(drawing)
+	if err != nil {
+		return nil, err
+	}
+	drawn, err := places.Drawn(sent)
+	if err != nil {
+		return nil, err
+	}
+	if now == nil && len(w.maps.stored)+len(w.maps.next) >= models.MaxRegionMaps {
+		return nil, refuse("There are too many maps.", "reason", "too_many_maps", "max", models.MaxRegionMaps)
+	}
+	next := starting(now)
+	next.Name, next.Drawing, next.Places = it.key, string(drawn.File), drawn.Count()
 
 	return next, nil
 }
