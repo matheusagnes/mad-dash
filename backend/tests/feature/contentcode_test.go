@@ -35,7 +35,7 @@ type contentPlan struct {
 }
 
 // written makes one thing of each kind and gives them as files.
-func written(t *testing.T, client *laraveltest.Client, as tests.Person, source models.DataSource) modelcode.Files {
+func inFiles(t *testing.T, client *laraveltest.Client, as tests.Person, source models.DataSource) modelcode.Files {
 	t.Helper()
 	owner := client.WithToken(as.Token)
 	_, dataset := modeled(t, client, as, source, sales())
@@ -71,7 +71,7 @@ func TestTheContentGoesToAnotherOrganization(t *testing.T) {
 	password := "the-password-" + rand.Text()
 	source := connect(t, client, ana, func(source *models.DataSource) { source.Password = &password })
 	connect(t, client, bia, nil)
-	files := written(t, client, ana, source)
+	files := inFiles(t, client, ana, source)
 
 	for _, name := range []string{
 		"collections/north.yaml", "models/sales.yaml", "snippets/recent.yaml", "glossary/terms.yaml", "timelines/prices.yaml",
@@ -135,7 +135,7 @@ func TestAChangeInAFileIsOneChangeInAPlan(t *testing.T) {
 	client := tests.New(t, nil)
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
 	owner := client.WithToken(ana.Token)
-	files := written(t, client, ana, connect(t, client, ana, nil))
+	files := inFiles(t, client, ana, connect(t, client, ana, nil))
 
 	// Only what is sent is looked at, and what it names may be here already.
 	renamed := modelcode.Files{"cards/revenue.yaml": strings.Replace(files["cards/revenue.yaml"], "name: Revenue", "name: Income", 1)}
