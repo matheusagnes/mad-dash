@@ -16,7 +16,8 @@ import { gaps } from '../gaps';
 import { blockTexts } from '../texts';
 import { inkOn, mix } from '../color';
 import { catAxis, frame, money, shadeColor, valAxis, valueLabel } from './parts';
-import { escaped, fmtBR, resolveColor, type ResolvedTheme } from './theme';
+import { fmtBR, resolveColor, type ResolvedTheme } from './theme';
+import { lines, tip, tooltipOf } from './tip';
 
 export type ShapeBlock =
   | HeatmapBlock
@@ -33,7 +34,6 @@ type Option = Record<string, unknown>;
 const NO_VISUAL = { show: false, min: 0, max: 1, inRange: { opacity: [1, 1] } };
 
 export function shapeToOption(block: ShapeBlock, t: ResolvedTheme, base: Option): Option {
-  const tooltip = base.tooltip as object;
   const col = (c: string | undefined, name: string) =>
     resolveColor(c ?? categoryColor(name), t.palette[0]!);
 
@@ -60,11 +60,11 @@ export function shapeToOption(block: ShapeBlock, t: ResolvedTheme, base: Option)
       );
       return {
         ...base,
-        tooltip: {
-          ...tooltip,
-          formatter: ({ value: [x, y, v] }: { value: [number, number, number] }) =>
-            `${escaped(ys[y]!)} × ${escaped(xs[x]!)}<br/><b>${say(v)}</b>`,
-        },
+        tooltip: tooltipOf(
+          base,
+          ({ value: [x, y, v] }: { value: [number, number, number] }) =>
+            tip`${ys[y]!} × ${xs[x]!}<br/><b>${say(v)}</b>`,
+        ),
         grid: { ...frame(t, { legend: 'off' }).grid, top: 8, right: 8 },
         xAxis: catAxis(t, xs),
         yAxis: { ...catAxis(t, ys), inverse: true },
@@ -103,11 +103,11 @@ export function shapeToOption(block: ShapeBlock, t: ResolvedTheme, base: Option)
       const rows = years.map((year) => block.days.filter((d) => d.date.startsWith(year)));
       return {
         ...base,
-        tooltip: {
-          ...tooltip,
-          formatter: ({ value: [date, v] }: { value: [string, number] }) =>
-            `${formatDate(date, 'long')}<br/><b>${say(v)}</b>`,
-        },
+        tooltip: tooltipOf(
+          base,
+          ({ value: [date, v] }: { value: [string, number] }) =>
+            tip`${formatDate(date, 'long') ?? date}<br/><b>${say(v)}</b>`,
+        ),
         visualMap: { ...NO_VISUAL, seriesIndex: years.map((_, i) => i) },
         calendar: rows.map((days, i) => {
           const dates = days.map((d) => d.date).sort();
@@ -154,16 +154,16 @@ export function shapeToOption(block: ShapeBlock, t: ResolvedTheme, base: Option)
       const stack = { type: 'bar', stack: 'steps', barMaxWidth: 46 };
       return {
         ...base,
-        tooltip: {
-          ...tooltip,
-          trigger: 'axis',
-          axisPointer: { type: 'shadow' },
-          formatter: ([{ dataIndex: i }]: [{ dataIndex: number }]) =>
-            `${escaped(labels[i]!)}<br/><b>${say(i)}</b>${block.unit ? ` ${escaped(block.unit)}` : ''}` +
-            (i < block.steps.length
-              ? `<br/>${blockTexts().total}: ${fmtBR(bars[i]!.to, block.format)}`
-              : ''),
-        },
+        tooltip: tooltipOf(
+          base,
+          ([{ dataIndex: i }]: [{ dataIndex: number }]) => {
+            const value = tip`${labels[i]!}<br/><b>${say(i)}</b>${block.unit ? ` ${block.unit}` : ''}`;
+            return i < block.steps.length
+              ? lines(value, tip`${blockTexts().total}: ${fmtBR(bars[i]!.to, block.format)}`)
+              : value;
+          },
+          { trigger: 'axis', axisPointer: { type: 'shadow' } },
+        ),
         grid,
         xAxis: catAxis(t, labels, false, block.axes),
         // Room for the numbers that are under a bar.
@@ -235,17 +235,15 @@ export function shapeToOption(block: ShapeBlock, t: ResolvedTheme, base: Option)
       const { legend } = frame(t, block);
       return {
         ...base,
-        tooltip: {
-          ...tooltip,
-          formatter: ({ dataIndex }: { dataIndex: number }) => {
-            const s = block.series[dataIndex]!;
-            const values = gaps(s.values, s.missing);
-            const lines = labels.map(
-              (l, i) => `${escaped(l)}: <b>${money(block.unit, s.format)(values[i] ?? null)}</b>`,
-            );
-            return [escaped(s.name), ...lines].join('<br/>');
-          },
-        },
+        tooltip: tooltipOf(base, ({ dataIndex }: { dataIndex: number }) => {
+          const s = block.series[dataIndex]!;
+          const say = money(block.unit, s.format);
+          const values = gaps(s.values, s.missing);
+          return lines(
+            tip`${s.name}`,
+            ...labels.map((label, i) => tip`${label}: <b>${say(values[i] ?? null)}</b>`),
+          );
+        }),
         legend,
         radar: {
           indicator: labels.map((name) => ({ name, max: block.max })),
@@ -304,21 +302,14 @@ export function shapeToOption(block: ShapeBlock, t: ResolvedTheme, base: Option)
         block.showValues ? `${name}\n${fmtBR(value, block.format)}` : name;
       return {
         ...base,
-        tooltip: {
-          ...tooltip,
-          formatter: ({
-            treePathInfo,
-            value,
-          }: {
-            treePathInfo: Array<{ name: string }>;
-            value: number;
-          }) =>
-            `${treePathInfo
-              .slice(1)
-              .map((n) => escaped(n.name))
-              .join(' › ')}<br/>` +
-            `<b>${say(value)}</b> (${formatNumber(value / total, { kind: 'percent' })})`,
-        },
+        tooltip: tooltipOf(
+          base,
+          ({ treePathInfo, value }: { treePathInfo: Array<{ name: string }>; value: number }) => {
+            const path = treePathInfo.slice(1).map((n) => n.name);
+            const share = formatNumber(value / total, { kind: 'percent' });
+            return tip`${path.join(' › ')}<br/><b>${say(value)}</b> (${share})`;
+          },
+        ),
         series: [
           isMap
             ? {
@@ -374,13 +365,10 @@ export function shapeToOption(block: ShapeBlock, t: ResolvedTheme, base: Option)
       const say = money(block.unit, block.format);
       return {
         ...base,
-        tooltip: {
-          ...tooltip,
-          formatter: ({ dataType, name, value, data }: SankeyTip) =>
-            dataType === 'edge'
-              ? `${escaped(data.source ?? '')} → ${escaped(data.target ?? '')}<br/><b>${say(value)}</b>`
-              : `${escaped(name)}<br/><b>${say(value)}</b>`,
-        },
+        tooltip: tooltipOf(base, ({ dataType, name, value, data }: SankeyTip) => {
+          const what = dataType === 'edge' ? `${data.source ?? ''} → ${data.target ?? ''}` : name;
+          return tip`${what}<br/><b>${say(value)}</b>`;
+        }),
         series: [
           {
             type: 'sankey',
@@ -413,20 +401,11 @@ export function shapeToOption(block: ShapeBlock, t: ResolvedTheme, base: Option)
       const color = t.palette[0]!;
       return {
         ...base,
-        tooltip: {
-          ...tooltip,
-          trigger: 'item',
-          formatter: ({
-            dataIndex,
-            seriesType,
-            value,
-          }: {
-            dataIndex: number;
-            seriesType: string;
-            value: [number, number];
-          }) => {
+        tooltip: tooltipOf(
+          base,
+          ({ dataIndex, seriesType, value }: BoxTip) => {
             if (seriesType === 'scatter') {
-              return `${escaped(labels[value[0]]!)}<br/>${texts.outlier}: <b>${say(value[1])}</b>`;
+              return tip`${labels[value[0]]!}<br/>${texts.outlier}: <b>${say(value[1])}</b>`;
             }
             const b = block.boxes[dataIndex]!;
             const rows: Array<[string, string]> = [
@@ -437,12 +416,13 @@ export function shapeToOption(block: ShapeBlock, t: ResolvedTheme, base: Option)
               [texts.low, say(b.low)],
               [texts.rows, formatNumber(b.count)],
             ];
-            return [
-              escaped(labels[dataIndex]!),
-              ...rows.map(([name, v]) => `${name}: <b>${v}</b>`),
-            ].join('<br/>');
+            return lines(
+              tip`${labels[dataIndex]!}`,
+              ...rows.map(([name, v]) => tip`${name}: <b>${v}</b>`),
+            );
           },
-        },
+          { trigger: 'item' },
+        ),
         grid: frame(t, { legend: 'off', axes: block.axes }).grid,
         xAxis: catAxis(t, labels, false, block.axes),
         yAxis: valAxis(t, block.format, block.axes),
@@ -475,4 +455,10 @@ interface SankeyTip {
   name: string;
   value: number;
   data: { source?: string; target?: string };
+}
+
+interface BoxTip {
+  dataIndex: number;
+  seriesType: string;
+  value: [number, number];
 }

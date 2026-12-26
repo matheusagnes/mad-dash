@@ -73,11 +73,6 @@ export function fmtBR(n: number, format?: BlockFormat): string {
   return formatCompact(n, format);
 }
 
-/** For the text of a tooltip, which ECharts reads as HTML. */
-export function escaped(text: string): string {
-  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-}
-
 /** Shared defaults (rounded dark tooltip, lean grid). */
 export function baseOption(t: ResolvedTheme): Record<string, unknown> {
   return {

@@ -34,7 +34,8 @@ import {
   ZOOM_ROOM,
 } from './parts';
 import { shapeToOption, type ShapeBlock } from './shapes';
-import { baseOption, escaped, fmtBR, resolveColor, resolveTheme, type ResolvedTheme } from './theme';
+import { lines, tip, tooltipOf } from './tip';
+import { baseOption, fmtBR, resolveColor, resolveTheme, type ResolvedTheme } from './theme';
 
 export type EChartableBlock =
   | BarBlock
@@ -48,7 +49,8 @@ export type EChartableBlock =
   | ComboBlock
   | ShapeBlock;
 
-const ECHARTABLE = new Set([
+/** Every chart that ECharts draws. */
+export const ECHARTABLE: ReadonlySet<string> = new Set<EChartableBlock['type']>([
   'bar', 'bars', 'line', 'area', 'donut', 'pie', 'gauge', 'funnel', 'scatter', 'combo',
   'heatmap', 'calendar', 'waterfall', 'radar', 'treemap', 'sunburst', 'sankey', 'boxplot',
 ]);
@@ -299,12 +301,12 @@ export function blockToOption(
       };
       return {
         ...base,
-        tooltip: {
-          ...tooltip,
-          trigger: 'item',
-          formatter: ({ name, value }: { name: string; value: number }) =>
-            `${escaped(name)}<br/><b>${fmtBR(value, block.format)}</b> (${share(value)})`,
-        },
+        tooltip: tooltipOf(
+          base,
+          ({ name, value }: { name: string; value: number }) =>
+            tip`${name}<br/><b>${fmtBR(value, block.format)}</b> (${share(value)})`,
+          { trigger: 'item' },
+        ),
         legend: {
           ...legend,
           data: names,
@@ -408,12 +410,16 @@ export function blockToOption(
       const goals = (block.goals ?? []).filter((goal) => goal.value !== undefined);
       return {
         ...base,
-        tooltip: {
-          ...tooltip,
-          trigger: 'item',
-          formatter: ({ data }: { data: { name?: string; value: [number, number] } }) =>
-            `${escaped(data.name ?? '')}<br/>${escaped(xTitle ?? 'x')}: <b>${fmtBR(data.value[0])}</b><br/>${escaped(yTitle ?? 'y')}: <b>${fmtBR(data.value[1])}</b>`,
-        },
+        tooltip: tooltipOf(
+          base,
+          ({ data }: { data: { name?: string; value: [number, number] } }) =>
+            lines(
+              tip`${data.name ?? ''}`,
+              tip`${xTitle ?? 'x'}: <b>${fmtBR(data.value[0])}</b>`,
+              tip`${yTitle ?? 'y'}: <b>${fmtBR(data.value[1])}</b>`,
+            ),
+          { trigger: 'item' },
+        ),
         grid,
         // The range, the zero and the logarithm are of the vertical axis, as in the other charts.
         xAxis: { ...valAxis(t, undefined, { y: xTitle }), scale: axes.zero === false },
