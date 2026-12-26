@@ -5849,7 +5849,48 @@
     "openedTokens_one": "{{count}} token de embed generado por ella vale hasta el {{at}}.",
     "openedTokens_other": "{{count}} tokens de embed generados por ella todavía valen, el último hasta el {{at}}.",
     "withdraw": "Cerrar también lo que abrió",
-    "withdrawHint": "Márcalo si la clave puede estar en manos equivocadas. Si solo vas a reemplazarla, déjalo así: los dashboards abiertos en los portales se detendrían."
+    "withdrawHint": "Márcalo si la clave puede estar en manos equivocadas. Si solo vas a reemplazarla, déjalo así: los dashboards abiertos en los portales se detendrían.",
+    "scopes": "Qué puede usar",
+    "scopesLimit": "Solo algunas partes de la API",
+    "scopesHint": "Sin esto, puede hacer todo lo que su rol permite.",
+    "scopeLevels": {
+      "none": "Nada",
+      "read": "Leer",
+      "write": "Leer y cambiar"
+    },
+    "scopeOther": "Fuera de sus límites",
+    "scopeCount_one": "{{count}} parte de la API",
+    "scopeCount_other": "{{count}} partes de la API",
+    "resources": {
+      "dashboards": "Dashboards y líneas de tiempo",
+      "widgets": "Tarjetas",
+      "models": "Modelos, métricas y glosario",
+      "sources": "Conexiones y hojas de cálculo",
+      "content": "Colecciones, búsqueda y papelera",
+      "sharing": "Enlaces públicos y tokens de incrustación",
+      "files": "Informes y archivos",
+      "deliveries": "Canales, alertas y suscripciones",
+      "webhooks": "Webhooks",
+      "organization": "Ajustes de la organización",
+      "assistant": "Asistente",
+      "operation": "Uso, historial y caché"
+    },
+    "requests_one": "{{count}} petición en 30 días",
+    "requests_other": "{{count}} peticiones en 30 días",
+    "usage": "Uso",
+    "usageNamed": "Uso de la clave {{name}}",
+    "usageTitle": "Uso de {{name}}",
+    "usageHint": "Peticiones de los últimos 30 días, por día en UTC.",
+    "usageFailed": "No se pudo cargar el uso.",
+    "usageEmpty": "Ninguna petición en los últimos 30 días.",
+    "usageDays": "Peticiones por día",
+    "usageDay": "{{day}}: {{requests}}",
+    "usagePart": "Parte de la API",
+    "usageColumns": {
+      "requests": "Peticiones",
+      "refused": "Rechazadas",
+      "failed": "Con fallo"
+    }
   },
   "exports": {
     "open": "Exportar todas las filas…",
@@ -6043,7 +6084,8 @@
       "dataset": "modelo",
       "data_source": "conexión",
       "collection": "colección",
-      "audit": "registro de auditoría"
+      "audit": "registro de auditoría",
+      "webhook": "webhook"
     },
     "details": {
       "role": "rol",
@@ -6069,7 +6111,10 @@
       "accepted": "enviadas",
       "card": "tarjeta",
       "password": "contraseña",
-      "until": "hasta"
+      "until": "hasta",
+      "scopes": "límites",
+      "events": "eventos",
+      "host": "dirección"
     },
     "values": {
       "viewer": "lector",
@@ -6084,5 +6129,78 @@
       "mcp": "agente",
       "scim": "directorio de la empresa"
     }
+  },
+  "webhooks": {
+    "title": "Webhooks",
+    "hint": "Tus otros sistemas se enteran cuando algo ocurre aquí: se publicó un dashboard, un archivo está listo, saltó una alerta. Los mensajes llevan nombres, nunca los números.",
+    "create": "Crear webhook",
+    "createTitle": "Crear webhook",
+    "editTitle": "Editar webhook",
+    "dialogHint": "Cada mensaje va firmado, para que tu sistema compruebe de dónde viene. Lo que no llega se reintenta durante un día y medio.",
+    "empty": "Aún no hay webhooks.",
+    "failed": "No se pudieron cargar los webhooks.",
+    "unknown": "el servidor no respondió",
+    "name": "Nombre",
+    "url": "Dirección",
+    "urlKept": "Déjalo vacío para mantener la dirección en {{host}}.",
+    "events": "Qué avisar",
+    "event": {
+      "dashboard_created": "Dashboard creado",
+      "dashboard_published": "Dashboard publicado",
+      "dashboard_viewed": "Dashboard visto",
+      "dashboard_deleted": "Dashboard eliminado",
+      "dashboard_link_opened": "Enlace público creado",
+      "dashboard_link_closed": "Enlace público terminado",
+      "file_ready": "Archivo listo",
+      "file_failed": "Archivo no creado",
+      "file_downloaded": "Archivo descargado",
+      "subscription_sent": "Suscripción enviada",
+      "alert_triggered": "Saltó una alerta",
+      "member_added": "Entró una persona",
+      "member_removed": "Salió una persona"
+    },
+    "eventCount_one": "{{count}} evento",
+    "eventCount_other": "{{count}} eventos",
+    "never": "Nada enviado aún",
+    "last": "Último envío {{at}}",
+    "lastError": "último problema: {{error}}",
+    "stopped": {
+      "gone": "Apagado: la dirección ya no existe",
+      "failing": "Apagado: demasiados fallos"
+    },
+    "turn": "Webhook {{name}} activo",
+    "test": "Probar",
+    "testNamed": "Probar {{name}}",
+    "testArrived": "La prueba llegó.",
+    "testFailed": "La prueba no llegó: {{error}}",
+    "history": "Historial",
+    "historyNamed": "Historial de {{name}}",
+    "historyTitle": "Lo enviado a {{name}}",
+    "historyHint": "Los últimos eventos, con lo que respondió tu sistema.",
+    "historyEmpty": "Aún no se envió nada.",
+    "status": {
+      "waiting": "Se reintentará",
+      "delivered": "Llegó",
+      "failed": "Abandonado"
+    },
+    "attempts_one": "{{count}} intento",
+    "attempts_other": "{{count}} intentos",
+    "next": "próximo {{at}}",
+    "resend": "Enviar de nuevo",
+    "resendNamed": "Enviar de nuevo {{event}} de {{at}}",
+    "body": "Mensaje",
+    "edit": "Editar",
+    "editNamed": "Editar {{name}}",
+    "deleteNamed": "Eliminar {{name}}",
+    "deleteTitle": "¿Eliminar el webhook {{name}}?",
+    "deleteHint": "Tu sistema deja de recibir avisos de inmediato y el historial también se borra.",
+    "renew": "Crear otro secreto",
+    "secretTitle": "Copia el secreto ahora",
+    "secretHint": "No se vuelve a mostrar. Tu sistema lo usa para comprobar la firma de cada mensaje.",
+    "secret": "Secreto",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "done": "Ya lo copié",
+    "save": "Guardar"
   }
 }
