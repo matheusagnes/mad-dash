@@ -1,6 +1,7 @@
 package widgets
 
 import (
+	"net/http"
 	"strings"
 
 	"go.laravel.com/date"
@@ -21,7 +22,8 @@ import (
 	"app/usage"
 )
 
-// Preview draws a widget that was not saved, over a model or over a table.
+// Preview draws a widget that was not saved, over a model or over a table. Whoever only
+// reads has the models: the rest takes SQL, or knowing the tables.
 func Preview(r *web.Request) *web.Response {
 	data, may, err := read(r,
 		input.F("dataSourceUlid", "required_without:datasetUlid|string|max:26"),
@@ -34,6 +36,9 @@ func Preview(r *web.Request) *web.Response {
 	)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if !tenant.Role(r).Includes(models.Editor) && (data.String("datasetUlid") == "" || data.String("kind") == string(widget.SQL)) {
+		return web.Fail(api.Fail(http.StatusForbidden, api.AuthForbidden, "Insufficient role.", map[string]models.Role{"requiredRole": models.Editor}))
 	}
 	dataset, source, err := reads(r, may, data)
 	if err != nil {

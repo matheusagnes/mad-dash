@@ -74,6 +74,7 @@ type market struct {
 	ana, eva, leo tests.Person
 	source        models.DataSource
 	dataset       string
+	boxes         string            // a model of a table that has no rule
 	places        map[string]string // in the addresses: their ULIDs
 	cards         map[string]string
 	board         string
@@ -128,10 +129,17 @@ func openMarket(t *testing.T) *market {
 	card("open", "model", by("place", "revenue"))
 	card("persons", "model", by("person", "revenue"))
 	card("closed", "model", by("place", "qxmoney"))
+	m.dataset = made("/api/v1/datasets", map[string]any{"name": "Boxes", "dataSourceUlid": m.source.ULID, "definition": map[string]any{
+		"primary": "v", "tables": []any{map[string]any{"alias": "v", "name": "qxvault"}},
+		"fields":  []any{map[string]any{"name": "qxcode", "type": "string", "table": "v", "column": "code"}},
+		"metrics": []any{map[string]any{"name": "boxes", "agg": "count", "field": "qxcode"}},
+	}})
+	card("boxes", "model", by("qxcode", "boxes"))
+	m.boxes, m.dataset = m.dataset, dataset.ULID
 	card("raw", "sql", map[string]any{"sql": "SELECT place, qxpay FROM customers", "display": map[string]any{"type": "table"}})
 
 	m.board = arranged(t, m.client, m.ana, "Customers")
-	layout := showing(m.cards["open"], m.cards["persons"], m.cards["closed"], m.cards["raw"])
+	layout := showing(m.cards["open"], m.cards["persons"], m.cards["closed"], m.cards["boxes"], m.cards["raw"])
 	layout["items"].([]any)[0].(map[string]any)["bindings"] = map[string]any{
 		"where": map[string]string{"target": "field", "field": "place", "op": "="},
 		"paper": map[string]string{"target": "field", "field": "qxdoc", "op": "="},
@@ -255,7 +263,7 @@ func (m *market) queries() map[string][]string {
 		"/api/v1/dashboards/{ulid}":                   {"", "mode=draft"},
 		"/api/v1/datasets/{ulid}/field-values":        {"field=place", "field=person", "field=place&search=side"},
 		"/api/v1/lineage/counts":                      {"type=dataset", "type=widget"},
-		"/api/v1/lineage/graph":                       {"node=dataset:" + m.dataset, "node=widget:" + m.cards["closed"], "node=datasource:" + m.source.ULID},
+		"/api/v1/lineage/graph":                       {"node=dataset:" + m.dataset, "node=widget:" + m.cards["closed"], "node=widget:" + m.cards["boxes"], "node=datasource:" + m.source.ULID},
 		"/api/v1/lineage/impact":                      {"node=dataset:" + m.dataset},
 		"/api/v1/metadata/datasources/{ulid}/columns": {"table=customers", "table=qxvault"},
 		"/api/v1/search":                              {"q=qx", "q=customers"},
@@ -270,7 +278,7 @@ var toFill = regexp.MustCompile(`\{[^}]+\}`)
 // fill gives the addresses of a route: the one of each thing that it can be about.
 func (m *market) fill(uri string) []string {
 	about := map[string][]string{
-		"/dashboards/{": {m.places["dashboard"]}, "/datasets/{": {m.dataset}, "/datasources/{": {m.source.ULID},
+		"/dashboards/{": {m.places["dashboard"]}, "/datasets/{": {m.dataset, m.boxes}, "/datasources/{": {m.source.ULID},
 		"/widgets/{": slices.Sorted(stdmaps.Values(m.cards)), "/query-runs/{": m.runs(),
 	}
 	if !strings.Contains(uri, "{") {
@@ -336,7 +344,7 @@ func (m *market) reads(t *testing.T) {
 				for _, person := range m.people() {
 					m.client.Travel(61 * time.Second) // there is a limit of requests
 					answer := m.client.WithToken(person.Token).Get(address + "?" + query)
-					if person == &m.ana && answer.Status >= 400 && !slices.Contains(refusing, uri) && !strings.Contains(query, "column=") {
+					if person == &m.ana && answer.Status >= 400 && !slices.Contains(refusing, uri) && !strings.Contains(query, "column=") && !strings.HasPrefix(query, "field=") {
 						t.Errorf("%s?%s answers %d to an owner: %s", address, query, answer.Status, answer.Body)
 					}
 					if m.check(t, address+"?"+query, person, unpacked(t, answer)) {

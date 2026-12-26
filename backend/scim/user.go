@@ -2,7 +2,6 @@ package scim
 
 import (
 	"cmp"
-	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -120,9 +119,11 @@ func (u *User) Replace(body Object) error {
 			return err
 		}
 	}
+	// What is not there any more opened rows, so it does not stay.
+	u.Attributes = nil
 	for _, schema := range []string{ownSchema, enterpriseSchema} {
 		if sent, ok := body[strings.ToLower(schema)]; ok {
-			if err := errors.Join(u.extend(schema, "", nil), u.extend(schema, "", sent)); err != nil {
+			if err := u.extend(schema, "", sent); err != nil {
 				return err
 			}
 		}

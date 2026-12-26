@@ -105,8 +105,8 @@ func defaultsOf(params any, today time.Time) (map[string]any, error) {
 	return values, nil
 }
 
-// Preview answers a question about a saved model, for whoever edits it. With a definition,
-// it answers as the model will be when that is saved.
+// Preview answers a question about a saved model, for whoever may see it. With a definition,
+// it answers as the model will be when that is saved, and only for who may edit it.
 func Preview(r *web.Request) *web.Response {
 	dataset, may, err := find(r)
 	if err != nil {

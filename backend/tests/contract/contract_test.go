@@ -81,6 +81,8 @@ var variables = map[string]string{
 
 // better lists the cases where Go does not repeat PHP on purpose, and why.
 var better = map[string]string{
+	"Feature/RouteAuthenticationTest/test-every-role-restricted-route-rejects-a-viewer-de29c0-34":                                           "whoever only reads asks a model too",
+	"Feature/RouteAuthenticationTest/test-every-role-restricted-route-rejects-a-viewer-de29c0-43":                                           "whoever only reads asks a model too",
 	"Feature/RowConnectionPolicyTest/test-existing-alias-caches-queries-and-browse-estimates-require-review-c19038-05":                      "the member learns nothing of the tables that no rule opens to them",
 	"Feature/ScopedBrowseTest/test-cold-or-refreshed-schema-reads-no-counts-and-populates-the-complete-shared-structure-550f85-01":          "the member learns nothing of the tables that no rule opens to them",
 	"Feature/ScopedBrowseTest/test-cold-or-refreshed-schema-reads-no-counts-and-populates-the-complete-shared-structure-550f85-02":          "the member learns nothing of the tables that no rule opens to them",

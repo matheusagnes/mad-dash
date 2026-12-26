@@ -140,6 +140,7 @@ func (c *SsoConnection) Attributes() AttributeMap {
 		Email:  cmp.Or(strings.TrimSpace(stored.Email), "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress"),
 		Name:   cmp.Or(strings.TrimSpace(stored.Name), "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name"),
 		Groups: cmp.Or(strings.TrimSpace(stored.Groups), "http://schemas.microsoft.com/ws/2008/06/identity/claims/groups"),
+		Others: stored.Others,
 	}
 }
 

@@ -124,6 +124,7 @@ var theirs = []string{
 	"POST /api/v1/onboarding/skip", "POST /api/v1/onboarding/reset",
 	"PUT /api/v1/governance/favorites/{type}/{ulid}", "DELETE /api/v1/governance/favorites/{type}/{ulid}",
 	"POST /api/v1/trash/{type}/{ulid}/restore", "POST /api/v1/browse/datasources/{ulid}/sync",
+	"POST /api/v1/datasets/{ulid}/preview", "POST /api/v1/widgets/preview",
 	"POST /api/v1/widgets/{ulid}/exports", "DELETE /api/v1/exports/{ulid}",
 }
 

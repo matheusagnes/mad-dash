@@ -152,7 +152,8 @@ func connections(route *routing.Router) {
 		route.Get("/{ulid}", datasets.Show).Name("show")
 		editor.Patch("/{ulid}", datasets.Update).Name("update")
 		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{ulid}", datasets.Destroy).Name("destroy")
-		askingEditor.Post("/{ulid}/preview", datasets.Preview).Name("preview")
+		// Whoever only reads asks a model too. They save nothing, and write no SQL.
+		asking.Post("/{ulid}/preview", datasets.Preview).Name("preview")
 		asking.Get("/{ulid}/field-values", datasets.FieldValues).Name("field-values")
 
 		route.Get("/{ulid}/materialization", caching.ShowCopy).Name("materialization.show")
@@ -265,7 +266,7 @@ func boards(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		route.Get("/", widgets.Index).Name("index")
 		editor.Post("/", widgets.Store).Name("store")
-		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/preview", widgets.Preview).Name("preview")
+		route.Middleware(access.ThrottleQueries{}).Post("/preview", widgets.Preview).Name("preview")
 		route.Get("/{ulid}", widgets.Show).Name("show")
 		editor.Patch("/{ulid}", widgets.Update).Name("update")
 		editor.Delete("/{ulid}", widgets.Destroy).Name("destroy")
