@@ -106,6 +106,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `download.forbidden` | 403 | Taking results out in a file is turned off: for a [group](access-groups.md#downloads) of the person, or in the [embed token or public link](embedding.md) of the visitor. |
 | `export.outdated` | 403 | What the person may read changed after the file was made. Ask for the file again. |
 | `export.too_many` | 429 | The person already has three files waiting or being made, or the public link or the token of the embed has ten. Wait for one, or delete it. |
+| `report.borrows` | 422 | The table shows the number of another card as its goal, and not everybody who sees the table sees that card. Take the goal out, or type it, to keep the report. |
 | `report.closed_full` | 422 | The organization has no more room for closed reports; `details.maxMegabytes` is how much it has. Delete some, or raise `MD_CLOSED_REPORTS_MAX_MB`. |
 | `export.no_pdf` | 422 | A PDF was asked for, and the server does not have Typst, the program that makes them, or for a dashboard the compiled code of the charts. The image has both. See [configuration](configuration.md#files-with-all-the-rows-of-a-table). |
 | `export.too_large` | - | The `error` of a PDF that would have too many pages or bytes, or take too long. Use filters, or ask for the tables in another format. |

@@ -4765,6 +4765,7 @@
       "forbidden": "Baixar resultados está desligado para você. Fale com quem administra a organização."
     },
     "report": {
+      "borrows": "Esta tabela mostra como meta o número de outro cartão, que nem todos podem ver. Tire essa meta, ou digite o número dela, para guardar o relatório.",
       "closed_full": "Os relatórios fechados já ocupam todo o espaço que têm ({{maxMegabytes}} MB). Exclua algum, ou peça mais espaço a quem cuida da instalação."
     },
     "link": {
