@@ -37,12 +37,6 @@ export function specSummary(input: {
 
 // ---- model kind ----
 
-export interface ModelSummaryMetric {
-  label: string;
-  /** builder:metric.aggs.<agg> — null for numeric-field metrics (default agg). */
-  aggKey: string | null;
-}
-
 export interface ModelSummaryDimension {
   label: string;
   /** builder:dimension.buckets.<bucket> when the dimension is bucketed. */
@@ -52,7 +46,7 @@ export interface ModelSummaryDimension {
 export interface ModelSummary {
   vizKey: string;
   type: BlockType;
-  metrics: ModelSummaryMetric[];
+  metrics: string[];
   dimensions: ModelSummaryDimension[];
   limit: number | null;
   /** True when the limit reads as a top-N (an explicit ordering exists). */
@@ -91,7 +85,7 @@ export function pivotSummary(input: {
 /** Model-kind one-liner parts ("Soma de Revenue por Country · top 12"). */
 export function modelSummary(input: {
   type: BlockType;
-  metrics: ModelSummaryMetric[];
+  metrics: string[];
   dimensions: ModelSummaryDimension[];
   limit: number | null;
   ordered: boolean;

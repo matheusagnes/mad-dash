@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { demoToken, useEnglishLocale } from './helpers';
+import { demoToken, injectDemoSession, useEnglishLocale } from './helpers';
 
 test('who has just arrived connects a database, asks, makes a dashboard and shares it, by the keyboard', async ({
   page,
@@ -79,4 +79,22 @@ test('who has just arrived connects a database, asks, makes a dashboard and shar
   await expect(visitor.getByText('Total by status')).toBeVisible();
   await visitor.screenshot({ path: testInfo.outputPath('visitor.png') });
   await visitor.close();
+});
+
+test('on a phone what was just done does not cover the buttons of a dialog', async ({
+  page,
+  request,
+}) => {
+  await injectDemoSession(page, request);
+  await useEnglishLocale(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/getting-started');
+  await page.getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByRole('button', { name: 'New dashboard' }).first().click();
+  const cancel = page.getByRole('dialog').getByRole('button', { name: 'Cancel' });
+  await expect(cancel).toBeVisible();
+  const toast = page.locator('[data-sonner-toast]');
+  await expect(toast).toBeInViewport({ ratio: 1 });
+  const [note, button] = [await toast.boundingBox(), await cancel.boundingBox()];
+  expect(note!.y + note!.height).toBeLessThan(button!.y);
 });

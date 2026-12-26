@@ -56,7 +56,7 @@ function SourceChip({ column, mapped }: { column: ResultColumn; mapped: boolean 
       title={type}
     >
       <span className="truncate">{column.label ?? column.name}</span>
-      <span className="text-[10px] text-muted-foreground">{type}</span>
+      <span className="text-[10px]">{type}</span>
     </button>
   );
 }

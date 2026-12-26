@@ -4107,7 +4107,6 @@
       "params_one": "{{count}} parâmetro",
       "params_other": "{{count}} parâmetros",
       "notReady": "Execute o SQL e mapeie as colunas para montar a análise.",
-      "aggOf": "{{agg}} de {{metric}}",
       "byDimensionOnly": "por {{dimension}}",
       "topN": "top {{n}}",
       "filters_one": "{{count}} filtro",

@@ -254,17 +254,19 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
     return [...ulids].sort();
   }, [matrixItems, widgetsByUlid]);
 
-  const datasetQueries = useQueries({
+  const datasets = useQueries({
     queries: datasetUlids.map((ulid) => ({
       queryKey: datasetKeys.detail(ulid),
       queryFn: () => datasetsApi.get(ulid),
       staleTime: 60_000,
     })),
+    // It stays the same array while the data does.
+    combine: (queries) => queries.map((query) => query.data),
   });
   const datasetsById = useMemo(() => {
     const map = new Map<string, { fields: Array<{ name: string; label: string }> }>();
     datasetUlids.forEach((ulid, i) => {
-      const data = datasetQueries[i]?.data;
+      const data = datasets[i];
       if (data) {
         map.set(ulid, {
           fields: data.definition.fields.map((f) => ({ name: f.name, label: f.label })),
@@ -272,8 +274,7 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
       }
     });
     return map;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- datasetQueries is a new array each render; data refs are stable
-  }, [datasetUlids, ...datasetQueries.map((q) => q.data)]);
+  }, [datasetUlids, datasets]);
 
   // Options-source form support data.
   const datasetsListQuery = useReadableDatasets();
