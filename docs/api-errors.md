@@ -198,6 +198,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `lake.out_of_order` | — | In a copy: the database gave rows that are not after the last ones, because it does not order the key of the table as it compares it. |
 | `lake.types_changed` | — | In a copy: the type of a column changed to one that does not fit in what was published. Copy the whole table again. |
 | `lake.engine_off` | — | In a copy: the program that keeps the lake does not answer. |
+| `lake.files_lost` | — | In a copy: files of the table are not in the lake any more, as after an old [backup](lake.md#backup). All of its rows are copied again. |
 | `lake.store_off` | — | In a copy: the bucket with the files of the lake does not answer, or refuses its key. |
 | `lake.engine_memory` | — | In a copy: the program needed more memory or temporary disk than it may use. |
 | `lake.something_left` | — | In the erasure of a person: something of them was still found afterwards. Ask for it again. |

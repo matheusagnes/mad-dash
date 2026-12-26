@@ -10,7 +10,7 @@ folder="$(mktemp -d)"
 trap 'docker rm -f "$name" >/dev/null 2>&1 || true; docker network rm "$name" >/dev/null 2>&1 || true; rm -rf "$folder"' EXIT
 secret="$(openssl rand -hex 20)"
 
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -keyout "$folder/key.pem" -out "$folder/ca.pem" -subj "/CN=store" -addext "subjectAltName=DNS:store" 2>/dev/null
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -keyout "$folder/key.pem" -out "$folder/ca.pem" -subj "/CN=store" -addext "subjectAltName=DNS:store,DNS:localhost" 2>/dev/null
 cat > "$folder/s3.json" <<JSON
 {"identities": [{"name": "lake", "credentials": [{"accessKey": "lake-key", "secretKey": "$secret"}],
   "actions": ["Read:lakes", "Write:lakes", "List:lakes"]}]}

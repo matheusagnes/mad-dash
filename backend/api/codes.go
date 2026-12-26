@@ -209,6 +209,7 @@ const (
 	LakeEngineMemory      = "lake.engine_memory"
 	LakeStoreOff          = "lake.store_off" // where the files of the lake are, when it is not the disk
 	LakeEngineFailed      = "lake.engine_failed"
+	LakeFilesLost         = "lake.files_lost"
 	LakeKeyUnknown        = "lake.key_unknown"    // somebody was erased with an APP_KEY that is not here any more
 	LakeKeyChanged        = "lake.key_changed"    // in the middle of a copy that makes codes
 	LakeSomethingLeft     = "lake.something_left" // of a person who was being erased

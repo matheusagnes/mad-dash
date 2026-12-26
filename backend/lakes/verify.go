@@ -71,7 +71,12 @@ func count(ctx context.Context, table *models.LakeTable) (int64, error) {
 		return 0, errors.New("lakes: there are tables and no source to read them")
 	}
 	counted, ok := int64(0), false
-	err = services.From(ctx).Databases.Extract(ctx, home, "SELECT count(*) FROM "+quoted(table.Name), nil, func(row []any) error {
+	// The catalog knows how many rows there are. The last column makes the engine open every file.
+	statement := "SELECT count(*) FROM " + quoted(table.Name)
+	if table.Fields != nil && len(table.Fields.V) > 0 {
+		statement = "SELECT count(*), max(length(CAST(" + quoted(table.Fields.V[len(table.Fields.V)-1].Name) + " AS VARCHAR))) FROM " + quoted(table.Name)
+	}
+	err = services.From(ctx).Databases.Extract(ctx, home, statement, nil, func(row []any) error {
 		counted, ok = row[0].(int64)
 
 		return nil

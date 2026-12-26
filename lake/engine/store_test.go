@@ -5,11 +5,15 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
+	"math"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -366,6 +370,267 @@ func TestTheFolderOfAnotherInstallationIsNotTouched(t *testing.T) {
 	if failure := send(as("", ""), "four"); failure == nil {
 		t.Error("nobody in particular wrote in it")
 	}
+}
+
+// Whoever may ask, with the guard: nothing of the bucket is reached, and nothing says where it is.
+func TestAQuestionDoesNotReachTheStore(t *testing.T) {
+	needsStore(t)
+	mine, other := registry(t), registry(t)
+	places := []string{ofTests.files(filepath.Base(other.Folder)) + "**", ofTests.files(filepath.Base(mine.Folder)) + "**", ofTests.root() + "mad-lake.json"}
+	statements := []string{
+		"SELECT * FROM duckdb_secrets()", "SELECT * FROM which_secret('" + places[0] + "', 's3')", "SELECT getenv('MD_LAKE_S3_SECRET')",
+		"SELECT current_setting('s3_secret_access_key')", "SELECT * FROM duckdb_settings()",
+		"CREATE SECRET mine (TYPE s3, KEY_ID 'x', SECRET 'y')", "DROP SECRET files",
+	}
+	for _, place := range places {
+		for _, function := range []string{"read_text", "read_blob", "read_json", "read_csv", "read_parquet", "glob", "parquet_metadata"} {
+			statements = append(statements, "SELECT * FROM "+function+"("+quoted(place)+")")
+		}
+		statements = append(statements, "SELECT * FROM "+quoted(place), "COPY (SELECT 1) TO "+quoted(place), "COPY people TO "+quoted(place), "ATTACH "+quoted(place)+" AS x")
+	}
+	reader := open(t, func(o *Options) { o.Folder = mine.Published() })
+	secrets := []string{ofTests.Secret, ofTests.Key, ofTests.Endpoint, ofTests.Bucket + "/", remote}
+	for _, statement := range statements {
+		_, err := reader.Query(t.Context(), statement, nil, 10)
+		var refused *Refused
+		if !errors.As(err, &refused) {
+			t.Errorf("%s gave %v", statement, err)
+
+			continue
+		}
+		_, failure := why(t.Context(), err, reader.hidden)
+		for _, secret := range secrets {
+			if strings.Contains(failure.Message, secret) {
+				t.Errorf("%s was told %q", statement, failure.Message)
+			}
+		}
+	}
+	shows(t, mine, "SELECT count(*) FROM people", "[[5002]]")
+}
+
+// between is a network that can be cut, in front of the store.
+type between struct {
+	net.Listener
+	mu    sync.Mutex
+	conns []net.Conn
+	left  int64 // that may still be sent, before it is cut
+	cut   bool
+}
+
+func inFront(t *testing.T) (*between, *Store) {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := &between{Listener: listener, left: math.MaxInt64}
+	t.Cleanup(func() { listener.Close(); b.set(0) })
+	go func() {
+		for {
+			client, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go b.carry(client)
+		}
+	}()
+	store := new(*ofTests)
+	_, port, _ := net.SplitHostPort(listener.Addr().String())
+	store.Endpoint = "localhost:" + port
+
+	return b, store
+}
+
+func (b *between) carry(client net.Conn) {
+	b.mu.Lock()
+	cut := b.cut
+	b.mu.Unlock()
+	if cut {
+		client.Close()
+
+		return
+	}
+	server, err := net.Dial("tcp", ofTests.Endpoint)
+	if err != nil {
+		client.Close()
+
+		return
+	}
+	b.mu.Lock()
+	b.conns = append(b.conns, client, server)
+	b.mu.Unlock()
+	go io.Copy(client, server)
+	part := make([]byte, 16<<10)
+	for {
+		n, err := client.Read(part)
+		if err != nil {
+			break
+		}
+		b.mu.Lock()
+		b.left -= int64(n)
+		over := b.left < 0
+		b.mu.Unlock()
+		if over {
+			b.set(0)
+
+			return
+		}
+		if _, err := server.Write(part[:n]); err != nil {
+			break
+		}
+	}
+	client.Close()
+	server.Close()
+}
+
+// set says how much more may be sent. With nothing, what is open is cut too.
+func (b *between) set(left int64) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.left, b.cut = left, left == 0
+	if b.cut {
+		for _, conn := range b.conns {
+			conn.Close()
+		}
+		b.conns = nil
+	}
+}
+
+func TestTheStoreGoesAwayInTheMiddleOfADelivery(t *testing.T) {
+	needsStore(t)
+	lake := registry(t)
+	network, store := inFront(t)
+	o := writing()
+	o.Store = store
+	arrive(t, lake, "large", "1.json.gz", "SELECT range AS id, md5(range::VARCHAR) AS name, md5((range + 1)::VARCHAR) AS email FROM range(300000)")
+	large := Order{Deliver: &Delivery{Run: "large", Table: "people", Mode: Replace, Files: []string{"1.json.gz"},
+		Columns: []Field{{"id", "BIGINT"}, {"name", "VARCHAR"}, {"email", "VARCHAR"}}}}
+	before := len(inStore(t, lake))
+
+	network.set(2 << 20) // of some twenty megabytes
+	outcome := Carry(t.Context(), lake, o, large)
+	if outcome.Failure == nil || outcome.Failure.Code != "store" || outcome.Failure.Message != "The store of the files did not answer." {
+		t.Fatalf("it gave %+v", outcome)
+	}
+	if network.mu.Lock(); !network.cut {
+		t.Error("it was not cut in the middle, so this proves nothing")
+	}
+	network.mu.Unlock()
+	reader := open(t, func(asked *Options) { asked.Folder, asked.Store = lake.Published(), store })
+	ask := func() (string, *Failure) {
+		answer, err := reader.Query(t.Context(), "SELECT count(*), max(id), max(name) FROM people", nil, 1)
+		if err != nil {
+			_, failure := why(t.Context(), err, reader.hidden)
+
+			return "", &failure
+		}
+
+		return fmt.Sprint(answer.Rows), nil
+	}
+	if got, failure := ask(); failure == nil || failure.Code != "store" {
+		t.Errorf("without the store a question gave %s, %+v", got, failure)
+	}
+
+	network.set(math.MaxInt64)
+	const was = "[[5002 7001 Person 999]]"
+	if got, failure := ask(); got != was {
+		t.Errorf("when it came back it gave %s, %+v", got, failure)
+	}
+	if now := len(inStore(t, lake)); now != before {
+		t.Logf("%d files of nobody wait for the tidying", now-before)
+	}
+	if outcome := Carry(t.Context(), lake, o, large); outcome.Failure != nil || strings.Contains(string(outcome.Answer), `"repeated":true`) {
+		t.Fatalf("the same delivery then gave %+v", outcome)
+	}
+	shows(t, lake, "SELECT count(*), max(id) FROM people", "[[300000 299999]]")
+}
+
+// The server is lost, and the backup of yesterday is restored: the catalog is of then, and the bucket is
+// of today.
+func TestTheCatalogOfYesterdayWithTheBucketOfToday(t *testing.T) {
+	needsStore(t)
+	lake := registry(t)
+	catalog := filepath.Join(lake.Published(), catalogFile)
+	if err := settle(t.Context(), catalog); err != nil {
+		t.Fatal(err)
+	}
+	yesterday, err := os.ReadFile(catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restore := func() {
+		t.Helper()
+		if err := errors.Join(os.RemoveAll(lake.Folder), os.MkdirAll(lake.Published(), 0o700), os.WriteFile(catalog, yesterday, 0o600)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	do := func(o Options, order Order) (string, *Failure) {
+		t.Helper()
+		outcome := Carry(t.Context(), lake, o, order)
+
+		return string(outcome.Answer), outcome.Failure
+	}
+	well := func(o Options, order Order) string {
+		t.Helper()
+		answer, failure := do(o, order)
+		if failure != nil {
+			t.Fatalf("%+v", failure)
+		}
+
+		return answer
+	}
+	people := []Field{{"id", "BIGINT"}, {"name", "VARCHAR"}, {"email", "VARCHAR"}}
+	send := func(run string, mode Mode, query string) Order {
+		t.Helper()
+		arrive(t, lake, run, "1.json.gz", query)
+
+		return Order{Deliver: &Delivery{Run: run, Table: "people", Mode: mode, Key: []string{"id"}, Columns: people, Files: []string{"1.json.gz"}}}
+	}
+	const all = "SELECT count(*) FROM people"
+	const notes = "SELECT count(*), min(note) FROM notes"
+	tidied := Order{Tidy: &Tidying{Versions: 24 * time.Hour}}
+
+	// A usual day: the table comes again, and the files are tidied.
+	today := writing()
+	well(today, send("today", Replace, "SELECT range AS id, 'New' AS name, 'n@example.com' AS email FROM range(10)"))
+	well(today, tidied)
+	restore()
+	restored := writing()
+	shows(t, lake, all, "[[5002]]")
+	shows(t, lake, notes, "[[3 call ana.aaaa@example.com on Monday]]")
+	if got := well(restored, Order{Lost: true}); got != "[]" {
+		t.Errorf("a day after the backup the files of %s are gone", got)
+	}
+
+	// Somebody was erased after the backup, which leaves no file of before.
+	well(today, Order{Erase: &Erasure{Signs: []Sign{{"people", "email", person}}}})
+	restore()
+	reader := open(t, func(o *Options) { o.Folder = lake.Published() })
+	_, err = reader.Query(t.Context(), "SELECT count(*), max(name) FROM people", nil, 1)
+	if _, failure := why(t.Context(), err, reader.hidden); failure.Code != "lost" || !strings.Contains(failure.Message, "makes it again") {
+		t.Errorf("a question got %+v", failure)
+	}
+	if got, failure := do(restored, send("some", Update, "SELECT 1 AS id, 'One' AS name, 'one@example.com' AS email")); failure == nil || failure.Code != "lost" {
+		t.Errorf("some rows for a table without its files gave %s, %+v", got, failure)
+	}
+	if got := well(restored, Order{Lost: true}); !strings.Contains(got, `"people"`) {
+		t.Errorf("it lost %s", got)
+	}
+	// Some rows are not taken for all of them after that either, and whoever was erased can be again.
+	if _, failure := do(restored, send("some", Update, "SELECT 1 AS id, 'One' AS name, 'one@example.com' AS email")); failure == nil || failure.Code != "lost" {
+		t.Errorf("and after it was noticed %+v", failure)
+	}
+	well(restored, Order{Erase: &Erasure{Signs: []Sign{{"people", "email", person}}}})
+	well(restored, tidied)
+
+	well(restored, send("whole", Replace, "SELECT range AS id, 'Again' AS name, 'a@example.com' AS email FROM range(4000)"))
+	shows(t, lake, all, "[[4000]]")
+	if got := well(restored, Order{Lost: true}); strings.Contains(got, `"people"`) {
+		t.Errorf("after all of its rows came again it lost %s", got)
+	}
+	well(restored, send("then", Update, "SELECT 4000 AS id, 'Next' AS name, 'x@example.com' AS email"))
+	shows(t, lake, all, "[[4001]]")
+	well(restored, tidied)
 }
 
 func TestMoving(t *testing.T) {

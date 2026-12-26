@@ -163,6 +163,7 @@ type order struct {
 	Look    *Erasure  `json:"look,omitzero"`
 	Erase   *Erasure  `json:"erase,omitzero"`
 	Move    string    `json:"move,omitzero"`
+	Lost    bool      `json:"lost,omitzero"`
 	Empty   bool      `json:"empty,omitzero"`
 }
 
@@ -209,6 +210,7 @@ const (
 	Busy    = "busy"
 	Empty   = "empty"
 	Left    = "left"  // something of a person who was erased is still there
+	Lost    = "lost"  // a file of the table is gone, and only all of its rows make it again
 	Store   = "store" // where the files are did not answer, when they are not on the disk
 )
 
@@ -249,6 +251,13 @@ func (c *Client) Erase(ctx context.Context, lake string, erasure Erasure) (*Eras
 
 func (c *Client) Drop(ctx context.Context, lake, table string) error {
 	return c.ask(ctx, lake, order{Drop: table}, nil)
+}
+
+// Missing gives the tables that lost files. Nobody reads them until all of their rows come again.
+func (c *Client) Missing(ctx context.Context, lake string) ([]string, error) {
+	var tables []string
+
+	return tables, c.ask(ctx, lake, order{Lost: true}, &tables)
 }
 
 // Where Move puts the files of the tables. The store is one that the engine was told of.

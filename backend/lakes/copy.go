@@ -220,7 +220,7 @@ func (j *job) read() (next, error) {
 		}
 	}
 	if j.keyChanged() {
-		return nothing, j.beginAgain()
+		return nothing, j.beginAgain(api.LakeKeyChanged)
 	}
 	if opens, err := opens(j.ctx, j.source.ID); err != nil {
 		return nothing, err
@@ -237,8 +237,8 @@ func (j *job) keyChanged() bool {
 }
 
 // beginAgain gives the place of the run to another one, which copies everything.
-func (j *job) beginAgain() error {
-	if err := end(j.ctx, j.run, models.LakeFailed, db.Values{"error": api.LakeKeyChanged}); err != nil {
+func (j *job) beginAgain(reason string) error {
+	if err := end(j.ctx, j.run, models.LakeFailed, db.Values{"error": reason}); err != nil {
 		return err
 	}
 
@@ -612,7 +612,7 @@ func (j *job) publish() (next, error) {
 		return nothing, problem(api.LakeEngineOff)
 	}
 	if j.keyChanged() {
-		return nothing, j.beginAgain()
+		return nothing, j.beginAgain(api.LakeKeyChanged)
 	}
 	if count, err := j.running().Update(j.ctx, db.Values{"status": models.LakePublishing}); err != nil || count == 0 {
 		return nothing, err
@@ -623,6 +623,12 @@ func (j *job) publish() (next, error) {
 	if said, ok := errors.AsType[*lake.Failure](err); ok && !said.Passing() {
 		slog.WarnContext(j.ctx, "The lake refused a delivery.", "run", j.run.ULID, "code", said.Code, "message", said.Message)
 		switch said.Code {
+		case lake.Lost:
+			if j.run.Kind == models.LakeWhole && j.run.Account == nil {
+				return nothing, problem(api.LakeFilesLost)
+			}
+
+			return nothing, j.beginAgain(api.LakeFilesLost)
 		case lake.Changed:
 			return nothing, problem(api.LakeTypesChanged)
 		case lake.Memory:

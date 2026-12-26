@@ -184,11 +184,14 @@ func (w *Writer) open(ctx context.Context) (err error) {
 		return err
 	}
 
-	return w.run(ctx,
-		// Beside the published tables, and not among them.
-		"CREATE SCHEMA IF NOT EXISTS lake.mad",
-		"CREATE TABLE IF NOT EXISTS lake.mad.deliveries (run VARCHAR, receipt VARCHAR, delivered_at TIMESTAMP, published VARCHAR)",
-	)
+	return w.run(ctx, ownTables...)
+}
+
+// ownTables are beside the published ones, and not among them.
+var ownTables = []string{
+	"CREATE SCHEMA IF NOT EXISTS lake.mad",
+	"CREATE TABLE IF NOT EXISTS lake.mad.deliveries (run VARCHAR, receipt VARCHAR, delivered_at TIMESTAMP, published VARCHAR)",
+	"CREATE TABLE IF NOT EXISTS " + lostTables + " (name VARCHAR)",
 }
 
 func (w *Writer) Close() error { return errors.Join(w.rest(), w.lock.Close()) }
@@ -281,14 +284,16 @@ func (w *Writer) Deliver(ctx context.Context, d *Delivery) (*Receipt, error) {
 	if err := d.check(); err != nil {
 		return nil, err
 	}
-	receipt, err := w.receipt(ctx, d.Run)
-	if err != nil {
-		return nil, err
-	}
-	if receipt == nil {
-		if receipt, err = w.publish(ctx, d); err != nil || !receipt.Published {
-			return receipt, err
+	receipt, err := w.once(ctx, d)
+	if isLost(err) {
+		// The rows of now may be all of it, or the file is one of the receipts.
+		if _, err := w.Lost(ctx); err != nil {
+			return nil, err
 		}
+		receipt, err = w.once(ctx, d)
+	}
+	if err != nil || !receipt.Published {
+		return receipt, err
 	}
 
 	// Only now: a process that died before this finds them again.
@@ -299,6 +304,15 @@ func (w *Writer) Deliver(ctx context.Context, d *Delivery) (*Receipt, error) {
 	receipt.Bytes, err = count(ctx, w.conn, "SELECT coalesce(sum(file_size_bytes + delete_file_size_bytes), 0)::BIGINT FROM ducklake_table_info('lake') WHERE table_name = "+quoted(d.Table))
 
 	return receipt, err
+}
+
+// once publishes a run, or gives its receipt.
+func (w *Writer) once(ctx context.Context, d *Delivery) (*Receipt, error) {
+	if receipt, err := w.receipt(ctx, d.Run); err != nil || receipt != nil {
+		return receipt, err
+	}
+
+	return w.publish(ctx, d)
 }
 
 func (w *Writer) receipt(ctx context.Context, name string) (*Receipt, error) {
@@ -376,6 +390,21 @@ func (t *target) write(ctx context.Context) (*Receipt, error) {
 			return nil, err
 		}
 	}
+	whole := t.Mode == Replace && len(t.Of) == 0
+	if len(before) == 0 {
+		lost, err := t.count(ctx, "SELECT count(*) FROM "+lostTables+" WHERE name = "+quoted(t.Table))
+		if err != nil {
+			return nil, err
+		}
+		if lost > 0 && !whole {
+			return nil, ErrLost
+		}
+		if lost > 0 {
+			if err := t.exec(ctx, "DELETE FROM "+lostTables+" WHERE name = "+quoted(t.Table)); err != nil {
+				return nil, err
+			}
+		}
+	}
 	if err := t.mustBeTheirs(ctx); err != nil {
 		return nil, err
 	}
@@ -398,7 +427,7 @@ func (t *target) write(ctx context.Context) (*Receipt, error) {
 			return nil, err
 		}
 		err = t.exec(ctx, "DELETE FROM "+t.name+" AS old WHERE "+t.theirs("old.")+" AND NOT EXISTS (SELECT 1 FROM "+t.files()+" AS new WHERE "+t.sameKey()+")")
-	case t.Mode == Replace && len(t.Of) == 0 || len(before) == 0:
+	case whole || len(before) == 0:
 		err = t.create(ctx)
 	default:
 		err = t.widen(ctx, before)
@@ -775,6 +804,9 @@ type Tidying struct {
 // Tidy joins small files, and deletes the ones that no version needs. The rest of the lake
 // stays the same for who reads it.
 func (w *Writer) Tidy(ctx context.Context, keep Tidying) error {
+	if _, err := w.Lost(ctx); err != nil {
+		return err
+	}
 	if keep.Tables != nil {
 		if len(keep.Tables) == 0 {
 			return refuse("An empty list would drop every table. There is an order for that.")
@@ -796,6 +828,11 @@ func (w *Writer) Tidy(ctx context.Context, keep Tidying) error {
 	if err := w.leave(ctx); err != nil {
 		return err
 	}
+	grace := keep.Grace
+	if w.catalog.remote() {
+		// A backup has the catalog and not the files, so they wait for as long as a version does.
+		grace = max(grace, keep.Versions)
+	}
 	ago := func(d time.Duration) string { return fmt.Sprintf("now() - INTERVAL '%d seconds'", int64(d.Seconds())) }
 
 	return w.run(ctx,
@@ -803,7 +840,7 @@ func (w *Writer) Tidy(ctx context.Context, keep Tidying) error {
 		"CALL ducklake_rewrite_data_files('lake', delete_threshold => 0.25)",
 		"CALL ducklake_merge_adjacent_files('lake')",
 		"CALL ducklake_expire_snapshots('lake', older_than => "+ago(keep.Versions)+")",
-		"CALL ducklake_cleanup_old_files('lake', older_than => "+ago(keep.Grace)+")",
+		"CALL ducklake_cleanup_old_files('lake', older_than => "+ago(grace)+")",
 		// What a process left behind when it died in the middle of writing.
 		"CALL ducklake_delete_orphaned_files('lake', older_than => "+ago(max(keep.Grace, time.Hour))+")",
 	)

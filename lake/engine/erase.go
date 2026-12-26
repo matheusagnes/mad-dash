@@ -123,11 +123,18 @@ func (w *Writer) count(ctx context.Context, e Erasure) (*Erased, error) {
 		return nil, refuse("There is nobody to look for.")
 	}
 	found := &Erased{Rows: make([]int64, len(e.Signs)), Mentions: []Seen{}}
+	lost, err := w.marked(ctx)
+	if err != nil {
+		return nil, err
+	}
 	// One question for each table: there is a sign for each of its columns when somebody looks.
 	of := map[string][]int{}
 	for i, sign := range e.Signs {
 		if sign.value() == "" {
 			return nil, refuse("There is no value to look for in %q.", sign.Column)
+		}
+		if slices.Contains(lost, sign.Table) {
+			continue // it has no rows until all of them come again
 		}
 		there, err := count(ctx, w.conn, `SELECT count(*) FROM duckdb_columns() WHERE database_name = 'lake' AND schema_name = 'main'
 			AND table_name = `+quoted(sign.Table)+` AND lower(column_name) = lower(`+quoted(sign.Column)+`)`)
@@ -155,6 +162,11 @@ func (w *Writer) count(ctx context.Context, e Erasure) (*Erased, error) {
 // Erase may be asked again: it goes on from wherever another process stopped. The writer can do
 // nothing else after it.
 func (w *Writer) Erase(ctx context.Context, e Erasure) (*Erased, error) {
+	// A table without its files cannot be read, and nobody can be taken out of it.
+	lost, err := w.Lost(ctx)
+	if err != nil {
+		return nil, err
+	}
 	found, err := w.count(ctx, e)
 	if err != nil {
 		return nil, err
@@ -165,7 +177,9 @@ func (w *Writer) Erase(ctx context.Context, e Erasure) (*Erased, error) {
 	}
 	signs := map[string][]string{}
 	for _, sign := range e.Signs {
-		signs[sign.Table] = append(signs[sign.Table], sign.condition())
+		if !slices.Contains(lost, sign.Table) {
+			signs[sign.Table] = append(signs[sign.Table], sign.condition())
+		}
 	}
 	// The table is made again even without such a row, because the files and the catalog may have
 	// what a delivery took away. The least and the greatest value of each column are there too, and

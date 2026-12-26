@@ -38,6 +38,9 @@ func (w *Writer) Move(ctx context.Context, to string) (*Moved, error) {
 	if target.files == w.catalog.files {
 		return &Moved{}, nil
 	}
+	if _, err := w.Lost(ctx); err != nil {
+		return nil, err
+	}
 	if err := errors.Join(w.leave(ctx), w.rest()); err != nil {
 		return nil, err
 	}

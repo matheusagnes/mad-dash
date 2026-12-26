@@ -52,6 +52,7 @@ type engine struct {
 	signs    []string // that were looked for
 	moved    []string // organization/place
 	emptied  []string
+	lost     []string // tables without some of their files, until all of their rows come
 	// refuse is answered to the next deliveries, one each.
 	refuse []lake.Failure
 	// during is what happens while the next delivery is on its way.
@@ -99,6 +100,7 @@ func (e *engine) order(w http.ResponseWriter, r *http.Request) {
 		Erase   *lake.Erasure  `json:"erase"`
 		Move    string         `json:"move"`
 		Empty   bool           `json:"empty"`
+		Lost    bool           `json:"lost"`
 	}
 	if err := json.UnmarshalRead(r.Body, &order); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -124,6 +126,11 @@ func (e *engine) order(w http.ResponseWriter, r *http.Request) {
 		answer = lake.Moved{Moved: true, Tables: 1}
 	case order.Empty:
 		e.emptied = append(e.emptied, home)
+	case order.Lost:
+		answer = append([]string{}, e.lost...)
+	case order.Deliver != nil && slices.Contains(e.lost, order.Deliver.Table) && (order.Deliver.Mode != lake.ModeReplace || len(order.Deliver.Of) > 0):
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		answer = lake.Failure{Code: lake.Lost, Message: "a file is not there"}
 	case order.Look != nil:
 		answer = e.erase(home, order.Look.Signs, false)
 	case order.Erase != nil && len(e.refuse) == 0:
@@ -172,6 +179,7 @@ func (e *engine) deliver(home string, d *lake.Delivery) *lake.Receipt {
 		return &again
 	}
 	e.got = append(e.got, *d)
+	e.lost = slices.DeleteFunc(e.lost, func(name string) bool { return name == d.Table })
 	folder := filepath.Join(e.root, home, "arrivals", d.Run)
 	var arrived []map[string]any
 	for _, name := range d.Files {
@@ -1110,6 +1118,56 @@ func TestALakeInABucketIsEmptiedBeforeItsFolderIsDeleted(t *testing.T) {
 	if _, err := os.Stat(folder); err == nil || !slices.Equal(s.engine.emptied, []string{home}) {
 		t.Errorf("it is still there, and %v were emptied", s.engine.emptied)
 	}
+}
+
+// As after a backup of before is restored: the catalog knows files that the bucket does not have.
+func TestATableThatLostFilesIsCopiedAgain(t *testing.T) {
+	runs := func(s *shop, table models.LakeTableSummary) (all []string) {
+		t.Helper()
+		found, err := tenant.Unscoped[models.LakeRun]("a test").OrderBy("id").Get(s.client.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, run := range found {
+			said := run.Kind + " " + run.Status
+			if run.Error != nil {
+				said += " " + *run.Error
+			}
+			all = append(all, said)
+		}
+
+		return all
+	}
+	t.Run("noticed at night", func(t *testing.T) {
+		s := open(t, nil)
+		table := s.make(map[string]any{"rhythm": nil})
+		s.engine.lost = []string{"orders"}
+		if err := lakes.Tidy(s.client.Context()); err != nil {
+			t.Fatal(err)
+		}
+		s.wake()
+		if got := runs(s, table); !slices.Equal(got, []string{"whole published", "whole published"}) || len(s.engine.lost) > 0 {
+			t.Errorf("the runs are %v, and %v lost files", got, s.engine.lost)
+		}
+		if err := lakes.Tidy(s.client.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if got := runs(s, table); len(got) != 2 {
+			t.Errorf("it was copied again without a reason: %v", got)
+		}
+	})
+	t.Run("noticed by a copy of what changed", func(t *testing.T) {
+		s := open(t, nil)
+		table := s.make(nil)
+		s.engine.lost = []string{"orders"}
+		s.exec(s.source, `INSERT INTO orders (id, customer, updated_at) VALUES (4, 'Caio', '2026-01-04 10:00:00')`)
+		s.copy(table, nil)
+		s.wake()
+		if got := runs(s, table); !slices.Equal(got, []string{"whole published", "changed failed lake.files_lost", "whole published"}) {
+			t.Errorf("the runs are %v", got)
+		}
+		s.has("id", "1 2 3 4")
+	})
 }
 
 func TestMovingGoesOnAfterALakeThatFails(t *testing.T) {

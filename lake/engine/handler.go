@@ -174,6 +174,7 @@ type Order struct {
 	Look    *Erasure  `json:"look,omitempty"`
 	Erase   *Erasure  `json:"erase,omitempty"`
 	Move    string    `json:"move,omitempty"`  // to Disk or InStore. Switch has to come after it
+	Lost    bool      `json:"lost,omitempty"`  // which tables lost files
 	Empty   bool      `json:"empty,omitempty"` // for a lake that is going to be deleted
 }
 
@@ -234,6 +235,8 @@ func (w *Writer) carry(ctx context.Context, order Order) (any, error) {
 		return w.Erase(ctx, *order.Erase)
 	case order.Move != "":
 		return w.Move(ctx, order.Move)
+	case order.Lost:
+		return w.Lost(ctx)
 	case order.Empty:
 		return nil, w.Empty(ctx)
 	}
@@ -245,6 +248,10 @@ func (w *Writer) carry(ctx context.Context, order Order) (any, error) {
 func why(ctx context.Context, err error, hidden func(string) string) (int, Failure) {
 	status, code := kindOf(ctx, err)
 	message := hidden(err.Error())
+	if code == "lost" {
+		slog.Error("A file is not where the catalog says.", "error", message)
+		message = ErrLost.Error()
+	}
 	if code == "store" {
 		slog.Error("The store of the files did not do what it was asked.", "error", message)
 		message = "The store of the files did not answer."
@@ -261,6 +268,8 @@ func kindOf(ctx context.Context, err error) (int, string) {
 		return http.StatusUnprocessableEntity, "refused"
 	case errors.Is(err, ErrChanged):
 		return http.StatusUnprocessableEntity, "changed"
+	case isLost(err):
+		return http.StatusUnprocessableEntity, "lost"
 	case errors.Is(err, ErrLeft):
 		return http.StatusInternalServerError, "left"
 	case errors.Is(err, ErrBusy):

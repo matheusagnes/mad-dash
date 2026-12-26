@@ -373,8 +373,9 @@ What to know:
 ## Backup
 
 With the files [in a bucket](#files-in-a-bucket), the backup has the catalogs, with the keys, and the bucket has the
-files. A backup can be restored while the files that it knows are there, which is for `MD_LAKE_VERSIONS_DAYS`: older
-than that, copy the tables again. What is restored is another installation, so its lake reads the files and refuses to write. When the original
+files. The lake keeps a file that is not in use any more for `MD_LAKE_VERSIONS_DAYS`, so a newer backup finds all of
+its files. A table that lost some, because the backup is older or a person was erased after it, answers with an error
+and never with a part of its rows. Its next copy, or the tidying of every day, copies all of them again. What is restored is another installation, so its lake reads the files and refuses to write. When the original
 does not exist any more, set `MD_LAKE_S3_TAKE_FROM` to the name that the log of the lake says. The rehearsal of `deploy/recovery.py` reads them from the bucket, and changes nothing there.
 
 The copies can be made again from your databases, but the versions from before cannot, and neither can

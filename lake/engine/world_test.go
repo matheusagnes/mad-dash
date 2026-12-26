@@ -107,7 +107,7 @@ func writeAll(folder string, statements []string) error {
 		"CREATE TABLE IF NOT EXISTS catalog.log (n INTEGER)", "DETACH catalog",
 		"ATTACH " + quoted("ducklake:sqlite:"+folder+"/catalog.sqlite") + " AS lake (DATA_PATH " + quoted(files) + ", OVERRIDE_DATA_PATH true, DATA_INLINING_ROW_LIMIT 0)",
 		"USE lake",
-	}, statements...) {
+	}, statements) {
 		if _, err := db.Exec(statement); err != nil {
 			return fmt.Errorf("%s: %w", statement, err)
 		}
