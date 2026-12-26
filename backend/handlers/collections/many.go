@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/access"
 	"app/api"
 	"app/audit"
 	"app/boards"
@@ -186,7 +187,11 @@ func all(r *web.Request, data input.Data, may *permissions.Permissions, do func(
 		items, _ := data.Get("items")
 		for _, item := range ordered.Entries(items) {
 			sent := input.NewData(item)
-			subject, err := content.Resolve(ctx, may, models.Kind(sent.String("type")), sent.String("ulid"))
+			kind := models.Kind(sent.String("type"))
+			if err := access.MustChange(r, kind); err != nil {
+				return err
+			}
+			subject, err := content.Resolve(ctx, may, kind, sent.String("ulid"))
 			if err != nil {
 				return err
 			}

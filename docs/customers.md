@@ -21,6 +21,10 @@ collection or a connection for a customer that they work for; only administrator
 customer to another, or to none. What stops being of a customer stays restricted, until somebody
 [opens it](access-groups.md).
 
+A collection inside of another is always of the same customer, and says nothing else about it. To move
+one into a collection of another customer, or of none, takes an administrator, and changes all that is
+in it. One that is taken out to the first level stays of its customer.
+
 ## Who sees what
 
 There is one rule for all the access, the one of [groups and grants](access-groups.md). A customer has

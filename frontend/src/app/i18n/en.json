@@ -1679,7 +1679,13 @@
       "opens": {
         "everybody": "There, everybody in the organization will be able to see this. Today the access is restricted.",
         "people_one": "There, {{count}} more person will be able to see this.",
-        "people_other": "There, {{count}} more people will be able to see this."
+        "people_other": "There, {{count}} more people will be able to see this.",
+        "customer_one": "There, {{count}} more person of the customer {{name}} will be able to see what is published.",
+        "customer_other": "There, {{count}} more people of the customer {{name}} will be able to see what is published.",
+        "customers_one": "There, {{count}} more person of a customer will be able to see what is published.",
+        "customers_other": "There, {{count}} more people of customers will be able to see what is published.",
+        "shared": "No rule limits what the people of the customer read: they would see every row of {{sources}}, those of other customers too.",
+        "sharedUnknown": "No rule limits what the people of the customer read in a connection that others use too: they would see every row of it."
       },
       "path": "Path of the collection",
       "seeAll": "See in Collections",

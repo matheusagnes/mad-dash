@@ -1679,7 +1679,13 @@
       "opens": {
         "everybody": "Allí, todos en la organización podrán ver esto. Hoy el acceso es restringido.",
         "people_one": "Allí, {{count}} persona más podrá ver esto.",
-        "people_other": "Allí, {{count}} personas más podrán ver esto."
+        "people_other": "Allí, {{count}} personas más podrán ver esto.",
+        "customer_one": "Allí, {{count}} persona más del cliente {{name}} podrá ver lo que esté publicado.",
+        "customer_other": "Allí, {{count}} personas más del cliente {{name}} podrán ver lo que esté publicado.",
+        "customers_one": "Allí, {{count}} persona más de un cliente podrá ver lo que esté publicado.",
+        "customers_other": "Allí, {{count}} personas más de clientes podrán ver lo que esté publicado.",
+        "shared": "Ninguna regla limita lo que leen las personas del cliente: verían todas las filas de {{sources}}, también las de otros clientes.",
+        "sharedUnknown": "Ninguna regla limita lo que leen las personas del cliente en una conexión que otros también usan: verían todas sus filas."
       },
       "path": "Ruta de la colección",
       "seeAll": "Ver en Colecciones",
