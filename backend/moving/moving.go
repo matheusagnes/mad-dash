@@ -81,6 +81,7 @@ type work struct {
 	widgets  []models.Widget
 	boards   []models.Dashboard
 	tables   map[string]map[string]bool // columns, in lower case
+	read     []tableName                // besides the ones of the models
 }
 
 // NewPlan reads the tables of the other connection, and changes nothing.
@@ -141,14 +142,14 @@ func prepare(ctx context.Context, from, to *models.DataSource, tables map[string
 		return nil, err
 	}
 	for i := range published {
-		if reads, err := boards.Reads(ctx, &published[i], from); err != nil {
+		if reads, err := boards.Uses(ctx, &published[i], from); err != nil {
 			tenant.Unreadable(ctx, "dashboard", published[i].ID, err)
 		} else if reads {
 			w.boards = append(w.boards, published[i])
 			w.plan.Dashboards++
 		}
 	}
-	if err := errors.Join(w.look(), w.compareCatalog(ctx), w.compareRules(ctx)); err != nil {
+	if err := errors.Join(w.look(ctx), w.compareCatalog(ctx), w.compareRules(ctx)); err != nil {
 		return nil, err
 	}
 
@@ -182,7 +183,7 @@ func ids[M any](rows []M, id func(*M) int64) []int64 {
 }
 
 // look finds what the other database cannot answer. What is in the trash does not count.
-func (w *work) look() error {
+func (w *work) look(ctx context.Context) error {
 	definitions := map[int64]*models.Dataset{}
 	for i := range w.datasets {
 		dataset := &w.datasets[i]
@@ -209,12 +210,15 @@ func (w *work) look() error {
 	}
 	for i := range w.widgets {
 		card := &w.widgets[i]
+		if err := w.lookAtTables(ctx, card); err != nil {
+			return err
+		}
 		if card.DeletedAt != nil {
 			continue
 		}
 		w.plan.Cards++
 		if widget.Kind(card.Kind) != widget.SQL {
-			continue // it only has names of its model
+			continue // the rest are names of its model, or of other cards
 		}
 		spec, err := ordered.Decode([]byte(card.Spec))
 		if err != nil {
@@ -231,6 +235,59 @@ func (w *work) look() error {
 			continue
 		}
 		w.compareSQL(models.WidgetKind, card.ULID, card.Name, parsed.SQL)
+	}
+
+	return nil
+}
+
+// lookAtTables finds the tables that the question of a card reads by itself, without a model.
+func (w *work) lookAtTables(ctx context.Context, card *models.Widget) error {
+	spec, err := boards.Asked(card)
+	if err != nil {
+		if card.DeletedAt == nil && widget.Kind(card.Kind) != widget.SQL {
+			w.add(models.WidgetKind, card.ULID, card.Name, Unreadable, nil)
+		}
+
+		return nil
+	}
+	var noTables, noColumns []string
+	for _, source := range spec.Sources() {
+		if source.Table == "" {
+			continue
+		}
+		name := tableName{"", source.Table}
+		if at := strings.LastIndex(source.Table, "."); at >= 0 {
+			name = tableName{source.Table[:at], source.Table[at+1:]}
+		}
+		if !slices.Contains(w.read, name) {
+			w.read = append(w.read, name)
+		}
+		if card.DeletedAt != nil {
+			continue
+		}
+		dataset, err := boards.OfTable(ctx, w.to, source.Table)
+		if refused, ok := errors.AsType[*api.Error](err); ok && refused.Status == http.StatusUnprocessableEntity {
+			noTables = append(noTables, source.Table)
+
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		m, err := semantic.Open(dataset)
+		if err != nil {
+			return err
+		}
+		for _, field := range spec.RefsTo(source) {
+			if m.Field(field) == nil && m.Metric(field) == nil {
+				noColumns = append(noColumns, source.Table+"."+field)
+			}
+		}
+	}
+	if noTables != nil {
+		w.add(models.WidgetKind, card.ULID, card.Name, MissingTables, noTables)
+	} else if noColumns != nil {
+		w.add(models.WidgetKind, card.ULID, card.Name, MissingColumns, noColumns)
 	}
 
 	return nil

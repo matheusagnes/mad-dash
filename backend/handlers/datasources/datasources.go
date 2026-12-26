@@ -11,6 +11,8 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
+	"app/customers"
 	"app/engine/transport"
 	"app/input"
 	"app/models"
@@ -31,9 +33,9 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	shown := make([]models.DataSourceSummary, len(found))
-	for i := range found {
-		shown[i] = summary(&found[i], may)
+	shown, err := summaries(r, may, found...)
+	if err != nil {
+		return web.Fail(err)
 	}
 
 	return api.OK(shown)
@@ -45,7 +47,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return api.OK(summary(source, may))
+	return show(r, may, source, api.OK)
 }
 
 func Store(r *web.Request) *web.Response {
@@ -67,11 +69,25 @@ func Store(r *web.Request) *web.Response {
 	if err := services.From(r).Databases.Check(r, &source); err != nil {
 		return web.Fail(err)
 	}
-	if err := tenant.Create(r, &source); err != nil {
+	if source.CustomerID, err = customers.Chosen(r, data, nil, true); err != nil {
+		return web.Fail(err)
+	}
+	source.Restricted = source.CustomerID != nil
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := tenant.Create(ctx, &source); err != nil {
+			return err
+		}
+
+		return customers.Moved(ctx, models.DataSourceSubject, source.ID, audit.OfDataSource(&source), nil, source.CustomerID, db.Values{})
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	if may, err = permissions.Of(r); err != nil {
 		return web.Fail(err)
 	}
 
-	return api.Created(summary(&source, may))
+	return show(r, may, &source, api.Created)
 }
 
 func Update(r *web.Request) *web.Response {
@@ -102,6 +118,9 @@ func Update(r *web.Request) *web.Response {
 	if err := services.From(r).Databases.Check(r, &edited); err != nil {
 		return web.Fail(err)
 	}
+	if edited.CustomerID, err = customers.Chosen(r, data, source.CustomerID, false); err != nil {
+		return web.Fail(err)
+	}
 	before, err := rowaccess.Fingerprint(source)
 	if err != nil {
 		return web.Fail(err)
@@ -121,18 +140,23 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return api.OK(summary(source, may))
+	return show(r, may, source, api.OK)
 }
 
 func save(ctx context.Context, source, edited *models.DataSource) error {
-	return model.Update(ctx, source, db.Values{
+	values := db.Values{
 		"name": edited.Name, "engine": edited.Engine, "mode": edited.Mode,
 		"host": edited.Host, "port": edited.Port, "database": edited.Database,
 		"username": edited.Username, "password": edited.Password, "credentials": edited.Credentials,
 		"ssh_host": edited.SSHHost, "ssh_port": edited.SSHPort, "ssh_user": edited.SSHUser,
 		"ssh_password": edited.SSHPassword, "ssh_private_key": edited.SSHPrivateKey, "ssh_use_key": edited.SSHUseKey,
 		"read_only": edited.ReadOnly, "options": edited.Options,
-	})
+	}
+	if err := customers.Moved(ctx, models.DataSourceSubject, source.ID, audit.OfDataSource(source), source.CustomerID, edited.CustomerID, values); err != nil {
+		return err
+	}
+
+	return model.Update(ctx, source, values)
 }
 
 // askAgain wants the secrets typed again when they would go to another server: whoever may
@@ -190,8 +214,38 @@ func Destroy(r *web.Request) *web.Response {
 	return web.NoContent()
 }
 
-func summary(source *models.DataSource, may *permissions.Permissions) models.DataSourceSummary {
-	return source.Summary(may.Abilities(models.DataSourceSubject, source.ID))
+type summary struct {
+	models.DataSourceSummary
+	Customer *customers.Name `json:"customer,omitzero"`
+}
+
+func summaries(ctx context.Context, may *permissions.Permissions, found ...models.DataSource) ([]summary, error) {
+	of := make([]*int64, len(found))
+	for i := range found {
+		of[i] = found[i].CustomerID
+	}
+	names, err := customers.Names(ctx, of)
+	if err != nil {
+		return nil, err
+	}
+	shown := make([]summary, len(found))
+	for i := range found {
+		shown[i].DataSourceSummary = found[i].Summary(may.Abilities(models.DataSourceSubject, found[i].ID))
+		if of[i] != nil {
+			shown[i].Customer = names[*of[i]]
+		}
+	}
+
+	return shown, nil
+}
+
+func show(ctx context.Context, may *permissions.Permissions, source *models.DataSource, answer func(any) *web.Response) *web.Response {
+	shown, err := summaries(ctx, may, *source)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return answer(shown[0])
 }
 
 // visible leaves out the sources that the member may not know of.
@@ -221,5 +275,5 @@ func read(r *web.Request, need string) (input.Data, error) {
 		return data, err
 	}
 
-	return data.Validate(r, sources.Fields(need)...)
+	return data.Validate(r, append(sources.Fields(need), input.F(customers.Field, "sometimes|nullable|string|max:26"))...)
 }

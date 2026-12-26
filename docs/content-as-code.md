@@ -34,6 +34,13 @@ The [goals](goals.md) of the organization are not in the files, because their nu
 business. A card that is drawn against one says its name, as `sales/Revenue of the year`, and is
 only accepted where that goal exists.
 
+A card that is only for one dashboard says it with `dashboard`, and has no `collection`: it goes
+where the dashboard goes. In the `source` of a question, `model` and `widget` are slugs too, so a
+card and the ones that it reads arrive together, in whatever order the files are.
+
+The team and the people of a [customer](customers.md) are not in the files either, nor whose a
+collection is: a new collection is of the organization until somebody gives it to a customer.
+
 A card looks like this:
 
 ```yaml

@@ -44,10 +44,12 @@ func tried(r *web.Request) (*boards.Card, *boards.Request, input.Data, error) {
 	if err != nil {
 		return nil, nil, data, err
 	}
-	if !tenant.Role(r).Includes(models.Editor) && (data.String("datasetUlid") == "" || data.String("kind") == string(widget.SQL)) {
+	spec, _ := data.Get("spec")
+	reads := data.String("datasetUlid") != "" || data.String("table") == "" && widget.AsksQuestion(spec)
+	if !tenant.Role(r).Includes(models.Editor) && (!reads || data.String("kind") == string(widget.SQL)) {
 		return nil, nil, data, api.Fail(http.StatusForbidden, api.AuthForbidden, "Insufficient role.", map[string]models.Role{"requiredRole": models.Editor})
 	}
-	dataset, source, err := reads(r, may, data)
+	dataset, source, err := readBy(r, may, data)
 	if err != nil {
 		return nil, nil, data, err
 	}
@@ -56,7 +58,6 @@ func tried(r *web.Request) (*boards.Card, *boards.Request, input.Data, error) {
 			return nil, nil, data, err
 		}
 	}
-	spec, _ := data.Get("spec")
 	card, err := boards.Try(r, data.String("kind"), spec, dataset, source)
 	if err != nil {
 		return nil, nil, data, err
@@ -210,8 +211,8 @@ func Sent(r *web.Request, request *boards.Request) error {
 }
 
 // answer draws a card. The function open tells whether the person may open another
-// dashboard, and it is nil for a visitor, who does not get the columns of the answer: the
-// card may leave some of them out.
+// dashboard, and it is nil for a visitor. Whoever is not of the organization does not get the
+// columns of the answer: the card may leave some of them out.
 func answer(r *web.Request, card *boards.Card, request *boards.Request, reader usage.Reader,
 	shown any, open func(ulid string) (bool, error),
 ) *web.Response {
@@ -220,8 +221,11 @@ func answer(r *web.Request, card *boards.Card, request *boards.Request, reader u
 	if err != nil {
 		return web.Fail(err)
 	}
+	if !request.Access.Studio {
+		drawing.Columns = nil
+	}
 	if open == nil {
-		drawing.Columns, open = nil, func(string) (bool, error) { return false, nil }
+		open = func(string) (bool, error) { return false, nil }
 	}
 
 	click, warnings, err := dashboard.OnClick(drawing.Drill, drawing.Emit, request.Board.Filters, open)

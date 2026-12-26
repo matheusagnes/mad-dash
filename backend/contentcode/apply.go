@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -17,6 +18,7 @@ import (
 	"app/models"
 	"app/permissions"
 	"app/semantic"
+	"app/solutions"
 	"app/tenant"
 	"app/timelines"
 )
@@ -270,6 +272,12 @@ func inTrash(ctx context.Context) db.Values {
 
 // writeCards reads the files again: now the ULIDs of what they lead to are the real ones.
 func (w *work) writeCards(ctx context.Context) error {
+	w.unsaved = nil
+	waiting := map[string]bool{} // the ones that are not there yet
+	for slug := range w.cards.next {
+		waiting[slug] = w.cards.stored[slug] == nil
+	}
+	var again []item
 	for _, it := range w.items[Cards] {
 		if w.cards.next[it.key] == nil {
 			continue
@@ -280,6 +288,13 @@ func (w *work) writeCards(ctx context.Context) error {
 			return err
 		}
 		next.CollectionID = idOf(w.folders, next.collection)
+		if next.dashboard != "" {
+			next.CollectionID = w.boards.stored[next.dashboard].CollectionID // and it goes on with it
+		}
+		written, _ := it.document.Get("spec")
+		if _, goals := solutions.CardsRead(written); slices.ContainsFunc(goals, func(slug string) bool { return waiting[slug] }) {
+			again = append(again, it) // two cards may be the goals of each other
+		}
 		if now != nil {
 			if err := boards.SaveWidget(ctx, &now.Widget, &next.Widget); err != nil {
 				return err
@@ -291,6 +306,17 @@ func (w *work) writeCards(ctx context.Context) error {
 			return err
 		}
 		w.slugs.Widgets[next.ULID], w.ulids.Widgets[it.key] = it.key, next.ULID
+		w.cards.stored[it.key], waiting[it.key] = next, false
+	}
+	for _, it := range again {
+		now := w.cards.stored[it.key]
+		next, err := w.readCard(ctx, it, now)
+		if err != nil {
+			return err
+		}
+		if err := boards.SaveWidget(ctx, &now.Widget, &next.Widget); err != nil {
+			return err
+		}
 	}
 
 	return nil
@@ -357,10 +383,14 @@ func (w *work) remove(ctx context.Context) error {
 	if !w.prune {
 		return nil
 	}
+	w.gone = map[string]bool{}
 	for _, kind := range []Kind{Dashboards, Cards, Timelines, Snippets, Glossary, Models} {
 		for _, entry := range w.plan.Entries {
 			if entry.Kind != kind || entry.Status != modelcode.Removed {
 				continue
+			}
+			if kind == Cards && w.gone[w.cards.stored[entry.Key].dashboard] {
+				continue // it went with its dashboard, and comes back with it
 			}
 			if err := w.removeOne(ctx, kind, entry.Key); err != nil {
 				return err
@@ -374,6 +404,8 @@ func (w *work) remove(ctx context.Context) error {
 func (w *work) removeOne(ctx context.Context, kind Kind, key string) error {
 	switch kind {
 	case Dashboards:
+		w.gone[key] = true
+
 		return boards.Delete(ctx, &w.boards.stored[key].Dashboard)
 	case Cards:
 		return boards.DeleteWidget(ctx, w.may, &w.cards.stored[key].Widget)

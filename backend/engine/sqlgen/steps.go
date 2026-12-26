@@ -2,8 +2,8 @@ package sqlgen
 
 import (
 	"fmt"
-	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"app/engine/expr"
@@ -20,15 +20,6 @@ type step struct {
 	// mark begins the names of its columns. Each step has its own, or a database could take
 	// the column of one for the column of another.
 	mark string
-	// formats are the ones that no field has, as the names of the months.
-	formats map[string]*model.Format
-	// loose are the numbers that do not add up, as averages do not.
-	loose map[string]bool
-	// local are the moments that are already on the clocks of the organization, as the hours
-	// of a group are.
-	local map[string]bool
-	// numbers are the fields that are amounts, and not groups.
-	numbers []string
 }
 
 // Fill completes the filters of a step, with the model that the step asks.
@@ -37,8 +28,10 @@ type Fill func(*Model, []model.Filter) []model.Filter
 // HasSteps tells whether some question is about the answer to another.
 func (q *Question) HasSteps() bool { return len(q.Steps) > 0 }
 
-// IsWritten tells whether the question has columns or measures of its own.
-func (q *Question) IsWritten() bool { return len(q.Columns) > 0 || len(q.Measures) > 0 }
+// IsWritten tells whether the question has something that its model does not.
+func (q *Question) IsWritten() bool {
+	return q.Source != nil || len(q.Joins) > 0 || len(q.Columns) > 0 || len(q.Measures) > 0
+}
 
 // Last goes through the steps of a question. It gives the last one, whose filters are still
 // to be completed, and the model that answers it. That one reads the answers of the steps
@@ -88,11 +81,24 @@ func atStep(err error, at int) error {
 	return &same
 }
 
-// Written gives the model with the columns and the measures that a question has of its own,
-// and the question without them.
+// Written gives the model with what a question joins, and the columns and the measures that it
+// has of its own, and the question without them.
 func (m *Model) Written(question Question) (*Model, Question, error) {
-	columns, measures := question.Columns, question.Measures
-	question.Columns, question.Measures = nil, nil
+	columns, measures, joins, source := question.Columns, question.Measures, question.Joins, question.Source
+	question.Columns, question.Measures, question.Joins, question.Source = nil, nil, nil, nil
+	if source != nil {
+		from, err := m.source(*source)
+		if err != nil {
+			return nil, Question{}, err
+		}
+		m = from.Among(m.sources)
+	}
+	if len(joins) > 0 {
+		var err error
+		if m, err = m.joining(joins); err != nil {
+			return nil, Question{}, err
+		}
+	}
 	if len(columns) > 0 || len(measures) > 0 {
 		var err error
 		if m, err = m.adding(columns, measures); err != nil {
@@ -109,7 +115,7 @@ func (m *Model) Written(question Question) (*Model, Question, error) {
 	}
 	question.Every = true
 	for _, field := range m.definition.Fields {
-		if slices.Contains(m.step.numbers, field.Name) {
+		if slices.Contains(m.traits.numbers, field.Name) {
 			question.Metrics = append(question.Metrics, field.Name)
 		} else {
 			question.Dimensions = append(question.Dimensions, Dimension{Field: field.Name})
@@ -120,6 +126,10 @@ func (m *Model) Written(question Question) (*Model, Question, error) {
 }
 
 func (m *Model) adding(columns []model.Field, measures []model.Metric) (*Model, error) {
+	columns, measures, err := m.spread(columns, measures)
+	if err != nil {
+		return nil, err
+	}
 	// Refusing the name of what is hidden would tell that it is there.
 	seen := *m
 	seen.veiled = slices.DeleteFunc(slices.Clone(m.veiled), func(name string) bool {
@@ -166,31 +176,41 @@ func (m *Model) adding(columns []model.Field, measures []model.Metric) (*Model, 
 	}
 
 	more, err := m.with(columns, measures)
-	if err != nil || m.step == nil {
-		return more, err
+	if err != nil {
+		return nil, err
 	}
-	step := *m.step
-	step.loose, step.local, step.numbers = maps.Clone(step.loose), maps.Clone(step.local), slices.Clone(step.numbers)
+	own := m.traits.clone()
 	for range columns { // one may read another that comes after it
 		for _, column := range columns {
 			for _, name := range reads[column.Name] {
-				step.loose[column.Name] = step.loose[column.Name] || step.loose[name]
-				step.local[column.Name] = step.local[column.Name] || step.local[name]
+				own.loose[column.Name] = own.loose[column.Name] || own.loose[name]
+				own.repeated[column.Name] = own.repeated[column.Name] || own.repeated[name]
+				own.local[column.Name] = own.local[column.Name] || own.local[name]
 			}
 		}
 	}
 	for _, column := range columns {
 		if column.Type == model.Number {
-			step.numbers = append(step.numbers, column.Name)
+			own.numbers = append(own.numbers, column.Name)
 		}
 	}
-	more.step = &step
+	more.traits = own
 	for _, measure := range measures {
-		if step.loose[measure.Field] && (measure.Agg == model.Sum || measure.Agg == model.Avg) {
+		called := measure.Name
+		if strings.HasPrefix(called, hiddenPrefix) {
+			called = measure.Label
+		}
+		if own.loose[measure.Field] && (measure.Agg == model.Sum || measure.Agg == model.Avg) {
 			return nil, failure.New(failure.Calculation, fmt.Sprintf(
 				"Metric '%s': '%s' of several groups does not add up to the one of all, so its sum and its average would be wrong. "+
-					"Take it from the first step with larger groups, or use the smallest, the largest or the median.", measure.Name, measure.Field),
-				failure.Details("reason", "summarized_twice", "calculation", measure.Name, "field", measure.Field))
+					"Take it from the first step with larger groups, or use the smallest, the largest or the median.", called, measure.Field),
+				failure.Details("reason", "summarized_twice", "calculation", called, "field", measure.Field))
+		}
+		if own.repeated[measure.Field] && measure.Agg != model.Min && measure.Agg != model.Max && measure.Agg != model.CountDistinct {
+			return nil, failure.New(failure.Calculation, fmt.Sprintf(
+				"Metric '%s': what is joined repeats the values of '%s', so they would count more than once. "+
+					"Summarize it in a question of its own, and join the answer.", called, measure.Field),
+				failure.Details("reason", "repeated", "calculation", called, "field", measure.Field))
 		}
 	}
 
@@ -208,10 +228,8 @@ func (m *Model) after(question Question, engine string) (*Model, error) {
 		return nil, err
 	}
 
-	before := &step{
-		model: m, question: question, mark: fmt.Sprintf("s%d", m.depth()),
-		formats: map[string]*model.Format{}, loose: map[string]bool{}, local: map[string]bool{},
-	}
+	before := &step{m, question, fmt.Sprintf("s%d", m.height())}
+	about := traits{}.clone()
 	// The SELECT is only there for the rules of a model: from writes the question.
 	definition := model.Definition{Base: "sql", SQL: "select 1", Fields: []model.Field{}, Metrics: []model.Metric{}}
 	taken := map[string]bool{}
@@ -224,17 +242,17 @@ func (m *Model) after(question Question, engine string) (*Model, error) {
 		field := model.Field{Name: name, Label: column.Label, Type: column.Type, Column: before.mark + column.Key}
 		field.SemanticType, field.FormatOptions = column.Format.Meaning()
 		if column.Format.IsName() {
-			before.formats[name] = column.Format
+			about.formats[name] = column.Format
 		}
 		if i >= len(question.Dimensions) {
 			if field.Type = m.typeOf(column.Ref); field.Type == model.Number {
-				before.numbers = append(before.numbers, name)
+				about.numbers = append(about.numbers, name)
 			} else {
 				field.SemanticType, field.FormatOptions = "", nil
 			}
-			before.loose[name] = !m.adds(column, query.Overlaps)
+			about.loose[name] = !m.adds(column, query.Overlaps)
 		} else {
-			before.local[name] = column.Bucket == "hour" || column.Bucket == "" && m.isLocal(column.Ref)
+			about.local[name] = column.Bucket == "hour" || column.Bucket == "" && m.isLocal(column.Ref)
 		}
 		definition.Fields = append(definition.Fields, field)
 	}
@@ -242,18 +260,9 @@ func (m *Model) after(question Question, engine string) (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	next.step = before
+	next.step, next.sources, next.traits = before, m.sources, about
 
 	return next, nil
-}
-
-func (m *Model) depth() int {
-	depth := 0
-	for ; m.step != nil; m = m.step.model {
-		depth++
-	}
-
-	return depth
 }
 
 // typeOf is the type of the values of a metric, or of a number that a step passes on. The
@@ -281,12 +290,12 @@ func (m *Model) adds(column Column, overlaps bool) bool {
 	return ok
 }
 
-func (m *Model) isLocal(name string) bool { return m.step != nil && m.step.local[name] }
+func (m *Model) isLocal(name string) bool { return m.traits.local[name] }
 
 // format is how the values of a field are written.
 func (m *Model) format(field *model.Field) *model.Format {
-	if m.step != nil && m.step.formats[field.Name] != nil {
-		return m.step.formats[field.Name]
+	if format := m.traits.formats[field.Name]; format != nil {
+		return format
 	}
 
 	return field.Format()
@@ -296,7 +305,7 @@ func (m *Model) format(field *model.Field) *model.Format {
 func (m *Model) number(name, key string) Column {
 	field := m.fields[name]
 	column := Column{Key: key, Ref: name, Label: field.Label, Type: field.Type, Format: m.format(field)}
-	if m.step.loose[name] {
+	if m.traits.loose[name] {
 		if column.Format == nil {
 			column.Format = &model.Format{Kind: "number"}
 		}
@@ -324,12 +333,7 @@ func (w *writer) before(query *Query) (fragment, error) {
 	if rows.limit = step.question.Limit; rows.limit > 0 {
 		rows.order = inner.sorted(order)
 	}
-	query.Inflated = query.Inflated || asked.Inflated
-	for _, table := range asked.Deduplicated {
-		if !slices.Contains(query.Deduplicated, table) {
-			query.Deduplicated = append(query.Deduplicated, table)
-		}
-	}
+	query.include(asked)
 
-	return format("({0}) as {1}", inner.selection(rows), raw(w.quote(baseAlias))), nil
+	return w.numbered(format("({0})", inner.selection(rows)), baseAlias), nil
 }

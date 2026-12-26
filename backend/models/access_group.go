@@ -28,11 +28,20 @@ type AccessGroup struct {
 	// AgentTools are the ones that its people may use through MCP, or nil when the group does not
 	// say.
 	AgentTools *db.JSON[[]string] `json:"-"`
-	CreatedAt  time.Time          `json:"-"`
-	UpdatedAt  time.Time          `json:"-"`
+	CustomerID *int64             `json:"-"`
+	// Part is Team or People, of the customer.
+	Part      *string   `json:"-" db:"customer_part"`
+	CreatedAt time.Time `json:"-"`
+	UpdatedAt time.Time `json:"-"`
 
 	Members []User `json:"-" model:"belongs_to_many,table=access_group_members,parent_column=access_group_id,related_column=user_id"`
 }
+
+// The two groups of a customer: who works for it, and its own people.
+const (
+	Team   = "team"
+	People = "people"
+)
 
 // AccessGroupSummary is what the API shows of a group.
 type AccessGroupSummary struct {
@@ -43,8 +52,10 @@ type AccessGroupSummary struct {
 	// AssistantMonthly is null when the group does not limit the questions to the assistant.
 	AssistantMonthly *int64 `json:"assistantMonthly"`
 	// AgentTools is null when the group does not choose what programs may do.
-	AgentTools *[]string     `json:"agentTools"`
-	Members    []GroupMember `json:"members"`
+	AgentTools *[]string `json:"agentTools"`
+	// Part is team or people in the groups of a customer, which are changed with it.
+	Part    *string       `json:"part,omitzero"`
+	Members []GroupMember `json:"members"`
 }
 
 type GroupMember struct {
@@ -66,7 +77,7 @@ func (g *AccessGroup) Summary() AccessGroupSummary {
 		tools = &g.AgentTools.V
 	}
 
-	return AccessGroupSummary{g.ULID, g.Name, g.Description, !g.BlocksDownloads, g.AssistantMonthly, tools, members}
+	return AccessGroupSummary{g.ULID, g.Name, g.Description, !g.BlocksDownloads, g.AssistantMonthly, tools, g.Part, members}
 }
 
 func (g *AccessGroup) SetOrganization(id int64) { g.OrganizationID = id }

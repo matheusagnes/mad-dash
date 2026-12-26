@@ -47,6 +47,8 @@ A gauge with a goal, of the organization or typed, says how it is doing:
 - **Expected by now** is the goal in equal parts for each day, with today: for 100 in a month of
   30 days, on day 15 it is 50. Today is not over, so a goal is only **behind the pace** when the value
   is less than what was expected until yesterday: a day that begins at zero is not late.
+- A sum of a period without rows yet is zero. When there are rows and none of them has its number, the sum
+  is not known, and the card says that it has nothing to show.
 - **At this pace** is what there will be in the end if the days to come are like the ones that
   passed. It waits for 3 days, or for a tenth of a longer period (37 days of a year), and until then nothing is
   "about to pass the limit": one expense on the first day says nothing about the others.

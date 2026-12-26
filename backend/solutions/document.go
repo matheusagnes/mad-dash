@@ -259,13 +259,17 @@ func (r References) Spec(written jsontext.Value) (any, error) {
 			return nil, err
 		}
 	}
-
+	for _, source := range slices.Concat(sources(inside(tree, "query")), sources(inside(tree, "pivot"))) {
+		if err := errors.Join(change(source, "model", r.Models, "source"), change(source, "widget", r.Widgets, "source")); err != nil {
+			return nil, err
+		}
+	}
 	if r.Goals == nil {
 		return withoutGoals(tree), nil
 	}
 	lines := ordered.Entries(inside(inside(inside(tree, "display"), "style"), "goals"))
 	for _, goal := range lines {
-		if err := change(goal, "set", r.Goals, "goal"); err != nil {
+		if err := errors.Join(change(goal, "set", r.Goals, "goal"), change(goal, "card", r.Widgets, "goal")); err != nil {
 			return nil, err
 		}
 	}
@@ -273,8 +277,8 @@ func (r References) Spec(written jsontext.Value) (any, error) {
 	return tree, change(inside(tree, "goal"), "set", r.Goals, "goal")
 }
 
-// withoutGoals takes out the goals of the organization. A gauge that had only one of them to
-// end at shows its number.
+// withoutGoals takes out the goals of the organization, and the ones of other cards, which may
+// not be in the file. A gauge that had only one of them to end at shows its number.
 func withoutGoals(tree any) any {
 	if inside(inside(tree, "goal"), "set") != nil {
 		tree = without(tree, "goal")
@@ -284,7 +288,7 @@ func withoutGoals(tree any) any {
 	}
 	style, _ := inside(inside(tree, "display"), "style").(*ordered.Map)
 	if lines, ok := inside(style, "goals").([]any); ok {
-		style.Set("goals", slices.DeleteFunc(lines, func(line any) bool { return inside(line, "set") != nil }))
+		style.Set("goals", slices.DeleteFunc(lines, func(line any) bool { return inside(line, "set") != nil || inside(line, "card") != nil }))
 	}
 
 	return tree
@@ -300,6 +304,36 @@ func without(tree any, name string) any {
 	}
 
 	return rest
+}
+
+// sources are what a question reads besides its model, in all of its steps.
+func sources(question any) []any {
+	all := []any{inside(question, "source")}
+	for _, join := range ordered.Entries(inside(question, "joins")) {
+		all = append(all, inside(join, "source"))
+	}
+	for _, step := range ordered.Entries(inside(question, "steps")) {
+		all = append(all, sources(step)...)
+	}
+
+	return all
+}
+
+// CardsRead are the ones that a spec leads to by the names of a file: Answers, which its
+// questions read, and Goals, whose numbers it draws as goals.
+func CardsRead(spec any) (answers, goals []string) {
+	for _, source := range slices.Concat(sources(inside(spec, "query")), sources(inside(spec, "pivot"))) {
+		if name, _ := inside(source, "widget").(string); name != "" {
+			answers = append(answers, name)
+		}
+	}
+	for _, goal := range ordered.Entries(inside(inside(inside(spec, "display"), "style"), "goals")) {
+		if name, _ := inside(goal, "card").(string); name != "" {
+			goals = append(goals, name)
+		}
+	}
+
+	return answers, goals
 }
 
 // targets are where the clicks on a widget go: the one of the chart, and the ones of the

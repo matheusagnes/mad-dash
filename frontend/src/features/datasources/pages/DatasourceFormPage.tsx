@@ -15,7 +15,7 @@
 import { ArrowLeft, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { AccessSection } from '@/features/access/components/AccessSection';
 import { DataSourceCacheSection } from '@/features/settings/components/DataSourceCacheSection';
@@ -67,6 +67,7 @@ function DatasourceDetail({
   const { t: tCommon } = useTranslation('common');
   const { t: tErrors } = useTranslation('errors');
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const detail = useDatasource(isEdit ? ulid : undefined);
   const canEdit = canAuthor && detail.data?.permissions?.canEdit !== false;
@@ -141,7 +142,10 @@ function DatasourceDetail({
       </header>
 
       {canEdit && !isEdit && (
-        <ConnectionForm onSaved={(saved) => void navigate(`/connections/${saved.ulid}`)} />
+        <ConnectionForm
+          customer={searchParams.get('customer') ?? ''}
+          onSaved={(saved) => void navigate(`/connections/${saved.ulid}`)}
+        />
       )}
 
       {isEdit && detail.isPending && (

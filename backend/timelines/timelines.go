@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/content"
+	"app/customers"
 	"app/engine/block"
 	"app/engine/timeline"
 	"app/models"
@@ -90,8 +91,20 @@ func Annotate(ctx context.Context, b block.Block, dashboard *models.Dashboard, d
 		return b, nil
 	}
 
+	var customer *models.Customer
+	if dashboard != nil && dashboard.Timelines == nil {
+		var err error
+		if customer, err = customers.Of(ctx, dashboard.CollectionID); err != nil {
+			return nil, err
+		}
+	}
 	drawn := tenant.Query[models.Timeline](ctx).WhereEq("archived", false).
 		WhereGroup(func(q *model.Builder[models.Timeline]) *model.Builder[models.Timeline] {
+			if customer != nil {
+				// What happened to the organization, or to another customer, is not for this one
+				// unless somebody chose it for the dashboard.
+				return q.WhereEq("dashboard_id", dashboard.ID)
+			}
 			q = q.WhereRaw("(dashboard_id IS NULL AND dataset_id IS NULL)")
 			if dashboard != nil {
 				q = q.OrWhereEq("dashboard_id", dashboard.ID)

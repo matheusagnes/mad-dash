@@ -17,15 +17,15 @@ type dress struct {
 	charts chart.Dress
 }
 
-// dressed takes the first of the themes that exists, as the screen does.
-func dressed(ctx context.Context, themes ...*int64) (*dress, error) {
-	organization := tenant.Organization(ctx)
-	brand := organization.Brand()
+// dressed takes the first of the themes that exists, as the screen does. The customer is the one
+// that the pages are of, or nil.
+func dressed(ctx context.Context, customer *models.Customer, themes ...*int64) (*dress, error) {
+	organization, brand := tenant.Organization(ctx), appearance.Brand(ctx, customer)
 	letters, err := appearance.Font(ctx, brand)
 	if err != nil {
 		return nil, err
 	}
-	chosen, err := appearance.Look(ctx, themes...)
+	chosen, err := appearance.Look(ctx, customer, themes...)
 	if err != nil {
 		return nil, err
 	}

@@ -56,6 +56,7 @@ const (
 type card struct {
 	models.Widget
 	collection, model, source string
+	dashboard                 string // the only one that it is for, and then its collection is the one of it
 }
 
 type board struct {
@@ -194,7 +195,12 @@ func Read(ctx context.Context, may *permissions.Permissions) (*Content, error) {
 	}
 	err = each(ctx, tenant.WithTrash[models.Widget](ctx), func(one *models.Widget) {
 		c.slugs.Widgets[one.ULID], c.ulids.Widgets[one.Slug] = one.Slug, one.ULID
-		found := &card{Widget: *one, collection: folder(one.CollectionID)}
+		found := &card{Widget: *one}
+		if one.DashboardID != nil {
+			found.dashboard = boards[*one.DashboardID]
+		} else {
+			found.collection = folder(one.CollectionID)
+		}
 		if one.DatasetID != nil {
 			found.model = datasets[*one.DatasetID]
 		} else {
@@ -418,7 +424,7 @@ func (c *Content) writeCard(one *card) (*ordered.Map, error) {
 	spec, err := c.slugs.Spec([]byte(one.Spec))
 
 	return document("card", one.Slug, "name", one.Name, "description", one.Description, "collection", one.collection,
-		"kind", one.Kind, "model", one.model, "source", one.source, "spec", spec), err
+		"dashboard", one.dashboard, "kind", one.Kind, "model", one.model, "source", one.source, "spec", spec), err
 }
 
 func (c *Content) writeBoard(one *board) (*ordered.Map, error) {

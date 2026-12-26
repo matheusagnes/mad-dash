@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/queue"
 
 	"app/boards"
+	"app/customers"
 	"app/engine/dashboard"
 	"app/engine/insight"
 	"app/models"
@@ -184,7 +185,11 @@ func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.Widget
 			Alert:        &notify.Thing{ULID: alert.ULID},
 			Organization: &notify.Thing{ULID: organization.ULID, Name: organization.Name},
 		}, settings.Notify, readerOf(ctx))
-	counts, stopped := deliver(ctx, message, alert.Recipients.V, channels, still)
+	customer, err := customers.Of(ctx, card.Widget.CollectionID)
+	if err != nil {
+		return nil, err
+	}
+	counts, stopped := deliver(ctx, message, customer, alert.Recipients.V, channels, still)
 	t.sent(counts, stopped, false)
 	if counts.Accepted == 0 && counts.Failed > 0 {
 		// Nobody knows yet, so it does not rest.
@@ -213,6 +218,15 @@ func allowAlert(ctx context.Context, alert *models.WidgetAlert) (*permit, *board
 	card, err := boards.Live(ctx, &w)
 	if err != nil {
 		return nil, nil, nil, err
+	}
+	var sources []string
+	if card.Source != nil {
+		sources = []string{card.Source.ULID}
+	}
+	if closed, err := customers.Closed(ctx, w.CollectionID, nil, sources); err != nil {
+		return nil, nil, nil, err
+	} else if closed {
+		return nil, nil, nil, errDenied
 	}
 	seen, err := owner.sees(ctx, card)
 	if err != nil {

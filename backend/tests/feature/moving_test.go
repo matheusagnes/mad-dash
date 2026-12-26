@@ -283,3 +283,50 @@ func outsider(t *testing.T, w *told) tests.Person {
 
 	return tests.Join(t, w.client, "bia@example.com", models.Owner, nil)
 }
+
+// A card may read a table by itself, with no model to say so.
+func TestATableThatACardReadsIsLookedAt(t *testing.T) {
+	r := reused(t, nil)
+	r.make(t, "Tables", joinedTo(map[string]any{"table": "regions"}, "name", "boss"), map[string]any{"datasetUlid": r.sales.ULID})
+	r.owner.Delete("/api/v1/datasets/" + r.regions.ULID)
+	next := connect(t, r.client, r.ana, func(source *models.DataSource) { source.Name = "New server" })
+	plan := func() moving.Plan {
+		t.Helper()
+		r.client.Travel(time.Minute)
+
+		return data[moving.Plan](t, r.owner.PostJSON("/api/v1/datasources/"+r.source.ULID+"/replacement/plan", map[string]any{"to": next.ULID}).AssertOK())
+	}
+	of := func() (cards []moving.Problem) {
+		for _, one := range plan().Problems {
+			if one.Kind == models.WidgetKind {
+				cards = append(cards, one)
+			}
+		}
+
+		return cards
+	}
+	if found := of(); len(found) != 1 || found[0].Reason != moving.MissingTables || !slices.Equal(found[0].Missing, []string{"regions"}) {
+		t.Errorf("without the table: %+v", found)
+	}
+	alter(t, *next.Database, "CREATE TABLE regions (name TEXT)")
+	if found := of(); len(found) != 1 || found[0].Reason != moving.MissingColumns || !slices.Equal(found[0].Missing, []string{"regions.boss"}) {
+		t.Errorf("without the column: %+v", found)
+	}
+	alter(t, *next.Database, "ALTER TABLE regions ADD COLUMN boss TEXT")
+	if found := of(); len(found) != 0 {
+		t.Errorf("with everything: %+v", found)
+	}
+
+	// Its rules count too.
+	for _, source := range []models.DataSource{r.source, next} {
+		rules := policy{t, r.owner, "/api/v1/datasources/" + source.ULID + "/row-policy"}
+		r.owner.PutJSON(rules.url+"/protection", map[string]any{"mode": "rules", "baseline": rules.baseline(), "open": []any{}}).AssertOK()
+	}
+	here := policy{t, r.owner, "/api/v1/datasources/" + r.source.ULID + "/row-policy"}
+	rules := only("name", to("user", r.eva.User.ULID, "south"))
+	rules[0]["name"] = "regions"
+	here.save(rules)
+	if access := plan().Access; !slices.ContainsFunc(access, func(one moving.Access) bool { return one.Table == "regions" && one.Change == moving.ClosedTable }) {
+		t.Errorf("nobody is told that the table closes: %+v", access)
+	}
+}

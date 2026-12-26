@@ -51,7 +51,17 @@ const (
 	ContentProposed   AuditAction = "content_proposed"
 	RepositoryChanged AuditAction = "repository_changed"
 	// SourceReplaced is when everything that read a connection began to read another one.
-	SourceReplaced AuditAction = "source_replaced"
+	SourceReplaced        AuditAction = "source_replaced"
+	CustomerCreated       AuditAction = "customer_created"
+	CustomerChanged       AuditAction = "customer_changed"
+	CustomerArchived      AuditAction = "customer_archived"
+	CustomerReopened      AuditAction = "customer_reopened"
+	CustomerResumed       AuditAction = "customer_deliveries_resumed"
+	CustomerDeleted       AuditAction = "customer_deleted"
+	CustomerTeamChanged   AuditAction = "customer_team_changed"
+	CustomerPersonAdded   AuditAction = "customer_person_added"
+	CustomerPersonRemoved AuditAction = "customer_person_removed"
+	CustomerContent       AuditAction = "customer_content_changed"
 
 	BrandChanged AuditAction = "brand_changed"
 	ThemeCreated AuditAction = "theme_created"
@@ -79,6 +89,8 @@ var AuditActions = []AuditAction{
 	LinkOpened, LinkChanged, LinkClosed, ShareChanged, TokenIssued, TokenRevoked,
 	MemberInvited, InviteCancelled, MemberAdded, MemberRole, MemberRemoved, MemberAttributed, MemberMonitoring, SessionsEnded, FactorWasReset,
 	GroupCreated, GroupChanged, GroupDeleted, AccessChanged, DataRulesChanged, ProtectionChanged, SignInRulesChanged, SignOnChanged,
+	CustomerCreated, CustomerChanged, CustomerArchived, CustomerReopened, CustomerResumed, CustomerDeleted,
+	CustomerTeamChanged, CustomerPersonAdded, CustomerPersonRemoved, CustomerContent,
 	BrandChanged, ThemeCreated, ThemeChanged, ThemeDeleted,
 	AssistantChanged, ConversationRead,
 	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway,
