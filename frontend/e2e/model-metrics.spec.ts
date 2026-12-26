@@ -73,3 +73,63 @@ test('editing a saved metric keeps its real calculation and preserves list condi
     await request.delete(`/api/v1/datasets/${model.ulid}`, { headers });
   }
 });
+
+test('a metric made of others shows its value, and a table calculates its total again', async ({
+  page,
+  request,
+}) => {
+  await useEnglishLocale(page);
+  await injectDemoSession(page, request);
+  const headers = { Authorization: `Bearer ${await demoToken(request)}` };
+  const datasets = (await (await request.get('/api/v1/datasets', { headers })).json()).data;
+  const source = datasets.find((entry: { name: string }) => entry.name === 'Sales');
+  const created = await request.post('/api/v1/datasets', {
+    headers,
+    data: {
+      name: `Ticket ${Date.now()}`,
+      dataSourceUlid: source.dataSource.ulid,
+      definition: source.definition,
+    },
+  });
+  expect(created.status()).toBe(201);
+  const model = (await created.json()).data;
+  try {
+    await page.goto(`/models/${model.ulid}?tab=metrics`);
+    await page.getByRole('button', { name: 'Named metric' }).click();
+    const dialog = page.getByRole('dialog', { name: 'New metric' });
+    await dialog.getByLabel('Name', { exact: true }).fill('ticket');
+    await dialog.getByLabel('Label', { exact: true }).fill('Ticket');
+    await dialog.getByRole('radio', { name: /Calculate with other metrics/ }).check();
+    await dialog.getByRole('button', { name: 'Revenue', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Divide' }).click();
+    await dialog.getByRole('button', { name: 'Orders', exact: true }).click();
+    await expect(dialog.getByRole('status')).toHaveText(/\d/);
+    await dialog.getByRole('button', { name: 'Add metric' }).click();
+    const saved = page.waitForResponse(
+      (response) =>
+        response.url().endsWith(`/api/v1/datasets/${model.ulid}`) &&
+        response.request().method() === 'PATCH',
+    );
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    expect((await saved).ok()).toBe(true);
+
+    const answer = await request.post('/api/v1/widgets/preview', {
+      headers,
+      data: {
+        kind: 'model',
+        datasetUlid: model.ulid,
+        spec: {
+          query: { dimensions: [{ field: 'country' }], metrics: ['revenue', 'orders', 'ticket'] },
+          display: { type: 'table', style: { totals: ['ticket'] } },
+        },
+      },
+    });
+    expect(answer.ok()).toBe(true);
+    const { rows, totalRow } = (await answer.json()).data.block;
+    const sum = (key: string) =>
+      rows.reduce((all: number, row: Record<string, number>) => all + (row[key] || 0), 0);
+    expect(totalRow.ticket).toBeCloseTo(sum('revenue') / sum('orders'), 6);
+  } finally {
+    await request.delete(`/api/v1/datasets/${model.ulid}`, { headers });
+  }
+});
