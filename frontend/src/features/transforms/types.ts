@@ -47,6 +47,8 @@ export interface Transform {
   checks: Check[];
   /** Somebody decided to show the table to more people than the ones who see its origins. */
   opening: { by: string | null; at: string | null; whole: boolean } | null;
+  /** It has rows of a connection with rules for them, which are not followed here. */
+  ruled: boolean;
   /** The model that can read this table in place of what it reads now. */
   converts: Named | null;
   rows: number | null;

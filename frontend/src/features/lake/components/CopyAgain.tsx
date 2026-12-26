@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NativeSelect } from '@/features/datasets/components/NativeSelect';
+import { useCurrentOrganization } from '@/features/settings/queries';
+import { todayIn } from '@/shared/period/period';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -18,7 +20,8 @@ import type { LakeTable, Period } from '../types';
 import { useProblem } from './ErrorBox';
 
 const DATES = ['DATE', 'TIMESTAMP', 'TIMESTAMP WITH TIME ZONE'];
-const day = (back: number) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
+const weekBefore = (day: string) =>
+  new Date(Date.parse(day) - 7 * 86_400_000).toISOString().slice(0, 10);
 
 /** Reads all of the rows of a table again, or only the ones of some days. */
 export function CopyAgain({ table, onClose }: { table: LakeTable; onClose: () => void }) {
@@ -32,11 +35,14 @@ export function CopyAgain({ table, onClose }: { table: LakeTable; onClose: () =>
     (column) => column.treatment === '' && !column.gone && DATES.includes(column.type),
   );
   const [some, setSome] = useState(dates.length > 0);
-  const [period, setPeriod] = useState<Period>({
+  const today = todayIn(useCurrentOrganization().data?.timezone);
+  const [chosen, setChosen] = useState<Partial<Period>>({});
+  const period: Period = {
     column: dates[0]?.name ?? '',
-    from: day(7),
-    to: day(0),
-  });
+    from: weekBefore(today),
+    to: today,
+    ...chosen,
+  };
   const ready = period.from !== '' && period.to !== '' && period.from <= period.to;
   const rows = useRowsIn(table.ulid, period, some && ready);
 
@@ -90,7 +96,7 @@ export function CopyAgain({ table, onClose }: { table: LakeTable; onClose: () =>
                 <NativeSelect
                   id={`${id}-column`}
                   value={period.column}
-                  onChange={(event) => setPeriod({ ...period, column: event.target.value })}
+                  onChange={(event) => setChosen({ ...chosen, column: event.target.value })}
                 >
                   {dates.map(({ name }) => (
                     <option key={name} value={name}>
@@ -110,7 +116,7 @@ export function CopyAgain({ table, onClose }: { table: LakeTable; onClose: () =>
                     min={end === 'to' ? period.from : undefined}
                     max={end === 'from' ? period.to : undefined}
                     value={period[end]}
-                    onChange={(event) => setPeriod({ ...period, [end]: event.target.value })}
+                    onChange={(event) => setChosen({ ...chosen, [end]: event.target.value })}
                   />
                 </div>
               ))}

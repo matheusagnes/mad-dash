@@ -292,7 +292,7 @@ func TestAnAdministratorOpensATableForWhatItHasNow(t *testing.T) {
 	if err := model.Update(s.client.Context(), &home, db.Values{"row_security_connection_hash": reviewed}); err != nil {
 		t.Fatal(err)
 	}
-	if one := s.generated(sales); reads("sales") || one.Opening == nil || one.Opening.Whole {
+	if one := s.generated(sales); reads("sales") || one.Opening == nil || one.Opening.Whole || !one.Ruled {
 		t.Errorf("a new rule did not close it: %+v", one.Opening)
 	}
 	decide(true)

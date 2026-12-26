@@ -12576,7 +12576,8 @@
       "button": "Ouvrir à plus de personnes",
       "close": "Restreindre à nouveau",
       "ask": "Ouvrir « {{table}} » à plus de personnes ?",
-      "askHint": "Toutes les personnes qui voient le lake verront toutes les lignes et colonnes de cette table, même sans voir les connexions d’où elles viennent. La décision est notée dans l’audit et vaut pour la requête actuelle : si elle change, la table se referme."
+      "askHint": "Toutes les personnes qui voient le lake verront toutes les lignes et colonnes de cette table, même sans voir les connexions d’où elles viennent. La décision est notée dans l’audit et vaut pour la requête actuelle : si elle change, la table se referme.",
+      "ruled": "Seulement les administrateurs. Les lignes viennent d’une connexion avec des règles d’accès, et cette table ne les suit pas : qui la voit, voit toutes les lignes. Un administrateur peut l’ouvrir."
     },
     "versions": {
       "title": "Versions",

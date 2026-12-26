@@ -125,9 +125,9 @@ func Ruled(ctx context.Context) (bool, error) {
 // to begin, and never a reason to close what does not read them.
 func Limited(ctx context.Context) (bool, error) {
 	if tenant.Role(ctx).Includes(models.Admin) {
-		hidden, err := others(ctx)
+		hidden, ruled, err := others(ctx)
 
-		return len(hidden) > 0, err
+		return len(hidden)+len(ruled) > 0, err
 	}
 
 	return Guarded(ctx)
@@ -140,9 +140,9 @@ func Guarded(ctx context.Context) (bool, error) {
 	if err != nil || enforced {
 		return enforced, err
 	}
-	hidden, err := others(ctx)
+	hidden, ruled, err := others(ctx)
 
-	return len(hidden) > 0, err
+	return len(hidden)+len(ruled) > 0, err
 }
 
 // MustNotBeRuled refuses to whoever is, for what shows the models as they are written.

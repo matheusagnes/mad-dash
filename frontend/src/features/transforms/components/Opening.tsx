@@ -35,7 +35,9 @@ export function Opening({ made }: { made: Transform }) {
     <section className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-4 text-sm">
       <div className="min-w-0 flex-1 basis-64">
         <h2 className="font-semibold">{t('opening.title')}</h2>
-        <p className="text-muted-foreground">{t(opening ? 'opening.open' : 'whoSees')}</p>
+        <p className="text-muted-foreground">
+          {t(opening ? 'opening.open' : made.ruled ? 'opening.ruled' : 'whoSees')}
+        </p>
         {opening && (
           <p className="text-xs text-muted-foreground">
             {t('opening.by', { name: opening.by ?? '—', at: say.moment(opening.at) })}

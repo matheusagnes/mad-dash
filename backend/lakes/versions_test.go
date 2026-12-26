@@ -8,10 +8,13 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/engine/lake"
 	"app/models"
+	"app/rowaccess"
+	"app/tenant"
 	"app/tests"
 )
 
@@ -198,4 +201,52 @@ func TestOnlySomeDaysAreCopiedAgain(t *testing.T) {
 			t.Errorf("%s: %d %s", what, answer.Status, answer.Body)
 		}
 	}
+}
+
+// A rule is about what somebody reads now, whichever version of the table that is.
+func TestAnEarlierVersionFollowsTheRulesOfNow(t *testing.T) {
+	s := open(t, nil)
+	table := s.make(nil)
+	first := s.show(table).LastRun
+	s.exec(s.source, "UPDATE orders SET customer = 'Zoe', updated_at = '2026-01-05 10:00:00' WHERE customer = 'Bia'")
+	s.copy(table, nil)
+
+	ctx := tenant.WithOrganization(s.client.Context(), &s.ana.Organization)
+	home := s.home()
+	for _, source := range []*models.DataSource{&s.source, &home} {
+		reviewed, err := rowaccess.Fingerprint(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := model.Update(ctx, source, db.Values{"row_security_connection_hash": reviewed, "row_security_enabled": source == &s.source}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rule := &models.DataSourceRowRule{DataSourceID: s.source.ID, Table: "orders", Mode: "filter", ColumnName: new("customer"), ColumnType: new("TEXT")}
+	if err := tenant.Create(ctx, rule); err != nil {
+		t.Fatal(err)
+	}
+	if err := tenant.Create(ctx, &models.DataSourceRowGrant{RowRuleID: rule.ID, UserID: &s.eva.User.ID, AllowedValues: `["Ana"]`}); err != nil {
+		t.Fatal(err)
+	}
+	rows := func(person tests.Person) string {
+		t.Helper()
+
+		return s.as(person).Get("/api/v1/browse/tables/preview?datasource=" + home.ULID + "&table=orders").AssertOK().Body
+	}
+	for _, version := range []string{"Zoe", "Bia"} {
+		if version == "Bia" {
+			s.back(s.ana, table, first.ULID, http.StatusOK)
+		}
+		if all := rows(s.ana); !strings.Contains(all, version) {
+			t.Fatalf("it is not the version with %s: %s", version, all)
+		}
+		if some := rows(s.eva); !strings.Contains(some, `"Ana"`) || strings.Contains(some, version) {
+			t.Errorf("with %s she reads %s", version, some)
+		}
+	}
+	// How many rows there are says something of the ones that are not hers.
+	s.back(s.eva, table, first.ULID, http.StatusNotFound)
+	s.as(s.eva).Get(tables + "/" + table.ULID + "/period?column=updated_at&from=2026-01-01&to=2026-01-09").AssertNotFound()
+	s.as(s.ana).Get(tables + "/" + table.ULID + "/period?column=updated_at&from=2026-01-01&to=2026-01-09").AssertOK()
 }

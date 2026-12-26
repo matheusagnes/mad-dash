@@ -58,6 +58,12 @@ func TestWhatIsReadOfACopy(t *testing.T) {
 			t.Errorf("%s: %+v %v", name, got, isAny)
 		}
 	}
+	// Somebody took it back to a version from before that column was copied.
+	before := *table
+	before.Fields = new(db.NewJSON([]lake.Field{{Name: "id", Type: lake.Bigint}}))
+	if _, isAny := copied(&before, sqlgen.TableRows{Name: "sales", Column: "place", Values: south}); isAny {
+		t.Error("nobody knows whose the rows of that version are, and it is open")
+	}
 	if _, isAny := copied(&models.LakeTable{Name: "copy", Columns: db.NewJSON(columns)}, sqlgen.TableRows{Name: "sales", All: true}); isAny {
 		t.Error("nothing was copied yet, and it is open")
 	}
