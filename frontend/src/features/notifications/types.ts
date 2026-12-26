@@ -35,7 +35,7 @@ export interface Said {
   tokens: { name: string; text: string }[];
 }
 
-/** Formats a digest can carry as real files (email deliveries only). */
+/** Formats a digest can carry as real files. Slack and webhooks take none. */
 export type AttachmentFormat = 'pdf' | 'csv' | 'xlsx';
 
 /**
@@ -260,7 +260,7 @@ export interface AlertPreview {
 
 // ---- notification channels -------------------------------------------------
 
-export type ChannelType = 'email' | 'slack' | 'webhook';
+export type ChannelType = 'email' | 'slack' | 'telegram' | 'webhook';
 
 /**
  * A reusable delivery destination, org-scoped.
@@ -276,9 +276,11 @@ export interface NotificationChannel {
   type: ChannelType;
   name: string;
   enabled: boolean;
-  /** Redacted: mailbox list for email, host only for slack/webhook. */
+  /** Redacted: mailbox list for email, the chat of a bot, host only for slack/webhook. */
   summary: string;
   hasSecret: boolean;
+  /** Where a bot writes. */
+  chat?: string;
   /** Email channels only — always empty for slack/webhook. */
   recipients: string[];
   recipientCount: number;
@@ -296,6 +298,9 @@ export interface ChannelConfig {
   secret?: string;
   /** Webhook only: ask the server for a freshly generated signing secret. */
   rotateSecret?: boolean;
+  /** Of a bot. Omitted keeps the stored one. */
+  token?: string;
+  chat?: string;
 }
 
 export interface ChannelPayload {
@@ -339,7 +344,21 @@ export const ALERT_AGGREGATIONS: AlertAggregation[] = [
   'rows',
   'goal',
 ];
-export const CHANNEL_TYPES: ChannelType[] = ['email', 'slack', 'webhook'];
+export const CHANNEL_TYPES: ChannelType[] = ['email', 'slack', 'telegram', 'webhook'];
+
+/** What a chat asks for, besides an address. A secret is never shown again. */
+export interface ChatField {
+  name: 'token' | 'chat';
+  secret: boolean;
+  placeholder: string;
+}
+
+export const CHAT_FIELDS: Partial<Record<ChannelType, ChatField[]>> = {
+  telegram: [
+    { name: 'token', secret: true, placeholder: '123456789:AAH…' },
+    { name: 'chat', secret: false, placeholder: '-1001234567890' },
+  ],
+};
 export const ATTACHMENT_FORMATS: AttachmentFormat[] = ['pdf', 'csv', 'xlsx'];
 /** One widget has no pages. */
 export const TABLE_FORMATS: AttachmentFormat[] = ['csv', 'xlsx'];

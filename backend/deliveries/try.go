@@ -237,14 +237,15 @@ func explain(err error) string {
 const together = 5
 
 // deliver sends a message to each address and channel, asking before each one whether it
-// still may. The customer is the one that it is about, or nil.
-func deliver(ctx context.Context, m notify.Message, customer *models.Customer, to audience, channels []models.NotificationChannel, still func() error) (models.DeliveryCounts, error) {
+// still may. The customer is the one that it is about, or nil. It also tells whether everything
+// arrived where the message did.
+func deliver(ctx context.Context, m notify.Message, customer *models.Customer, to audience, channels []models.NotificationChannel, still func() error) (models.DeliveryCounts, bool, error) {
 	var err error
 	if m.Brand, err = appearance.Mail(ctx, tenant.Organization(ctx), customer); err != nil {
-		return models.DeliveryCounts{}, err
+		return models.DeliveryCounts{}, false, err
 	}
 	if m.Envelope, err = mailroom.Envelope(ctx); err != nil {
-		return models.DeliveryCounts{}, err
+		return models.DeliveryCounts{}, false, err
 	}
 	type target struct {
 		channel notify.Channel
@@ -288,7 +289,9 @@ func deliver(ctx context.Context, m notify.Message, customer *models.Customer, t
 	all.Wait()
 
 	var counts models.DeliveryCounts
+	isWhole := true
 	for i, result := range results {
+		isWhole = isWhole && (!result.OK || result.Error == nil)
 		switch {
 		case stopped[i] != nil:
 			counts.Failed += targets[i].people
@@ -306,7 +309,7 @@ func deliver(ctx context.Context, m notify.Message, customer *models.Customer, t
 		}
 	}
 
-	return counts, errors.Join(stopped...)
+	return counts, isWhole, errors.Join(stopped...)
 }
 
 // groupOf is how many addresses go in one email.

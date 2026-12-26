@@ -374,7 +374,7 @@
         "hint": "A connection is read access to your database. It is stored encrypted and never used to write anything — all mad-dash does here is query."
       },
       "channels": {
-        "hint": "A channel is where alerts and scheduled digests go: an email address, a Slack channel or a webhook of your own. With no channel, notices stay inside mad-dash."
+        "hint": "A channel is where alerts and scheduled digests go: an email address, a Slack or Telegram chat or a webhook of your own. With no channel, notices stay inside mad-dash."
       },
       "timelines": {
         "hint": "A timeline marks the dates that matter on time charts, so a drop shows up next to the deploy that caused it."
@@ -1234,7 +1234,7 @@
     "subscriptions": {
       "button": "Subscriptions",
       "title": "Subscriptions",
-      "description": "Send this dashboard by email, Slack or webhook on a schedule.",
+      "description": "Send this dashboard by email, Slack, Telegram or webhook on a schedule.",
       "empty": "No subscriptions yet.",
       "new": "New subscription",
       "editTitle": "Edit subscription",
@@ -1252,7 +1252,7 @@
       "sendNow": "Send now",
       "sendNowNamed": "Send the subscription {{schedule}} now",
       "charts": "Show the charts in the message",
-      "chartsHint": "In emails and on Slack. What is not a chart goes as a table. For Slack, each picture stays for 7 days at a secret address of this server.",
+      "chartsHint": "In emails, on Slack and on Telegram. What is not a chart goes as a table. For Slack, each picture stays for a day at a secret address of this server.",
       "onlyWithRows": "Do not send when it is empty",
       "onlyWithRowsHint": "When no card has rows nothing is sent, and the reason is written here.",
       "subject": "Subject of the email",
@@ -1507,10 +1507,10 @@
   },
   "channels": {
     "title": "Notifications",
-    "subtitle": "Where subscriptions and alerts are delivered: email, Slack or a webhook of your own.",
+    "subtitle": "Where subscriptions and alerts are delivered: email, Slack, Telegram or a webhook of your own.",
     "empty": {
       "title": "No channels yet",
-      "description": "Create one to push alerts to Slack, to an inbox or to a system of your own."
+      "description": "Create one to push alerts to Slack, to Telegram, to an inbox or to a system of your own."
     },
     "loadFailed": "Could not load the channels.",
     "saveFailed": "Could not save the channel.",
@@ -1531,12 +1531,29 @@
     "type": {
       "email": "Email",
       "slack": "Slack",
+      "telegram": "Telegram",
       "webhook": "Webhook"
     },
     "typeHint": {
       "email": "A reusable address list. Receives the table summary and the attachments.",
       "slack": "A Slack incoming-webhook URL. The message carries the headline numbers and a link.",
+      "telegram": "A bot of yours writes in the chat. The message takes the numbers, the charts and the files.",
       "webhook": "An endpoint of your own. Receives JSON signed with HMAC-SHA256 in the X-MadDash-Signature header."
+    },
+    "chat": {
+      "keep": "Empty keeps the one that is stored.",
+      "telegram": {
+        "token": {
+          "label": "Token of the bot",
+          "hint": "On Telegram, talk to @BotFather, send /newbot and copy the token.",
+          "wrong": "This does not look like a token of @BotFather, such as 123456789:AAH…"
+        },
+        "chat": {
+          "label": "Chat",
+          "hint": "Put the bot in the group or channel. Use the number of the chat, which begins with - in groups, or the @name of a public channel.",
+          "wrong": "A chat is a number, such as -1001234567890, or the @name of a public channel."
+        }
+      }
     },
     "urlLabel": "URL",
     "urlHintSlack": "Create it at api.slack.com › Incoming Webhooks. It starts with https://hooks.slack.com/services/.",
@@ -1560,7 +1577,7 @@
       "label": "Channels",
       "none": "No channels configured. Create one under Settings › Delivery channels.",
       "loadFailed": "Could not load the channels.",
-      "delivery": "Slack and webhooks get the headline numbers and a link; attachments go by email only.",
+      "delivery": "Email and Telegram get the charts and the attachments. Slack and webhooks get the headline numbers and a link.",
       "count_one": "{{count}} channel",
       "count_other": "{{count}} channels",
       "disabled": "Disabled"
@@ -1570,7 +1587,7 @@
       "pdf": "PDF — the whole dashboard, as on the screen",
       "csv": "CSV — one file per analysis",
       "xlsx": "XLSX — one workbook with a sheet per analysis",
-      "hint": "Generated server-side and attached to the email deliveries only. Anything over the size limit is replaced by a link to the dashboard, and the email says so.",
+      "hint": "Made on the server and sent by email and Telegram. Anything over the size limit is replaced by a link to the dashboard.",
       "denied": "You may not download results, so the message goes without files."
     },
     "mail": {

@@ -5,8 +5,8 @@
 // workbook has one sheet per widget.
 //
 // The copy also states the two limits the server enforces, because both are
-// invisible until they bite: files ride along with the EMAIL deliveries only
-// (Slack and webhooks get the numbers inline), and a file over the configured
+// invisible until they bite: files ride along with emails and with
+// the chats that take them (Slack and webhooks get the numbers inline), and a file over the configured
 // size cap is dropped in favour of a link, with the email saying so.
 import { useTranslation } from 'react-i18next';
 import { useMayDownload } from '@/features/downloads/api';

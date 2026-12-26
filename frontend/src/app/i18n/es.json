@@ -374,7 +374,7 @@
         "hint": "Una conexión es el acceso de lectura a tu base de datos. Se guarda cifrada y nunca se usa para escribir nada: aquí mad-dash solo consulta."
       },
       "channels": {
-        "hint": "Un canal es a dónde llegan las alertas y los resúmenes programados: un correo, un canal de Slack o un webhook tuyo. Sin canal, los avisos se quedan dentro de mad-dash."
+        "hint": "Un canal es a dónde llegan las alertas y los resúmenes programados: un correo, un chat de Slack o de Telegram o un webhook tuyo. Sin canal, los avisos se quedan dentro de mad-dash."
       },
       "timelines": {
         "hint": "Una línea de tiempo marca las fechas que importan en los gráficos temporales, para que una caída aparezca junto al despliegue que la provocó."
@@ -1234,7 +1234,7 @@
     "subscriptions": {
       "button": "Suscripciones",
       "title": "Suscripciones",
-      "description": "Envíe este dashboard por correo, Slack o webhook con una programación.",
+      "description": "Envíe este dashboard por correo, Slack, Telegram o webhook con una programación.",
       "empty": "Aún no hay suscripciones.",
       "new": "Nueva suscripción",
       "editTitle": "Editar suscripción",
@@ -1252,7 +1252,7 @@
       "sendNow": "Enviar ahora",
       "sendNowNamed": "Enviar ahora la suscripción {{schedule}}",
       "charts": "Mostrar los gráficos en el mensaje",
-      "chartsHint": "En el correo y en Slack. Lo que no es gráfico va como tabla. Para Slack, cada imagen queda 7 días en una dirección secreta de este servidor.",
+      "chartsHint": "En el correo, en Slack y en Telegram. Lo que no es gráfico va como tabla. Para Slack, cada imagen queda 1 día en una dirección secreta de este servidor.",
       "onlyWithRows": "No enviar cuando esté vacío",
       "onlyWithRowsHint": "Si ninguna tarjeta tiene filas, no se envía nada y el motivo queda registrado aquí.",
       "subject": "Asunto del correo",
@@ -1507,10 +1507,10 @@
   },
   "channels": {
     "title": "Notificaciones",
-    "subtitle": "A dónde se envían las suscripciones y las alertas: correo, Slack o un webhook propio.",
+    "subtitle": "Adónde se envían las suscripciones y las alertas: correo, Slack, Telegram o un webhook propio.",
     "empty": {
       "title": "Todavía no hay canales",
-      "description": "Crea uno para enviar alertas a Slack, por correo o a un sistema propio."
+      "description": "Crea uno para enviar alertas a Slack, a Telegram, por correo o a un sistema tuyo."
     },
     "loadFailed": "No se pudieron cargar los canales.",
     "saveFailed": "No se pudo guardar el canal.",
@@ -1531,12 +1531,29 @@
     "type": {
       "email": "Correo",
       "slack": "Slack",
+      "telegram": "Telegram",
       "webhook": "Webhook"
     },
     "typeHint": {
       "email": "Una lista de direcciones reutilizable. Recibe el resumen en tabla y los adjuntos.",
       "slack": "Una URL de incoming webhook de Slack. El mensaje lleva los números principales y un enlace.",
+      "telegram": "Un bot tuyo escribe en el chat. El mensaje lleva los números, los gráficos y los archivos.",
       "webhook": "Un endpoint propio. Recibe un JSON firmado con HMAC-SHA256 en la cabecera X-MadDash-Signature."
+    },
+    "chat": {
+      "keep": "Vacío, sigue el que está guardado.",
+      "telegram": {
+        "token": {
+          "label": "Token del bot",
+          "hint": "En Telegram, habla con @BotFather, envía /newbot y copia el token.",
+          "wrong": "Esto no parece un token de @BotFather, como 123456789:AAH…"
+        },
+        "chat": {
+          "label": "Chat",
+          "hint": "Pon el bot en el grupo o canal. Usa el número del chat, que en los grupos empieza con -, o el @nombre de un canal público.",
+          "wrong": "El chat es un número, como -1001234567890, o el @nombre de un canal público."
+        }
+      }
     },
     "urlLabel": "URL",
     "urlHintSlack": "Créala en api.slack.com › Incoming Webhooks. Empieza con https://hooks.slack.com/services/.",
@@ -1560,7 +1577,7 @@
       "label": "Canales",
       "none": "No hay canales configurados. Crea uno en Configuración › Canales de entrega.",
       "loadFailed": "No se pudieron cargar los canales.",
-      "delivery": "Slack y los webhooks reciben los números principales y un enlace; los adjuntos van solo por correo.",
+      "delivery": "El correo y Telegram reciben los gráficos y los adjuntos. Slack y los webhooks reciben los números principales y un enlace.",
       "count_one": "{{count}} canal",
       "count_other": "{{count}} canales",
       "disabled": "Desactivado"
@@ -1570,7 +1587,7 @@
       "pdf": "PDF — el dashboard entero, como en la pantalla",
       "csv": "CSV — un archivo por análisis",
       "xlsx": "XLSX — un libro con una hoja por análisis",
-      "hint": "Se generan en el servidor y se adjuntan solo a los envíos por correo. Si superan el límite de tamaño, el correo llega con el enlace del dashboard en lugar del archivo.",
+      "hint": "Se generan en el servidor y se envían por correo y Telegram. Si superan el límite de tamaño, el mensaje llega con el enlace del dashboard en lugar del archivo.",
       "denied": "No puedes descargar resultados, así que el mensaje va sin archivos."
     },
     "mail": {

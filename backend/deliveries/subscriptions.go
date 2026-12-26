@@ -243,9 +243,8 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 		message.Values = s.Filters.V
 	}
 	message.Filters = prints.Filters(ctx, boards.Effect{Filters: allowed.board.Filters, Values: allowed.filters}, language(ctx))
-	// Only an email takes files.
-	isMailed := len(to.whole) > 0 || slices.ContainsFunc(allowed.channels, func(c models.NotificationChannel) bool { return c.Type == string(notify.Email) })
-	if isMailed && slices.Contains(formats, sheet.PDF) {
+	takesFiles := len(to.whole) > 0 || slices.ContainsFunc(allowed.channels, func(c models.NotificationChannel) bool { return notify.ChannelType(c.Type).TakesFiles() })
+	if takesFiles && slices.Contains(formats, sheet.PDF) {
 		pdf, err := allowed.pdf(ctx, board.Name, outcomes, now)
 		switch {
 		case ctx.Err() != nil:
@@ -283,12 +282,12 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 	if err != nil {
 		return nil, err
 	}
-	counts, stopped := deliver(ctx, message, customer, to, allowed.channels, still)
+	counts, isWhole, stopped := deliver(ctx, message, customer, to, allowed.channels, still)
 	details := audit.Details{"recipients": to.count(), "channels": len(allowed.channels), "accepted": counts.Accepted, "formats": formats}
 	if err := audit.Record(allowed.as(ctx), models.SentAction, audit.OfDashboard(board), details); err != nil {
 		slog.ErrorContext(ctx, "A delivery is missing from the audit trail.", "error", err)
 	}
-	t.sent(counts, stopped, contents.PDFFailed || contents.UnavailableWidgets+contents.OmittedWidgets+contents.AttachmentWarnings+contents.Unsaid > 0)
+	t.sent(counts, stopped, !isWhole || contents.PDFFailed || contents.UnavailableWidgets+contents.OmittedWidgets+contents.AttachmentWarnings+contents.Unsaid > 0)
 	if counts.Accepted == 0 && counts.Failed > 0 {
 		if since, err := ScheduleOf(s).Last(now); err == nil && now.Sub(since) < patience(s.ScheduleKind) {
 			return db.Values{"last_sent_at": s.LastSentAt}, nil

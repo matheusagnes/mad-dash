@@ -229,8 +229,8 @@ func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.Widget
 	if err != nil {
 		return nil, err
 	}
-	counts, stopped := deliver(ctx, message, customer, to, owner.channels, still)
-	t.sent(counts, stopped, len(message.TooLarge)+len(message.Cut)+len(unsaid) > 0)
+	counts, isWhole, stopped := deliver(ctx, message, customer, to, owner.channels, still)
+	t.sent(counts, stopped, !isWhole || len(message.TooLarge)+len(message.Cut)+len(unsaid) > 0)
 	if counts.Accepted == 0 && counts.Failed > 0 {
 		// Nobody knows yet, so it does not rest. One that is seldom looked at is tried again too,
 		// for a while.

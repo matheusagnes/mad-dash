@@ -355,7 +355,7 @@ describe('SubscriptionsModal', () => {
       await screen.findByText(/Crie um em Configurações › Canais de entrega/),
     ).toBeInTheDocument();
     // …and the delivery split is stated where the choice is made.
-    expect(screen.getByText(/os anexos vão só por e-mail/)).toBeInTheDocument();
+    expect(screen.getByText(/E-mail e Telegram recebem os gráficos e os anexos/)).toBeInTheDocument();
   });
 
   it('saves an hourly subscription with its own filters, PDF, subject and reply address', async () => {

@@ -69,6 +69,7 @@ their part of [deliveries](access-groups.md#parts-of-the-administration).
 |---|---|---|
 | `email` | a recipient list (max `MD_MAIL_MAX_RECIPIENTS`) | the same HTML email a plain subscription sends, plus attachments |
 | `slack` | an incoming-webhook URL (`https://hooks.slack.com/services/…`) | a Block Kit message |
+| `telegram` | the token of a bot and the chat where it writes | a formatted message, the charts and the attachments |
 | `webhook` | a target URL + a signing secret | a signed JSON POST |
 
 Three rules worth knowing before you configure one:
@@ -76,8 +77,8 @@ Three rules worth knowing before you configure one:
 1. **The configuration is a credential and is never shown back.** An incoming-webhook
    URL is a bearer token: whoever holds it can post to that Slack channel. mad-dash
    stores the whole config encrypted with `APP_KEY` and the API only ever returns a
-   redacted summary — the mailbox list for `email`, the *host* (never the path) for
-   the other two. If you lose the URL, paste a new one.
+   redacted summary — the mailbox list for `email`, the chat (never the token) for
+   `telegram`, the *host* (never the path) for the other two. If you lose the URL, paste a new one.
 2. **A generated webhook secret is displayed exactly once**, in the response that
    created (or rotated) it. Copy it into your receiver there and then. Rotation is an
    explicit action and issues a new value.
@@ -97,6 +98,21 @@ tomorrow.
 Secrets never reach the logs. Stored errors and log lines pass through a redactor that
 strips URL paths and opaque tokens, so a log file (the file people paste into issues)
 keeps `https://hooks.slack.com/[redacted]`.
+
+### Telegram
+
+1. On Telegram, write `/newbot` to `@BotFather`, and copy the token that it gives.
+2. Put the bot in the group, or make it an administrator of the channel.
+3. Create the channel with the token and the chat: its number, which in groups begins with `-`,
+   or the `@name` of a public channel. **Send a test** shows at once whether they are right.
+
+The text goes first, then the charts as an album and then the attachments as files, up to ten in
+each. A message has room for 4096 letters: what does not fit is left out from the end, and the link
+to the dashboard stays. If a picture or a file is refused after the text arrived, the delivery
+counts as partial, says why, and the text is not sent again. When Telegram asks for a pause, the
+next try waits for it, unless it is too long for a delivery.
+
+The server has to reach `api.telegram.org`. Nothing that people write in the chat is read.
 
 ---
 
@@ -134,7 +150,7 @@ daily, weekly or monthly at an hour, in an IANA timezone. `hour` is only needed 
 
 - **email recipients** typed inline — unchanged from before channels existed, and still
   the fastest path; and/or
-- **channels** — any mix of email/Slack/webhook.
+- **channels** — any mix of email/Slack/Telegram/webhook.
 
 At least one destination is required (`notification.no_destination` otherwise). The
 message has one part per widget, up to `MD_MAIL_MAX_WIDGETS`: the [picture of a
@@ -383,7 +399,7 @@ the render limit `MD_RENDER_ROWS`) rather than the twenty rows an email body car
 so Excel sums and filters them directly. CSV is UTF-8 with a BOM and CRLF endings, so
 Excel stops mangling accents.
 
-**Attachments travel by email only.** Slack and webhook deliveries get the data inline —
+**Attachments travel by email and Telegram.** Slack and webhook deliveries get the data inline —
 posting a spreadsheet into a chat message is not a thing incoming webhooks do, and a
 webhook receiver would rather have JSON.
 
