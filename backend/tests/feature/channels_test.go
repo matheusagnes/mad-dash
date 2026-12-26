@@ -85,6 +85,7 @@ type market struct {
 	cards         map[string]string
 	board         string
 	hook          *receiver
+	secrets       []string // what is only for Ana
 }
 
 func TestNoChannelGivesWhatARuleHides(t *testing.T) {
@@ -102,7 +103,7 @@ func TestNoChannelGivesWhatARuleHides(t *testing.T) {
 
 func openMarket(t *testing.T, more map[string]string) *market {
 	t.Helper()
-	m := &market{t: t, model: speaks(t), hook: receive(t), cards: map[string]string{}}
+	m := &market{t: t, model: speaks(t), hook: receive(t), cards: map[string]string{}, secrets: secrets}
 	settings := map[string]string{"MD_NOTIFY_BACKOFF_MS": "1", "MD_NOTIFY_ATTEMPTS": "1", "MD_SQLITE_ROOT": filepath.Dir(t.TempDir())}
 	stdmaps.Copy(settings, more)
 	m.client = assisted(t, m.model, settings)
@@ -250,7 +251,7 @@ func openMarket(t *testing.T, more map[string]string) *market {
 func (m *market) check(t *testing.T, name string, person *tests.Person, body string) (tells bool) {
 	t.Helper()
 	body = strings.ToLower(body)
-	hidden := slices.Clone(secrets)
+	hidden := slices.Clone(m.secrets)
 	switch person {
 	case &m.eva:
 		hidden = append(hidden, ofNorth...)
@@ -428,7 +429,12 @@ func (m *market) reads(t *testing.T) {
 			t.Errorf("the options that come from SQL are told apart: %s and %s", got.Body, none.Body)
 		}
 	}
-	queries := m.queries()
+	m.everywhere(t, m.queries(), loud)
+}
+
+// everywhere asks each one with every route that reads.
+func (m *market) everywhere(t *testing.T, queries map[string][]string, loud []string) {
+	t.Helper()
 	heard := map[string]bool{}
 	eachRoute(t, "/api/v1/", func(name, _, _ string) {
 		uri, isRead := strings.CutPrefix(name, "GET ")
