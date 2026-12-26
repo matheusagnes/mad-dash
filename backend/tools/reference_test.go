@@ -43,7 +43,7 @@ func TestTheTextsNameToolsThatExist(t *testing.T) {
 	for _, tool := range All {
 		texts += tool.Description
 	}
-	verbs := regexp.MustCompile(`\b(?:list|get|create|update|delete|run|test|preview|render|publish|rollback|share|revoke)_[a-z_]+\b`)
+	verbs := regexp.MustCompile(`\b(?:list|get|create|update|delete|move|run|test|preview|render|publish|rollback|share|revoke)_[a-z_]+\b`)
 	for _, name := range verbs.FindAllString(texts, -1) {
 		if Find(name) == nil {
 			t.Errorf("a text names the tool %s", name)

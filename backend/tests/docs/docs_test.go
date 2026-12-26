@@ -245,3 +245,25 @@ func anchors(content string) []string {
 
 	return found
 }
+
+// An agent writes the code of somebody else with this page, and believes what it says.
+func TestTheGuideOfTheEmbedNamesWhatExists(t *testing.T) {
+	guide, docs := text(t, "../../tools/reference/embed.md"), text(t, "../../../docs/embedding.md")
+	routes := text(t, "../../routes/api.go")
+	for _, address := range regexp.MustCompile(`/api/v1/[a-z{}/-]+`).FindAllString(guide, -1) {
+		if last := address[strings.LastIndex(address, "/"):]; !strings.Contains(routes, last+`"`) {
+			t.Errorf("no route ends with %s", last)
+		}
+	}
+	for _, named := range regexp.MustCompile("(?m)^\\| `([a-z]+)`(?:[ ,`a-z]*)\\|").FindAllStringSubmatch(guide, -1) {
+		if !strings.Contains(docs, "| `"+named[1]+"` |") {
+			t.Errorf("%s is not a field of the token", named[1])
+		}
+	}
+	element := text(t, "../../../frontend/src/element/mad-dash.ts")
+	for _, attribute := range []string{"dashboard", "token-url", "mode", "accent", "locale", "filters"} {
+		if !strings.Contains(guide, attribute) || !strings.Contains(element, attribute) {
+			t.Errorf("the element does not have %s", attribute)
+		}
+	}
+}

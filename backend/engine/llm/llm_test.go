@@ -38,7 +38,7 @@ func fake(t *testing.T, bodies ...string) (*Client, Question, *[]string) {
 		fmt.Fprint(w, bodies[len(*asked)-1])
 	}))
 	t.Cleanup(server.Close)
-	provider := &Provider{Name: "openrouter", Address: server.URL}
+	provider := &Provider{Name: "openrouter", Address: server.URL, speaks: completions{}}
 
 	return &Client{HTTP: server.Client(), Timeout: 5 * time.Second}, Question{Provider: provider, Key: secret, Model: "m"}, asked
 }
@@ -61,7 +61,7 @@ const (
 func TestAnAnswerArrivesInPieces(t *testing.T) {
 	client, question, asked := fake(t, ": waiting\n\n"+says("Hel")+says("lo")+wants(0, "a", "look", `{"x"`)+wants(0, "", "", `: 1}`)+wants(1, "b", "list", "")+stop)
 	question.Instructions, question.Messages = "Be brief.", []Message{
-		{Role: User, Text: "hi"}, {Role: Assistant, Calls: []Call{{"z", "look", jsontext.Value(`{"y":2}`)}}}, {Role: Tool, Text: "[]", CallID: "z"},
+		{Role: User, Text: "hi"}, {Role: Assistant, Calls: []Call{{ID: "z", Name: "look", Arguments: jsontext.Value(`{"y":2}`)}}}, {Role: Tool, Text: "[]", CallID: "z"},
 	}
 	question.Tools = []Function{{"look", "Look.", map[string]any{"type": "object"}}}
 	var told []string

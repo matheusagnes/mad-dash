@@ -1,0 +1,327 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { TFunction } from 'i18next';
+import { api, ApiError } from '@/lib/http';
+
+export interface Field {
+  name: string;
+  secret: boolean;
+  address: boolean;
+  required: boolean;
+  choices: string[];
+  default: string;
+}
+
+/** A service that can be connected. */
+export interface Service {
+  name: string;
+  title: string;
+  category: string;
+  docs: string;
+  ends: string | null;
+  /** What has to be registered at the service first, or null for one with a key. */
+  app: string | null;
+  ready: boolean;
+  fields: Field[];
+  options: Field[];
+  /** The person says what its tables are. */
+  explores: boolean;
+  rhythms: number[];
+}
+
+export interface AppState {
+  app: string;
+  from: 'organization' | 'installation' | '';
+  clientId: string;
+  fields: string[];
+  callback: string;
+  connections: number;
+}
+
+export type ConnectionStatus = 'active' | 'expiring' | 'reconnect';
+
+export interface Connection {
+  ulid: string;
+  connector: string;
+  name: string;
+  identity: string | null;
+  fields: Record<string, string>;
+  status: ConnectionStatus;
+  error: string | null;
+  errorReason: string | null;
+  endsAt: string | null;
+  accounts: number;
+  createdAt: string;
+}
+
+export interface Run {
+  ulid: string;
+  table: string;
+  kind: 'scheduled' | 'asked' | 'again';
+  status: 'waiting' | 'reading' | 'done' | 'failed' | 'cancelled';
+  rows: number;
+  parts: number;
+  from: string | null;
+  until: string | null;
+  at: string | null;
+  error: string | null;
+  errorReason: string | null;
+  readyAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
+export interface AccountTable {
+  stream: string;
+  name: string;
+  mode: 'whole' | 'window' | 'changed' | 'daily' | '';
+  enabled: boolean;
+  personal: string[];
+  personalColumns: string[];
+  rows: number | null;
+  since: string | null;
+  syncedAt: string | null;
+  missing: string[];
+  fresh: string[];
+  lastRun: Run | null;
+}
+
+/** What somebody chose of a source whose tables a person decides. */
+export interface TableOptions {
+  [name: string]: unknown;
+  table: string;
+  columns: Column[];
+  key?: string[];
+}
+
+export interface Account {
+  ulid: string;
+  connector: string;
+  name: string;
+  reference: string;
+  currency: string | null;
+  timezone: string | null;
+  options: TableOptions | null;
+  everyHours: number;
+  enabled: boolean;
+  nextAt: string | null;
+  dataSource: { ulid: string; name: string };
+  connection: { ulid: string | null; name: string; status: ConnectionStatus };
+  tables: AccountTable[];
+  canEdit: boolean;
+  /** Whether the person may choose what is read, which needs the connection too. */
+  canChange: boolean;
+  personalChoice: boolean;
+}
+
+export const COLUMN_TYPES = ['text', 'integer', 'number', 'date', 'moment', 'boolean'] as const;
+
+export interface Column {
+  name: string;
+  type: (typeof COLUMN_TYPES)[number];
+  from: string;
+  label: string;
+  money: boolean;
+  percent: boolean;
+  comma: boolean;
+  personal: boolean;
+}
+
+export interface Preview {
+  places: string[];
+  columns: Column[];
+  rows: string[][];
+  key: string[];
+}
+
+export interface Available {
+  id: string;
+  name: string;
+  currency: string;
+  timezone: string;
+}
+
+const base = '/api/v1/connectors';
+const key = ['connectors'] as const;
+
+/** A run that did not end is looked at again after this. */
+const SOON = 4000;
+
+export const isOpen = (run: Run | null) => run?.status === 'waiting' || run?.status === 'reading';
+
+export const useServices = () =>
+  useQuery({ queryKey: [...key, 'services'], queryFn: () => api.get<Service[]>(base) });
+
+export const useApps = (enabled: boolean) =>
+  useQuery({
+    queryKey: [...key, 'apps'],
+    queryFn: () => api.get<AppState[]>(`${base}/apps`),
+    enabled,
+  });
+
+export const useConnections = (enabled: boolean) =>
+  useQuery({
+    queryKey: [...key, 'connections'],
+    queryFn: () => api.get<Connection[]>(`${base}/connections`),
+    enabled,
+  });
+
+export const useAccounts = () =>
+  useQuery({
+    queryKey: [...key, 'accounts'],
+    queryFn: () => api.get<Account[]>(`${base}/accounts`),
+    refetchInterval: (query) =>
+      query.state.data?.some((account) => account.tables.some((table) => isOpen(table.lastRun)))
+        ? SOON
+        : false,
+  });
+
+export const useRuns = (account: string) =>
+  useQuery({
+    queryKey: [...key, 'runs', account],
+    queryFn: () => api.get<Run[]>(`${base}/accounts/${account}/runs`),
+    staleTime: 0,
+  });
+
+/** What the connection opens is asked to the service, so it is not asked again by itself. */
+export const useAvailable = (connection: string, enabled: boolean) =>
+  useQuery({
+    queryKey: [...key, 'available', connection],
+    queryFn: () => api.get<Available[]>(`${base}/connections/${connection}/accounts`),
+    enabled,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+/** Every change is about something that this screen shows. */
+function useChange<Sent, Got>(change: (sent: Sent) => Promise<Got>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: change,
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: key });
+      void client.invalidateQueries({ queryKey: ['datasources'] });
+    },
+  });
+}
+
+export const useSaveApp = () =>
+  useChange(
+    ({
+      app,
+      ...body
+    }: {
+      app: string;
+      clientId: string;
+      clientSecret: string;
+      fields: Record<string, string>;
+    }) => api.put<AppState>(`${base}/apps/${app}`, body),
+  );
+
+export const useForgetApp = () =>
+  useChange((app: string) => api.delete<null>(`${base}/apps/${app}`));
+
+export interface Typed {
+  connector: string;
+  name?: string;
+  fields: Record<string, string>;
+}
+
+export const useConnect = () =>
+  useChange((body: Typed) => api.post<Connection>(`${base}/connections`, body));
+
+/** The answer is the address where the person signs in. */
+export const useStartLogin = () =>
+  useChange((body: Typed & { connection?: string }) =>
+    api.post<{ url: string }>(`${base}/logins`, body),
+  );
+
+export const finishLogin = (body: { state: string; code: string }) =>
+  api.post<Connection>(`${base}/logins/finish`, body);
+
+export const useEditConnection = () =>
+  useChange(({ ulid, ...body }: { ulid: string; name?: string; fields?: Record<string, string> }) =>
+    api.patch<Connection>(`${base}/connections/${ulid}`, body),
+  );
+
+export const useCheckConnection = () =>
+  useChange((ulid: string) => api.post<Connection>(`${base}/connections/${ulid}/check`));
+
+export const useDisconnect = () =>
+  useChange((ulid: string) => api.delete<null>(`${base}/connections/${ulid}`));
+
+/** It changes nothing, so nothing is read again after it. */
+export const useExplore = () =>
+  useMutation({
+    mutationFn: ({
+      connection,
+      options,
+    }: {
+      connection: string;
+      options: Record<string, unknown>;
+    }) => api.post<Preview>(`${base}/connections/${connection}/explore`, { options }),
+  });
+
+export interface Adding {
+  connection: string;
+  dataSourceUlid?: string;
+  dataSourceName?: string;
+  restricted?: boolean;
+  hours: number;
+  accounts: { reference?: string; name?: string; options?: Record<string, unknown> }[];
+}
+
+export const useAddAccounts = () =>
+  useChange((body: Adding) => api.post<Account[]>(`${base}/accounts`, body));
+
+export interface AccountChange {
+  name?: string;
+  hours?: number;
+  enabled?: boolean;
+  options?: TableOptions;
+  tables?: Record<string, boolean>;
+  personal?: Record<string, string[]>;
+}
+
+export const useEditAccount = () =>
+  useChange(({ ulid, ...body }: AccountChange & { ulid: string }) =>
+    api.patch<Account>(`${base}/accounts/${ulid}`, body),
+  );
+
+export const useRemoveAccount = () =>
+  useChange((ulid: string) => api.delete<null>(`${base}/accounts/${ulid}`));
+
+export const useReadNow = () =>
+  useChange((ulid: string) => api.post<Account>(`${base}/accounts/${ulid}/sync`));
+
+export const useStopReading = () =>
+  useChange((ulid: string) => api.post<Account>(`${base}/accounts/${ulid}/cancel`));
+
+export const useReadAgain = () =>
+  useChange(({ ulid, ...body }: { ulid: string; from: string; to: string }) =>
+    api.post<Account>(`${base}/accounts/${ulid}/redo`, body),
+  );
+
+/** The reasons that say more than the code they come with. */
+const REASONS: Record<string, string> = {
+  insecure: 'connector.insecure',
+  private: 'connector.private',
+  connection: 'connector.not_yours',
+  page: 'connector.page',
+};
+
+export function explain(code: string, reason: unknown, t: TFunction): string {
+  const known = typeof reason === 'string' ? REASONS[reason] : undefined;
+  return t(`errors:${known ?? code}`, { defaultValue: t('errors:http.unexpected') });
+}
+
+export function problem(error: unknown, t: TFunction): string {
+  return error instanceof ApiError
+    ? explain(error.code, error.details?.reason, t)
+    : t('errors:http.unexpected');
+}
+
+/** The fields that were refused, by their names. */
+export function wrongFields(error: unknown): string[] {
+  if (!(error instanceof ApiError) || error.code !== 'validation.failed') return [];
+  return Object.keys(error.details ?? {}).map((name) => name.replace(/^fields\./, ''));
+}

@@ -89,6 +89,46 @@ func AutoMap(t widget.Type, columns []Column) *widget.Map {
 	return &widget.Map{}
 }
 
+// Shows are the columns that somebody reads in the chart. The others came in the answer, and
+// nobody is told about them.
+func Shows(columns []Column, spec Spec) []string {
+	m := spec.Map
+	if m == nil {
+		m = AutoMap(spec.Type, drawn(dated(columns), spec.Style.Goals))
+	}
+	var names []string
+	add := func(more ...string) {
+		for _, name := range more {
+			if name != "" && !slices.Contains(names, name) {
+				names = append(names, name)
+			}
+		}
+	}
+	if spec.Type == widget.Table {
+		for _, column := range m.Columns {
+			add(column.Key)
+		}
+		for _, column := range columns {
+			if len(m.Columns) == 0 {
+				add(column.Name)
+			}
+		}
+
+		return names
+	}
+	add(m.LabelCol, m.XCol, m.YCol, m.ToCol, m.TitleCol, m.SubCol, m.RightCol, m.StartCol, m.EndCol, m.SplitCol)
+	add(m.Levels...)
+	add(m.ValueCol)
+	for _, series := range m.Series {
+		add(series.Col)
+	}
+	for _, item := range m.Items {
+		add(item.Col)
+	}
+
+	return names
+}
+
 // grouped maps the charts that need more than one group, or where a number may be one: the
 // columns that a model groups by, or else the ones that are not numbers.
 func grouped(t widget.Type, columns []Column) *widget.Map {

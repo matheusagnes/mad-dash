@@ -1,6 +1,7 @@
 package widget
 
 import (
+	"maps"
 	"slices"
 
 	"app/engine/expr"
@@ -16,8 +17,13 @@ func (s *Spec) Refs() []string {
 	if len(questions) > 0 {
 		refs = refsOf(questions[0])
 	}
-	if s.Goal != nil && !slices.Contains(refs, s.Goal.Field) {
+	if s.Goal != nil && s.Goal.Field != "" && !slices.Contains(refs, s.Goal.Field) {
 		refs = append(refs, s.Goal.Field)
+	}
+	for _, dimension := range s.opened() {
+		if !slices.Contains(refs, dimension.Field) {
+			refs = append(refs, dimension.Field)
+		}
 	}
 
 	return refs
@@ -75,6 +81,40 @@ func refsOf(question sqlgen.Question) []string {
 	return refs
 }
 
+// opened are the fields that a click on a number leads to.
+func (s *Spec) opened() []sqlgen.Dimension {
+	var groups []sqlgen.Dimension
+	if s.Display.Drill != nil {
+		groups = append(groups, s.Display.Drill.Levels...)
+	}
+	if points := s.Display.Points; points != nil {
+		groups = append(groups, points.By...)
+		for _, name := range points.Records {
+			groups = append(groups, sqlgen.Dimension{Field: name})
+		}
+	}
+
+	return groups
+}
+
+// Columns are the names of what a question to a model gives back.
+func (s *Spec) Columns() []string {
+	questions := s.Questions()
+	if len(questions) == 0 {
+		return nil
+	}
+	last := questions[len(questions)-1]
+	names := slices.Clone(last.Metrics)
+	for _, dimension := range last.Dimensions {
+		names = append(names, dimension.Field)
+	}
+	for _, calculation := range last.Calculations {
+		names = append(names, calculation.Name)
+	}
+
+	return names
+}
+
 // Segments are the names of the ones of the model that the spec filters by.
 func (s *Spec) Segments() []string {
 	questions := s.Questions()
@@ -93,4 +133,26 @@ func (s *Spec) Segments() []string {
 	}
 
 	return names
+}
+
+// About leaves only what is said of some columns, besides what is said of all the card.
+func (s Style) About(columns []string) Style {
+	isOther := func(name string) bool { return name != "" && !slices.Contains(columns, name) }
+	s.Labels, s.Formats = only(s.Labels, isOther), only(s.Formats, isOther)
+	s.ComboRoles, s.Align = only(s.ComboRoles, isOther), only(s.Align, isOther)
+	s.Conditions = slices.DeleteFunc(slices.Clone(s.Conditions), func(c Condition) bool { return isOther(c.Col) || isOther(c.ValueCol) })
+	s.Goals = slices.DeleteFunc(slices.Clone(s.Goals), func(g GoalLine) bool { return isOther(g.Col) || isOther(g.Of) })
+	s.Totals = slices.DeleteFunc(slices.Clone(s.Totals), isOther)
+	if isOther(s.GroupBy) {
+		s.GroupBy = ""
+	}
+
+	return s
+}
+
+func only[V any](of map[string]V, isOther func(name string) bool) map[string]V {
+	left := maps.Clone(of)
+	maps.DeleteFunc(left, func(name string, _ V) bool { return isOther(name) })
+
+	return left
 }

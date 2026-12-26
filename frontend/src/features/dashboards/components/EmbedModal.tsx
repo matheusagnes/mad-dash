@@ -4,7 +4,7 @@
 // Below, the active token list with one-click revoke (DELETE
 // /embed-tokens/{jti}). The user's session PAT NEVER appears in the snippet —
 // hosts must mint tokens server-side. Mount only while open.
-import { Copy, Download, Loader2, Plus, ShieldOff, Sparkles, X } from 'lucide-react';
+import { Copy, Download, Loader2, Plus, ShieldOff, Sparkles, Target, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HelpHint } from '@/features/help/components/HelpHint';
@@ -61,6 +61,7 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
   const mayDownload = useMayDownload();
   const [wantsDownloads, setDownloads] = useState(true);
   const downloads = wantsDownloads && mayDownload;
+  const [goals, setGoals] = useState(false);
   const cards = usePublishedCards(dashboard.ulid, dashboard.publishedVersion ?? null);
   const [card, setCard] = useState<string | null>(null);
   const [snippet, setSnippet] = useState<string | null>(null);
@@ -93,6 +94,7 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
       ...(latest ? { latest: true } : {}),
       ...(ai ? { ai: true } : {}),
       downloads,
+      ...(goals ? { goals: true } : {}),
     };
     createMutation.mutate(payload, {
       onSuccess: ({ token }) => {
@@ -266,6 +268,19 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
             <p className="text-[10px] text-muted-foreground">
               {t(mayDownload ? 'embedModal.downloadsHint' : 'publicLink.downloadsDenied')}
             </p>
+          </div>
+
+          <div className="flex flex-col gap-1 rounded-md border bg-muted/20 p-2">
+            <div className="flex items-center gap-2">
+              <Target aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <p className="flex-1 text-xs font-medium">{t('publicLink.goals')}</p>
+              <Switch
+                aria-label={t('publicLink.goals')}
+                checked={goals}
+                onCheckedChange={setGoals}
+              />
+            </div>
+            <p className="text-[10px] text-muted-foreground">{t('publicLink.goalsHint')}</p>
           </div>
 
           {/* Embedded assistant — a SPEND decision, hence off by default and

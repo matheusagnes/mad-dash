@@ -49,7 +49,21 @@ func Tabulate(b block.Block, reader *locale.Locale) (table Table, ok bool) {
 	if pivot, isPivot := b.(*block.Pivot); isPivot && reader != nil {
 		b = named(pivot, reader)
 	}
-	if table, ok = tabulate(b); !ok || reader == nil {
+	if table, ok = tabulate(b); !ok {
+		return table, ok
+	}
+	switch b := b.(type) {
+	case *block.KPIs: // each one counts something else
+		for i := range table.Rows {
+			one := Table{Rows: table.Rows[i : i+1]}
+			one.even()
+		}
+	case *block.Table:
+		table.even(totals(b)...)
+	default:
+		table.even()
+	}
+	if reader == nil {
 		return table, ok
 	}
 	groups, across := block.LabelFormats(b)
@@ -207,7 +221,7 @@ func tabulate(b block.Block) (table Table, ok bool) {
 		table.Headers = []string{"", "", "start", "end"}
 	case *block.List:
 		for _, item := range b.Items {
-			table.add(item.Title, text(item.Sub), Cell{Value: plain(item.Right)})
+			table.add(item.Title, text(item.Sub), Cell{plain(item.Right), b.Format})
 		}
 		table.Headers = []string{"", "", ""}
 	case *block.Pivot:
@@ -374,9 +388,10 @@ func pivot(b *block.Pivot) Table {
 		}
 	}
 
+	formats := measures(b)
 	values := func(row []Cell, cells []block.Cell, size int) []Cell {
 		for i := range size {
-			cell := Cell{Format: b.Measures[i%len(b.Measures)].Format}
+			cell := Cell{Format: formats[i%len(formats)]}
 			if i < len(cells) && !math.IsNaN(float64(cells[i])) {
 				cell.Value = float64(cells[i])
 			}

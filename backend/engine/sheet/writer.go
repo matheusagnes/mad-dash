@@ -8,6 +8,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -19,6 +20,7 @@ import (
 const (
 	JSON Format = "json" // a list with an object for each row
 	PDF  Format = "pdf"  // package exports writes it, with a program
+	HTML Format = "html" // only for a report: a page that needs nothing else
 )
 
 // Writer writes a table row by row, and keeps none.
@@ -50,6 +52,16 @@ func (c Cell) Said(reader *locale.Locale) string {
 	text, _ := said(c, reader)
 
 	return text
+}
+
+// Read is Said with the dates in the words of the reader too, for pages and messages. A
+// spreadsheet keeps the date that it knows.
+func (c Cell) Read(reader *locale.Locale) string {
+	if text, isText := c.Value.(string); isText && c.Format != nil && c.Format.Kind == "date" {
+		return reader.Styled(text, c.Format.Date)
+	}
+
+	return c.Said(reader)
 }
 
 // said is the text of a cell for a reader, or nil for one that is a number or nothing.
@@ -184,7 +196,12 @@ type book struct {
 	err     error
 
 	styled  bool
-	formats []string // the ones of the numbers, in the order of the styles after the first two
+	formats []look // the ones of the numbers, in the order of the styles after the first two
+}
+
+type look struct {
+	format string
+	bold   bool
 }
 
 func newBook(to io.Writer, styled bool) *book {
@@ -227,7 +244,15 @@ func (b *book) Header(names []string) error {
 	return b.row(b.header, func(Cell) string { return ` s="1"` })
 }
 
-func (b *book) Row(cells []Cell) error {
+func (b *book) Row(cells []Cell) error { return b.next(cells, false) }
+
+// Text is a row with only a text, as wide as it needs.
+func (b *book) Text(text string) error { return b.next([]Cell{{Value: text}}, false) }
+
+// Strong is a row in bold.
+func (b *book) Strong(cells []Cell) error { return b.next(cells, true) }
+
+func (b *book) next(cells []Cell, bold bool) error {
 	if b.line == mostLines {
 		header := b.header
 		if b.open(b.name); header != nil {
@@ -236,7 +261,7 @@ func (b *book) Row(cells []Cell) error {
 		}
 	}
 
-	return b.row(cells, b.style)
+	return b.row(cells, func(cell Cell) string { return b.style(cell, bold) })
 }
 
 func (b *book) row(cells []Cell, style func(Cell) string) error {
@@ -290,22 +315,22 @@ func shown(cell Cell) Cell {
 }
 
 // style keeps the numbers as numbers, and tells the spreadsheet how to show them.
-func (b *book) style(cell Cell) string {
+func (b *book) style(cell Cell, bold bool) string {
+	plain := ""
+	if bold {
+		plain = ` s="1"`
+	}
 	if !b.styled || cell.Format == nil || !isNumber(cell.Value) {
-		return ""
+		return plain
 	}
-	format := numberFormat(cell.Format)
-	if format == "" {
-		return ""
+	wanted := look{numberFormat(cell.Format), bold}
+	if wanted.format == "" {
+		return plain
 	}
-	at := 0
-	for ; at < len(b.formats); at++ {
-		if b.formats[at] == format {
-			break
-		}
-	}
-	if at == len(b.formats) {
-		b.formats = append(b.formats, format)
+	at := slices.Index(b.formats, wanted)
+	if at < 0 {
+		at = len(b.formats)
+		b.formats = append(b.formats, wanted)
 	}
 
 	return ` s="` + strconv.Itoa(at+2) + `"`
@@ -344,11 +369,15 @@ func digits(format *model.Format) string {
 	}
 	switch format.Kind {
 	case "percent":
-		return "0" + decimals(1) + "%"
+		return "0" + decimals(0) + "%"
 	case "currency":
 		sign := map[string]string{"BRL": "R$", "USD": "US$", "EUR": "€"}[format.Currency]
 		if sign = literal(cmp.Or(sign, format.Currency)); sign != "" {
 			sign += " "
+		}
+
+		if format.Currency == "" {
+			return "#,##0" + decimals(0)
 		}
 
 		return sign + "#,##0" + decimals(2)
@@ -372,8 +401,12 @@ func (b *book) Close() error {
 	}
 	for i, format := range b.formats {
 		id := strconv.Itoa(164 + i) // the ones before are of Excel
-		formats.WriteString(`<numFmt numFmtId="` + id + `" formatCode="` + escape(format) + `"/>`)
-		styles.WriteString(`<xf xfId="0" fontId="0" numFmtId="` + id + `" applyNumberFormat="1"/>`)
+		formats.WriteString(`<numFmt numFmtId="` + id + `" formatCode="` + escape(format.format) + `"/>`)
+		font := `fontId="0"`
+		if format.bold {
+			font = `fontId="1" applyFont="1"`
+		}
+		styles.WriteString(`<xf xfId="0" ` + font + ` numFmtId="` + id + `" applyNumberFormat="1"/>`)
 	}
 	if len(b.formats) > 0 {
 		all := formats.String()

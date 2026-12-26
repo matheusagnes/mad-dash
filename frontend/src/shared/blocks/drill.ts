@@ -13,7 +13,7 @@
 
 import type { Block, DrillKeyRecord, PivotBlock, TableBlock } from './types';
 
-export const DRILL_MODES = ['filter', 'dashboard', 'url'] as const;
+export const DRILL_MODES = ['filter', 'dashboard', 'url', 'none'] as const;
 export type DrillMode = (typeof DRILL_MODES)[number];
 
 export interface DrillMeta {
@@ -27,6 +27,8 @@ export interface DrillMeta {
   /** mode=url: http(s) template with {{as}} placeholders. */
   urlTemplate?: string;
   newTab?: boolean;
+  /** What a click on one column of a table does in place of it, by its key. */
+  columns?: Record<string, DrillMeta>;
 }
 
 /** The clicked data point's drill values, stringified (filter values are strings). */
@@ -42,16 +44,25 @@ function isObj(x: unknown): x is Record<string, unknown> {
 
 /** Narrow a render response's `meta.drill` (untyped index signature) into a DrillMeta. */
 export function drillMetaOf(meta: Record<string, unknown> | undefined | null): DrillMeta | null {
-  if (!meta || !isObj(meta.drill)) return null;
-  const raw = meta.drill;
-  const mode = raw.mode;
-  if (mode !== 'filter' && mode !== 'dashboard' && mode !== 'url') return null;
+  return meta ? drillOf(meta.drill) : null;
+}
+
+function drillOf(raw: unknown): DrillMeta | null {
+  if (!isObj(raw)) return null;
+  const mode = DRILL_MODES.find((one) => one === raw.mode);
+  if (!mode) return null;
+  const columns: Record<string, DrillMeta> = {};
+  for (const [key, column] of Object.entries(isObj(raw.columns) ? raw.columns : {})) {
+    const drill = drillOf(column);
+    if (drill) columns[key] = drill;
+  }
+  const hasColumns = Object.keys(columns).length > 0;
   const emit = Array.isArray(raw.emit)
     ? raw.emit
         .map((e) => (isObj(e) && typeof e.as === 'string' ? { as: e.as } : null))
         .filter((e): e is { as: string } => e !== null)
     : [];
-  if (!emit.length) return null;
+  if (!emit.length && !hasColumns) return null;
 
   const drill: DrillMeta = { mode, emit, autoBind: raw.autoBind === true };
   if (typeof raw.href === 'string') drill.href = raw.href;
@@ -64,6 +75,7 @@ export function drillMetaOf(meta: Record<string, unknown> | undefined | null): D
   }
   if (typeof raw.urlTemplate === 'string') drill.urlTemplate = raw.urlTemplate;
   if (raw.newTab === true) drill.newTab = true;
+  if (hasColumns) drill.columns = columns;
   return drill;
 }
 
@@ -72,15 +84,25 @@ export function filterDrillForKeys(
   drill: DrillMeta | null,
   filterKeys: string[],
 ): DrillMeta | null {
-  return drill?.mode === 'filter' && drill.emit.some(({ as }) => filterKeys.includes(as))
-    ? drill
-    : null;
+  if (!drill) return null;
+  const isOpen = ({ mode, emit }: DrillMeta) =>
+    mode === 'filter' && emit.some(({ as }) => filterKeys.includes(as));
+  if (!drill.columns) return isOpen(drill) ? drill : null;
+  const columns = Object.entries(drill.columns).filter(([, column]) => isOpen(column));
+  if (!isOpen(drill) && columns.length === 0) return null;
+  return {
+    ...(isOpen(drill) ? drill : { mode: 'none', emit: [], autoBind: false }),
+    columns: columns.length > 0 ? Object.fromEntries(columns) : undefined,
+  };
 }
 
 function toHit(k: DrillKeyRecord | undefined): DrillHit | null {
   if (!k) return null;
   const hit: DrillHit = {};
-  for (const [key, value] of Object.entries(k)) hit[key] = String(value);
+  for (const [key, value] of Object.entries(k)) {
+    // The others say which point it is (see shared/points).
+    if (value !== null && !key.startsWith('@') && key !== '#') hit[key] = String(value);
+  }
   return Object.keys(hit).length ? hit : null;
 }
 

@@ -6,12 +6,17 @@ import * as Menu from '@radix-ui/react-dropdown-menu';
 import * as Tabs from '@radix-ui/react-tabs';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BlockRenderer } from '../blocks/BlockRenderer';
 import { blockToRows } from '../blocks/blockToRows';
+import { columnFormats, readRows } from '../blocks/read-rows';
 import type { Block } from '../blocks/types';
+import type { FilterLike } from '../filters/filters';
+import { PointedBlock } from '../points/PointedBlock';
+import { PointPath } from '../points/PointPath';
 import { isPart, type TableMeta, type TableReader } from '../table/reading';
 
-type Rows = NonNullable<ReturnType<typeof blockToRows>>;
+type Rows = NonNullable<ReturnType<typeof blockToRows>> & {
+  formats: ReturnType<typeof columnFormats>;
+};
 interface DownloadAction {
   label: string;
   icon: ReactNode;
@@ -31,7 +36,10 @@ interface Props {
   close: () => void;
   icons: { refresh: ReactNode; close: ReactNode; download?: ReactNode };
   downloads?: DownloadAction[];
-  table?: TableReader;
+  table: TableReader;
+  /** The ones that the visitor may change, for a click on a number. */
+  filters: FilterLike[];
+  onFilter: (values: Record<string, string>) => void;
   /** The block with the rows of the other pages, for a download. */
   whole?: () => Promise<Block | undefined>;
 }
@@ -45,6 +53,8 @@ export function ResultFullscreen({
   icons,
   downloads = [],
   table,
+  filters,
+  onFilter,
   whole,
 }: Props) {
   const { t } = useTranslation(namespace);
@@ -55,6 +65,7 @@ export function ResultFullscreen({
   const closeRef = useRef<HTMLButtonElement>(null);
   const block = result?.block;
   const data = useMemo(() => (block ? blockToRows(block) : null), [block]);
+  const read = useMemo(() => (tab === 'data' && block ? readRows(block) : null), [tab, block]);
   const title = result?.name || t('widget.expand');
   const loading = !result || result.status === 'loading';
   const failed = result?.status === 'error';
@@ -66,7 +77,7 @@ export function ResultFullscreen({
     try {
       const all = isPart(result?.meta?.table) ? await whole?.() : block;
       const rows = all && blockToRows(all);
-      if (rows) await action.run(rows, title);
+      if (rows) await action.run({ ...rows, formats: columnFormats(all, rows.rows) }, title);
     } catch {
       setUndone(true);
     }
@@ -178,7 +189,17 @@ export function ResultFullscreen({
             )}
             <Tabs.Content value="viz" className="efs-body" aria-busy={loading}>
               <div className="efs-stage cell-block">
-                {readable && block && <BlockRenderer block={block} table={table} />}
+                <PointPath reading={table.reading} onRead={table.onRead} />
+                {readable && block && (
+                  <PointedBlock
+                    block={block}
+                    meta={result?.meta}
+                    table={table}
+                    drill={null}
+                    filters={filters}
+                    onFilter={onFilter}
+                  />
+                )}
               </div>
             </Tabs.Content>
             <Tabs.Content value="data" className="efs-body" aria-busy={loading}>
@@ -201,10 +222,12 @@ export function ResultFullscreen({
                       </tr>
                     </thead>
                     <tbody>
-                      {data.rows.map((row, i) => (
+                      {read?.rows.map((row, i) => (
                         <tr key={i}>
-                          {row.map((value, j) => (
-                            <td key={j}>{value}</td>
+                          {row.map((cell, j) => (
+                            <td key={j} className={cell.isNumber ? 'r' : undefined}>
+                              {cell.text}
+                            </td>
                           ))}
                         </tr>
                       ))}

@@ -39,9 +39,9 @@ describe('subscription delivery status', () => {
     await userEvent.click(screen.getByText('View details'));
     expect(screen.getByText('Dashboard version: 4.')).toBeVisible();
     expect(
-      screen.getByText('Analyses: 1 generated, 2 unavailable, 3 beyond the report limit.'),
+      screen.getByText('Analyses. Generated: 1. Unavailable: 2. Beyond the report limit: 3.'),
     ).toBeVisible();
-    expect(screen.getByText('Targets: 1 accepted, 0 failed, 0 skipped.')).toBeVisible();
+    expect(screen.getByText('Targets. Accepted: 1. Failed: 0. Skipped: 0.')).toBeVisible();
     expect(screen.getByText(/Attachment generation warnings: 1/)).toBeVisible();
     expect(screen.getByText(/does not confirm inbox delivery/)).toBeVisible();
     expect(screen.getByRole('link', { name: 'Review dashboard' })).toHaveAttribute(
@@ -82,7 +82,7 @@ describe('subscription delivery status', () => {
     );
     expect(screen.getByText('Delivery attempt failed')).toBeVisible();
     await userEvent.click(screen.getByText('View details'));
-    expect(screen.getByText('Targets: 0 accepted, 2 failed, 0 skipped.')).toBeVisible();
+    expect(screen.getByText('Targets. Accepted: 0. Failed: 2. Skipped: 0.')).toBeVisible();
     expect(screen.queryByText(/Some recipients may already have received/)).not.toBeInTheDocument();
     expect(screen.queryByText(/does not confirm inbox delivery/)).not.toBeInTheDocument();
   });

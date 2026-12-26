@@ -1,43 +1,58 @@
 /**
- * TanStack Query layer for the assistant's SERVER state — BYOK key summaries,
- * the provider model catalog and conversation history. The chat transcript
- * itself is streamed, so it lives in `chat-store.ts`, not here.
- *
- * The model catalog is only reachable with a saved key (the backend proxies
- * the provider API with it), hence the `enabled` gate on `useProviderModels`.
+ * What the server knows of the assistant: the accounts at the providers, the settings of the
+ * organization, its use and the history. The chat itself is streamed, and is in `chat-store.ts`.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   assistantApi,
-  type LlmKeyPayload,
-  type LlmKeySummary,
+  type AccountOwner,
+  type AssistantSettingsPatch,
+  type LlmAccountChange,
   type LlmProvider,
+  type ReviewFilters,
 } from './api';
 
 export const assistantKeys = {
   all: ['assistant'] as const,
-  llmKeys: () => [...assistantKeys.all, 'llm-keys'] as const,
-  orgKeys: () => [...assistantKeys.all, 'org-keys'] as const,
+  accounts: (owner: AccountOwner) => [...assistantKeys.all, 'accounts', owner] as const,
   models: (provider: LlmProvider) => [...assistantKeys.all, 'models', provider] as const,
+  info: () => [...assistantKeys.all, 'info'] as const,
+  settings: () => [...assistantKeys.all, 'settings'] as const,
+  usage: (period: string) => [...assistantKeys.all, 'usage', period] as const,
+  reviews: () => [...assistantKeys.all, 'reviews'] as const,
   conversations: () => [...assistantKeys.all, 'conversations'] as const,
   conversation: (id: string) => [...assistantKeys.all, 'conversation', id] as const,
 };
 
-export function useLlmKeys(enabled = true) {
+export function useAccounts(owner: AccountOwner, enabled = true) {
   return useQuery({
-    queryKey: assistantKeys.llmKeys(),
-    queryFn: () => assistantApi.llmKeys(),
+    queryKey: assistantKeys.accounts(owner),
+    queryFn: () => assistantApi.accounts(owner),
     enabled,
     staleTime: 60_000,
   });
 }
 
-/** True once ANY provider has a key saved — gates the composer and the CTA. */
-export function useHasLlmKey(enabled = true): { hasKey: boolean; isPending: boolean } {
-  const query = useLlmKeys(enabled);
+/** Name, picture, limits and who may read: always asked again when the dock opens. */
+export function useAssistantInfo(enabled = true) {
+  return useQuery({
+    queryKey: assistantKeys.info(),
+    queryFn: () => assistantApi.info(),
+    enabled,
+    refetchOnMount: 'always',
+    // People have to know who reads before they write, also when it changes meanwhile.
+    refetchInterval: 60_000,
+  });
+}
+
+/** Whether there is an account to ask with: of the person, or one that the organization shares. */
+export function useCanAsk(enabled = true): { canAsk: boolean; isPending: boolean } {
+  const accounts = useAccounts('person', enabled);
+  const info = useAssistantInfo(enabled);
+  const own = (accounts.data ?? []).some((account) => account.ready);
   return {
-    hasKey: (query.data ?? []).some((entry) => entry.hasKey),
-    isPending: query.isPending && enabled,
+    canAsk: own || info.data?.sharedKey === true,
+    isPending: enabled && !own && (accounts.isPending || info.isPending),
   };
 }
 
@@ -52,69 +67,74 @@ export function useProviderModels(provider: LlmProvider, enabled: boolean) {
   });
 }
 
-export function useSaveLlmKey(provider: LlmProvider) {
+export function useSaveAccount(owner: AccountOwner, provider: LlmProvider) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: LlmKeyPayload) => assistantApi.saveLlmKey(provider, payload),
-    onSuccess: (summary: LlmKeySummary) => {
-      queryClient.setQueryData<LlmKeySummary[]>(assistantKeys.llmKeys(), (current) => {
-        if (!current) return [summary];
-        const index = current.findIndex((entry) => entry.provider === provider);
-        if (index === -1) return [...current, summary];
-        const next = current.slice();
-        next[index] = summary;
-        return next;
-      });
-      // A new key means a different catalog (and a different quota).
+    mutationFn: (change: LlmAccountChange) => assistantApi.saveAccount(owner, provider, change),
+    onSuccess: async () => {
+      // Another key may open another list of models.
       void queryClient.invalidateQueries({ queryKey: assistantKeys.models(provider) });
+      void queryClient.invalidateQueries({ queryKey: assistantKeys.info() });
+      await queryClient.invalidateQueries({ queryKey: assistantKeys.accounts(owner) });
     },
   });
 }
 
-export function useRemoveLlmKey(provider: LlmProvider) {
+export function useRemoveAccount(owner: AccountOwner, provider: LlmProvider) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => assistantApi.removeLlmKey(provider),
-    onSuccess: () => {
+    mutationFn: () => assistantApi.removeAccount(owner, provider),
+    onSuccess: async () => {
       queryClient.removeQueries({ queryKey: assistantKeys.models(provider) });
-      void queryClient.invalidateQueries({ queryKey: assistantKeys.llmKeys() });
+      void queryClient.invalidateQueries({ queryKey: assistantKeys.info() });
+      await queryClient.invalidateQueries({ queryKey: assistantKeys.accounts(owner) });
     },
   });
 }
 
-/**
- * The ORGANIZATION's key + this month's spend. Admin-only server-side, so the
- * caller passes `enabled: isAdmin` and a member never fires a doomed request.
- * Both mutations invalidate rather than patch: the usage meta rides on the
- * same response and only the GET reports it.
- */
-export function useOrgLlmKeys(enabled: boolean) {
+export function useAssistantSettings() {
   return useQuery({
-    queryKey: assistantKeys.orgKeys(),
-    queryFn: () => assistantApi.orgLlmKeys(),
-    enabled,
-    staleTime: 60_000,
+    queryKey: assistantKeys.settings(),
+    queryFn: () => assistantApi.settings(),
+  });
+}
+
+export function useUpdateAssistantSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: AssistantSettingsPatch) => assistantApi.updateSettings(patch),
+    onSuccess: (result) => {
+      queryClient.setQueryData(assistantKeys.settings(), result);
+      void queryClient.invalidateQueries({ queryKey: assistantKeys.info() });
+      void queryClient.invalidateQueries({ queryKey: assistantKeys.reviews() });
+    },
+  });
+}
+
+export function useAssistantUsage(period: string) {
+  return useQuery({
+    queryKey: assistantKeys.usage(period),
+    queryFn: () => assistantApi.usage(period),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useReviews(filters: ReviewFilters, page: number) {
+  return useQuery({
+    queryKey: [...assistantKeys.reviews(), filters, page],
+    queryFn: () => assistantApi.reviews(filters, page),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Each reading is written down in the audit trail, so it is asked for only once. */
+export function useReview(id: string | null) {
+  return useQuery({
+    queryKey: [...assistantKeys.reviews(), 'one', id],
+    queryFn: () => assistantApi.review(id as string),
+    enabled: id !== null,
+    staleTime: Infinity,
     retry: false,
-  });
-}
-
-export function useSaveOrgLlmKey(provider: LlmProvider) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (payload: LlmKeyPayload) => assistantApi.saveOrgLlmKey(provider, payload),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: assistantKeys.orgKeys() });
-    },
-  });
-}
-
-export function useRemoveOrgLlmKey(provider: LlmProvider) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => assistantApi.removeOrgLlmKey(provider),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: assistantKeys.orgKeys() });
-    },
   });
 }
 

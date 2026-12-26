@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/lakes"
 	"app/models"
 	"app/services"
 	"app/tenant"
@@ -34,6 +35,10 @@ func ForgetCopies(ctx context.Context, source *models.DataSource) error {
 			if _, err := forgetRollups(ctx, dataset); err != nil {
 				return err
 			}
+		}
+
+		if err := lakes.Forget(ctx, source); err != nil {
+			return err
 		}
 
 		return sweepLater(ctx)

@@ -1,7 +1,7 @@
 """Takes out one rule at a time, and says whether a test notices."""
 import re, subprocess, sys
-C = "Customer|Shared|TheProviderIs|TheDirectoryOfTheHouse|ComesToWork|WhatIsNotThere|OfTheTeam|Archived|AnAgentOfTheTeam|TheHouse|Trail|EachRule|WhoseItIs"
-ONLY = [0, 2, 5, 9, 11, 13, 17, 19, 24, 29, 46, 47]
+C = "Customer|Shared|TheProviderIs|TheDirectoryOfTheHouse|ComesToWork|WhatIsNotThere|OfTheTeam|Archived|AnAgentOfTheTeam|TheHouse|Trail|EachRule|WhoseItIs|ACardIsOf|ACardOf|AQuestionCloses|WhatIsMadeFrom|APointOpens"
+ONLY = [5, 13, 29, 47, 49, 50, 53] + list(range(62, 69))
 P, U = "permissions/permissions.go", "customers/customers.go"
 RULES = [
  (P, "(!p.restricted[of] && !p.external || p.granted[of] >= level)", "(!p.restricted[of] || p.granted[of] >= level)"),
@@ -17,7 +17,7 @@ RULES = [
  (U, 'if err := MustBeStaff(ctx, ids); err != nil {', 'if err := error(nil); err != nil {'),
  (U, 'refused = refused.WhereNotNull("archived_at")', '_ = refused'),
  (U, 'if err != nil || owner != nil && owner.ArchivedAt != nil {', 'if err != nil {'),
- (U, 'OrWhereGroup(func(q *db.Query) *db.Query { return q.WhereIn("data_source_id", of("data_sources").Select("id")) })\n	}).Exists', 'OrWhereGroup(func(q *db.Query) *db.Query { return q.WhereNull("id") })\n	}).Exists'),
+ (U, 'OrWhereGroup(func(q *db.Query) *db.Query { return q.WhereIn("data_source_id", of("data_sources").Select("id")) })', 'OrWhereGroup(func(q *db.Query) *db.Query { return q.WhereNull("id") })'),
  (U, 'if !isNew && !tenant.Role(ctx).Includes(models.Admin) {', 'if false {'),
  (U, 'c, err := Visible(ctx).WhereEq("ulid", ulid).First(ctx)', 'c, err := tenant.Query[models.Customer](ctx).WhereEq("ulid", ulid).First(ctx)'),
  (U, 'if c.ArchivedAt != nil && (from == nil || *from != c.ID) {', 'if false {'),
@@ -33,7 +33,7 @@ RULES = [
  ("access/customer.go", "customers.Visible(ctx).WhereEq", "tenant.Query[models.Customer](ctx).WhereEq"),
  ("access/organization.go", "customers.OpenTo(user.ID)", 'db.Table("organizations").Select("id")'),
  ("access/rules.go", "!owner && !m.External && ", "!owner && "),
- ("access/agent.go", "if membership.External {", "if false {"),
+ ("access/agent.go", "if membership.External || token.Scopes", "if token.Scopes"),
  ("directory/directory.go", 'tenant.People(ctx).WhereEq("external", false).With("user")', 'tenant.People(ctx).With("user")'),
  ("directory/directory.go", 'WhereEq("external", false).WhereNe("provision_source"', 'WhereNe("provision_source"'),
  ("content/content.go", 'query = query.WhereNotNull("published_version_id")', "_ = query"),
@@ -53,6 +53,26 @@ RULES = [
  ("deliveries/alerts.go", "	} else if closed {", "	} else if closed && false {"),
  ("timelines/timelines.go", "			if customer != nil {", "			if customer != nil && false {"),
  ("exports/write.go", "if db.IsNotFound(err) { // it was", "if false { // it was"),
+ (U, 'if closed, err := of("data_sources").WhereIn("ulid", ', 'if closed, err := of("data_sources").WhereNull("id").WhereIn("ulid", '),
+ (U, 'return q.WhereIn("collection_id", of("collections").Select("id")).', 'return q.WhereNull("id").'),
+ (U, '"datasets": parts.Models}', '"datasets": nil}'),
+ (U, '{"widgets": parts.Cards,', '{"widgets": nil,'),
+ (U, 'q.WhereNull("customer_id").OrWhereGroup(func(q *model.Builder[models.DataSource]) *model.Builder[models.DataSource] {\n			return q.WhereNotIn("customer_id", archived)', 'q.WhereNull("customer_id").OrWhereGroup(func(q *model.Builder[models.DataSource]) *model.Builder[models.DataSource] {\n			return q.WhereNotNull("customer_id").WhereNotIn("customer_id", archived.WhereNull("id"))'),
+ ("boards/parts.go", 'if ulid, isCard := strings.CutPrefix(key, "widget:"); isCard {', 'if ulid, isCard := strings.CutPrefix(key, "widget:"); isCard && false {'),
+ ("boards/parts.go", "parts.Models = append(parts.Models, from.Dataset)", "_ = from"),
+ ("boards/parts.go", "waiting = append(waiting, source.Widget)", "_ = waiting"),
+ ("boards/parts.go", "parts.Models = append(parts.Models, source.Model)", "_ = source"),
+ ("boards/feeds.go", "return !may.Includes(permissions.Place{Collection: feed.Widget.CollectionID, Source: &feed.Widget.DataSourceID})", "return false"),
+ ("boards/feeds.go", "return feed.Spec == nil && feed.Dataset.ID != 0 && !may.Includes(PlaceOf(feed.Dataset))", "return false"),
+ ("boards/published.go", "if may.External() && c.Dataset != nil && c.Dataset.ID != 0 && !may.Includes(PlaceOf(c.Dataset)) {", "if false {"),
+ ("permissions/content.go", "if !p.external {\n		return p.SeeContent(at)", "if true {\n		return p.SeeContent(at)"),
+ ("connectors/due.go", "if err != nil || !there {", "if err != nil || !there && false {"),
+ ("lakes/due.go", "if err != nil || !awake {", "if err != nil || !awake && false {"),
+ ("prepared/due.go", 'customers.Awake(ctx, tenant.Query[models.DataSource](ctx).WhereEq("row_security_enabled", false))', 'tenant.Query[models.DataSource](ctx).WhereEq("row_security_enabled", false)'),
+ ("exports/report.go", "brand := appearance.Brand(ctx, customer)", "_ = customer; brand := appearance.Brand(ctx, nil)"),
+ ("prints/message.go", "dress, err := dressed(ctx, customer, from.ThemeID)", "_ = customer; dress, err := dressed(ctx, nil, from.ThemeID)"),
+ ("prints/prints.go", "dressed(ctx, customer, b.Theme,", "dressed(ctx, func() *models.Customer { _ = customer; return nil }(), b.Theme,"),
+ ("handlers/oauth/oauth.go", "External: tenant.External(r), ", ""),
 ]
 def main(part, of):
     survived = []

@@ -4,10 +4,12 @@
  */
 import { screen, waitFor } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
+import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
 import { setupTestServer } from '@/test/msw';
 import { LoginPage } from '../LoginPage';
+import { keepDestination } from '../destination';
 import { useSessionStore } from '../session-store';
 import { SsoCallbackPage } from '../SsoCallbackPage';
 import { renderWithProviders } from './test-utils';
@@ -118,6 +120,33 @@ describe('SsoCallbackPage', () => {
 
     // The credential is scrubbed from the address bar and the history entry.
     expect(window.location.hash).toBe('');
+  });
+
+  it('goes on to where the person was going, once', async () => {
+    server.use(
+      http.get('*/api/v1/auth/me', () =>
+        HttpResponse.json({
+          data: { user: { ulid: 'u', name: 'Ana', email: 'ana@example.com' }, organizations: [] },
+        }),
+      ),
+    );
+    const Here = () => {
+      const { pathname, search } = useLocation();
+      return <p>{pathname + search}</p>;
+    };
+    keepDestination('/conectar?client_id=abc');
+    for (const place of ['/conectar?client_id=abc', '/dashboards']) {
+      window.location.hash = '#token=sso-issued-token';
+      const { unmount } = renderWithProviders(
+        <Routes>
+          <Route path="/sso/callback" element={<SsoCallbackPage />} />
+          <Route path="*" element={<Here />} />
+        </Routes>,
+        { route: '/sso/callback' },
+      );
+      expect(await screen.findByText(place)).toBeInTheDocument();
+      unmount();
+    }
   });
 
   it('shows the localized failure and a way back when the IdP refused', async () => {

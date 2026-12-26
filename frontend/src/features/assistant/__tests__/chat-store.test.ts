@@ -1,9 +1,10 @@
-import type { QueryClient } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/http';
 import type { ChatRequest, ChatStreamOptions, ConversationDetail } from '../api';
 import { resetChatIds, useChatStore, type ToolPart } from '../chat-store';
 import type { AssistantEvent } from '../protocol';
+import { assistantKeys } from '../queries';
 
 // The transport is mocked: these tests are about how the store FOLDS events,
 // not about SSE framing (sse.test.ts / protocol.test.ts own that).
@@ -89,6 +90,30 @@ describe('chat-store — send lifecycle', () => {
     expect(textOf(1)).toBe('Criando o widget.');
   });
 
+  it('says which notice the person was reading, and asks for it again', async () => {
+    openChatStream.mockImplementation(
+      (_request: ChatRequest, options?: ChatStreamOptions): AsyncGenerator<AssistantEvent> => {
+        options?.onResponse?.(new Response());
+        return streamOf([{ type: 'finish' }])();
+      },
+    );
+    const client = new QueryClient();
+    useChatStore.getState().bindQueryClient(client);
+
+    await useChatStore.getState().send('before anything is known');
+    client.setQueryData(assistantKeys.info(), { readable: false });
+    await useChatStore.getState().send('nobody reads');
+    expect(client.getQueryState(assistantKeys.info())?.isInvalidated).toBe(true);
+    client.setQueryData(assistantKeys.info(), { readable: true });
+    await useChatStore.getState().send('somebody may read');
+
+    expect(openChatStream.mock.calls.map(([request]) => (request as ChatRequest).told)).toEqual([
+      false,
+      false,
+      true,
+    ]);
+  });
+
   it('ignores an empty message', async () => {
     await useChatStore.getState().send('   ');
     expect(openChatStream).not.toHaveBeenCalled();
@@ -159,8 +184,9 @@ describe('chat-store — tool parts', () => {
   });
 
   it('marks an errored tool result without invalidating caches', async () => {
-    const invalidateQueries = vi.fn();
-    useChatStore.getState().bindQueryClient({ invalidateQueries } as unknown as QueryClient);
+    const client = new QueryClient();
+    const invalidateQueries = vi.spyOn(client, 'invalidateQueries');
+    useChatStore.getState().bindQueryClient(client);
     openChatStream.mockImplementation(
       streamOf([
         { type: 'tool-call-start', toolCallId: 'c1', toolName: 'create_widget' },
@@ -180,8 +206,9 @@ describe('chat-store — tool parts', () => {
   });
 
   it('fans a successful tool result out to the query cache', async () => {
-    const invalidateQueries = vi.fn();
-    useChatStore.getState().bindQueryClient({ invalidateQueries } as unknown as QueryClient);
+    const client = new QueryClient();
+    const invalidateQueries = vi.spyOn(client, 'invalidateQueries');
+    useChatStore.getState().bindQueryClient(client);
     openChatStream.mockImplementation(
       streamOf([
         { type: 'tool-call-start', toolCallId: 'c1', toolName: 'create_widget' },
@@ -196,7 +223,7 @@ describe('chat-store — tool parts', () => {
     );
 
     await useChatStore.getState().send('crie');
-    const keys = invalidateQueries.mock.calls.map(([arg]) => arg.queryKey);
+    const keys = invalidateQueries.mock.calls.map(([arg]) => arg?.queryKey);
     expect(keys).toContainEqual(['widgets', 'list']);
     expect(keys).toContainEqual(['widgets', ULID, 'render']);
   });
