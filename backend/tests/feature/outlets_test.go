@@ -174,7 +174,7 @@ func TestTheRowsOfACardAreKeptAtBigQuery(t *testing.T) {
 
 	// The connection stays while something is sent through it.
 	refused(t, eva.Delete("/api/v1/connectors/connections/"+w.connection), http.StatusConflict, "connector.in_use")
-	contains(t, w.client.WithToken(w.ana.Token).Get(center + "deliveries").AssertOK().Body, `"kind":"outlet"`)
+	contains(t, w.client.WithToken(w.ana.Token).Get(center+"deliveries").AssertOK().Body, `"kind":"outlet"`)
 }
 
 func TestSendingARowNow(t *testing.T) {
