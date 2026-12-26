@@ -4,7 +4,12 @@ import { HttpResponse, http } from 'msw';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 import type { DashboardFilterDef } from '@/features/dashboards/types';
-import type { DashboardSubscription, NotificationChannel, WidgetAlert } from '../types';
+import type {
+  DashboardSubscription,
+  NotificationChannel,
+  RecipientGroup,
+  WidgetAlert,
+} from '../types';
 
 // jsdom has no ResizeObserver; Radix dialogs expect one.
 class ResizeObserverStub {
@@ -71,6 +76,11 @@ export function channelsHandler(channels: NotificationChannel[] = []) {
   return http.get('*/api/v1/notification-channels', () => HttpResponse.json({ data: channels }));
 }
 
+/** The groups that every form asks for. */
+export function groupsHandler(groups: RecipientGroup[] = []) {
+  return http.get('*/api/v1/recipient-groups', () => HttpResponse.json({ data: groups }));
+}
+
 /** The dashboard of a subscription, for the filters that the form offers. */
 export function dashboardHandler(filters: DashboardFilterDef[] = []) {
   return http.get(`*/api/v1/dashboards/${DASH_ULID}`, () =>
@@ -78,19 +88,23 @@ export function dashboardHandler(filters: DashboardFilterDef[] = []) {
   );
 }
 
-export function makeSubscription(overrides: Partial<DashboardSubscription> = {}): DashboardSubscription {
+export function makeSubscription(
+  overrides: Partial<DashboardSubscription> = {},
+): DashboardSubscription {
   return {
     ulid: '01jd00000000000000000sub01',
     mode: 'digest',
     insight: { drill: true },
     recipients: ['ana@example.com'],
     channels: [],
+    groups: [],
     attachments: [],
     filters: {},
     charts: true,
     onlyWithRows: false,
     subject: null,
     replyTo: null,
+    summary: null,
     scheduleKind: 'daily',
     hour: 8,
     weekday: null,
@@ -114,7 +128,20 @@ export function makeAlert(overrides: Partial<WidgetAlert> = {}): WidgetAlert {
     aggregation: 'max',
     recipients: ['ops@example.com'],
     channels: [],
+    groups: [],
+    schedule: {
+      kind: 'minutes',
+      every: 15,
+      hour: 0,
+      weekday: null,
+      monthday: null,
+      timezone: 'UTC',
+    },
+    nextCheckAt: '2026-08-16T10:15:00+00:00',
     cooldownMinutes: 60,
+    once: false,
+    attachments: [],
+    summary: null,
     enabled: true,
     lastTriggeredAt: null,
     lastValue: null,

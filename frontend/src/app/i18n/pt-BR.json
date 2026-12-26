@@ -1333,7 +1333,10 @@
       "rowsHint": "Avisa pela quantidade de linhas do resultado. Com “maior que 0”, avisa quando houver qualquer resultado.",
       "goalChanges": "Quando a situação da meta mudar",
       "goalHint": "Avisa uma vez a cada mudança: abaixo do ritmo, meta atingida, limite que vai passar ou passou. Num período novo, só avisa se algo estiver ruim.",
-      "goalUnavailable": "Use uma análise de medidor com meta por período. O período de hoje precisa ter um valor."
+      "goalUnavailable": "Use uma análise de medidor com meta por período. O período de hoje precisa ter um valor.",
+      "once": "avisa uma vez",
+      "onceLabel": "Avisar uma vez só",
+      "onceHint": "Depois que alguém recebe, o alerta se desliga."
     },
     "schedule": {
       "kindLabel": "Frequência",
@@ -1346,12 +1349,21 @@
       "weeklyAt": "Toda {{day}} às {{hour}}",
       "monthlyAt": "Dia {{day}} de cada mês às {{hour}}",
       "kind": {
+        "minutes": "De minuto em minuto",
         "hourly": "De hora em hora",
         "daily": "Diária",
         "weekly": "Semanal",
-        "monthly": "Mensal"
+        "monthly": "Mensal",
+        "cron": "Personalizada (cron)"
       },
-      "everyHour": "De hora em hora"
+      "everyHour": "De hora em hora",
+      "everyLabel": "Intervalo",
+      "minutes_one": "A cada minuto",
+      "minutes_other": "A cada {{count}} minutos",
+      "everyMinutes_one": "A cada minuto",
+      "everyMinutes_other": "A cada {{count}} minutos",
+      "cronLabel": "Expressão cron",
+      "cronHint": "Minuto, hora, dia do mês, mês e dia da semana. “0 9 * * 1-5” é às 9h nos dias úteis."
     },
     "weekday": {
       "0": "domingo",
@@ -1391,7 +1403,7 @@
       "loadFailed": "Não foi possível carregar a lista.",
       "saveFailed": "Não foi possível salvar.",
       "noRecipients": "Adicione ao menos um destinatário.",
-      "noDestination": "Adicione ao menos um destinatário ou um canal.",
+      "noDestination": "Adicione ao menos um destinatário, um grupo ou um canal.",
       "noMetric": "Escolha a métrica a monitorar.",
       "badThreshold": "Informe um limite numérico."
     },
@@ -1468,7 +1480,29 @@
         "empty": "Nenhum cartão tinha resultado. Não havia o que enviar.",
         "filters": "O dashboard não tem mais um filtro que esta assinatura usa. Para não mandar dados a mais, nada é enviado: edite a assinatura."
       },
-      "pdfFailed": "O PDF não pôde ser feito desta vez. O resto foi enviado."
+      "pdfFailed": "O PDF não pôde ser feito desta vez. O resto foi enviado.",
+      "unsaid_one": "O resumo cita {{count}} nome que nada tinha.",
+      "unsaid_other": "O resumo cita {{count}} nomes que nada tinha."
+    },
+    "groups": {
+      "label": "Grupos",
+      "hint": "Quem estiver no grupo na hora do envio recebe por e-mail.",
+      "loadFailed": "Não foi possível carregar os grupos.",
+      "people_one": "{{count}} pessoa",
+      "people_other": "{{count}} pessoas",
+      "count_one": "{{count}} grupo",
+      "count_other": "{{count}} grupos"
+    },
+    "summary": {
+      "label": "Texto do resumo",
+      "placeholder": "Hoje vendemos {{Vendas}}.",
+      "hint": "Abre a mensagem, igual em todos os canais. Um nome entre chaves duplas vira o número na hora do envio.",
+      "preview": "Ver como fica",
+      "insert": "Inserir um número",
+      "failed": "Não foi possível montar o resumo.",
+      "noNumbers": "Agora não há número para mostrar.",
+      "missing": "Nada tem este nome, e sai “—” no lugar: {{names}}",
+      "needsCondition": "Complete a condição para ver os números."
     }
   },
   "channels": {

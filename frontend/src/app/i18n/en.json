@@ -1333,7 +1333,10 @@
       "rowsHint": "Tells by how many rows the result has. With “greater than 0” it tells when there is any result.",
       "goalChanges": "When the state of the goal changes",
       "goalHint": "It tells you once for each change: behind the pace, goal reached, a limit that is about to pass or did. In a new period, it only tells bad news.",
-      "goalUnavailable": "Use a gauge with a period goal. The period of today needs a value."
+      "goalUnavailable": "Use a gauge with a period goal. The period of today needs a value.",
+      "once": "tells once",
+      "onceLabel": "Tell only once",
+      "onceHint": "After somebody gets it, the alert turns itself off."
     },
     "schedule": {
       "kindLabel": "Frequency",
@@ -1346,12 +1349,21 @@
       "weeklyAt": "Every {{day}} at {{hour}}",
       "monthlyAt": "Day {{day}} of each month at {{hour}}",
       "kind": {
+        "minutes": "Every few minutes",
         "hourly": "Every hour",
         "daily": "Daily",
         "weekly": "Weekly",
-        "monthly": "Monthly"
+        "monthly": "Monthly",
+        "cron": "Custom (cron)"
       },
-      "everyHour": "Every hour"
+      "everyHour": "Every hour",
+      "everyLabel": "Interval",
+      "minutes_one": "Every minute",
+      "minutes_other": "Every {{count}} minutes",
+      "everyMinutes_one": "Every minute",
+      "everyMinutes_other": "Every {{count}} minutes",
+      "cronLabel": "Cron expression",
+      "cronHint": "Minute, hour, day of the month, month and day of the week. “0 9 * * 1-5” is 9 am on workdays."
     },
     "weekday": {
       "0": "Sunday",
@@ -1391,7 +1403,7 @@
       "loadFailed": "Could not load the list.",
       "saveFailed": "Could not save.",
       "noRecipients": "Add at least one recipient.",
-      "noDestination": "Add at least one recipient or one channel.",
+      "noDestination": "Add at least one recipient, group or channel.",
       "noMetric": "Choose the metric to watch.",
       "badThreshold": "Enter a numeric threshold."
     },
@@ -1468,7 +1480,29 @@
         "empty": "No card had a result. There was nothing to send.",
         "filters": "The dashboard does not have a filter that this subscription uses any more. Nothing is sent, so that no more data than intended leaves: edit the subscription."
       },
-      "pdfFailed": "The PDF could not be made this time. The rest was sent."
+      "pdfFailed": "The PDF could not be made this time. The rest was sent.",
+      "unsaid_one": "The summary has {{count}} name that nothing had.",
+      "unsaid_other": "The summary has {{count}} names that nothing had."
+    },
+    "groups": {
+      "label": "Groups",
+      "hint": "Whoever is in the group when it is sent gets it by email.",
+      "loadFailed": "Could not load the groups.",
+      "people_one": "{{count}} person",
+      "people_other": "{{count}} people",
+      "count_one": "{{count}} group",
+      "count_other": "{{count}} groups"
+    },
+    "summary": {
+      "label": "Summary text",
+      "placeholder": "Today we sold {{Sales}}.",
+      "hint": "It opens the message, the same in every channel. A name between double braces becomes the number when it is sent.",
+      "preview": "See how it looks",
+      "insert": "Insert a number",
+      "failed": "Could not write the summary.",
+      "noNumbers": "There is no number to show now.",
+      "missing": "Nothing has this name, so “—” goes in its place: {{names}}",
+      "needsCondition": "Complete the condition to see the numbers."
     }
   },
   "channels": {

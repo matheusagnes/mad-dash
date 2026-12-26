@@ -1333,7 +1333,10 @@
       "rowsHint": "Prévient selon le nombre de lignes du résultat. Avec « supérieur à 0 », prévient dès qu’il y a un résultat.",
       "goalChanges": "Quand l’état de l’objectif change",
       "goalHint": "Vous prévient une fois à chaque changement : retard sur le rythme, objectif atteint, limite sur le point d’être dépassée ou dépassée. Sur une nouvelle période, seules les mauvaises nouvelles sont signalées.",
-      "goalUnavailable": "Utilisez une jauge avec un objectif de période. La période du jour a besoin d’une valeur."
+      "goalUnavailable": "Utilisez une jauge avec un objectif de période. La période du jour a besoin d’une valeur.",
+      "once": "prévient une fois",
+      "onceLabel": "Prévenir une seule fois",
+      "onceHint": "Dès que quelqu’un l’a reçue, l’alerte se désactive."
     },
     "schedule": {
       "kindLabel": "Fréquence",
@@ -1346,12 +1349,21 @@
       "weeklyAt": "Chaque {{day}} à {{hour}}",
       "monthlyAt": "Le {{day}} de chaque mois à {{hour}}",
       "kind": {
+        "minutes": "Toutes les quelques minutes",
         "hourly": "Toutes les heures",
         "daily": "Quotidien",
         "weekly": "Hebdomadaire",
-        "monthly": "Mensuel"
+        "monthly": "Mensuel",
+        "cron": "Personnalisée (cron)"
       },
-      "everyHour": "Toutes les heures"
+      "everyHour": "Toutes les heures",
+      "everyLabel": "Intervalle",
+      "minutes_one": "Chaque minute",
+      "minutes_other": "Toutes les {{count}} minutes",
+      "everyMinutes_one": "Chaque minute",
+      "everyMinutes_other": "Toutes les {{count}} minutes",
+      "cronLabel": "Expression cron",
+      "cronHint": "Minute, heure, jour du mois, mois et jour de la semaine. « 0 9 * * 1-5 » signifie 9 h les jours ouvrés."
     },
     "weekday": {
       "0": "dimanche",
@@ -1391,7 +1403,7 @@
       "loadFailed": "Impossible de charger la liste.",
       "saveFailed": "Impossible d’enregistrer.",
       "noRecipients": "Ajoutez au moins un destinataire.",
-      "noDestination": "Ajoutez au moins un destinataire ou un canal.",
+      "noDestination": "Ajoutez au moins un destinataire, un groupe ou un canal.",
       "noMetric": "Choisissez la métrique à surveiller.",
       "badThreshold": "Saisissez un seuil numérique."
     },
@@ -1468,7 +1480,29 @@
         "empty": "Aucune carte n’avait de résultat. Il n’y avait rien à envoyer.",
         "filters": "Le tableau de bord n’a plus un filtre utilisé par cet envoi programmé. Rien n’est envoyé, pour éviter de diffuser plus de données que prévu : modifiez l’envoi programmé."
       },
-      "pdfFailed": "Le PDF n’a pas pu être créé cette fois. Le reste a été envoyé."
+      "pdfFailed": "Le PDF n’a pas pu être créé cette fois. Le reste a été envoyé.",
+      "unsaid_one": "Le résumé cite {{count}} nom que rien ne portait.",
+      "unsaid_other": "Le résumé cite {{count}} noms que rien ne portait."
+    },
+    "groups": {
+      "label": "Groupes",
+      "hint": "Les personnes présentes dans le groupe au moment de l’envoi le reçoivent par e-mail.",
+      "loadFailed": "Impossible de charger les groupes.",
+      "people_one": "{{count}} personne",
+      "people_other": "{{count}} personnes",
+      "count_one": "{{count}} groupe",
+      "count_other": "{{count}} groupes"
+    },
+    "summary": {
+      "label": "Texte du résumé",
+      "placeholder": "Aujourd’hui, nous avons vendu {{Ventes}}.",
+      "hint": "Il ouvre le message, à l’identique dans tous les canaux. Un nom entre doubles accolades devient le nombre au moment de l’envoi.",
+      "preview": "Voir le résultat",
+      "insert": "Insérer un nombre",
+      "failed": "Impossible de préparer le résumé.",
+      "noNumbers": "Il n’y a aucun nombre à afficher pour le moment.",
+      "missing": "Rien ne porte ce nom, « — » le remplace : {{names}}",
+      "needsCondition": "Complétez la condition pour voir les nombres."
     }
   },
   "channels": {

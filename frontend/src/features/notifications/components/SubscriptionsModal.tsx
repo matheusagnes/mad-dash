@@ -41,22 +41,22 @@ import {
   SUBSCRIPTION_MODES,
   type AttachmentFormat,
   type DashboardSubscription,
-  type ScheduleKind,
+  type Schedule,
   type SubscriptionMode,
   type SubscriptionPayload,
 } from '../types';
+import { subscriptionsApi } from '../api';
+import { browserTimezone, cleanSchedule, scheduleLabel } from '../schedule';
 import { AttachmentPicker } from './AttachmentPicker';
 import { ChannelPicker } from './ChannelPicker';
+import { GroupPicker } from './GroupPicker';
 import { RecipientsInput } from './RecipientsInput';
+import { ScheduleFields } from './ScheduleFields';
 import { SubscriptionDeliveryStatus } from './SubscriptionDeliveryStatus';
 import { SubscriptionFilters } from './SubscriptionFilters';
+import { SummaryField } from './SummaryField';
 
 const MAX_RECIPIENTS = 20;
-
-/** A shorter month uses its last day. */
-const MONTH_DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
-const HOURS = Array.from({ length: 24 }, (_, i) => i);
-const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 
 const inputCls =
   'h-8 rounded-md border border-input bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -73,26 +73,26 @@ interface FormState {
   drill: boolean;
   recipients: string[];
   channels: string[];
+  groups: string[];
   attachments: AttachmentFormat[];
   filters: Record<string, string>;
   charts: boolean;
   onlyWithRows: boolean;
   subject: string;
   replyTo: string;
-  scheduleKind: ScheduleKind;
-  hour: number;
-  weekday: number;
-  monthday: number;
-  timezone: string;
+  summary: string;
+  schedule: Schedule;
   enabled: boolean;
 }
 
-function browserTimezone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  } catch {
-    return 'UTC';
-  }
+function scheduleOf(subscription: DashboardSubscription | null): Schedule {
+  return {
+    kind: subscription?.scheduleKind ?? 'daily',
+    hour: subscription?.hour ?? 8,
+    weekday: subscription?.weekday ?? 1,
+    monthday: subscription?.monthday ?? 1,
+    timezone: subscription?.timezone ?? browserTimezone(),
+  };
 }
 
 function seed(subscription: DashboardSubscription | null): FormState {
@@ -102,22 +102,21 @@ function seed(subscription: DashboardSubscription | null): FormState {
     drill: subscription?.insight?.drill ?? true,
     recipients: subscription?.recipients ?? [],
     channels: subscription?.channels ?? [],
+    groups: subscription?.groups ?? [],
     attachments: subscription?.attachments ?? [],
     filters: subscription?.filters ?? {},
     charts: subscription?.charts ?? true,
     onlyWithRows: subscription?.onlyWithRows ?? false,
     subject: subscription?.subject ?? '',
     replyTo: subscription?.replyTo ?? '',
-    scheduleKind: subscription?.scheduleKind ?? 'daily',
-    hour: subscription?.hour ?? 8,
-    weekday: subscription?.weekday ?? 1,
-    monthday: subscription?.monthday ?? 1,
-    timezone: subscription?.timezone ?? browserTimezone(),
+    summary: subscription?.summary ?? '',
+    schedule: scheduleOf(subscription),
     enabled: subscription?.enabled ?? true,
   };
 }
 
 function toPayload(form: FormState, perCustomer: boolean): SubscriptionPayload {
+  const { kind, ...parts } = cleanSchedule(form.schedule);
   return {
     ...(perCustomer ? { customerUlid: form.customer || null } : {}),
     mode: form.mode,
@@ -126,18 +125,16 @@ function toPayload(form: FormState, perCustomer: boolean): SubscriptionPayload {
     insight: { drill: form.drill },
     recipients: form.recipients,
     channels: form.channels,
+    groups: form.groups,
     attachments: form.attachments,
     filters: form.filters,
     charts: form.charts,
     onlyWithRows: form.onlyWithRows,
     subject: form.subject.trim() || null,
     replyTo: form.replyTo.trim() || null,
-    scheduleKind: form.scheduleKind,
-    hour: form.hour,
-    // Only the part that belongs to the kind is sent; the server nulls the rest.
-    weekday: form.scheduleKind === 'weekly' ? form.weekday : null,
-    monthday: form.scheduleKind === 'monthly' ? form.monthday : null,
-    timezone: form.timezone,
+    summary: form.summary.trim() || null,
+    scheduleKind: kind,
+    ...parts,
     enabled: form.enabled,
   };
 }
@@ -170,17 +167,8 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
       ? new Date(iso).toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'short' })
       : '—';
 
-  const cadenceLabel = (subscription: DashboardSubscription) => {
-    const hour = `${String(subscription.hour).padStart(2, '0')}:00`;
-    if (subscription.scheduleKind === 'weekly') {
-      return t('schedule.weeklyAt', { day: t(`weekday.${subscription.weekday ?? 0}`), hour });
-    }
-    if (subscription.scheduleKind === 'monthly') {
-      return t('schedule.monthlyAt', { day: subscription.monthday ?? 1, hour });
-    }
-    if (subscription.scheduleKind === 'hourly') return t('schedule.everyHour');
-    return t('schedule.dailyAt', { hour });
-  };
+  const cadenceLabel = (subscription: DashboardSubscription) =>
+    scheduleLabel(scheduleOf(subscription), t);
 
   /**
    * Where this one actually goes, in one line: addresses, channel count and
@@ -193,6 +181,9 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
     if (subscription.channels.length > 0) {
       parts.push(t('channels:picker.count', { count: subscription.channels.length }));
     }
+    if (subscription.groups.length > 0) {
+      parts.push(t('groups.count', { count: subscription.groups.length }));
+    }
     if (subscription.attachments.length > 0) {
       parts.push(subscription.attachments.map((format) => format.toUpperCase()).join(' + '));
     }
@@ -204,7 +195,7 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
   const submit = () => {
     // Either destination satisfies the requirement — a subscription may go to
     // Slack only, with no mailbox involved at all.
-    if (form.recipients.length === 0 && form.channels.length === 0) {
+    if (form.recipients.length + form.channels.length + form.groups.length === 0) {
       toast.error(t('errors.noDestination'));
       return;
     }
@@ -433,6 +424,12 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
                 onChange={(recipients) => setForm((f) => ({ ...f, recipients }))}
               />
 
+              <GroupPicker
+                idPrefix="subscription"
+                value={form.groups}
+                onChange={(groups) => setForm((f) => ({ ...f, groups }))}
+              />
+
               <ChannelPicker
                 idPrefix="subscription"
                 value={form.channels}
@@ -512,102 +509,27 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
                 </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label htmlFor="subscription-kind" className="text-xs">
-                    {t('schedule.kindLabel')}
-                  </Label>
-                  <select
-                    id="subscription-kind"
-                    className={`${inputCls} w-full`}
-                    value={form.scheduleKind}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, scheduleKind: e.target.value as ScheduleKind }))
-                    }
-                  >
-                    {SCHEDULE_KINDS.map((kind) => (
-                      <option key={kind} value={kind}>
-                        {t(`schedule.kind.${kind}`)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <SummaryField
+                idPrefix="subscription"
+                value={form.summary}
+                onChange={(summary) => setForm((f) => ({ ...f, summary }))}
+                preview={(summary) =>
+                  subscriptionsApi.summary(dashboardUlid, {
+                    ...(form.customer === '' ? {} : { customerUlid: form.customer }),
+                    summary,
+                    filters: form.filters,
+                  })
+                }
+              />
 
-                {form.scheduleKind !== 'hourly' && (
-                  <div className="space-y-1">
-                    <Label htmlFor="subscription-hour" className="text-xs">
-                      {t('schedule.hourLabel')}
-                    </Label>
-                    <select
-                      id="subscription-hour"
-                      className={`${inputCls} w-full`}
-                      value={form.hour}
-                      onChange={(e) => setForm((f) => ({ ...f, hour: Number(e.target.value) }))}
-                    >
-                      {HOURS.map((hour) => (
-                        <option key={hour} value={hour}>
-                          {String(hour).padStart(2, '0')}:00
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                {form.scheduleKind === 'weekly' && (
-                  <div className="space-y-1">
-                    <Label htmlFor="subscription-weekday" className="text-xs">
-                      {t('schedule.weekdayLabel')}
-                    </Label>
-                    <select
-                      id="subscription-weekday"
-                      className={`${inputCls} w-full`}
-                      value={form.weekday}
-                      onChange={(e) => setForm((f) => ({ ...f, weekday: Number(e.target.value) }))}
-                    >
-                      {WEEKDAYS.map((day) => (
-                        <option key={day} value={day}>
-                          {t(`weekday.${day}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                {form.scheduleKind === 'monthly' && (
-                  <div className="space-y-1">
-                    <Label htmlFor="subscription-monthday" className="text-xs">
-                      {t('schedule.monthdayLabel')}
-                    </Label>
-                    <select
-                      id="subscription-monthday"
-                      className={`${inputCls} w-full`}
-                      value={form.monthday}
-                      onChange={(e) => setForm((f) => ({ ...f, monthday: Number(e.target.value) }))}
-                    >
-                      {MONTH_DAYS.map((day) => (
-                        <option key={day} value={day}>
-                          {day}
-                        </option>
-                      ))}
-                    </select>
-                    {form.monthday > 28 && (
-                      <p className="text-xs text-muted-foreground">{t('schedule.shorterMonth')}</p>
-                    )}
-                  </div>
-                )}
-
-                <div className="space-y-1">
-                  <Label htmlFor="subscription-timezone" className="text-xs">
-                    {t('schedule.timezoneLabel')}
-                  </Label>
-                  <Input
-                    id="subscription-timezone"
-                    className="h-8 font-mono text-xs"
-                    value={form.timezone}
-                    onChange={(e) => setForm((f) => ({ ...f, timezone: e.target.value }))}
-                  />
-                </div>
-              </div>
+              <ScheduleFields
+                idPrefix="subscription"
+                kinds={SCHEDULE_KINDS}
+                value={form.schedule}
+                onChange={(change) =>
+                  setForm((f) => ({ ...f, schedule: { ...f.schedule, ...change } }))
+                }
+              />
 
               <label className="flex items-center gap-2 text-xs">
                 <Switch

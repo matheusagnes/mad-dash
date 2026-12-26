@@ -8,6 +8,7 @@ import {
   CHANNEL_ULID,
   DASH_ULID,
   channelsHandler,
+  groupsHandler,
   dashboardHandler,
   makeChannel,
   makeSubscription,
@@ -19,7 +20,7 @@ import { SubscriptionsModal } from './SubscriptionsModal';
 
 // The form mounts a ChannelPicker, so the org-wide channel list is requested
 // by every case here; suites that care override it with server.use().
-const server = setupTestServer(channelsHandler(), dashboardHandler());
+const server = setupTestServer(channelsHandler(), groupsHandler(), dashboardHandler());
 
 beforeAll(async () => {
   await i18n.changeLanguage('pt-BR');
@@ -149,6 +150,8 @@ describe('SubscriptionsModal', () => {
         onlyWithRows: false,
         subject: null,
         replyTo: null,
+        groups: [],
+        summary: null,
         scheduleKind: 'weekly',
         hour: 7,
         weekday: 3,

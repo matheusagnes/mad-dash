@@ -164,6 +164,36 @@ even while it is paused (`POST /api/v1/dashboards/{ulid}/subscriptions/{ulid}/se
 edit it, answers `202`). How it went is in the list like any other, and the next one of the
 schedule still goes out.
 
+### Groups of people
+
+A subscription or an alert can go to [groups](access-groups.md), next to addresses and channels: whoever
+is in the group **when it is sent** gets it by email. Nobody has to save it again when somebody comes in
+or goes out. A person who is in two groups, or whose address was typed too, gets one message. Somebody
+who may not download gets it without the files.
+
+`GET /api/v1/recipient-groups` lists the groups, for who may edit. The ones of a
+[customer](customers.md) are not in it. What is sent is still drawn with the access of the person who
+saved it, so choose a group as you would choose the addresses of its people.
+
+### The text of the summary
+
+`summary` is a text of up to 1,500 characters that opens the message, the same in every channel. A name
+between double braces becomes the number of that moment:
+
+```text
+Sales of {{date}}: {{Revenue}}, with {{Orders · Open}} orders still open.
+```
+
+The names are the ones of the cards, with the metric after a dot when there is more than one, and
+`{{dashboard}}`, `{{date}}` and `{{filters}}`. In an alert they are `{{card}}`, `{{date}}`, `{{value}}`
+and `{{condition}}`, and the numbers of the card. **See how it looks** in the form, or
+`POST /api/v1/dashboards/{ulid}/subscriptions/summary`, writes it with the numbers of now and gives all
+the names, as `tokens`. The preview of an alert does the same with its own `summary`.
+
+The numbers are the ones that the person who saved it sees. A name that nothing has, because a card was
+taken out or is hidden, becomes `—`, and the delivery is marked as incomplete. What is written is always
+text: nothing in it becomes HTML or a mention.
+
 ### Charts in the message
 
 The same code that draws a chart on the screen draws it here, on white and with the colors of the
@@ -374,6 +404,36 @@ from shouting every tick.
 Alerts target recipients and/or channels exactly like subscriptions. A Slack alert
 carries the crossed value as a field, the widget name in the header, the **threshold
 that fired** in the context line, and a button back to the widget.
+
+### When the number is looked at
+
+`schedule` says it, and `nextCheckAt` in the answer is the next time:
+
+| `kind` | When | Fields |
+|---|---|---|
+| `minutes` | every 1, 2, 5, 10, 15, 20 or 30 minutes. 15 is the default | `every` |
+| `hourly` | when the clocks show a new hour | |
+| `daily`, `weekly`, `monthly` | at an hour, as a subscription | `hour`, and `weekday` or `monthday` |
+| `cron` | as an expression of five fields says: `0 9 * * 1-5` is 9 am on workdays | `cron` |
+
+A cron expression takes numbers, lists, ranges and steps (`0 8-18/2 * * 1-5`), and 0 and 7 are both
+Sunday. With a day of the month and a day of the week, either of them will do. A day that never comes
+is refused. All but `minutes` follow the clocks of `timezone`.
+
+The time only says when the number is **looked at**. After telling somebody, the alert still rests for
+`cooldownMinutes`. A check that failed waits 15 minutes, however often the alert is looked at, and one
+that nobody received is tried again for up to two hours. Each check asks the database or takes an
+answer that was [kept](governance.md), so an alert of every minute over a card whose answers are kept
+for an hour sees a new number once in an hour.
+
+With `once`, the alert turns itself off after somebody receives it. Turn it on again to wait for the
+next time.
+
+### The rows in the message
+
+`attachments` takes `csv` and `xlsx`, with the rows that the widget showed when the alert was sent.
+The [limits of the attachments](#attachments) are the same, and so is who may send them: when the person
+who saved the alert may not download, the message goes without files.
 
 ### When there are results
 
@@ -626,6 +686,7 @@ administrative process before rolling back. It never silently changes their mean
     "title": "Receita por país",        // dashboard or widget name
     "url": "https://studio.example.com/widgets/01j…",
     "generatedAt": "2026-08-17T09:00:00+00:00",
+    "summary": "Sales of Aug 17: 1,234.50", // the text of the author; absent when there is none
     "metrics": [
       { "label": "revenue", "value": 1234.5, "display": "1,234.50", "aggregate": "sum" }
     ],

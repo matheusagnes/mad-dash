@@ -61,9 +61,7 @@ describe('ChannelsPanel', () => {
   });
 
   it('shows an empty state when nothing is configured', async () => {
-    server.use(
-      http.get('*/api/v1/notification-channels', () => HttpResponse.json({ data: [] })),
-    );
+    server.use(http.get('*/api/v1/notification-channels', () => HttpResponse.json({ data: [] })));
 
     renderWithProviders(<ChannelsPanel />);
 
