@@ -152,7 +152,8 @@ func TestATemplateChangesTheCopiesThatNobodyTouched(t *testing.T) {
 		t.Errorf("the copy of Bob: %+v", one)
 	}
 	contains(t, a.owner.Get(widgets+"/"+touched).AssertOK().Body, "Bob's own")
-	contains(t, a.as(a.pia).Get(dashboards+"/"+kilo).AssertOK().Body, "By place")
+	card := cardsOf(t, a.owner.Get(dashboards+"/"+kilo).AssertOK().Body)[0]
+	contains(t, a.as(a.pia).Get(rendered(card, dashboards+"/"+kilo)).AssertOK().Body, "By place")
 
 	// One that somebody deleted may be made again.
 	a.owner.Delete(dashboards + "/" + kilo).AssertStatus(http.StatusNoContent)

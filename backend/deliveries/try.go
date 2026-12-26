@@ -249,13 +249,13 @@ func deliver(ctx context.Context, m notify.Message, customer *models.Customer, r
 	type target struct {
 		channel notify.Channel
 		stored  *models.NotificationChannel
-		people  int64
+		people  int
 	}
 	var targets []target
 	for group := range slices.Chunk(recipients, groupOf(m.Envelope, recipients)) {
 		targets = append(targets, target{channel: notify.Channel{
 			Type: notify.Email, Enabled: true, Config: notify.Config{Recipients: group},
-		}, people: int64(len(group))})
+		}, people: len(group)})
 	}
 	for i := range channels {
 		targets = append(targets, target{OpenChannel(ctx, &channels[i]), &channels[i], 1})
@@ -290,7 +290,7 @@ func deliver(ctx context.Context, m notify.Message, customer *models.Customer, r
 		case !result.OK && !result.Skipped:
 			failed := targets[i].people
 			if targets[i].stored == nil {
-				failed = int64(result.Missing)
+				failed = result.Missing
 			}
 			counts.Failed += failed
 			counts.Accepted += targets[i].people - failed

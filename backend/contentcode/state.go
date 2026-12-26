@@ -74,6 +74,7 @@ type board struct {
 	models.Dashboard
 	collection, theme string
 	timelines         []string // nil for all that apply
+	broken            error    // why the timelines that somebody chose cannot be read
 }
 
 type events struct {
@@ -190,7 +191,6 @@ func Read(ctx context.Context, may *permissions.Permissions) (*Content, error) {
 		return nil, err
 	}
 	boards := map[int64]string{}
-	var chosen error
 	timelinesOf := map[string]*board{}
 	err = each(ctx, tenant.WithTrash[models.Dashboard](ctx), func(one *models.Dashboard) {
 		boards[one.ID], c.slugs.Boards[one.ULID], c.ulids.Boards[one.Slug] = one.Slug, one.Slug, one.ULID
@@ -250,7 +250,7 @@ func Read(ctx context.Context, may *permissions.Permissions) (*Content, error) {
 		}
 		var ulids []string
 		if err := json.Unmarshal([]byte(*one.Timelines), &ulids); err != nil {
-			chosen = cmp.Or(chosen, fmt.Errorf("the timelines of dashboard %d: %w", one.ID, err))
+			one.broken = fmt.Errorf("the timelines of dashboard %d: %w", one.ID, err)
 		}
 		if ulids != nil {
 			one.timelines = []string{}
@@ -262,7 +262,7 @@ func Read(ctx context.Context, may *permissions.Permissions) (*Content, error) {
 		}
 	}
 
-	return c, chosen
+	return c, nil
 }
 
 func (c *Content) folderOf(id *int64) string {
@@ -448,6 +448,9 @@ func (c *Content) writeCard(one *card) (*ordered.Map, error) {
 }
 
 func (c *Content) writeBoard(one *board) (*ordered.Map, error) {
+	if one.broken != nil {
+		return nil, one.broken
+	}
 	written, err := withoutPictures(one.Layout)
 	if err != nil {
 		return nil, err
