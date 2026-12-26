@@ -178,7 +178,7 @@
 }
 .wr-table td {
   max-width: 320px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .wr-table td .wr-input {
   min-width: 130px;
