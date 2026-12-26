@@ -28,26 +28,9 @@ coverage/
 site/
 
 # ---------------------------------------------------------------------------
-# Laravel runtime state
+# What the first server, in PHP, left in a checkout: its settings and databases
 # ---------------------------------------------------------------------------
-backend/storage/*.key
-backend/storage/pail/
-backend/storage/logs/*
-backend/storage/framework/cache/*
-backend/storage/framework/sessions/*
-backend/storage/framework/testing/*
-backend/storage/framework/views/*
-backend/bootstrap/cache/*
-backend/public/build/
-backend/public/hot
-backend/public/storage
-backend/public/fonts-manifest.dev.json
-backend/database/*.sqlite
-backend/database/*.sqlite-*
-_ide_helper.php
-.phpunit.result.cache
-.phpunit.cache/
-.phpactor.json
+/backend/
 
 # ---------------------------------------------------------------------------
 # Test artifacts

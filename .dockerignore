@@ -7,9 +7,6 @@
 **/.env
 **/.env.*
 
-# The image has no PHP.
-backend
-
 backend-go/app
 backend-go/storage
 backend-go/tests

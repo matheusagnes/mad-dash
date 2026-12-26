@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -43,7 +42,7 @@ func Options() laravel.Options {
 	return options
 }
 
-// OptionsFrom takes the variables of an installation of the PHP backend.
+// OptionsFrom takes the variables of an installation.
 func OptionsFrom(installation *config.Env) laravel.Options {
 	env := environment(installation)
 
@@ -54,12 +53,11 @@ func OptionsFrom(installation *config.Env) laravel.Options {
 		Register:   mayRun,
 		Routes: laravel.Routes{
 			API:  routes.API,
-			Bare: routes.Bare(legacyURL(env)),
+			Bare: routes.Bare,
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
-			// Requests on their way to PHP must arrive exactly as they were sent, so
-			// nothing runs for every request. TrustHosts is left out of the API too:
-			// probes and reverse proxies call it by addresses APP_URL does not name.
+			// Each channel has its own list, in routes. TrustHosts is in none of them:
+			// probes and reverse proxies call by addresses APP_URL does not name.
 			m.API = web.Stack{access.Counted{}, access.Compressed{}, access.Private{}, middleware.SecurityHeaders{}, middleware.HandleCORS{}}
 			m.Global = web.Stack{}
 			m.Web = web.Stack{}
@@ -130,9 +128,3 @@ func proxies(env *config.Env) []string {
 	return trusted
 }
 
-// legacyURL is where PHP answers, or nil once nothing needs it.
-func legacyURL(env *config.Env) *url.URL {
-	return env.Value("LEGACY_URL", nil, func(value string) (*url.URL, error) {
-		return url.ParseRequestURI(value)
-	})
-}

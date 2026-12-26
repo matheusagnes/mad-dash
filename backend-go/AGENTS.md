@@ -1,14 +1,12 @@
 # mad-dash backend in Laravel for Go
 
-The rewrite of `../backend` (PHP), in progress. Plan and reasons:
-`../docs/plans/2026-12-25-laravel-go.md`. The goal is Go only: PHP is deleted at the end.
+The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
+`../docs/plans/2026-12-25-laravel-go.md`.
 
 ## Rules
 
 - **Nobody runs this product yet.** Write no code for upgrades, old data or old names.
-  What exists only because both backends share a database in development is listed in
-  GO-082 of the plan and leaves with PHP.
-- **The recorded answers of PHP are the safety net**, down to error codes and `{}`
+- **The answers recorded from PHP are the safety net**, down to error codes and `{}`
   against `[]`: the studio reads them. Where PHP is wrong, do it right, list the case
   with its reason in the test, and change the studio in the same PR if it reads it.
   `../docs/api-contract.md` and `../docs/engine-reference.md` describe the recording.
@@ -23,8 +21,7 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - Registering a route makes its recorded cases run (`tests/contract`): answer, headers and
   rows.
 - **Input goes through `input`**, not the framework's validation: clients read the rules
-  that failed, with PHP's names. Errors are `api.Fail`.
-- New features start here, not in PHP.
+  that failed, by the names of Laravel in PHP. Errors are `api.Fail`.
 
 ## Layout
 
@@ -32,7 +29,6 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - `routes/`: the routes of the API (`api.go`), and the ones with rules of their own
   (`bare.go`).
 - `handlers/`, `models/`, `actions/`, `jobs/`, `commands/`: as in the framework's guides.
-- `legacy/`: a proxy to PHP that nothing turns on any more. Deleted with it.
 - `studio/`: serves the files of the frontend. `release/`: which version this is.
 - `access/`: middleware that decides who enters a route.
 - `tenant/`: the only door to the rows of an organization.
@@ -67,7 +63,7 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - `deliveries/`: alerts and subscriptions: who is due, with whose access each one is drawn,
   and that nothing is sent twice. `notify/`: what a message says in each channel.
 - `mails/`, `resources/views/mails/`: the emails. `smtp/` delivers them.
-- `input/`, `api/`: what comes in and what goes out, in the shapes of PHP.
+- `input/`, `api/`: what comes in and what goes out, in the shapes that the studio and the customers read.
 - `solutions/`: dashboards in a file, with everything they need, for another organization.
 - `database/seeders/`: the content to develop and test with, as solution packages.
 - `demos/`: the organizations of the public demonstration, one for each visitor.
@@ -96,8 +92,6 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
   SQLite needs none. CI has all but the last. BigQuery and Snowflake are servers inside the
   test.
 - `../dev.sh`: the whole product, from the source.
-- `database/record-migrations.sh`: after a PHP migration changes, record it for Go. A
-  table only Go uses goes in `database/migrations/own.go`.
 - `./app.sh <command>`: a command of the application, with the settings of `.env`, which it
   makes from `.env.example` the first time.
   `db:seed demo` makes what the browser tests expect, `db:seed monitoring` what the isolated

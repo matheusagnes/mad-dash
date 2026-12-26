@@ -1,16 +1,10 @@
 # Engine reference recording
 
-The engine turns a model and a question into SQL, and rows into charts. This records
-what it answers: input and output of its pure functions, for every distinct call the
-test suite makes. Together with the [API contract](api-contract.md) it is the safety
-net for the [rewrite in Laravel Go](plans/2026-12-25-laravel-go.md).
-
-```sh
-cd backend
-tests/Contract/record.sh          # writes storage/framework/testing/contract/engine
-```
-
-The last recording is committed together with [the one of the API](api-contract.md).
+The engine turns a model and a question into SQL, and rows into charts. These are the
+answers of the first one, in PHP: input and output of its pure functions, for every distinct
+call that its tests made. Together with the [API contract](api-contract.md) they were the
+safety net of the [rewrite in Go](plans/2026-12-25-laravel-go.md). They are in the same file
+as the ones of the API, and nothing records any more.
 
 ## Files
 
@@ -33,21 +27,8 @@ array type, so an empty map is written `[]`.
 builds and compiles it for **all seven engines**, including the ones its test never
 used. When all seven refuse a query, the seven errors are the reference.
 
-## Comparing another backend
+`Validator.validate.jsonl` does not come from the tests: the validator was asked about many
+values for every rule the API uses.
 
-`Validator.validate.jsonl` is not a recording of the suite: `tests/Contract/validation.php`
-asks the validator about many values for every rule the API uses.
-
-`backend-go/engine/reference` gives these cases to the Go tests.
-
-## How it works
-
-`tests/Contract/engine-bootstrap.php` registers an autoloader ahead of Composer's.
-When a class listed in `EngineRecorder::RECORDED` is loaded, each listed method is
-wrapped by one that writes the case. Product code and tests are unchanged, and an
-ordinary test run does not load any of it.
-
-`tests/Contract/engine-check.php` then calls every function again from the JSON alone
-and fails unless every case gives the same result, or when a listed function was
-never called. To record another function, add it to the list. It must depend only on
-its arguments and on the recorded settings.
+`backend-go/engine/reference` gives these cases to the tests of the engine. Where the engine is
+better on purpose, the test has the case and the reason in a list.
