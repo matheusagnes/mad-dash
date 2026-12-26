@@ -3150,7 +3150,7 @@
       "problems": {
         "metric": "A métrica deste cálculo não está mais na pergunta.",
         "needsDate": "Agrupe por uma data para calcular ao longo do tempo.",
-        "summarizedTwice": "Só dá para fazer com métricas que se somam, como somas e contagens.",
+        "notAdditive": "Só dá para fazer com métricas que se somam, como somas e contagens.",
         "within": "O grupo deste cálculo não está mais na pergunta.",
         "unit": "Os grupos de data são maiores que o tempo deste cálculo."
       },
@@ -4428,7 +4428,7 @@
       "sql": "Consultas escritas em SQL não funcionam com as regras de acesso aos dados. Use um modelo ou fale com quem administra.",
       "hiddenParts": "Parte disto está escondida de você. Só quem vê tudo pode salvar ou exportar.",
       "administrators": "Com as regras de acesso ligadas, só quem administra a organização pode mudar isto.",
-      "notAdditive": "Este número não pode ser somado nem ter a média calculada de novo: já é uma média ou contagem distinta de cada grupo. Calcule-o na primeira etapa, com grupos maiores, ou use menor, maior ou mediana."
+      "summarizedTwice": "Este número não pode ser somado nem ter a média calculada de novo: já é uma média ou contagem distinta de cada grupo. Calcule-o na primeira etapa, com grupos maiores, ou use menor, maior ou mediana."
     },
     "download": {
       "forbidden": "Baixar resultados está desligado para você. Fale com quem administra a organização."

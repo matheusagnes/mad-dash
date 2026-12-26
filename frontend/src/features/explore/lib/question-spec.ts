@@ -321,7 +321,8 @@ export function replacingSpec(question: ExploreQuestion, original: WidgetSpec): 
   const stages = [first, ...(steps ?? [])];
   const last = stagesOf(question.steps).at(-1) ?? [];
   const chosen = last.filter(isLimitStep).at(-1)?.n;
-  const { limit: _, ...ending } = stages[stages.length - 1];
+  const ending = { ...stages[stages.length - 1] };
+  delete ending.limit;
   stages[stages.length - 1] = { ...ending, ...(chosen !== undefined ? { limit: chosen } : {}) };
   const [query, ...rest] = stages as ModelQuery[];
   return {

@@ -3150,7 +3150,7 @@
       "problems": {
         "metric": "The metric of this calculation is no longer in the question.",
         "needsDate": "Group by a date to calculate over time.",
-        "summarizedTwice": "This only works with metrics that add up, like sums and counts.",
+        "notAdditive": "This only works with metrics that add up, like sums and counts.",
         "within": "The group of this calculation is no longer in the question.",
         "unit": "The date groups are longer than the time of this calculation."
       },
@@ -4428,7 +4428,7 @@
       "sql": "Queries written in SQL do not work with the data access rules. Use a model, or talk to an administrator.",
       "hiddenParts": "Part of this is hidden from you. Only someone who sees all of it can save or export it.",
       "administrators": "While the data access rules are on, only an administrator can change this.",
-      "notAdditive": "This number cannot be added up or averaged again: it is already an average or a distinct count of each group. Calculate it in the first step, with larger groups, or use the lowest, the highest or the median."
+      "summarizedTwice": "This number cannot be added up or averaged again: it is already an average or a distinct count of each group. Calculate it in the first step, with larger groups, or use the lowest, the highest or the median."
     },
     "download": {
       "forbidden": "Downloading results is turned off for you. Talk to whoever manages the organization."

@@ -3150,7 +3150,7 @@
       "problems": {
         "metric": "La métrica de este cálculo ya no está en la pregunta.",
         "needsDate": "Agrupa por una fecha para calcular a lo largo del tiempo.",
-        "summarizedTwice": "Solo funciona con métricas que se suman, como sumas y conteos.",
+        "notAdditive": "Solo funciona con métricas que se suman, como sumas y conteos.",
         "within": "El grupo de este cálculo ya no está en la pregunta.",
         "unit": "Los grupos de fecha son más largos que el tiempo de este cálculo."
       },
@@ -4428,7 +4428,7 @@
       "sql": "Las consultas escritas en SQL no funcionan con las reglas de acceso a los datos. Usa un modelo o habla con quien administra.",
       "hiddenParts": "Una parte de esto está oculta para ti. Solo quien lo ve todo puede guardar o exportar.",
       "administrators": "Con las reglas de acceso activadas, solo quien administra la organización puede cambiar esto.",
-      "notAdditive": "Este número no se puede sumar ni promediar de nuevo: ya es un promedio o un conteo distinto de cada grupo. Calcúlalo en la primera etapa, con grupos más grandes, o usa el menor, el mayor o la mediana."
+      "summarizedTwice": "Este número no se puede sumar ni promediar de nuevo: ya es un promedio o un conteo distinto de cada grupo. Calcúlalo en la primera etapa, con grupos más grandes, o usa el menor, el mayor o la mediana."
     },
     "download": {
       "forbidden": "Descargar resultados está desactivado para ti. Habla con quien administra la organización."
