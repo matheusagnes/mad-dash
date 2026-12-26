@@ -40,6 +40,7 @@ export function SqlModelTab({ editing, engine, paramsServerError }: SqlModelTabP
   const sql = useModelStore((state) => state.definition.sql);
   const params = useModelStore((state) => state.definition.params);
   const setSql = useModelStore((state) => state.setSql);
+  const declareParam = useModelStore((state) => state.declareParam);
   const setDataSource = useModelStore((state) => state.setDataSource);
   const applyProbeColumns = useModelStore((state) => state.applyProbeColumns);
 
@@ -131,6 +132,8 @@ export function SqlModelTab({ editing, engine, paramsServerError }: SqlModelTabP
           canRun={canRun}
           error={probe.error}
           schema={schemaQuery.data?.schema ?? null}
+          dataSourceUlid={dataSourceUlid}
+          onValues={(values) => values.forEach(({ name, type }) => declareParam(name, type))}
         />
         <aside className="flex flex-col gap-2">
           <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">

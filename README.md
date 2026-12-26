@@ -468,6 +468,7 @@ mad-dash/
 | [solution-packages](docs/solution-packages.md) | portable dashboard solutions, connection mapping, reviewed imports and updates |
 | [table-metadata](docs/table-metadata.md) | display names, hidden columns, semantic types, FK labels |
 | [browse-and-xray](docs/browse-and-xray.md) | the table browser and the X-ray heuristics |
+| [sql](docs/sql.md) | writing SQL: the SQL of a question, reading models by a name, table parameters, snippets and the assistant |
 | [explore](docs/explore.md) | ad-hoc exploration and how a question becomes a widget |
 | [charts](docs/charts.md) | what each chart needs, colors by rule, goals, trend lines, axes, formats and the colors of the organization |
 | [goals](docs/goals.md) | what is wanted of each number by year, month or day, the pace, spreadsheets, alerts |

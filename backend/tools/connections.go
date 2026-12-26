@@ -96,12 +96,13 @@ var connections = []Tool{{
 		source,
 		{Name: "sql", Type: text, Description: "A single read-only SELECT (or WITH ... SELECT).", Required: true},
 		{Name: "params", Type: object, Description: "Values for the :named placeholders in the SQL."},
+		{Name: "reads", Type: list, Description: "[{name, model}] or [{name, widget}], with ulids: a :name that stands for a model or for the answer of a saved widget, in place of a table."},
 	},
 	Counts: true,
 	run: func(c *call) (any, error) {
 		found, err := c.send(c, request{
 			handler: datasources.Query, limits: []web.Middleware{access.ThrottleQueries{}},
-			path: at(c.text("dataSourceUlid")), body: c.only("sql", "params"),
+			path: at(c.text("dataSourceUlid")), body: c.only("sql", "params", "reads"),
 		})
 
 		return found.Data, err

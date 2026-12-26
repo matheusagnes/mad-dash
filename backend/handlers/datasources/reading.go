@@ -1,12 +1,16 @@
 package datasources
 
 import (
+	"maps"
+
 	"go.laravel.com/web"
 
 	"app/api"
 	"app/audit"
+	"app/boards"
 	"app/engine/ordered"
 	"app/engine/sqlgen"
+	"app/engine/widget"
 	"app/input"
 	"app/services"
 	"app/sources"
@@ -57,6 +61,7 @@ func Query(r *web.Request) *web.Response {
 	data, err = data.Validate(r,
 		input.F("sql", "required|string|max:65535"),
 		input.F("params", "sometimes|array"),
+		input.F("reads", "sometimes|array|list"),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -66,6 +71,15 @@ func Query(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if err := may.MustAsk(source.ID, true); err != nil {
+		return web.Fail(err)
+	}
+	written, _ := data.Get("reads")
+	reads, err := widget.ParseReads(written)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cited, err := boards.Cite(r, may, source, reads)
+	if err != nil {
 		return web.Fail(err)
 	}
 
@@ -79,9 +93,18 @@ func Query(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		if question.Values, err = sqlgen.Defaults(params, today); err != nil {
+		tables, others, err := widget.ParseTables(params)
+		if err != nil {
 			return web.Fail(err)
 		}
+		if question.Values, err = sqlgen.Defaults(others, today); err != nil {
+			return web.Fail(err)
+		}
+		chosen, err := (&widget.Spec{Params: tables}).Values(nil, today)
+		if err != nil {
+			return web.Fail(err)
+		}
+		maps.Copy(question.Values, chosen)
 	case *ordered.Map:
 		for name, value := range params.All() {
 			switch value.(type) {
@@ -91,6 +114,7 @@ func Query(r *web.Request) *web.Response {
 			}
 		}
 	}
+	maps.Copy(question.Values, cited)
 	answer, err := services.From(r).Databases.Ask(r, source, question, sources.Origin{Name: "preview"}, sources.Keep{})
 	if err != nil {
 		return web.Fail(err)

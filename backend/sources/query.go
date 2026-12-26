@@ -92,6 +92,7 @@ func typed(ctx context.Context, source *models.DataSource, question Question) (q
 	if err := rowaccess.MustReadAll(ctx, source); err != nil {
 		return query, err
 	}
+	question.Options.Rows = sqlgen.EveryRow
 	sql, args, err := sqlgen.Bind(question.SQL, source.Engine, question.Values, question.Options)
 	if err != nil {
 		return query, err

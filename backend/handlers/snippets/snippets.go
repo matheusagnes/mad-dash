@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	enginemodel "app/engine/model"
 	"app/input"
 	"app/models"
 	"app/tenant"
@@ -53,8 +54,13 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	snippet := models.SQLSnippet{
-		Name: data.String("name"), Description: data.StringOrNil("description"), SQL: data.String("sql"),
+		Name: data.String("name"), Description: data.StringOrNil("description"), SQL: data.String("sql"), Params: "[]",
 		CreatedBy: new(tenant.UserID(r)),
+	}
+	if data.Has("params") {
+		if snippet.Params, err = stored(data); err != nil {
+			return web.Fail(err)
+		}
 	}
 	if err := tenant.Create(r, &snippet); err != nil {
 		return web.Fail(err)
@@ -76,6 +82,11 @@ func Update(r *web.Request) *web.Response {
 	for _, field := range []string{"name", "description", "sql"} {
 		if value, ok := data.Get(field); ok {
 			values[field] = value
+		}
+	}
+	if data.Has("params") {
+		if values["params_json"], err = stored(data); err != nil {
+			return web.Fail(err)
 		}
 	}
 	if err := model.Update(r, &snippet, values); err != nil {
@@ -112,5 +123,10 @@ func read(r *web.Request, need string, except *int64) (input.Data, error) {
 		input.F("name", need+"|string|max:80", tenant.Unique(r, "sql_snippets", "name", except)),
 		input.F("description", "sometimes|nullable|string|max:2000"),
 		input.F("sql", need+"|string|max:20000"),
+		input.F("params", "sometimes|array|list|max:20"),
+		input.F("params.*.name", "required|string|max:64|distinct", input.Matching(enginemodel.IsIdentifier)),
+		input.F("params.*.kind", "required|string|in:value,table,column"),
+		input.F("params.*.type", "sometimes|nullable|string|in:string,number,date"),
+		input.F("params.*.label", "sometimes|nullable|string|max:100"),
 	)
 }

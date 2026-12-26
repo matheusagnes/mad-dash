@@ -25,7 +25,8 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { toast } from '@/shared/ui/sonner';
 import { useCreateSnippet, useUpdateSnippet } from '../queries';
-import type { SqlSnippet } from '../types';
+import type { SnippetParam, SqlSnippet } from '../types';
+import { SnippetParams, paramsOf } from './SnippetParams';
 
 const NAME_MAX = 80;
 const SQL_MAX = 20000;
@@ -47,6 +48,8 @@ function SnippetForm({
   const [name, setName] = useState(snippet?.name ?? '');
   const [description, setDescription] = useState(snippet?.description ?? '');
   const [sql, setSql] = useState(snippet?.sql ?? initialSql);
+  const [declared, setDeclared] = useState<SnippetParam[]>(snippet?.params ?? []);
+  const params = paramsOf(sql, declared);
 
   const pending = createMutation.isPending || updateMutation.isPending;
   const trimmedName = name.trim();
@@ -60,6 +63,7 @@ function SnippetForm({
       name: trimmedName,
       description: description.trim() === '' ? null : description.trim(),
       sql,
+      params,
     };
     // The server's own message is the useful one here (a duplicate name is
     // the common failure), so it is surfaced verbatim when present.
@@ -131,6 +135,7 @@ function SnippetForm({
           className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring"
         />
       </div>
+      <SnippetParams params={params} onChange={setDeclared} />
 
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
@@ -161,7 +166,7 @@ export function SnippetDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {snippet ? t('snippets.dialog.editTitle') : t('snippets.dialog.createTitle')}

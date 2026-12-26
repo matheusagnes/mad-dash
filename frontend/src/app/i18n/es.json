@@ -957,6 +957,19 @@
       "firstWord": "Primera palabra",
       "label": "{{part}} de {{column}}",
       "joined": "{{a}} y {{b}}"
+    },
+    "sql": {
+      "action": "Ver SQL",
+      "title": "SQL de esta pregunta",
+      "description": "Es lo que recibe la base de datos. Solo quien puede escribir SQL en esta conexión lo ve.",
+      "values": "Valores de los parámetros",
+      "today": "Los períodos como “este mes” se convirtieron en las fechas de hoy. En el SQL no avanzan solos.",
+      "notWhole": "Los cálculos sobre el resultado y las columnas de la tabla dinámica se hacen después de la base de datos, y no están en este SQL.",
+      "tooMany": "Esta pregunta tiene más de {{max}} valores de texto, el máximo de parámetros de un análisis en SQL. Se puede copiar, pero no convertir.",
+      "copy": "Copiar SQL",
+      "copied": "Copiado",
+      "copyFailed": "No se pudo copiar.",
+      "convert": "Convertir en análisis SQL"
     }
   },
   "cache": {
@@ -3530,7 +3543,10 @@
       "rowCount_one": "{{count}} fila",
       "rowCount_other": "{{count}} filas",
       "execMs": "{{ms}} ms",
-      "truncated": "resultado truncado"
+      "truncated": "resultado truncado",
+      "runPart": "Ejecutar selección",
+      "partResult": "Resultado solo de la parte seleccionada. El análisis no cambió.",
+      "closePart": "Cerrar"
     },
     "viz": {
       "kpis": "KPIs",
@@ -3697,7 +3713,8 @@
         "string": "Texto",
         "number": "Número",
         "date": "Fecha",
-        "date_range": "Período"
+        "date_range": "Período",
+        "table": "Tabla"
       },
       "defaultPlaceholder": "Valor predeterminado (opcional)",
       "required": "Obligatorio",
@@ -3720,7 +3737,13 @@
         "contains": "contiene",
         "starts_with": "empieza con",
         "ends_with": "termina con"
-      }
+      },
+      "tables": "Tablas que se pueden elegir",
+      "searchTables": "Buscar tablas",
+      "loadingTables": "Cargando tablas…",
+      "tablesFailed": "No se pudieron cargar las tablas.",
+      "noTables": "Marca al menos una tabla.",
+      "firstTable": "Tabla inicial"
     },
     "rail": {
       "datasource": "Conexión",
@@ -4247,6 +4270,12 @@
       "title": "Pregunta con etapas o cálculos propios",
       "description": "Aquí cambias la apariencia y las interacciones. Los pasos de la pregunta se editan en Explorar.",
       "edit": "Editar en Explorar"
+    },
+    "explore": {
+      "action": "Explorar resultado",
+      "saveFirst": "Ejecuta y guarda el análisis para explorar su resultado.",
+      "unnamed_one": "Para explorar {{names}}, dale un nombre a esa columna con AS.",
+      "unnamed_other": "Para explorar {{names}}, dale un nombre a cada una de esas columnas con AS."
     },
     "grid": {
       "title": "Filas y columnas",
@@ -4931,7 +4960,8 @@
       "study_unplanned": "El modelo no pudo armar un plan. Intente preguntar de otra manera, o elija otro modelo.",
       "not_verified": "En esta organización el asistente solo usa modelos y dashboards verificados, y este no lo es.",
       "unavailable": "El proveedor del asistente no respondió, o rechazó la clave. Revisa la clave en la configuración.",
-      "no_formula": "De eso no salió una fórmula. Dilo con los nombres de los campos, o escríbela tú."
+      "no_formula": "De eso no salió una fórmula. Dilo con los nombres de los campos, o escríbela tú.",
+      "no_sql": "No salió un SQL de eso. Dilo con los nombres de las tablas, o escríbelo tú."
     },
     "rate": {
       "limited": "Demasiadas solicitudes. Espera un momento."
@@ -5076,7 +5106,8 @@
       "sourceMissing": "Lo que esta pregunta lee ya no existe.",
       "sourceBroken": "Una pregunta guardada que esta lee ya no se puede responder. Abre esa pregunta para ver el motivo.",
       "sourceCycle": "Una pregunta no puede leer su propia respuesta: {{path}}.",
-      "sourceKind": "La respuesta de ese análisis no puede leerse en otra pregunta: es SQL, tabla dinámica o tiene cálculos.",
+      "sourceColumns": "No se conocen las columnas de ese SQL. Dale un nombre a cada una, ejecútalo y guárdalo de nuevo.",
+      "sourceKind": "La respuesta de ese análisis no puede leerse en otra pregunta: es una tabla dinámica o tiene cálculos.",
       "sourceDepth": "Esta pregunta lee demasiadas otras. Une menos fuentes.",
       "sourcePrivate": "Ese análisis es solo de un dashboard. Ponlo en la biblioteca para usarlo en otra pregunta.",
       "sourceHidden": "Esta pregunta lee algo a lo que no tienes acceso.",
@@ -5687,7 +5718,69 @@
       "deleteConfirm": {
         "title": "¿Eliminar snippet?",
         "description": "\"{{name}}\" deja de aparecer para toda la organización."
+      },
+      "names": {
+        "title": "Usar {{name}}",
+        "description": "Elige qué lee este snippet en esta conexión.",
+        "table": "Elige una tabla",
+        "column": "Elige una columna",
+        "insert": "Insertar",
+        "failed": "No se pudieron cargar las tablas.",
+        "noConnection": "Elige antes una conexión: este snippet pide una tabla o una columna."
+      },
+      "params": {
+        "title": "Parámetros",
+        "none": "Usa :nombre en el SQL para pedir un valor, una tabla o una columna a quien use el snippet.",
+        "label": "Etiqueta (opcional)",
+        "labelOf": "Etiqueta de {{name}}",
+        "kindOf": "Qué pide {{name}}",
+        "typeOf": "Tipo de {{name}}",
+        "kinds": {
+          "value": "Valor",
+          "table": "Tabla",
+          "column": "Columna"
+        },
+        "types": {
+          "string": "Texto",
+          "number": "Número",
+          "date": "Fecha"
+        }
       }
+    },
+    "format": {
+      "action": "Formatear",
+      "failed": "No se pudo formatear. Revisa que el SQL esté completo."
+    },
+    "assistant": {
+      "open": "Escribir con el asistente",
+      "fixOpen": "Corregir con el asistente",
+      "title": "SQL con el asistente",
+      "sent": "El asistente recibe los nombres y los tipos de las tablas y columnas, este SQL y el error, si lo hay. No recibe las filas de las tablas. No se ejecuta nada.",
+      "ask": "Di qué debe traer la consulta o qué cambiar en ella",
+      "askMore": "¿Quieres decir algo más? (opcional)",
+      "example": "ej.: total vendido por mes y por región este año",
+      "write": "Escribir",
+      "fix": "Corregir",
+      "writing": "Escribiendo…",
+      "changes": "Qué cambia",
+      "added": "Entra",
+      "removed": "Sale",
+      "nothing": "El asistente devolvió el mismo SQL.",
+      "accept": "Usar este SQL",
+      "discard": "Descartar"
+    },
+    "reads": {
+      "title": "Modelos y análisis en el SQL",
+      "hint": "Usa un modelo o un análisis guardado como si fuera una tabla: FROM :nombre.",
+      "add": "Agregar modelo o análisis",
+      "search": "Buscar modelos y análisis",
+      "nothing": "Nada de esta conexión coincide con la búsqueda.",
+      "insert": "Insertar {{name}}",
+      "remove": "Quitar {{name}}",
+      "gone": "Ya no está disponible para ti. Quítalo del SQL.",
+      "unused": "El SQL no usa {{name}}.",
+      "columns_one": "{{count}} columna",
+      "columns_other": "{{count}} columnas"
     }
   },
   "trash": {

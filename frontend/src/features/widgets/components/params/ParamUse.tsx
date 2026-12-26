@@ -11,12 +11,12 @@ import { Label } from '@/shared/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Switch } from '@/shared/ui/switch';
 import { paramNames } from '../../lib/sql-params';
-import { PARAM_OPS, type ParamOp, type ParamType, type WidgetParam } from '../../types';
+import { PARAM_OPS, type ParamOp, type ValueParamType, type WidgetParam } from '../../types';
 
 type Used = Pick<
   WidgetParam,
-  'name' | 'type' | 'default' | 'required' | 'multiple' | 'column' | 'op' | 'time'
->;
+  'name' | 'default' | 'required' | 'multiple' | 'column' | 'op' | 'time'
+> & { type?: ValueParamType };
 
 interface Props {
   param: Used;
@@ -26,7 +26,7 @@ interface Props {
 }
 
 /** Another type compares in other ways, and its values are others. */
-export const retyped = (type: ParamType): Partial<Used> => ({
+export const retyped = (type: ValueParamType): Partial<Used> => ({
   type,
   default: null,
   op: undefined,

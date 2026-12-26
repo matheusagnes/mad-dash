@@ -128,6 +128,7 @@ const (
 	AICatalogUnavailable          = "ai.catalog_unavailable"
 	AIUnavailable                 = "ai.unavailable"
 	AINoFormula                   = "ai.no_formula"
+	AINoSQL                       = "ai.no_sql"
 	AIEmbedUnavailable            = "ai.embed_unavailable"
 	QueryTimeout                  = "query.timeout"
 	QueryEngineTooOld             = "query.engine_too_old"

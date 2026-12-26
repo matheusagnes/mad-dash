@@ -3,11 +3,13 @@ package sqlgen
 import (
 	"cmp"
 	"maps"
+	"slices"
 	"time"
 
 	"app/engine/guard"
 	"app/engine/model"
 	"app/engine/params"
+	"app/engine/sqltext"
 )
 
 // Comparison is the value of a parameter that is a condition on a column. It is always true
@@ -95,16 +97,37 @@ func Bind(sql, engine string, values map[string]any, options Options) (string, [
 		return "", nil, err
 	}
 	written := maps.Clone(values)
-	for name, value := range values {
-		if condition, ok := value.(Comparison); ok {
-			if written[name], err = condition.write(engine, options); err != nil {
+	d, err := dialectOf(engine)
+	if err != nil {
+		return "", nil, err
+	}
+	var cited []fragment
+	for _, name := range slices.Sorted(maps.Keys(values)) {
+		switch value := values[name].(type) {
+		case Comparison:
+			if written[name], err = value.write(engine, options); err != nil {
 				return "", nil, err
 			}
+		case Table:
+			written[name] = params.Condition{SQL: d.quote(string(value))}
+		case Cited:
+			one, err := value.write(name, engine, options)
+			if err != nil {
+				return "", nil, err
+			}
+			cited, written[name] = append(cited, one), params.Condition{SQL: d.quote(citedPrefix + name)}
 		}
 	}
 	bound, args, err := params.Bind(sql, engine, written)
 	if err != nil {
 		return "", nil, err
+	}
+	if len(cited) > 0 {
+		before := joinAll(cited, ", ")
+		if bound, err = sqltext.WithNamed(bound, engine, before.sql); err != nil {
+			return "", nil, err
+		}
+		args = append(slices.Clone(before.args), args...)
 	}
 
 	return bound, args, guard.Validate(bound, engine)

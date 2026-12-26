@@ -110,7 +110,7 @@ func TestEveryDatabaseGivesTheSameAnswers(t *testing.T) {
 
 func everyQuestion(t *testing.T, prefix string) []question {
 	return slices.Concat(shopQuestions(t, prefix), inSteps(t, prefix), inJoins(t, prefix), madeOfOthers(t, prefix), statistics(t, prefix), expressionQuestions(t, prefix), filterQuestions(t, prefix),
-		calendarQuestions(t, prefix), filteredDays(t, prefix), otherQuestions(t, prefix), listings(t, prefix), conditions(prefix), recordQuestions(t, prefix))
+		calendarQuestions(t, prefix), filteredDays(t, prefix), otherQuestions(t, prefix), listings(t, prefix), conditions(prefix), recordQuestions(t, prefix), citations(t, prefix))
 }
 
 // Oracle only takes the word before the name of a column. Its server is not in every run, so

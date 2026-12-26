@@ -727,7 +727,7 @@ var writes = strings.Fields(`
 	PUT /api/v1/governance/favorites/{type}/{ulid} PUT /api/v1/governance/pins/{type}/{ulid} POST /api/v1/governance/pins/order
 	PUT /api/v1/governance/verifications/{type}/{ulid} POST /api/v1/trash/{type}/{ulid}/restore
 	POST /api/v1/glossary PATCH /api/v1/glossary/{ulid} POST /api/v1/goals POST /api/v1/goals/spreadsheet PATCH /api/v1/goals/{goal} PUT /api/v1/goals/{goal}/values
-	POST /api/v1/letterheads PATCH /api/v1/letterheads/{ulid} POST /api/v1/snippets PATCH /api/v1/snippets/{ulid} POST /api/v1/timelines PATCH /api/v1/timelines/{ulid}
+	POST /api/v1/letterheads PATCH /api/v1/letterheads/{ulid} POST /api/v1/snippets PATCH /api/v1/snippets/{ulid} POST /api/v1/snippets/{ulid}/write POST /api/v1/timelines PATCH /api/v1/timelines/{ulid}
 	POST /api/v1/timelines/{ulid}/events POST /api/v1/timelines/{ulid}/import PATCH /api/v1/timelines/events/{ulid}
 	POST /api/v1/notification-channels PATCH /api/v1/notification-channels/{channel} POST /api/v1/notification-channels/{channel}/test
 	POST /api/v1/uploads/csv POST /api/v1/uploads/preview POST /api/v1/uploads/spreadsheet
@@ -804,6 +804,19 @@ func (m *market) questions(t *testing.T) {
 				map[string]any{"name": "spots", "type": "string", "multiple": true, "column": "place", "default": []string{"westside", "northside"}},
 			},
 		}},
+		{"POST /api/v1/datasources/{ulid}/query", "/api/v1/datasources/" + source + "/query", map[string]any{
+			"sql": "SELECT * FROM :people p", "reads": []any{map[string]any{"name": "people", "model": m.dataset}},
+		}},
+		{"POST /api/v1/datasources/{ulid}/query", "/api/v1/datasources/" + source + "/query", map[string]any{
+			"sql": "SELECT * FROM :people p", "params": []any{
+				map[string]any{"name": "people", "type": "table", "options": []string{"customers"}, "default": "customers"},
+			},
+		}},
+		{"POST /api/v1/datasources/{ulid}/draft", "/api/v1/datasources/" + source + "/draft", map[string]any{"ask": "everybody"}},
+		{"POST /api/v1/widgets/sql", "/api/v1/widgets/sql", map[string]any{"kind": "model", "datasetUlid": m.dataset, "spec": tableOf("person", "revenue")}},
+		{"POST /api/v1/widgets/preview", "/api/v1/widgets/preview", map[string]any{"kind": "sql", "dataSourceUlid": source, "spec": map[string]any{
+			"sql": "SELECT * FROM :people p", "display": map[string]any{"type": "table"}, "reads": []any{map[string]any{"name": "people", "model": m.dataset}},
+		}}},
 		{"POST /api/v1/datasources/{ulid}/test", "/api/v1/datasources/" + source + "/test", nil},
 		{"POST /api/v1/widgets/preview", "/api/v1/widgets/preview", map[string]any{"kind": "model", "datasetUlid": m.dataset, "spec": tableOf("person", "revenue")}},
 		{"POST /api/v1/widgets/preview", "/api/v1/widgets/preview", map[string]any{

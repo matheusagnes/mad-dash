@@ -129,6 +129,7 @@ func sourceTables(ctx context.Context) error {
 			table.String("name").Length(80)
 			table.Text("description").Nullable()
 			table.Text("sql")
+			table.Text("params_json")
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.Timestamps()
 			table.SoftDeletes()

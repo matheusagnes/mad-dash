@@ -300,6 +300,13 @@ func (b *builder) addWidget(w *models.Widget) {
 		if source := b.sources[w.DataSourceID]; source != nil {
 			b.graph.Link(lineage.ID(lineage.Source, source.ULID), id, lineage.Reads, lineage.Certain)
 			b.addTables(source, id, lineage.Inferred, lineage.Tables(spec.SQL, source.Engine)...)
+			for _, param := range spec.Params {
+				if param.Type == widget.ByTable {
+					for _, option := range param.Options {
+						b.addTables(source, id, lineage.Inferred, strings.ToLower(fmt.Sprint(option)))
+					}
+				}
+			}
 		}
 
 		return

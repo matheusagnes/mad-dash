@@ -489,7 +489,7 @@ purchase, `max(created_at)`, when they are the whole formula.
 |---|---|
 | `GET /api/v1/formulas/functions` | the functions of the language: `name`, `group`, `arguments`, `units`, what it `gives`, and the kinds of formula it is `in` |
 | `POST /api/v1/formulas/check` | takes `kind` (`field`, `metric` or `summary`), `text` and `names`, as `{name, type, metric}`. Answers with the `text` with its spaces and lines in place, the `type` of what it gives, and `problem`, with the `reason`, the `line` and the `col` |
-| `POST /api/v1/formulas/draft` | for editors, with the assistant: takes `ask`, in words, and gives a `text` that passed by the same parser. It uses the key of the person, sends the names, the labels and the types of the fields, and no data |
+| `POST /api/v1/formulas/draft` | for editors, with the assistant: takes `ask`, in words, and gives a `text` that passed by the same parser. It uses the key of the person or the one that the organization shares, counts as a question of the month, and sends the names, the labels and the types of the fields, and no data |
 
 ### Joins in a question
 
@@ -533,7 +533,8 @@ The refusals have the reason in `details.reason`:
 | `source_hidden` | the person may not see something that the question reads |
 | `source_cycle` | the question would read its own answer. `details.path` has the names |
 | `source_depth` | it reads more than 20 others, or more than 5 inside one another |
-| `source_kind` | the answer of that widget is not rows: SQL, a pivot table, or calculations over time |
+| `source_kind` | the answer of that widget is not rows: a pivot table, or calculations over time |
+| `source_columns` | that widget is a SELECT that nobody ran before saving it, or whose columns have no name |
 | `source_private` | that card is only for one dashboard |
 | `join_name`, `join_types` | another join has the name, or the two sides are never equal |
 | `join_equality` | one of the conditions has to be `=`: in a `right` or `full` join, and in every join of ClickHouse and BigQuery |

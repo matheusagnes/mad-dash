@@ -230,6 +230,7 @@ func connections(route *routing.Router) {
 		route.Middleware(access.ThrottleConnectionTests{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/test", datasources.Test).Name("test")
 		route.Middleware(access.ThrottleSchemas{}).Get("/{ulid}/schema", datasources.Schema).Name("schema")
 		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/query", datasources.Query).Name("query")
+		route.Middleware(access.ThrottleAssistant{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/draft", datasources.Draft).Name("draft")
 
 		people := route.Middleware(access.Person{}, access.Role{Minimum: models.Admin})
 		people.Get("/{ulid}/databases", datasources.Databases).Name("databases.show")
@@ -379,6 +380,7 @@ func connections(route *routing.Router) {
 		route.Get("/", snippets.Index).Name("index")
 		route.Get("/{ulid}", snippets.Show).Name("show")
 		editor.Post("/", snippets.Store).Name("store")
+		editor.Post("/{ulid}/write", snippets.Write).Name("write")
 		editor.Patch("/{ulid}", snippets.Update).Name("update")
 		editor.Delete("/{ulid}", snippets.Destroy).Name("destroy")
 	})
@@ -431,6 +433,7 @@ func boards(route *routing.Router) {
 		editor.Post("/", widgets.Store).Name("store")
 		editor.Post("/copies", widgets.Duplicate).Name("copies")
 		route.Middleware(access.ThrottleQueries{}).Post("/preview", widgets.Preview).Name("preview")
+		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/sql", widgets.Written).Name("sql")
 		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/preview/report", widgets.PreviewReport).Name("preview.report")
 		route.Get("/{ulid}", widgets.Show).Name("show")
 		editor.Patch("/{ulid}", widgets.Update).Name("update")

@@ -158,6 +158,7 @@ const SERVER_TYPES = new Set<BlockType>([
 export function querySpecProjection(spec: SqlWidgetSpec): Record<string, unknown> {
   return {
     sql: spec.sql,
+    ...(spec.reads ? { reads: spec.reads } : {}),
     params: paramProjection(spec.params),
     limit: spec.limit ?? null,
     map: spec.map ?? {},

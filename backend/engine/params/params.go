@@ -42,6 +42,22 @@ func Bind(sql, engine string, values map[string]any) (string, []any, error) {
 	return bound, bindings, err
 }
 
+// Rename writes something else in place of each :name.
+func Rename(sql, engine string, name func(string) string) (string, error) {
+	return rewrite(sql, engine, name, nil)
+}
+
+// Spell writes something in place of each ?, by its order from zero.
+func Spell(sql, engine string, value func(int) string) (string, error) {
+	at := -1
+
+	return rewrite(sql, engine, nil, func() string {
+		at++
+
+		return value(at)
+	})
+}
+
 // Condition is SQL that the application wrote for a parameter, with ? for its values.
 type Condition struct {
 	SQL  string

@@ -450,6 +450,9 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 			return nil, noPoint()
 		}
 
+		if err := c.cite(d.values, d.today); err != nil {
+			return nil, err
+		}
 		if err := d.period(ctx); err != nil {
 			return nil, err
 		}

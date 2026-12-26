@@ -148,7 +148,7 @@ func TestRules(t *testing.T) {
 		{SQL, param(`{"name":"p","type":"date_range","kind":"select"}`), "", "spec.params[0].kind must be search for a range of dates."},
 		{SQL, param(`{"name":"p","type":"date_range","default":"2026-01-01"}`), "", "spec.params[0].default must be a period, or two dates as in 2026-01-01..2026-01-31."},
 		{SQL, param(`{"name":"p","type":"date","default":"last-0-days"}`), "", "spec.params[0].default must be an ISO date (YYYY-MM-DD)."},
-		{SQL, param(`{"name":"p","type":"datetime"}`), "", "spec.params[0].type must be one of: string, number, date, date_range."},
+		{SQL, param(`{"name":"p","type":"datetime"}`), "", "spec.params[0].type must be one of: string, number, date, date_range, table."},
 		{SQL, param(`{"name":"p","options":[[1]]}`), "", "spec.params[0].options must be a list of scalars."},
 		{SQL, param(`{"name":"p","default":{"a":"b"}}`), "", "spec.params[0].default must be a scalar or null."},
 		{SQL, param(`{"name":"p","required":1}`), "", "spec.params[0].required must be a boolean."},
