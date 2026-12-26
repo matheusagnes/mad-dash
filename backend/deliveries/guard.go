@@ -16,7 +16,8 @@ type Guard struct {
 }
 
 func GuardOf(ctx context.Context) (*Guard, error) {
-	ruled, err := rowaccess.Ruled(ctx)
+	// An administrator reads everything, and still not what was sent with the access of somebody else.
+	ruled, err := rowaccess.Enforced(ctx)
 	if err != nil || ruled {
 		return &Guard{ruled: ruled}, err
 	}

@@ -108,7 +108,7 @@ test('a failed refresh hides old data in fullscreen and its underlying card, the
     }),
   );
   await dialog.getByRole('button', { name: 'Refresh', exact: true }).click();
-  await expect(dialog.getByRole('alert')).toContainText('Access changed.');
+  await expect(dialog.getByRole('alert')).toHaveText('You do not have permission to do that.');
   await expect(dialog.getByRole('table')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'More actions', exact: true }).click();
   await expect(page.getByRole('menuitem', { name: 'Export CSV', exact: true })).toBeDisabled();
