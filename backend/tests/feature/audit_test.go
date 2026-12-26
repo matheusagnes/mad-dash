@@ -132,6 +132,12 @@ func TestTheTrailHasEveryActionAndNoSecret(t *testing.T) {
 	did("DELETE", organization+"/groups/"+unused(t, did, organization), nil)
 	did("PUT", "/api/v1/sso/connection", map[string]any{"defaultRole": "viewer"})
 
+	// Looks.
+	did("PUT", organization+"/brand", map[string]any{"name": "Acme", "accent": "#c2410c"})
+	look := ulidOf(t, did("POST", organization+"/themes", map[string]any{"name": "Night", "theme": map[string]any{"mode": "dark"}}))
+	did("PUT", organization+"/themes/"+look, map[string]any{"name": "Night", "theme": map[string]any{"mode": "auto"}})
+	did("DELETE", organization+"/themes/"+look, nil)
+
 	// Keys.
 	key := idOf(secret(did("POST", organization+"/api-keys", map[string]any{"name": "Server", "role": "admin"}), "key"))
 	did("DELETE", organization+"/api-keys/"+key, nil)
@@ -505,6 +511,8 @@ var (
 	PUT /api/v1/organizations/members/{userUlid}/attributes PUT /api/v1/organizations/members/{userUlid}/operational-monitoring
 	DELETE /api/v1/organizations/members/{userUlid}/sessions DELETE /api/v1/organizations/members/{userUlid}/sessions/{id}
 	DELETE /api/v1/organizations/members/{userUlid}/second-factor
+	PUT /api/v1/organizations/current/brand POST /api/v1/organizations/current/themes
+	PUT /api/v1/organizations/current/themes/{theme} DELETE /api/v1/organizations/current/themes/{theme}
 	PUT /api/v1/sso/connection POST /api/v1/sso/connection/keypair POST /api/v1/sso/scim/tokens DELETE /api/v1/sso/scim/tokens/{id}
 	PUT /api/v1/collections/{ulid}/access PUT /api/v1/datasources/{ulid}/access
 	PUT /api/v1/datasources/{ulid}/row-policy PUT /api/v1/datasources/{ulid}/row-policy/protection
@@ -515,6 +523,7 @@ var (
 	unrecorded = []string{
 		"/api/v1/auth/logout", "/api/v1/auth/passkey/question", "/api/v1/auth/password/forgot", "/api/v1/me/", "/api/v1/demo/", "/api/v1/onboarding/",
 		"/api/v1/organizations/switch", "/api/v1/organizations/current/invitations/{ulid}/resend", "/api/v1/ai/chat", "/api/v1/ai/conversations",
+		"/api/v1/organizations/current/brand/files", "/api/v1/organizations/current/themes/check", "/api/v1/organizations/current/pictures",
 		"/api/v1/sso/connection/metadata", "/api/v1/sso/connection/test",
 		"/api/v1/datasources/{ulid}/row-policy/review", "/api/v1/datasources/{ulid}/row-policy/preview",
 		// The content.

@@ -6,6 +6,8 @@
 @import '../shared/table/table.css';
 @import '../shared/filters/filters.css';
 @import '../shared/layout/link-card.css';
+@import '../shared/layout/picture-card.css';
+@import '../shared/layout/brand-logo.css';
 @import '../shared/reduced-motion.css';
 @import '../shared/forced-colors.css';
 

@@ -133,6 +133,7 @@ const (
 	Group      = "group"
 	Key        = "key"
 	Trail      = "audit"
+	Theme      = "theme"
 	Home       = "organization"
 )
 
@@ -141,6 +142,7 @@ func OfDataset(d *models.Dataset) Subject       { return Subject{Dataset, d.ULID
 func OfDataSource(s *models.DataSource) Subject { return Subject{DataSource, s.ULID, s.Name} }
 func OfUser(u *models.User) Subject             { return Subject{Member, u.ULID, u.Name} }
 func OfGroup(g *models.AccessGroup) Subject     { return Subject{Group, g.ULID, g.Name} }
+func OfTheme(t *models.Theme) Subject           { return Subject{Theme, t.ULID, t.Name} }
 
 func OfOrganization(ctx context.Context) Subject {
 	home := tenant.Organization(ctx)

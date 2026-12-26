@@ -62,6 +62,7 @@ var dashboardTools = []Tool{{
 		{Name: "layout", Type: object, Description: "The whole new {tabs, items}."},
 		{Name: "filters", Type: list, Description: "The whole new list of filters."},
 		{Name: "refreshIntervalS", Type: integer, Description: "How often an open dashboard reads the data again: 30, 60, 300, 900 or 1800 seconds. 0 turns it off."},
+		{Name: "theme", Type: text, Description: "The name of a saved theme, which has to exist. An empty text goes back to the usual look."},
 	},
 	run: updateDashboard,
 }, {
@@ -158,11 +159,12 @@ var sharing = []Tool{{
 		{Name: "allow", Type: list, Description: "Keys of the filters that the viewer MAY change."},
 		onlyCard,
 		{Name: "downloads", Type: boolean, Description: "Whether who sees it may download the results. On by default, unless this person may not download."},
+		{Name: "theme", Type: text, Description: "The name of a saved theme, in place of the one of the dashboard."},
 	},
 	run: func(c *call) (any, error) {
 		given, err := c.send(c, request{
 			handler: dashboards.StoreToken, limits: []web.Middleware{access.ThrottleQueries{}},
-			path: at(c.text("dashboardUlid")), body: c.outside("ttl", "subject", "params", "allow", "downloads"),
+			path: at(c.text("dashboardUlid")), body: c.outside("ttl", "subject", "params", "allow", "downloads", "theme"),
 		})
 
 		return given.Data, err
@@ -203,7 +205,7 @@ func (c *call) version(asked request) (any, error) {
 }
 
 func updateDashboard(c *call) (any, error) {
-	path, body := at(c.text("dashboardUlid")), c.only("name", "description", "layout", "filters", "refreshIntervalS")
+	path, body := at(c.text("dashboardUlid")), c.only("name", "description", "layout", "filters", "refreshIntervalS", "theme")
 	if seconds, sent := c.number("refreshIntervalS"); sent && seconds == 0 {
 		body["refreshIntervalS"] = jsontext.Value("null")
 	}

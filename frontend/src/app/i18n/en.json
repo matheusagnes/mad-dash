@@ -2382,7 +2382,8 @@
       "data-access": "Data access",
       "account": "My account",
       "security": "Security",
-      "audit": "Audit"
+      "audit": "Audit",
+      "appearance": "Appearance"
     },
     "dataAccess": {
       "description": "Decide which rows and columns each person sees, and check what depends on each connection before you change it.",
@@ -3840,7 +3841,8 @@
       },
       "link": "Link",
       "insertFilter": "Insert filter",
-      "insertFilterHint": "Shows the current value of the filter in the text"
+      "insertFilterHint": "Shows the current value of the filter in the text",
+      "image": "Picture"
     },
     "tabs": {
       "label": "Dashboard tabs",
@@ -4213,7 +4215,8 @@
       "noOther": "There is no other dashboard yet.",
       "listFailed": "The list of dashboards did not load.",
       "url": "Address",
-      "wrongUrl": "Use a full address that begins with https://"
+      "wrongUrl": "Use a full address that begins with https://",
+      "toNothing": "Nothing"
     },
     "present": {
       "start": "Full screen",
@@ -4229,6 +4232,16 @@
       "whole": "The whole dashboard",
       "marked": "{{name}} (has a link)",
       "gone": "A card that left the dashboard"
+    },
+    "picture": {
+      "new": "New picture",
+      "edit": "Edit picture",
+      "description": "A logo, a photo or a drawing. Only who sees the dashboard can open the picture.",
+      "choose": "Choose a file",
+      "change": "Change the file",
+      "sending": "Sending…",
+      "text": "What the picture shows",
+      "textHint": "Read to who cannot see the picture. Leave it empty when it is only decoration."
     }
   },
   "embed": {
@@ -4384,6 +4397,9 @@
     "link": {
       "password_required": "This link has a password.",
       "password_wrong": "This is not the password of the link."
+    },
+    "theme": {
+      "unreadable": "People could not read what is written with these colors."
     }
   },
   "assistant": {
@@ -5937,7 +5953,11 @@
       "sign_on_changed": "Changed the SSO",
       "key_created": "Created a key",
       "key_changed": "Changed a key",
-      "key_revoked": "Revoked a key"
+      "key_revoked": "Revoked a key",
+      "brand_changed": "Changed the brand",
+      "theme_created": "Created a theme",
+      "theme_changed": "Changed a theme",
+      "theme_deleted": "Deleted a theme"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -5945,7 +5965,8 @@
       "dataset": "model",
       "data_source": "connection",
       "collection": "collection",
-      "audit": "audit trail"
+      "audit": "audit trail",
+      "theme": "theme"
     },
     "details": {
       "role": "role",
@@ -5971,7 +5992,8 @@
       "accepted": "sent",
       "card": "card",
       "password": "password",
-      "until": "until"
+      "until": "until",
+      "changed": "changed"
     },
     "values": {
       "viewer": "viewer",
@@ -5985,6 +6007,117 @@
       "api": "API",
       "mcp": "agent",
       "scim": "company directory"
+    },
+    "parts": {
+      "name": "name",
+      "accent": "color",
+      "logo": "logo",
+      "logoDark": "logo for dark pages",
+      "icon": "icon",
+      "font": "font",
+      "theme": "usual theme"
+    }
+  },
+  "brand": {
+    "title": "Brand",
+    "subtitle": "It is in the page to sign in, the studio, emails, public links and dashboards inside other sites. What is empty is the one of the product.",
+    "failed": "The brand did not load.",
+    "saved": "Brand saved",
+    "name": "Name",
+    "nameHint": "In place of the name of the product, in the title of the browser and in emails too.",
+    "accent": "Main color",
+    "usualColor": "Usual",
+    "clear": "Back to usual",
+    "clearColor": "Back to usual: {{name}}",
+    "usualTheme": "Usual theme of dashboards",
+    "usualThemeHint": "For the dashboards that have no theme of their own.",
+    "doorstep": {
+      "here": "This brand is in the page to sign in too, before anybody signs in.",
+      "other": "This installation has more than one organization, so the page to sign in does not show this brand. Who runs the server can choose which one it shows."
+    },
+    "mailLogo": "Emails have the name: there, the logo has to be a PNG or a JPEG of up to 100 KB.",
+    "files": {
+      "logo": "Logo",
+      "logoHint": "PNG, JPEG or SVG. It is up to 40 pixels high.",
+      "logoDark": "Logo for dark pages",
+      "logoDarkHint": "Used in dark mode. Without it, the logo above is used.",
+      "icon": "Icon",
+      "iconHint": "Square. In the tab of the browser and in the collapsed menu.",
+      "font": "Font",
+      "fontHint": "A TTF or OTF file that your company may use on the web.",
+      "choose": "Send: {{name}}",
+      "change": "Change: {{name}}",
+      "remove": "Remove: {{name}}",
+      "send": "Send",
+      "sending": "Sending…",
+      "refused": {
+        "type": "This kind of file does not work here.",
+        "broken": "This file could not be read. Try to export it again.",
+        "pixels": "The picture is too large. Make it less wide and high.",
+        "complex": "The drawing has too many parts. Make it simpler or send it as a PNG.",
+        "size": "The file is empty or too large.",
+        "many": "The organization has too many files."
+      },
+      "swap": "Change"
+    },
+    "problem": "{{what}} over {{on}} is hard to read in {{mode}} mode: its contrast is {{ratio}}, and it needs {{needs}}.",
+    "what": {
+      "text": "The text",
+      "accent": "The main color"
+    },
+    "on": {
+      "card": "the card",
+      "page": "the background"
+    },
+    "mode": {
+      "light": "light",
+      "dark": "dark"
+    },
+    "sample": {
+      "title": "Sales of the month",
+      "text": "Compared to the month before",
+      "button": "Button"
+    },
+    "themes": {
+      "title": "Themes",
+      "subtitle": "Looks saved with a name. A dashboard chooses one, and who shows a dashboard inside another site may ask for one by its name.",
+      "new": "New theme",
+      "failed": "The themes did not load.",
+      "empty": "No themes yet. Dashboards have the color of the brand.",
+      "edit": "Edit theme {{name}}",
+      "remove": "Delete theme {{name}}",
+      "removeHint": "The dashboards with this theme go back to the usual look of the organization.",
+      "confirmRemove": "Delete",
+      "dialogHint": "Choose a few colors: the others are computed so that they stay readable.",
+      "name": "Name of the theme",
+      "nameTaken": "Choose another name: this one is empty, too long or already there.",
+      "mode": "Light or dark",
+      "modes": {
+        "auto": "As the device of the person",
+        "light": "Light",
+        "dark": "Dark"
+      },
+      "spacing": "Space between cards",
+      "spacings": {
+        "compact": "Small",
+        "normal": "Normal",
+        "wide": "Large"
+      },
+      "radius": "Round corners: {{size}}",
+      "parts": {
+        "accent": "Main",
+        "page": "Background",
+        "card": "Card",
+        "text": "Text"
+      },
+      "palette": "Colors of the charts",
+      "paletteHint": "Without any, the ones of the organization are used.",
+      "chartColor": "Color {{n}} of the charts",
+      "removeColor": "Remove color {{n}}",
+      "addColor": "Add color",
+      "ofDashboard": "Theme of the dashboard",
+      "usual": "Usual theme",
+      "none": "Only the color of the brand"
     }
   }
 }

@@ -114,7 +114,8 @@ ones of the product in the studio, in embedded dashboards and in public links. O
 admins change them (`PATCH /api/v1/organizations/current` with `palette`, a list of `#rrggbb`, or
 `null` for the ones of the product). The screen warns about a color that is hard to see over the
 light or over the dark background. When the page of a customer sends an accent
-(`host:init.theme.accent`), it stays the first color of the charts there.
+(`host:init.theme.accent`), it stays the first color of the charts there. A
+[theme](brand-and-themes.md#themes) with colors of its own for the charts comes before these.
 
 ## What visitors are not told
 

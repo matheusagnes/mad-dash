@@ -14,8 +14,9 @@
                    style="width:640px;max-width:100%;background:#ffffff;border-radius:10px;border:1px solid #e5e7eb;">
                 <tr>
                     <td style="padding:24px;font:400 14px/1.6 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#374151;">
+                        {{with .Brand.Logo}}<p style="margin:0 0 16px;"><img src="cid:logo" alt="{{$.Brand.Title}}" width="{{$.Brand.LogoWidth}}" height="{{$.Brand.LogoHeight}}" style="display:block;border:0;"></p>{{end}}
                         <p style="margin:0 0 4px;font:600 11px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#6b7280;">
-                            {{block "label" .}}mad-dash{{end}}
+                            {{block "label" .}}{{.Brand.Title}}{{end}}
                         </p>
                         {{block "content" .}}{{end}}
                     </td>
@@ -33,7 +34,7 @@
 
 {{define "button"}}
 <p style="margin:24px 0 0;">
-    <a href="{{index . 0}}" style="display:inline-block;padding:10px 16px;border-radius:8px;background:#111827;color:#ffffff;text-decoration:none;font:600 13px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">{{index . 1}}</a>
+    <a href="{{index . 0}}" style="display:inline-block;padding:10px 16px;border-radius:8px;background:{{(index . 2).Button}};color:{{(index . 2).ButtonText}};text-decoration:none;font:600 13px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">{{index . 1}}</a>
 </p>
 {{end}}
 

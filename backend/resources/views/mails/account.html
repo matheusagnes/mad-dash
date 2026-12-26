@@ -4,6 +4,6 @@
 {{template "title" .Subject}}
 {{range .Text}}<p style="margin:10px 0 0;">{{.}}</p>
 {{end}}
-{{template "button" (list .URL .Action)}}
+{{template "button" (list .URL .Action .Brand)}}
 {{template "footer" .Ending}}
 {{end}}

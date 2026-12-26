@@ -196,7 +196,7 @@ func xrayOfTable(r *web.Request, may *permissions.Permissions, data input.Data) 
 	if err != nil {
 		return nil, err
 	}
-	seen, ranges, err := look(r, source, table, known)
+	seen, ranges, err := sampled(r, source, table, known)
 	if err != nil {
 		return nil, err
 	}
@@ -224,8 +224,8 @@ func xrayOfTable(r *web.Request, may *permissions.Permissions, data input.Data) 
 	return x, semantic.DefineFrom(x.dataset, *definition, source.Engine)
 }
 
-// look profiles the table. Without a profile there is an X-ray too, that knows less.
-func look(ctx context.Context, source *models.DataSource, table *models.BrowseTable, known *catalog.Metadata) (map[string]kit.Seen, map[string]meaning.Range, error) {
+// sampled profiles the table. Without a profile there is an X-ray too, that knows less.
+func sampled(ctx context.Context, source *models.DataSource, table *models.BrowseTable, known *catalog.Metadata) (map[string]kit.Seen, map[string]meaning.Range, error) {
 	profile := &catalog.Profile{}
 	if catalog.IsTableName(table.TableTitle) { // otherwise there will be no model either
 		var err error

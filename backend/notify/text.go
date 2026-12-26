@@ -44,7 +44,7 @@ func (w writer) subject(m Message) string {
 		return w.text("Not sent any more: :name", "name", title)
 	}
 
-	return w.text("mad-dash test notification")
+	return w.text(":name test notification", "name", m.Brand.Title())
 }
 
 var symbols = map[insight.Operator]string{

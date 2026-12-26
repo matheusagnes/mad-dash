@@ -84,6 +84,16 @@ export class PublicApi {
     keepKey(this.token, data.key);
   }
 
+  /** One of the pictures in the dashboard. An <img> cannot send the key of the password. */
+  async picture(ulid: string): Promise<Blob> {
+    const response = await fetch(
+      `${this.apiBase}/dashboards/${encodeURIComponent(this.token)}/pictures/${encodeURIComponent(ulid)}`,
+      { headers: this.key === '' ? {} : { 'X-Link-Key': this.key }, credentials: 'omit' },
+    );
+    if (!response.ok) throw new PublicApiError(response.status, 'http.unexpected', 'No picture');
+    return response.blob();
+  }
+
   /** Says that somebody opened the page, and the teams that use this browser. */
   async visited(organizations: string[]): Promise<void> {
     await this.send('/visits', { organizations });

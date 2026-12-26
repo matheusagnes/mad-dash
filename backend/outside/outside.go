@@ -27,8 +27,9 @@ import (
 type Visit struct {
 	usage.Reader
 	Dashboard *models.Dashboard
-	AI        bool // whether they may ask the assistant
-	Downloads bool // whether they may make files of what they see
+	AI        bool   // whether they may ask the assistant
+	Downloads bool   // whether they may make files of what they see
+	ThemeID   *int64 // the one of the token, before the one of the dashboard
 
 	TokenID int64 // of an embed
 

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Callout } from '@/shared/blocks/Callout';
 import { fillWith } from '@/shared/filters/filters';
 import { LinkCard } from '@/shared/layout/LinkCard';
+import { PictureCard } from '@/shared/layout/PictureCard';
 import { Markdown } from '@/shared/notes/Markdown';
 import { todayIn } from '@/shared/period/period';
 import { useEmbedStore } from '../store';
@@ -11,12 +12,24 @@ import type { EmbedTextItem } from '../types';
 export function EmbedTextCell({ item }: { item: EmbedTextItem }) {
   const { i18n } = useTranslation();
   const dashboard = useEmbedStore((s) => s.dashboard);
+  const loadPicture = useEmbedStore((s) => s.picture);
   const values = useEmbedStore((s) => s.filterValues);
   const fill = fillWith(dashboard?.filters ?? [], values, i18n, todayIn(dashboard?.timezone));
 
   if (item.variant === 'link') {
     const words = { title: fill(item.title ?? ''), text: fill(item.text) };
     return <LinkCard item={{ ...item, ...words }} />;
+  }
+
+  if (item.variant === 'image' && item.picture) {
+    return (
+      <PictureCard
+        picture={item.picture}
+        text={fill(item.text)}
+        load={loadPicture}
+        url={item.url}
+      />
+    );
   }
 
   if (item.variant === 'callout') {

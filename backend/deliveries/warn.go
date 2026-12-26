@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 
+	"app/appearance"
 	"app/models"
 	"app/notify"
 	"app/services"
@@ -39,7 +40,11 @@ func (t *try[M]) warn(ctx context.Context, saved *int64, what func() (name, path
 	if err != nil {
 		return ignoreMissing(err)
 	}
-	message := notify.Message{Kind: notify.Stopped, Title: name, URL: services.From(ctx).Settings.StudioURL + path}
+	brand, err := appearance.Mail(ctx, tenant.Organization(ctx))
+	if err != nil {
+		return err
+	}
+	message := notify.Message{Kind: notify.Stopped, Brand: brand, Title: name, URL: services.From(ctx).Settings.StudioURL + path}
 	for _, address := range author {
 		result := services.From(ctx).Sender.Send(ctx, notify.Channel{
 			Type: notify.Email, Enabled: true, Config: notify.Config{Recipients: []string{address}},
