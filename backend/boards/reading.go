@@ -413,6 +413,20 @@ func (c *Card) Count(ctx context.Context, request *Request) (int64, error) {
 	return whole(row[0]), nil
 }
 
+// TotalRow has the totals of the columns whose numbers do not add up.
+func (c *Card) TotalRow(ctx context.Context, request *Request) (block.Keys, error) {
+	drawing, err := c.Draw(ctx, request)
+	if err != nil {
+		return nil, err
+	}
+	table, _ := drawing.Block.(*block.Table)
+	if table == nil {
+		return nil, nil
+	}
+
+	return table.TotalRow, nil
+}
+
 // Every gives the rows of a table as they are drawn, a few at a time, in the order and with
 // the conditions of who reads it. It says whether there were more than the most. They come
 // from the data source, even when the model has a copy.

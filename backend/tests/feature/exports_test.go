@@ -231,3 +231,38 @@ func TestAFileThatWaits(t *testing.T) {
 		t.Errorf("there are files: %v", left)
 	}
 }
+
+func TestAFileForAReaderEndsWithTheTotal(t *testing.T) {
+	c := clerkWith(t, "sql", nil)
+	definition := ticketModel()
+	definition["metrics"] = append(definition["metrics"].([]any), map[string]any{"name": "ticket", "agg": "avg", "field": "total"})
+	_, stored := modeled(t, c.client, c.ana, c.source, definition)
+	body := ticketTables("", stored.ULID)["model"]
+	spec := body["spec"].(map[string]any)
+	spec["query"].(map[string]any)["metrics"] = []string{"revenue", "ticket"}
+	spec["display"].(map[string]any)["style"] = map[string]any{"totals": []string{"revenue", "ticket"}}
+	c.card = c.make(body)
+
+	last := func(body map[string]any) string {
+		made := c.ask(c.ana, body)
+		file := c.client.WithToken(c.ana.Token).Get(files + "/" + made.ULID + "/file").AssertOK().Body
+		lines := strings.Split(strings.TrimSpace(file), "\r\n")
+
+		return lines[len(lines)-1]
+	}
+	if got := last(map[string]any{"format": "csv", "locale": "pt-BR"}); got != `Total,,3.127.477,"1.250,99"` {
+		t.Errorf("got %s", got)
+	}
+	// Nobody can tell the average of the rows that were chosen by what was calculated.
+	above := map[string]any{"where": []any{map[string]any{"column": "revenue", "op": ">", "value": 2400}}}
+	if got := last(map[string]any{"format": "csv", "locale": "en", "reading": above}); got != `Total,,"250,053",` {
+		t.Errorf("got %s", got)
+	}
+	if got := last(map[string]any{"format": "csv", "raw": true}); strings.HasPrefix(got, "Total") {
+		t.Errorf("a machine got %s", got)
+	}
+	services.From(c.client.Context()).Settings.Exports.Rows = 700
+	if got := last(map[string]any{"format": "csv", "locale": "en"}); strings.HasPrefix(got, "Total") {
+		t.Errorf("a file without all the rows says %s", got)
+	}
+}

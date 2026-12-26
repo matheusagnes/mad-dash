@@ -163,7 +163,7 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 	to := sheet.NewWriter(size, sheet.Format(export.Format), export.Title, reader)
 
 	rows, told := 0, time.Now()
-	hasHeader := false
+	hasHeader, sums := false, &total{}
 	more, err := card.Every(ctx, request, settings.Rows, func(some *block.Table) error {
 		table, _ := sheet.Tabulate(some)
 		if !hasHeader {
@@ -177,6 +177,7 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 				return err
 			}
 		}
+		sums.add(some, table.Rows)
 		rows += len(table.Rows)
 		if size.bytes > settings.Bytes {
 			return errFull
@@ -190,6 +191,11 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 	})
 	if errors.Is(err, errFull) {
 		more, err = true, nil
+	}
+	// Whoever reads the file sees what the screen shows. A machine wants only rows, and the
+	// total of a file without all of them would not be the one of the table.
+	if err == nil && reader != nil && !more && rows > 1 && export.Format != string(sheet.JSON) {
+		err = sums.write(to, func() (block.Keys, error) { return card.TotalRow(ctx, request) })
 	}
 	if err := errors.Join(err, to.Close(), file.Close()); err != nil {
 		return nil, err
