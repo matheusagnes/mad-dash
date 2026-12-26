@@ -8,8 +8,8 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/webtest"
 	"go.laravel.com/model"
-	"go.laravel.com/testing/webtest"
 
 	"app/deliveries"
 	"app/models"
