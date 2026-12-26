@@ -874,8 +874,7 @@
       "label": "Nome da coluna",
       "type": "Tipo",
       "expression": "Fórmula",
-      "placeholder": "ex.: total * 0.1",
-      "fields": "Inserir um campo na fórmula"
+      "placeholder": "ex.: total * 0.1"
     },
     "measure": {
       "other": "Outro cálculo…",
@@ -900,7 +899,10 @@
         "max": "Maior {{field}}",
         "count": "Quantidade de {{field}}",
         "countDistinct": "{{field}} (valores diferentes)"
-      }
+      },
+      "formula": "Escrever uma fórmula (=)",
+      "name": "Nome",
+      "expression": "Fórmula"
     },
     "join": {
       "hint": "Escolha o que juntar à pergunta. Só aparece o que está na mesma conexão.",
@@ -932,6 +934,22 @@
     },
     "fromQuestion": {
       "action": "Perguntar sobre este resultado"
+    },
+    "header": {
+      "options": "Opções de {{column}}",
+      "extract": "Extrair",
+      "joinWith": "Juntar com",
+      "year": "Ano",
+      "quarter": "Trimestre",
+      "month": "Mês",
+      "weekday": "Dia da semana",
+      "day": "Dia do mês",
+      "hour": "Hora",
+      "domain": "Domínio do e-mail",
+      "site": "Site do endereço",
+      "firstWord": "Primeira palavra",
+      "label": "{{part}} de {{column}}",
+      "joined": "{{a}} e {{b}}"
     }
   },
   "cache": {
@@ -2932,14 +2950,7 @@
       "expressionHint": "Referencie campos do modelo pelo nome.",
       "issueAt": "linha {{line}}, coluna {{col}} —",
       "submitCreate": "Adicionar campo",
-      "submitSave": "Salvar campo",
-      "functions": {
-        "title": "Funções disponíveis",
-        "dates": "Datas",
-        "texts": "Textos",
-        "numbers": "Números",
-        "empty": "Vazios, condições e conversão"
-      }
+      "submitSave": "Salvar campo"
     },
     "metricsTab": {
       "empty": "Nenhuma métrica ainda. Métricas nomeadas são agregações reutilizáveis.",
@@ -4678,6 +4689,13 @@
       "conversation_not_found": "Conversa não encontrada.",
       "stream_failed": "A resposta do assistente foi interrompida.",
       "limit_reached": "As perguntas da organização acabaram neste mês. Elas voltam no mês que vem, ou quando um administrador aumentar o limite. Você também pode usar uma conta de IA sua.",
+      "study_too_many": "Você já tem duas em andamento. Espere uma terminar, ou pare uma.",
+      "study_not_planned": "Este plano já começou, ou foi excluído.",
+      "study_empty": "Nenhum gráfico respondeu à pergunta. Tente perguntar de outro jeito.",
+      "study_unplanned": "O modelo não conseguiu montar um plano. Tente perguntar de outro jeito, ou escolha outro modelo.",
+      "not_verified": "Nesta organização o assistente só usa modelos e dashboards verificados, e este não é.",
+      "unavailable": "O provedor do assistente não respondeu, ou recusou a chave. Confira a chave nas configurações.",
+      "no_formula": "Não saiu uma fórmula disso. Diga com os nomes dos campos, ou escreva você.",
       "embed_disabled": "O assistente está desligado neste dashboard.",
       "embed_limit_reached": "As perguntas deste período acabaram.",
       "embed_unavailable": "O assistente está indisponível no momento."
@@ -5284,7 +5302,13 @@
         "visitorsOff": "Esta instalação não oferece o assistente a visitantes."
       },
       "sharesKey": "Deixar quem não tem conta usar a da organização",
-      "sharesKeyHint": "Editores e administradores perguntam no estúdio sem chave própria, e a organização paga."
+      "sharesKeyHint": "Editores e administradores perguntam no estúdio sem chave própria, e a organização paga.",
+      "verified": {
+        "title": "Dados verificados",
+        "hint": "De onde o assistente tira os números.",
+        "only": "Usar só modelos verificados",
+        "onlyHint": "Vale para o estúdio, as pesquisas e os programas conectados por MCP. Ele deixa de escrever SQL. O assistente de visitantes já responde só com o painel que eles veem."
+      }
     },
     "usage": {
       "title": "Uso",
@@ -5334,6 +5358,27 @@
       "why": "O que estava errado? (opcional)",
       "send": "Enviar",
       "failed": "Sua avaliação não foi salva."
+    },
+    "channels": {
+      "label": "Assunto da conversa",
+      "traffic": {
+        "name": "Tráfego pago",
+        "result": "Quanto gastamos em anúncios e o que voltou?",
+        "compare": "Compare as campanhas deste mês com as do mês passado",
+        "attention": "Que campanhas precisam de atenção?"
+      },
+      "social": {
+        "name": "Redes sociais",
+        "result": "Como foi o alcance deste mês?",
+        "compare": "Que tipo de publicação teve mais engajamento?",
+        "attention": "O que mudou nos seguidores?"
+      },
+      "email": {
+        "name": "E-mail",
+        "result": "Como foram os últimos envios?",
+        "compare": "Que campanha teve mais cliques?",
+        "attention": "Os descadastros aumentaram?"
+      }
     }
   },
   "sql": {
@@ -6751,7 +6796,8 @@
       "theme": "tema",
       "lake_table": "tabela do lake",
       "webhook": "webhook",
-      "customer": "cliente"
+      "customer": "cliente",
+      "study": "pesquisa"
     },
     "details": {
       "role": "papel",
@@ -7405,5 +7451,228 @@
         "exists": "Um destes envios não existe mais. Recarregue a página."
       }
     }
+  },
+  "studies": {
+    "nav": "Pesquisas",
+    "description": "O assistente olha os seus dados sozinho e volta com gráficos e um texto. Todo número vem de uma consulta, com o que você pode ver. Só você vê o que está aqui.",
+    "ask": {
+      "label": "O que você quer descobrir?",
+      "placeholder": "Por que as vendas caíram no último trimestre?",
+      "hint": "Primeiro ele mostra um plano, que você pode mudar. A consulta aos dados só começa depois que você concordar.",
+      "start": "Montar o plano"
+    },
+    "empty": "Nada por aqui ainda",
+    "emptyHint": "Faça uma pergunta acima. Para criar uma apresentação, abra um dashboard e use o menu de mais ações.",
+    "kind": {
+      "research": "Pesquisa",
+      "presentation": "Apresentação"
+    },
+    "status": {
+      "planning": "Montando o plano",
+      "planned": "Espera por você",
+      "running": "Em andamento",
+      "ready": "Pronta",
+      "failed": "Não deu certo",
+      "stopping": "Parando…"
+    },
+    "remove": {
+      "of": "Excluir {{title}}",
+      "title": "Excluir de vez?",
+      "description": "“{{title}}” não volta depois de excluída."
+    },
+    "present": "Apresentar",
+    "pdf": "Baixar PDF",
+    "stop": "Parar",
+    "report": "Relatório",
+    "working": {
+      "planning": "Vendo que dados existem para responder…",
+      "research": "Pesquisando. Você pode sair desta página.",
+      "presentation": "Criando a apresentação. Você pode sair desta página.",
+      "spent_one": "{{queries}} de {{limit}} consultas, {{count}} achado",
+      "spent_other": "{{queries}} de {{limit}} consultas, {{count}} achados"
+    },
+    "plan": {
+      "title": "O plano",
+      "hint": "Cada linha vira um ou dois gráficos. Mude, tire ou acrescente o que quiser.",
+      "step": "Pergunta {{number}}",
+      "up": "Subir a pergunta {{number}}",
+      "down": "Descer a pergunta {{number}}",
+      "remove": "Tirar a pergunta {{number}}",
+      "add": "Acrescentar pergunta",
+      "limits": "No máximo {{queries}} consultas e {{minutes}} minutos. Você pode parar a qualquer momento.",
+      "start": "Começar a pesquisa"
+    },
+    "cut": {
+      "stopped": "Você parou antes do fim.",
+      "time": "O tempo máximo acabou antes do fim.",
+      "queries": "O limite de consultas acabou antes do fim.",
+      "tokens": "O limite de uso do modelo acabou antes do fim.",
+      "limit": "As perguntas deste mês acabaram antes do fim."
+    },
+    "kept": "O que foi achado até ali está abaixo.",
+    "withheld": "Uma parte não aparece porque o que você pode ver mudou, ou porque o gráfico foi excluído. Os textos saíram junto, porque podiam falar dela.",
+    "score": "{{score}} de 10",
+    "source": {
+      "from": "Fonte:",
+      "verified": "Verificada",
+      "incomplete": "Nem todas as linhas estão aqui",
+      "go": "Ir para o gráfico {{page}}"
+    },
+    "slides": {
+      "previous": "Anterior",
+      "next": "Próximo",
+      "at": "{{at}} de {{total}}"
+    },
+    "presenting": {
+      "button": "Criar apresentação com IA",
+      "title": "Criar uma apresentação",
+      "description": "O assistente escolhe os gráficos deste dashboard, com os filtros como estão, e escreve o que cada um mostra.",
+      "wish": "Sobre o que ela deve ser? (opcional)",
+      "wishPlaceholder": "O resultado do mês, para a diretoria",
+      "start": "Criar"
+    },
+    "problem": {
+      "other": "Não foi possível terminar. Tente de novo.",
+      "key_refused": "O provedor de IA recusou a chave. Confira a conta nas configurações do assistente.",
+      "no_credit": "A conta de IA está sem crédito.",
+      "model_unavailable": "O modelo escolhido não existe mais no provedor. Escolha outro nas configurações do assistente.",
+      "too_many_requests": "O provedor de IA está recebendo pedidos demais desta conta. Espere um pouco.",
+      "too_long": "Ficou longo demais para o modelo. Faça uma pergunta mais específica, ou escolha outro modelo.",
+      "refused": "O provedor de IA não aceitou o pedido. Outro modelo pode funcionar.",
+      "timeout": "O provedor de IA demorou demais.",
+      "no_answer": "O modelo não respondeu. Tente de novo, ou escolha outro.",
+      "declined": "O modelo se recusou a responder. Pergunte de outro jeito, ou escolha outro modelo.",
+      "no_model_chosen": "Escolha um modelo nas configurações do assistente.",
+      "unavailable": "O provedor de IA não respondeu agora. Tente de novo mais tarde.",
+      "resource": {
+        "not_found": "Não foi encontrado, ou não é seu."
+      }
+    }
+  },
+  "formulas": {
+    "format": "Formatar",
+    "suggestions": "Sugestões",
+    "found_one": "{{count}} sugestão. Use as setas e Enter.",
+    "found_other": "{{count}} sugestões. Use as setas e Enter.",
+    "function": "função",
+    "at": "Linha {{line}}, coluna {{col}}:",
+    "didYouMean": "Seria “{{name}}”?",
+    "list": "Campos e funções",
+    "placeholder": {
+      "field": "ex.: round(total / 2, 1)",
+      "metric": "ex.: receita / pedidos",
+      "summary": "ex.: sum(total) / count(*)"
+    },
+    "groups": {
+      "summary": "Resumir linhas",
+      "empty": "Condições e vazios",
+      "text": "Textos",
+      "date": "Datas",
+      "number": "Números"
+    },
+    "draft": {
+      "open": "Escrever com o assistente",
+      "ask": "Diga o que a fórmula deve fazer",
+      "example": {
+        "field": "ex.: o domínio do e-mail",
+        "metric": "ex.: receita por pedido",
+        "summary": "ex.: valor médio só dos pagos"
+      },
+      "write": "Escrever",
+      "writing": "Escrevendo…",
+      "sent": "Vão para o assistente os nomes dos campos e esta fórmula. Nenhum dado.",
+      "accept": "Usar esta fórmula",
+      "discard": "Fechar"
+    },
+    "functions": {
+      "case": "escolhe um valor por condição",
+      "coalesce": "o primeiro que não está vazio",
+      "nullif": "vazio quando os dois são iguais",
+      "cast": "troca o tipo do valor",
+      "concat": "junta textos",
+      "lower": "em minúsculas",
+      "upper": "em maiúsculas",
+      "trim": "sem espaços nas pontas",
+      "length": "quantas letras tem",
+      "substr": "uma parte, a partir de uma posição",
+      "left": "as primeiras letras",
+      "right": "as últimas letras",
+      "text_before": "o que vem antes de um trecho",
+      "text_after": "o que vem depois de um trecho, como o domínio de um e-mail",
+      "replace": "troca um trecho por outro",
+      "contains": "se o texto tem o trecho",
+      "starts_with": "se começa com o trecho",
+      "ends_with": "se termina com o trecho",
+      "today": "a data de hoje",
+      "extract": "uma parte da data, em número",
+      "date_trunc": "o primeiro dia do período",
+      "date_add": "a data tantos períodos depois",
+      "date_diff": "quantos períodos há entre duas datas",
+      "round": "arredonda",
+      "floor": "o inteiro abaixo",
+      "ceil": "o inteiro acima",
+      "abs": "sem o sinal",
+      "sign": "−1, 0 ou 1",
+      "sqrt": "raiz quadrada",
+      "power": "potência",
+      "exp": "e elevado ao número",
+      "ln": "logaritmo natural",
+      "log10": "logaritmo na base 10",
+      "greatest": "o maior deles",
+      "least": "o menor deles",
+      "sum": "soma das linhas",
+      "avg": "média das linhas",
+      "count": "quantas linhas",
+      "count_distinct": "quantos valores diferentes",
+      "min": "o menor valor",
+      "max": "o maior valor",
+      "median": "o valor do meio",
+      "stddev": "desvio padrão",
+      "variance": "variância",
+      "total": "o valor sobre todas as linhas, sem os grupos"
+    },
+    "arguments": {
+      "when": "condição",
+      "then": "valor",
+      "else": "senão",
+      "value": "valor",
+      "other": "outro",
+      "empty": "vazio",
+      "type": "tipo",
+      "text": "texto",
+      "start": "início",
+      "length": "quantas",
+      "part": "trecho",
+      "by": "por",
+      "unit": "unidade",
+      "date": "data",
+      "count": "quantos",
+      "end": "fim",
+      "number": "número",
+      "decimals": "casas",
+      "exponent": "expoente"
+    },
+    "problems": {
+      "too_long": "A fórmula é longa demais.",
+      "too_complex": "A fórmula é complexa demais. Divida em duas colunas.",
+      "open_text": "Falta a aspa que fecha o texto.",
+      "number": "Este número não está certo.",
+      "character": "“{{token}}” não faz parte da linguagem.",
+      "expected": "Aqui era esperado “{{expected}}”.",
+      "end": "Falta terminar a fórmula.",
+      "token": "“{{token}}” não pode vir aqui.",
+      "chained": "Use parênteses entre duas comparações.",
+      "aggregate": "“{{token}}” junta linhas, e aqui o valor é de cada linha. Use em Resumir.",
+      "function": "A função “{{token}}” não existe.",
+      "arguments": "“{{token}}” recebe de {{fewest}} a {{most}} valores, e tem {{given}}.",
+      "word": "Use uma destas palavras: {{allowed}}.",
+      "needs_number": "Aqui precisa ser um número.",
+      "needs_condition": "Aqui precisa ser uma condição, como receita > 100.",
+      "name": "“{{token}}” não existe aqui.",
+      "metric_inside": "“{{token}}” já é uma métrica. Dentro de um resumo vão só campos.",
+      "field_outside": "“{{token}}” é um campo: diga como juntar as linhas, como em sum({{token}}).",
+      "date_alone": "A menor ou a maior data tem que ser a fórmula inteira, como em max(data)."
+    },
+    "names": "Campos e métricas"
   }
 }

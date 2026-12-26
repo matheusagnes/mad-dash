@@ -34,6 +34,17 @@ func Of(ctx context.Context, collection *int64) (*models.Customer, error) {
 	return &found, err
 }
 
+// Awake leaves the data sources of the archived customers out: nothing is read from them by itself.
+func Awake(ctx context.Context, sources *model.Builder[models.DataSource]) *model.Builder[models.DataSource] {
+	archived := db.Table("customers").WhereEq("organization_id", tenant.Organization(ctx).ID).WhereNotNull("archived_at").Select("id")
+
+	return sources.WhereGroup(func(q *model.Builder[models.DataSource]) *model.Builder[models.DataSource] {
+		return q.WhereNull("customer_id").OrWhereGroup(func(q *model.Builder[models.DataSource]) *model.Builder[models.DataSource] {
+			return q.WhereNotIn("customer_id", archived)
+		})
+	})
+}
+
 // Visible are the ones that the member works for or is of. Administrators see all.
 func Visible(ctx context.Context) *model.Builder[models.Customer] {
 	query := tenant.Query[models.Customer](ctx)

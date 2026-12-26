@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from 'react';
 import { TableProperties } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { DrillHit } from '@/shared/blocks/drill';
+import type { TableColumn } from '@/shared/blocks/types';
 import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
 import { errorText } from '@/lib/error-text';
 import { ApiError } from '@/lib/http';
@@ -23,13 +24,18 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import type { CatalogItem } from '@/features/widgets/lib/model-fields';
 import { labelOf } from '../lib/catalog';
 import { hitFor, type ClickTarget } from '../lib/drill-steps';
+import { readableColumns } from '../lib/header-steps';
 import type { ExplorePreview } from '../queries';
+import type { ExploreQuestion, ExploreStepInput } from '../types';
+import { ColumnHeaderMenu } from './ColumnHeaderMenu';
 
 export function ResultStage({
   preview,
   catalog,
   runnable,
   joins,
+  question,
+  onAdd,
   onFilterBy,
   onDetail,
 }: {
@@ -38,6 +44,9 @@ export function ResultStage({
   runnable: boolean;
   /** Whether it reads another source, which can repeat rows. */
   joins: boolean;
+  question: ExploreQuestion;
+  /** Adds to the last question of the chain, as one thing to undo. */
+  onAdd: (steps: ExploreStepInput[]) => void;
   onFilterBy: (hit: DrillHit) => void;
   /** Absent when the numbers are of other answers, and not of rows of the source. */
   onDetail?: (hit: DrillHit) => void;
@@ -59,6 +68,23 @@ export function ResultStage({
 
   const block = preview.data?.block ?? null;
   const meta = preview.data?.meta ?? null;
+
+  const readable = readableColumns(preview.data?.columns ?? [], catalog);
+  const headerOf = ({ key }: TableColumn) => {
+    const column = readable.get(key);
+    // An old answer stays while the next one comes, and its columns are of another question.
+    if (!column || preview.status !== 'success' || block?.type !== 'table') return null;
+    return (
+      <ColumnHeaderMenu
+        column={column}
+        values={block.rows.map((row) => row[key])}
+        others={[...readable.values()].filter((one) => one !== column)}
+        question={question}
+        catalog={catalog}
+        onAdd={onAdd}
+      />
+    );
+  };
 
   const onClick = (target: ClickTarget) => {
     const hit = hitFor(block, target);
@@ -175,6 +201,7 @@ export function ResultStage({
         {block !== null ? (
           <BlockRenderer
             block={block}
+            tableHeader={headerOf}
             onDataClick={(p) => onClick({ kind: 'chart', dataIndex: p.dataIndex, data: p.data })}
             onTableRowClick={(rowIndex) => onClick({ kind: 'table', rowIndex })}
             onPivotCellClick={(info) =>

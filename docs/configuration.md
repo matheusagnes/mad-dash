@@ -383,6 +383,9 @@ insight digest still ships.
 | `MD_AI_TURN_TIMEOUT` | `600` | seconds for a whole studio turn, with its tools |
 | `MD_AI_MAX_TOKENS` | `1000000` | tokens a studio turn may spend before it has to end with a text |
 | `MD_AI_MAX_OUTPUT_TOKENS` | `16384` | tokens of each answer |
+| `MD_AI_STUDY_MAX_QUERIES` | `40` | charts that a research or a presentation may ask the databases for |
+| `MD_AI_STUDY_MAX_TOKENS` | `600000` | tokens that each one may spend |
+| `MD_AI_STUDY_TIMEOUT` | `600` | seconds that each one may take, up to 29 minutes |
 | `OPENROUTER_URL` / `MINIMAX_URL` / `ANTHROPIC_URL` / `OPENAI_URL` / `GEMINI_URL` | the address of each provider | another address for the same API, such as a gateway of yours. With `MD_BLOCK_PRIVATE_NETWORKS=true` it has to be a public address, and a public address needs `https` |
 | `BEDROCK_URL` | the address of the region | the same, for Amazon Bedrock |
 

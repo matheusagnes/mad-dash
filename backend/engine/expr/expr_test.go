@@ -26,6 +26,7 @@ func TestParseEveryRecordedExpression(t *testing.T) {
 			if !errors.As(err, &refused) {
 				t.Fatalf("%q: got %v, want %q", source, err, c.Error.Message)
 			}
+			refused.Details = failure.Details("line", first(refused.Details.Get("line")), "col", first(refused.Details.Get("col")), "token", first(refused.Details.Get("token")))
 			details, _ := json.Marshal(refused.Details)
 			// There are more units now.
 			refused.Message = strings.Replace(refused.Message, ", second, week, weekday.", ", second.", 1)
@@ -210,14 +211,21 @@ func FuzzParse(f *testing.F) {
 	for _, source := range []string{
 		"round(total / nullif(items, 0), 2)", "case when a in (1, 'x''y') then b else null end",
 		"not a not like '%' or b is not null", "date_diff(day, a, cast(b as date))", "((((((((((((1))))))))))))", "'é\x00\xff",
+		"sum(cast(a as number)) / count(*)", "max(date_trunc(month, a))", "99999999999999999999999 * 1e3 - 0.0000001",
+		"total(sum(case when a in (-1, 9223372036854775808) then 1 end)) / nullif(count_distinct(b), 0)",
 	} {
 		f.Add(source)
 	}
 	f.Fuzz(func(t *testing.T, source string) {
+		for _, kind := range []Kind{OfMetric, OfSummary} {
+			if _, err := ParseAs(source, kind); err == nil {
+				sameWhenWritten(t, source, kind)
+			}
+		}
 		node, err := Parse(source)
 		if err != nil {
 			var refused *failure.Error
-			if !errors.As(err, &refused) || refused.Details.Len() != 3 {
+			if !errors.As(err, &refused) || refused.Details.Len() < 4 {
 				t.Fatalf("%q: %#v", source, err)
 			}
 
@@ -226,5 +234,132 @@ func FuzzParse(f *testing.F) {
 		if len(Fields(node)) > maxNodes {
 			t.Fatalf("%q has too many nodes", source)
 		}
+		sameWhenWritten(t, source, OfField)
 	})
+}
+
+func first(value any, _ bool) any { return value }
+
+// sameWhenWritten checks that an expression reads the same after it is written again, and that
+// writing it once more changes nothing.
+func sameWhenWritten(t *testing.T, source string, kind Kind) string {
+	t.Helper()
+	node, err := ParseAs(source, kind)
+	if err != nil {
+		t.Fatalf("%q: %v", source, err)
+	}
+	out := Format(source, kind)
+	again, err := ParseAs(out, kind)
+	if err != nil {
+		t.Fatalf("%q became %q: %v", source, out, err)
+	}
+	if !reflect.DeepEqual(unplaced(node), unplaced(again)) {
+		t.Fatalf("%q became %q, which is another", source, out)
+	}
+	if twice := Format(out, kind); twice != out {
+		t.Fatalf("%q became %q, and then %q", source, out, twice)
+	}
+
+	return out
+}
+
+// unplaced describes a tree without where each part was.
+func unplaced(node Node) any {
+	value := reflect.ValueOf(node).Elem()
+	parts := []any{value.Type().Name()}
+	for i := range value.NumField() {
+		switch name := value.Type().Field(i).Name; name {
+		case "Pos", "Operand", "Left", "Right", "Items", "Whens", "Else", "Pattern", "End", "Start", "Count", "Args":
+		default:
+			parts = append(parts, value.Field(i).Interface())
+		}
+	}
+	for _, child := range Children(node) {
+		parts = append(parts, unplaced(child))
+	}
+
+	return parts
+}
+
+func TestAnExpressionIsWrittenAgain(t *testing.T) {
+	for source, want := range map[string]string{
+		"a+b*c":                         "a + b * c",
+		"(a+b)*c":                       "(a + b) * c",
+		"a-(b-c)":                       "a - (b - c)",
+		"(a-b)-c":                       "a - b - c",
+		"((a))":                         "a",
+		"-(a+1)":                        "-(a + 1)",
+		"- -1":                          "- -1",
+		"NOT(a=1 OR b)AND c!='it''s'":   "not (a = 1 or b) and c <> 'it''s'",
+		"(a=b)=c":                       "(a = b) = c",
+		"Round( a/b , 2 )":              "round(a / b, 2)",
+		"1.50+2.0+99999999999999999999": "1.5 + 2.0 + 100000000000000000000.0",
+		"a not in(1,2)and b is  not null or c like 'x%'": "a not in (1, 2) and b is not null or c like 'x%'",
+		"date_diff(DAY,today(),date_add(week,-1,d))":     "date_diff(day, today(), date_add(week, -1, d))",
+		"case when a>0 then 1 else 2 end":                "case when a > 0 then 1 else 2 end",
+		"case when total > 1000 then 'a large order' when total > 100 then 'a common order' else 'a small order' end": "case\n" +
+			"  when total > 1000 then 'a large order'\n  when total > 100 then 'a common order'\n  else 'a small order'\nend",
+	} {
+		if got := sameWhenWritten(t, source, OfField); got != want {
+			t.Errorf("%q: got\n%s\nwant\n%s", source, got, want)
+		}
+	}
+	if got := sameWhenWritten(t, "SUM( a )/count()+Count(*)-total(avg(b*2))+revenue", OfSummary); got != "sum(a) / count(*) + count(*) - total(avg(b * 2)) + revenue" {
+		t.Error(got)
+	}
+	if got := Format("a +", OfField); got != "a +" {
+		t.Errorf("what cannot be read became %q", got)
+	}
+}
+
+func TestOnlyAMetricOfAQuestionSummarizes(t *testing.T) {
+	for _, source := range []string{"sum(a)", "count(*)", "count_distinct(a)"} {
+		if _, err := Parse(source); err == nil {
+			t.Errorf("a field takes %s", source)
+		}
+		if _, err := ParseMetric(source); err == nil {
+			t.Errorf("a metric of a model takes %s", source)
+		}
+	}
+	for source, reason := range map[string]string{
+		"sum(sum(a))": "aggregate", "sum()": "token", "sum(*)": "token", "sum(a, b)": "expected", "string_agg(a)": "aggregate",
+		"lower(sum(a))": "needs_number", "case when sum(a) then 1 end": "needs_condition", "sum(total(a))": "aggregate",
+	} {
+		_, err := ParseSummary(source)
+		var refused *failure.Error
+		if !errors.As(err, &refused) || first(refused.Details.Get("reason")) != reason {
+			t.Errorf("%s: %v, want %s", source, err, reason)
+		}
+	}
+	node, err := ParseSummary("round(sum(case when lower(a) = 'x' then b end) / nullif(count(*), 0), 2)")
+	if err != nil || len(Aggregates(node)) != 2 {
+		t.Error(node, err)
+	}
+}
+
+func TestTheTypeOfAnExpression(t *testing.T) {
+	types := map[string]string{"n": "number", "s": "string", "d": "date"}
+	for source, want := range map[string]string{
+		"n + 1": "number", "-n": "number", "n > 1 and s = 'x'": "boolean", "not true": "boolean", "s": "string", "x": "",
+		"concat(s, 'a')": "string", "cast(n as text)": "string", "cast(s as date)": "date", "date_add(day, n, d)": "date",
+		"coalesce(null, d)": "date", "case when true then null else s end": "string", "greatest(d, today())": "date", "length(s)": "number",
+		"s in ('a')": "boolean", "s like 'a'": "boolean", "s is null": "boolean", "extract(month, d)": "number", "null": "",
+	} {
+		node, err := Parse(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := TypeOf(node, func(name string) string { return types[name] }); got != want {
+			t.Errorf("%s: %q, want %q", source, got, want)
+		}
+	}
+	for source, want := range map[string]string{"max(d)": "date", "min(n)": "number", "avg(n)": "number", "count(d)": "number", "max(date_trunc(month, d))": "date"} {
+		node, err := ParseSummary(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := TypeOf(node, func(name string) string { return types[name] }); got != want {
+			t.Errorf("%s: %q, want %q", source, got, want)
+		}
+	}
 }

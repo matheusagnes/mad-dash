@@ -1,4 +1,11 @@
-import { type ClipboardEvent, Fragment, type MouseEvent, useRef, useState } from 'react';
+import {
+  type ClipboardEvent,
+  Fragment,
+  type MouseEvent,
+  type ReactNode,
+  useRef,
+  useState,
+} from 'react';
 import { ColumnMenu } from '../table/ColumnMenu';
 import { asHtml, asText, selectedCells } from '../table/copy';
 import { type ColumnType, isPart, type TableReader } from '../table/reading';
@@ -90,8 +97,11 @@ export function DataTable({
   onRowClick,
   actions = [],
   reader,
+  headerOf,
 }: {
   block: TableBlock;
+  /** What goes next to the name of a column, when there is no reader. */
+  headerOf?: (column: TableColumn) => ReactNode;
   /** Without it the table is only what `rows` has. */
   reader?: TableReader;
   /** Fired with the ORIGINAL row index (aligned with block.rows / block.k) — feeds drill-down. */
@@ -159,7 +169,14 @@ export function DataTable({
             data-label={c.format?.kind === 'date' ? String(v ?? '') : undefined}
           >
             <Looked look={look}>
-              {action && !isLink ? action : <><Cell c={c} v={v} />{action}</>}
+              {action && !isLink ? (
+                action
+              ) : (
+                <>
+                  <Cell c={c} v={v} />
+                  {action}
+                </>
+              )}
             </Looked>
           </td>
         );
@@ -197,6 +214,7 @@ export function DataTable({
                 ) : (
                   <th key={i} className={c.align === 'right' ? 'r' : ''}>
                     {c.label}
+                    {headerOf?.(c)}
                   </th>
                 ),
               )}

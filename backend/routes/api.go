@@ -24,6 +24,7 @@ import (
 	"app/handlers/demo"
 	"app/handlers/downloads"
 	"app/handlers/exports"
+	"app/handlers/formulas"
 	"app/handlers/glossary"
 	"app/handlers/goals"
 	"app/handlers/governance"
@@ -51,6 +52,7 @@ import (
 	"app/handlers/snippets"
 	"app/handlers/solutions"
 	"app/handlers/sso"
+	"app/handlers/studies"
 	"app/handlers/timelines"
 	"app/handlers/trash"
 	"app/handlers/uploads"
@@ -140,6 +142,15 @@ func talks(signedIn, member *routing.Router) {
 		route.Get("/", assistant.IndexConversations).Name("index")
 		route.Get("/{conversation}", assistant.ShowConversation).Name("show")
 		route.Put("/{conversation}/messages/{message}/rating", assistant.Rate).Name("rate")
+	})
+	member.Prefix("/ai/studies").Name("ai.studies.").Middleware(access.Role{Minimum: models.Editor}).Group(func(route *routing.Router) {
+		route.Get("/", studies.Index).Name("index")
+		route.Middleware(access.ThrottleAssistant{}).Post("/", studies.Store).Name("store")
+		route.Get("/{ulid}", studies.Show).Name("show")
+		route.Middleware(access.ThrottleAssistant{}).Post("/{ulid}/start", studies.Start).Name("start")
+		route.Post("/{ulid}/stop", studies.Stop).Name("stop")
+		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/file", studies.File).Name("file")
+		route.Delete("/{ulid}", studies.Destroy).Name("destroy")
 	})
 	member.Middleware(access.Role{Minimum: models.Editor}).Get("/ai/assistant", assistant.Show).Name("ai.assistant")
 	member.Prefix("/ai").Name("ai.").Middleware(access.Person{}, access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
@@ -394,6 +405,11 @@ func boards(route *routing.Router) {
 		route.Get("/{ulid}/file", exports.File).Name("file")
 		route.Delete("/{ulid}", exports.Destroy).Name("destroy")
 		route.Middleware(access.Role{Minimum: models.Editor}).Post("/{ulid}/close", exports.Close).Name("close")
+	})
+	route.Prefix("/formulas").Name("formulas.").Group(func(route *routing.Router) {
+		route.Get("/functions", formulas.Index).Name("functions")
+		route.Middleware(access.ThrottleFormulas{}).Post("/check", formulas.Check).Name("check")
+		route.Middleware(access.ThrottleAssistant{}, access.Role{Minimum: models.Editor}).Post("/draft", formulas.Draft).Name("draft")
 	})
 	route.Prefix("/questions").Name("questions.").Group(func(route *routing.Router) {
 		route.Get("/source", questions.Source).Name("source")

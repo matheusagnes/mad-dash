@@ -195,6 +195,18 @@ export const router = createBrowserRouter([
             lazy: async () => ({ Component: (await import('@/app/pages/models')).ModelViewPage }),
           },
           {
+            path: '/studies',
+            lazy: async () => ({
+              Component: (await import('@/features/studies/StudiesPage')).StudiesPage,
+            }),
+          },
+          {
+            path: '/studies/:ulid',
+            lazy: async () => ({
+              Component: (await import('@/features/studies/StudyPage')).StudyPage,
+            }),
+          },
+          {
             path: '/glossary',
             lazy: async () => ({
               Component: (await import('@/features/glossary/GlossaryPage')).GlossaryPage,

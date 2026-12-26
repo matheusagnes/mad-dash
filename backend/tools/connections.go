@@ -48,7 +48,7 @@ var orientation = []Tool{{
 	Minimum:   models.Viewer,
 	Arguments: []Argument{{Name: "q", Type: text, Description: "At least 2 characters.", Required: true}},
 	run: func(c *call) (any, error) {
-		found, err := c.send(c, request{handler: search.Index, limits: []web.Middleware{access.ThrottleSearches{}}, body: c.only("q")})
+		found, err := c.send(c, request{handler: search.Index, limits: []web.Middleware{access.ThrottleSearches{}}, body: c.trusted(c.only("q"))})
 
 		return found.Data, err
 	},
@@ -96,6 +96,7 @@ var connections = []Tool{{
 		{Name: "sql", Type: text, Description: "A single read-only SELECT (or WITH ... SELECT).", Required: true},
 		{Name: "params", Type: object, Description: "Values for the :named placeholders in the SQL."},
 	},
+	Counts: true,
 	run: func(c *call) (any, error) {
 		found, err := c.send(c, request{
 			handler: datasources.Query, limits: []web.Middleware{access.ThrottleQueries{}},

@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/customers"
 	"app/engine/lake"
 	"app/models"
 	"app/services"
@@ -76,6 +77,10 @@ func askDue(ctx context.Context, table *models.LakeTable, now time.Time) error {
 		// Whoever changes it first is who asks.
 		count, err := tenant.Query[models.LakeTable](ctx).WhereEq("id", table.ID).WhereEq("next_at", table.NextAt).Update(ctx, db.Values{"next_at": following})
 		if err != nil || count == 0 {
+			return err
+		}
+		awake, err := customers.Awake(ctx, tenant.Query[models.DataSource](ctx).WhereEq("id", table.DataSourceID)).Exists(ctx)
+		if err != nil || !awake {
 			return err
 		}
 		kind := models.LakeWhole
