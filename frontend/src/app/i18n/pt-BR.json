@@ -6612,6 +6612,10 @@
           "running": "Vendo a tabela gerada…",
           "done": "Tabela gerada consultada"
         },
+        "inspect_transform": {
+          "running": "Inspecionando a tabela gerada…",
+          "done": "Tabela gerada inspecionada"
+        },
         "create_transform": {
           "running": "Criando uma tabela gerada…",
           "done": "Tabela gerada criada"
@@ -12551,6 +12555,76 @@
         "drop": "A tabela perderia {{found}} linhas de uma vez, mais de {{limit}}%.",
         "unique": "Linhas repetidas em {{columns}}: {{found}}.",
         "filled": "Linhas sem valor em {{columns}}: {{found}}."
+      }
+    },
+    "inspect": {
+      "open": "Inspecionar",
+      "title": "“{{table}}” saiu certa?",
+      "subtitle": "De onde ela veio, o que cada junção achou e o que há em cada coluna.",
+      "notMade": "Esta tabela ainda não foi gerada. Quando tiver linhas, elas aparecem aqui.",
+      "looking": "Olhando as tabelas. Na primeira vez pode levar alguns segundos.",
+      "again": "Tentar de novo o que faltou",
+      "slow": "Demorou mais do que uma inspeção pode. O que já foi lido fica guardado: tente de novo para continuar dali.",
+      "failed": "Não foi possível ler os números agora.",
+      "attention": {
+        "title": "Vale conferir",
+        "none": "Nada aqui chamou atenção.",
+        "changed": "A consulta mudou, e as linhas ainda são da anterior. O que depende da consulta aparece depois que a tabela for gerada de novo.",
+        "unread": "A consulta não pode mais ser lida, então nada se diz das junções nem de onde vieram as colunas.",
+        "repeats": "{{rows}} de {{left}} acharam mais de uma em {{right}}, até {{most}}. Elas se repetem, e uma soma sobre elas conta mais do que devia. São {{after}} depois da junção.",
+        "noPairs": "Nenhuma linha de {{left}} achou par em {{right}}. Confira as colunas comparadas.",
+        "allEmpty": "A coluna {{column}} está vazia em todas as linhas.",
+        "newer": "{{table}} mudou depois que esta tabela foi gerada. Os números dela são os de agora."
+      },
+      "tables": {
+        "title": "De onde veio e o que saiu",
+        "columns": "Colunas",
+        "none": "A consulta não lê nenhuma tabela do lake."
+      },
+      "joins": {
+        "title": "Junções",
+        "hint": "Contadas nas tabelas inteiras, antes das condições da consulta.",
+        "none": "A consulta não junta tabelas.",
+        "others_one": "Há mais 1 junção em uma parte da consulta que não é lida aqui, como dentro de uma condição. Não se sabe nada dela.",
+        "others_other": "Há mais {{count}} junções em partes da consulta que não são lidas aqui, como dentro de uma condição. Não se sabe nada delas.",
+        "kind": {
+          "inner": "{{left}} com {{right}}, só as linhas com par",
+          "left": "Tudo de {{left}}, com o que houver de {{right}}",
+          "right": "Tudo de {{right}}, com o que houver de {{left}}",
+          "full": "Tudo de {{left}} e tudo de {{right}}"
+        },
+        "repeats": "Esta junção repete linhas: {{many}} acharam mais de uma. Eram {{before}}, e são {{after}} depois dela.",
+        "matched": "Achou par",
+        "aloneStays": "Sem par: fica, sem nada da outra",
+        "aloneLeaves": "Sem par: fica de fora",
+        "empty": "Sem valor para comparar",
+        "most": "cada uma aparece até {{most}} vezes",
+        "after": "Depois da junção: {{rows}}.",
+        "sampled": "Estimado com 1 em cada {{count}} valores.",
+        "unknown": {
+          "cross": "Esta junta cada linha com todas as da outra, então não há pares para contar.",
+          "part": "Um dos lados é uma consulta dentro desta, e não uma tabela. Não se sabe quantas linhas acharam par.",
+          "condition": "A condição não é só de colunas iguais, ou não está claro de qual tabela elas são. Não se sabe quantas linhas acharam par.",
+          "kind": "Junções deste tipo não são contadas aqui.",
+          "hidden": "Uma coluna desta junção está escondida no catálogo, então não há números.",
+          "types": "As colunas são de tipos diferentes e são convertidas para comparar. Não se sabe quantas linhas acharam par.",
+          "many": "A consulta tem muitas junções, e só as primeiras são contadas."
+        }
+      },
+      "columns": {
+        "title": "O que há em cada coluna",
+        "sampled": "Os números são de uma amostra de {{rows}} linhas, tirada da tabela toda.",
+        "more_one": "Mais 1 coluna não está aqui.",
+        "more_other": "Mais {{count}} colunas não estão aqui.",
+        "hidden_one": "1 coluna está escondida no catálogo.",
+        "hidden_other": "{{count}} colunas estão escondidas no catálogo.",
+        "empty": "Vazio",
+        "distinct": "Distintos",
+        "min": "Menor",
+        "max": "Maior",
+        "blank": "(texto em branco)",
+        "origin": "Veio de",
+        "originUnread": "Não foi possível ler agora os números de onde ela veio."
       }
     }
   },

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyCardStyle } from './card-style';
+import { blockToOption, type EChartableBlock } from './echarts/options';
 import { combine, recast, recastsOf } from './recast';
 import type { Block } from './types';
 
@@ -91,6 +92,33 @@ describe('combine', () => {
       lines: [{ name: 'Pedidos', points: [0, 5, 7], missing: [0] }],
     });
     expect(JSON.stringify(block)).not.toContain('"k"');
+  });
+
+  it('keeps what each one only has in the tooltip, at its own labels', () => {
+    const margin = { name: 'Margem', values: [0.2, 0.3], format: { kind: 'percent' as const } };
+    const { block } = combine({ name: 'Pedidos', block: { ...line, extras: [margin] } as Block }, [
+      {
+        name: 'Meta',
+        block: {
+          type: 'bar',
+          data: ['2026-01-01', '2026-03-01', '2026-01-01'].map((label) => ({ label, value: 1 })),
+          extras: [{ name: 'Peso', values: [1, 2, 3] }],
+        } as Block,
+      },
+    ]);
+    expect(block).toMatchObject({
+      categories: ['2026-01-01', '2026-02-01', '2026-03-01'],
+      extras: [
+        { ...margin, name: 'Pedidos · Margem', values: [null, 0.2, 0.3] },
+        { name: 'Meta · Peso', values: [null, null, 2] },
+      ],
+    });
+    // And the chart has them: a scale of its own beside the two of bars and lines.
+    const { series } = blockToOption(block as EChartableBlock) as { series: { name: string }[] };
+    expect(series.map(({ name }) => name)).toContain('Pedidos · Margem');
+    expect(
+      combine({ name: 'A', block: line }, [{ name: 'B', block: line }]).block,
+    ).not.toHaveProperty('extras.0');
   });
 
   it('names the series of each one, and gives them different colors', () => {

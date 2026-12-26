@@ -6612,6 +6612,10 @@
           "running": "Viendo la tabla generada…",
           "done": "Tabla generada consultada"
         },
+        "inspect_transform": {
+          "running": "Inspeccionando la tabla generada…",
+          "done": "Tabla generada inspeccionada"
+        },
         "create_transform": {
           "running": "Creando una tabla generada…",
           "done": "Tabla generada creada"
@@ -12551,6 +12555,76 @@
         "drop": "La tabla perdería {{found}} filas de una vez, más del {{limit}}%.",
         "unique": "Filas repetidas en {{columns}}: {{found}}.",
         "filled": "Filas sin valor en {{columns}}: {{found}}."
+      }
+    },
+    "inspect": {
+      "open": "Inspeccionar",
+      "title": "¿“{{table}}” salió bien?",
+      "subtitle": "De dónde vino, qué encontró cada unión y qué hay en cada columna.",
+      "notMade": "Esta tabla todavía no se generó. Cuando tenga filas, aparecerán aquí.",
+      "looking": "Mirando las tablas. La primera vez puede tardar unos segundos.",
+      "again": "Intentar de nuevo lo que faltó",
+      "slow": "Tardó más de lo que puede una inspección. Lo que ya se leyó queda guardado: inténtalo de nuevo para seguir desde ahí.",
+      "failed": "No se pudieron leer los números ahora.",
+      "attention": {
+        "title": "Vale la pena revisar",
+        "none": "Nada aquí llamó la atención.",
+        "changed": "La consulta cambió, y las filas todavía son de la anterior. Lo que depende de la consulta aparece después de generar la tabla de nuevo.",
+        "unread": "La consulta ya no se puede leer, así que no se dice nada de sus uniones ni de dónde vinieron las columnas.",
+        "repeats": "{{rows}} de {{left}} encontraron más de una en {{right}}, hasta {{most}}. Se repiten, y una suma sobre ellas cuenta más de lo debido. Son {{after}} después de la unión.",
+        "noPairs": "Ninguna fila de {{left}} encontró par en {{right}}. Revisa las columnas comparadas.",
+        "allEmpty": "La columna {{column}} está vacía en todas las filas.",
+        "newer": "{{table}} cambió después de generar esta tabla. Sus números son los de ahora."
+      },
+      "tables": {
+        "title": "De dónde vino y qué salió",
+        "columns": "Columnas",
+        "none": "La consulta no lee ninguna tabla del lake."
+      },
+      "joins": {
+        "title": "Uniones",
+        "hint": "Contadas en las tablas enteras, antes de las condiciones de la consulta.",
+        "none": "La consulta no une tablas.",
+        "others_one": "Hay 1 unión más en una parte de la consulta que no se lee aquí, como dentro de una condición. No se sabe nada de ella.",
+        "others_other": "Hay {{count}} uniones más en partes de la consulta que no se leen aquí, como dentro de una condición. No se sabe nada de ellas.",
+        "kind": {
+          "inner": "{{left}} con {{right}}, solo las filas con par",
+          "left": "Todo de {{left}}, con lo que haya de {{right}}",
+          "right": "Todo de {{right}}, con lo que haya de {{left}}",
+          "full": "Todo de {{left}} y todo de {{right}}"
+        },
+        "repeats": "Esta unión repite filas: {{many}} encontraron más de una. Eran {{before}}, y son {{after}} después de ella.",
+        "matched": "Encontró par",
+        "aloneStays": "Sin par: queda, sin nada de la otra",
+        "aloneLeaves": "Sin par: queda fuera",
+        "empty": "Sin valor para comparar",
+        "most": "cada una aparece hasta {{most}} veces",
+        "after": "Después de la unión: {{rows}}.",
+        "sampled": "Estimado con 1 de cada {{count}} valores.",
+        "unknown": {
+          "cross": "Esta une cada fila con todas las de la otra, así que no hay pares que contar.",
+          "part": "Uno de los lados es una consulta dentro de esta, y no una tabla. No se sabe cuántas filas encontraron par.",
+          "condition": "La condición no es solo de columnas iguales, o no está claro de qué tabla son. No se sabe cuántas filas encontraron par.",
+          "kind": "Las uniones de este tipo no se cuentan aquí.",
+          "hidden": "Una columna de esta unión está oculta en el catálogo, así que no hay números.",
+          "types": "Las columnas son de tipos distintos y se convierten para comparar. No se sabe cuántas filas encontraron par.",
+          "many": "La consulta tiene muchas uniones, y solo se cuentan las primeras."
+        }
+      },
+      "columns": {
+        "title": "Qué hay en cada columna",
+        "sampled": "Los números son de una muestra de {{rows}} filas, tomada de toda la tabla.",
+        "more_one": "1 columna más no está aquí.",
+        "more_other": "{{count}} columnas más no están aquí.",
+        "hidden_one": "1 columna está oculta en el catálogo.",
+        "hidden_other": "{{count}} columnas están ocultas en el catálogo.",
+        "empty": "Vacío",
+        "distinct": "Distintos",
+        "min": "Menor",
+        "max": "Mayor",
+        "blank": "(texto en blanco)",
+        "origin": "Vino de",
+        "originUnread": "No se pudieron leer ahora los números de donde vino."
       }
     }
   },
