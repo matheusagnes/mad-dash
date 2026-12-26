@@ -616,7 +616,9 @@ func (w *told) limit(branch string) {
 	w.t.Helper()
 	rules := only("branch", to("user", w.eva.User.ULID, branch))
 	rules[0]["name"] = "takings"
-	policy{w.t, w.client.WithToken(w.ana.Token), "/api/v1/datasources/" + w.source.ULID + "/row-policy"}.save(rules)
+	policies := policy{w.t, w.client.WithToken(w.ana.Token), "/api/v1/datasources/" + w.source.ULID + "/row-policy"}
+	policies.save(rules)
+	policies.client.PutJSON(policies.url+"/protection", map[string]any{"mode": "rules", "baseline": policies.baseline(), "open": []any{}}).AssertOK()
 }
 
 func TestAGoalForEachPartOfTheRows(t *testing.T) {
@@ -636,8 +638,8 @@ func TestAGoalForEachPartOfTheRows(t *testing.T) {
 	spec["display"] = map[string]any{"type": "table", "style": map[string]any{"goals": []any{map[string]any{"set": goal, "label": "Wanted"}}}}
 	body := owner.Get(plain(w.make(table))).AssertOK().Body
 	contains(t, body, "% Wanted")
-	contains(t, body, `["north",130,400]`)
-	contains(t, body, `["south",65,100]`)
+	contains(t, body, `{"branch":"north","revenue":130,"revenue %":0.325}`)
+	contains(t, body, `{"branch":"south","revenue":65,"revenue %":0.65}`)
 
 	// A filter of the dashboard leaves the goal of what it keeps, and of nothing else.
 	board := arranged(t, w.client, w.ana, "Branches", gauge)

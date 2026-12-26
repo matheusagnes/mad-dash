@@ -467,6 +467,9 @@ func TestTheContentOfARepository(t *testing.T) {
 	}
 	owner.Delete(repository).AssertNoContent()
 	client.AssertDatabaseCount("content_repositories", 0)
+	for _, action := range []models.AuditAction{models.RepositoryChanged, models.ContentProposed} {
+		client.AssertDatabaseHas("audit_events", db.Values{"organization_id": ana.Organization.ID, "action": action})
+	}
 }
 
 func TestARepositoryOfTheInternalNetworkIsNotRead(t *testing.T) {
@@ -536,7 +539,7 @@ func TestCardsThatLeadToOthersGoTogether(t *testing.T) {
 	if plan := planFiles(t, r.client, r.bia, map[string]any{"files": stranger}); plan.CanApply {
 		t.Error("a dashboard shows the card that is only for another")
 	}
-	circle := map[string]string{"cards/zones.yaml": strings.Replace(files["cards/a-question-of-a-question.yaml"], "card: a-question-of-a-question", "card: zones", 1)}
+	circle := map[string]string{"cards/zones.yaml": strings.NewReplacer("card: a-question-of-a-question", "card: zones", "widget: revenue", "widget: zones").Replace(files["cards/a-question-of-a-question.yaml"])}
 	if plan := planFiles(t, r.client, r.bia, map[string]any{"files": circle}); plan.CanApply {
 		t.Error("a card reads its own answer")
 	}
