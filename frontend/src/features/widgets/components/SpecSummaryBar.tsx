@@ -33,7 +33,7 @@ function useSummaryParts(dataset: Dataset | null | undefined): {
         label: fieldLabel(e.field),
         bucketKey: e.bucket !== undefined ? `builder:dimension.buckets.${e.bucket}` : null,
       })),
-      filterCount: pivot.filters.filter((f) => f.field !== '').length,
+      filterCount: pivot.filters.filter((f) => f.segment || f.field !== '').length,
       ready: pivot.datasetUlid !== null && pivot.rows.length > 0 && pivot.values.length > 0,
     });
 
@@ -73,7 +73,7 @@ function useSummaryParts(dataset: Dataset | null | undefined): {
       })),
       limit: draft.limit,
       ordered: model.orderBy.length > 0,
-      filterCount: model.filters.filter((f) => f.field !== '').length,
+      filterCount: model.filters.filter((f) => f.segment || f.field !== '').length,
       ready:
         model.datasetUlid !== null && (model.dimensions.length > 0 || model.metrics.length > 0),
     });

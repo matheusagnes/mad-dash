@@ -29,6 +29,7 @@ type summary struct {
 	DataSource  *content.Source     `json:"dataSource"`
 	Dataset     *dataset            `json:"dataset"`
 	Collection  *content.Collection `json:"collection"`
+	Owner       *content.Person     `json:"owner"`
 	SpecHash    string              `json:"specHash"`
 	Params      []boards.Param      `json:"params"`
 	CreatedAt   *string             `json:"createdAt"`
@@ -93,7 +94,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	w := models.Widget{Name: data.String("name"), Description: data.StringOrNil("description"), CreatedBy: tenant.Author(r)}
+	w := models.Widget{Name: data.String("name"), Description: data.StringOrNil("description")}
 	if w.CollectionID, err = content.Moved(r, may, data, nil); err != nil {
 		return web.Fail(err)
 	}
@@ -105,7 +106,7 @@ func Store(r *web.Request) *web.Response {
 	if err := boards.Define(&w, data.String("kind"), spec, dataset, source); err != nil {
 		return web.Fail(err)
 	}
-	if err := tenant.Create(r, &w); err != nil {
+	if err := boards.CreateWidget(r, &w); err != nil {
 		return web.Fail(err)
 	}
 
@@ -128,6 +129,7 @@ func Update(r *web.Request) *web.Response {
 		input.F("kind", "sometimes|string", kinds),
 		input.F("spec", "sometimes|array"),
 		input.F("collectionUlid", "sometimes|nullable|string|max:26"),
+		input.F("ownerUlid", "sometimes|nullable|string|max:26"),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -141,6 +143,9 @@ func Update(r *web.Request) *web.Response {
 		edited.Description = data.StringOrNil("description")
 	}
 	if edited.CollectionID, err = content.Moved(r, may, data, w.CollectionID); err != nil {
+		return web.Fail(err)
+	}
+	if edited.OwnerID, err = content.Owned(r, data, w.OwnerID); err != nil {
 		return web.Fail(err)
 	}
 	if data.Has("spec") || data.Has("kind") || data.Has("datasetUlid") || data.Has("dataSourceUlid") {
@@ -292,7 +297,7 @@ func summaries(ctx context.Context, may *permissions.Permissions, widgets ...mod
 	items := make([]content.Item, len(widgets))
 	var ids []int64
 	for i := range widgets {
-		items[i] = content.Item{ID: widgets[i].ID, Place: place(&widgets[i])}
+		items[i] = content.Item{ID: widgets[i].ID, Place: place(&widgets[i]), Owner: widgets[i].OwnerID}
 		if id := widgets[i].DatasetID; id != nil {
 			ids = append(ids, *id)
 		}
@@ -317,7 +322,7 @@ func summaries(ctx context.Context, may *permissions.Permissions, widgets ...mod
 		w := &widgets[i]
 		shown[i] = summary{
 			ULID: w.ULID, Permissions: details[i].Permissions, Name: w.Name, Description: w.Description, Kind: w.Kind,
-			DataSource: details[i].DataSource, Collection: details[i].Collection, SpecHash: w.SpecHash,
+			DataSource: details[i].DataSource, Collection: details[i].Collection, Owner: details[i].Owner, SpecHash: w.SpecHash,
 			CreatedAt: api.Time(&w.CreatedAt), UpdatedAt: api.Time(&w.UpdatedAt), Marks: details[i].Marks,
 		}
 		var of *models.Dataset

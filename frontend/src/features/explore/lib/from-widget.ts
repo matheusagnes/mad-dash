@@ -31,8 +31,9 @@ function filterSteps(
     (filters ?? [])
       // Param-backed filters have no value to show and no editor here; they are
       // a saved-widget concern, so exploring simply drops them.
-      .filter((filter) => filter.param === undefined)
+      .filter((filter) => 'segment' in filter || filter.param === undefined)
       .map((filter): ExploreStep => {
+        if ('segment' in filter) return { id: id(), kind: 'segment', segment: filter.segment };
         const draft = hydrateFilterDraft(filter);
         return {
           id: id(),

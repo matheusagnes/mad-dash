@@ -47,11 +47,19 @@ func TestRules(t *testing.T) {
 	}
 
 	const metric = `"metrics":[`
+	const segments = `"segments":[{"name":"big","filter":[{"field":"total","op":">","value":9}]}],"metrics":[`
 	for _, test := range []struct{ in, old, new, want string }{
 		{orders, orders, `5`, "The definition must be an object."},
 		{orders, `{"primary"`, `{"base":"view","primary"`, `"base" must be one of: tables, sql.`},
 		{orders, `"primary":"o"`, `"primary":"x"`, `"primary" must name a declared table alias.`},
 		{orders, `"primary":"o"`, `"primary":5`, `primary must be a text.`},
+
+		{orders, "\n" + metric, strings.Replace(segments, `"big"`, `"b ig"`, 1), "segments[0].name" + name},
+		{orders, "\n" + metric, strings.Replace(segments, `"total"`, `"totl"`, 1), "Segment 'big': filter references unknown field 'totl'."},
+		{orders, "\n" + metric, strings.Replace(segments, `{"field":"total","op":">","value":9}`, ``, 1), "Segment 'big' needs at least one condition."},
+		{orders, "\n" + metric, strings.Replace(segments, `{"field":"total","op":">","value":9}`, `{"segment":"big"}`, 1), "Segment 'big' cannot be made of another segment."},
+		{orders, "\n" + metric, strings.Replace(segments, `"filter"`, `"description":"`+strings.Repeat("é", MaxDescription+1)+`","filter"`, 1), "segments[0].description must have at most 1000 characters."},
+		{orders, metric + `{"name":"revenue","agg":"sum","field":"total","filter":[`, segments + `{"name":"revenue","agg":"sum","field":"total","filter":[{"segment":"bg"},`, "Metric 'revenue': unknown segment 'bg'."},
 
 		// Everything that is written in a query as a name.
 		{orders, `"alias":"o"`, `"alias":"o\"; drop"`, "tables[0].alias" + name},

@@ -380,17 +380,22 @@ var missing = regexp.MustCompile(`,"missing":\[[0-9,]+\]`)
 // left as the database gave them.
 var dates = regexp.MustCompile(`"(labelFormat|format)":\{("date":"\w+",)?"kind":"date"(,"date":"\w+")?\},?|"(row|col)Formats":\[[^\]]*\],?`)
 
+// owned is who answers for a model or a widget, with the segments of a model. PHP had neither.
+var owned = regexp.MustCompile(`"owner":(?:null|\{"\w+":"[^"]*","\w+":"[^"]*"\}),|"segments":(?:\[\]|\{\}),|,"segments":(?:\[\]|\{\})`)
+
 // more are the lists that have grown.
 var more = strings.NewReplacer(
 	"trend, stages, pie, waterfall, heatmap, calendar, map_br, radar, treemap, sunburst, sankey, boxplot, gantt.", "trend, stages.",
 	"quantity, duration,", "quantity,", `"quantity","duration"`, `"quantity"`,
+	`"snippet","term"`, `"snippet"`, "snippet,term,", "snippet,",
+	"get_glossary,get_dataset_usage,list_versions,restore_version,", "",
 )
 
 // alike leaves out that the numbers of a column do not add up, which PHP did not say: it
 // added averages up in the total of a table.
 func alike(want, got string) (string, string) {
 	const said = `,"noSum":true`
-	got = more.Replace(missing.ReplaceAllString(got, ""))
+	got = owned.ReplaceAllString(more.Replace(missing.ReplaceAllString(got, "")), "")
 	if dates.MatchString(got) {
 		got = strings.ReplaceAll(dates.ReplaceAllString(got, ""), ",}", "}")
 	}

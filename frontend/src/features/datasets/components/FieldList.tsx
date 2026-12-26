@@ -16,6 +16,7 @@ import { Checkbox } from '@/shared/ui/checkbox';
 import { Input } from '@/shared/ui/input';
 import { fieldsForTable } from '../lib/definition';
 import { useModelStore } from '../model-store';
+import { DESCRIPTION_CAP } from '../schemas';
 import {
   CURRENCIES,
   TIME_UNITS,
@@ -146,6 +147,30 @@ export function SemanticTypeControls({ field }: { field: DatasetField }) {
         </NativeSelect>
       )}
     </>
+  );
+}
+
+/** What a field means, written in its row. */
+export function FieldDescription({ field }: { field: DatasetField }) {
+  const { t } = useTranslation('models');
+  const updateField = useModelStore((state) => state.updateField);
+  const endCoalesce = useModelStore((state) => state.endCoalesce);
+  return (
+    <Input
+      value={field.description ?? ''}
+      maxLength={DESCRIPTION_CAP}
+      placeholder={t('meaning.placeholder')}
+      aria-label={t('meaning.descriptionFor', { name: field.name })}
+      onChange={(event) =>
+        updateField(
+          field.name,
+          { ...field, description: event.target.value || undefined },
+          { coalesce: `description.${field.name}` },
+        )
+      }
+      onBlur={endCoalesce}
+      className="h-8 min-w-48 flex-1"
+    />
   );
 }
 
@@ -310,6 +335,7 @@ export function FieldList({ schemaTables, expressionIssue }: FieldListProps) {
                         />
                         <Badge variant="secondary">{t(`types.${field.type}`)}</Badge>
                         <SemanticTypeControls field={field} />
+                        <FieldDescription field={field} />
                       </>
                     ) : (
                       <span className="text-xs text-muted-foreground">{column.type}</span>

@@ -2,6 +2,7 @@ package model
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -17,9 +18,12 @@ const (
 	maxKeyColumns = 8
 	maxFields     = 200
 	maxMetrics    = 100
+	maxSegments   = 50
 	maxParams     = 50
 	maxSQL        = 20000
 	maxDecimals   = 6
+	// MaxDescription is in characters.
+	MaxDescription = 1000
 	// maxReferences is how many calculated fields, or metrics, may refer to one another in a
 	// chain.
 	maxReferences = 5
@@ -71,6 +75,7 @@ type Checked struct {
 	Metrics     map[string]*Metric
 	// Calculations are the expressions of the metrics that are made of others.
 	Calculations map[string]expr.Node
+	Segments     map[string]*Segment
 }
 
 // Check applies the rules of a model. Whatever writes SQL starts here: it is what keeps
@@ -80,12 +85,13 @@ func Check(definition Definition) (*Checked, error) {
 		Definition: definition,
 		Tables:     map[string]*Table{}, Fields: map[string]*Field{},
 		Expressions: map[string]expr.Node{}, Metrics: map[string]*Metric{}, Calculations: map[string]expr.Node{},
+		Segments: map[string]*Segment{},
 	}
 	base := c.tables
 	if definition.Base != "" {
 		base = c.sql
 	}
-	for _, check := range []func() error{base, c.fields, c.metrics, c.references, c.calculations} {
+	for _, check := range []func() error{base, c.fields, c.segments, c.metrics, c.references, c.calculations} {
 		if err := check(); err != nil {
 			return nil, err
 		}
@@ -286,6 +292,9 @@ func (c *Checked) fields() error {
 		if err := c.source(i, field, details); err != nil {
 			return err
 		}
+		if err := described(field.Description, details, "fields[%d]", i); err != nil {
+			return err
+		}
 		at := fmt.Sprintf("fields[%d]", i)
 		if err := meaning(at, field.Name, field.Type, field.SemanticType, field.FormatOptions, details); err != nil {
 			return err
@@ -429,6 +438,9 @@ func (c *Checked) metrics() error {
 		if err := meaning(at, metric.Name, Number, metric.SemanticType, metric.FormatOptions, details); err != nil {
 			return err
 		}
+		if err := described(metric.Description, details, "%s", at); err != nil {
+			return err
+		}
 		if metric.Expression != "" {
 			if metric.Agg != "" || metric.Field != "" || len(metric.Filter) > 0 {
 				return invalid(details, "%s must have either agg+field or an expression, not both.", at)
@@ -458,17 +470,74 @@ func (c *Checked) metrics() error {
 			return invalid(details, `Metric '%s': agg "%s" needs a field of numbers.`, metric.Name, metric.Agg)
 		}
 
-		for j, filter := range metric.Filter {
-			switch {
-			case filter.Field == "" || filter.Op == "":
-				return invalid(details, "Metric '%s': filter[%d] must be {field, op, value?}.", metric.Name, j)
-			case c.Fields[filter.Field] == nil:
-				return c.unknown(fmt.Sprintf("Metric '%s': filter references unknown field '%s'.", metric.Name, filter.Field),
-					filter.Field, "metric", metric.Name, "field", filter.Field)
-			case !slices.Contains(FilterOps, filter.Op):
-				return invalid(details, "Metric '%s': unknown filter op '%s'.", metric.Name, filter.Op)
+		if err := c.conditions("Metric", "metric", metric.Name, metric.Filter); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (c *Checked) segments() error {
+	segments := c.Definition.Segments
+	if len(segments) > maxSegments {
+		return invalid(nil, "Too many segments (%d, max %d).", len(segments), maxSegments)
+	}
+	for i := range segments {
+		segment := &segments[i]
+		if err := checkName(segment.Name, "segments[%d].name", i); err != nil {
+			return err
+		}
+		if c.Segments[segment.Name] != nil {
+			return invalid(nil, "Duplicate segment name '%s'.", segment.Name)
+		}
+		details := failure.Details("segment", segment.Name)
+		if err := described(segment.Description, details, "segments[%d]", i); err != nil {
+			return err
+		}
+		if len(segment.Filter) == 0 {
+			return invalid(details, "Segment '%s' needs at least one condition.", segment.Name)
+		}
+		for _, filter := range segment.Filter {
+			if filter.Segment != "" {
+				return invalid(details, "Segment '%s' cannot be made of another segment.", segment.Name)
 			}
 		}
+		if err := c.conditions("Segment", "segment", segment.Name, segment.Filter); err != nil {
+			return err
+		}
+		c.Segments[segment.Name] = segment
+	}
+
+	return nil
+}
+
+// conditions checks the ones of a metric or of a segment.
+func (c *Checked) conditions(what, key, name string, filters []Filter) error {
+	details := failure.Details(key, name)
+	for i, filter := range filters {
+		switch {
+		case filter.Segment != "":
+			if c.Segments[filter.Segment] == nil {
+				return failure.New(failure.UnknownField, fmt.Sprintf("%s '%s': unknown segment '%s'.", what, name, filter.Segment),
+					failure.Details(key, name, "segment", filter.Segment, "suggestion", Suggest(filter.Segment, slices.Collect(maps.Keys(c.Segments)))))
+			}
+		case filter.Field == "" || filter.Op == "":
+			return invalid(details, "%s '%s': filter[%d] must be {field, op, value?}.", what, name, i)
+		case c.Fields[filter.Field] == nil:
+			return c.unknown(fmt.Sprintf("%s '%s': filter references unknown field '%s'.", what, name, filter.Field),
+				filter.Field, key, name, "field", filter.Field)
+		case !slices.Contains(FilterOps, filter.Op):
+			return invalid(details, "%s '%s': unknown filter op '%s'.", what, name, filter.Op)
+		}
+	}
+
+	return nil
+}
+
+func described(description string, details *ordered.Map, at string, args ...any) error {
+	if len([]rune(description)) > MaxDescription {
+		return invalid(details, "%s.description must have at most %d characters.", fmt.Sprintf(at, args...), MaxDescription)
 	}
 
 	return nil

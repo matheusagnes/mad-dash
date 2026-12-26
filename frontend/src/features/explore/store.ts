@@ -15,6 +15,7 @@ import { create } from 'zustand';
 import { onSessionReset } from '@/lib/session-lifecycle';
 import {
   emptyQuestion,
+  isConditionStep,
   isGroupStep,
   type ExploreQuestion,
   type ExploreSource,
@@ -132,7 +133,7 @@ export const useExploreStore = create<ExploreState>()((set) => {
       commit((q) => ({
         ...q,
         viz,
-        steps: [...q.steps.filter((step) => step.kind === 'filter'), ...steps.map(withId)],
+        steps: [...q.steps.filter(isConditionStep), ...steps.map(withId)],
       })),
 
     updateStep: (id, patch, options) =>

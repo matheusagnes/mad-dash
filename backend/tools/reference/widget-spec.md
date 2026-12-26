@@ -54,6 +54,10 @@ Filters are `{field, op, value}`, and all of them have to hold. `op` is one of:
 {{.Ops}}. `in` and `not_in` take a list, `between` takes two values, `is_null` and
 `is_not_null` take none. On a metric, only {{.MetricOps}}.
 
+`{"segment": "active_customer"}` is a filter too, when the dataset has a segment with that name:
+conditions that the organization keeps in one place. Prefer it to writing them again. It goes
+in `pivot.filters` as well.
+
 ### Calculations
 
 `query.calculations` is a list of columns made from the answer, after its metrics:

@@ -8,6 +8,7 @@
 import {
   Activity,
   BarChart3,
+  BookA,
   Boxes,
   Cable,
   CalendarClock,
@@ -48,8 +49,11 @@ const DATA_ITEMS: NavigationItem[] = [
   { to: '/browse', labelKey: 'browse:nav', icon: Database },
   { to: '/models', labelKey: 'common:nav.models', icon: Boxes },
   { to: '/connections', labelKey: 'common:nav.connections', icon: Cable },
+  { to: '/glossary', labelKey: 'glossary:nav', icon: BookA },
   { to: '/linhagem', labelKey: 'lineage:nav', icon: Network },
 ];
+/** A visitor of the demonstration cannot write in them, and there is nothing to read. */
+const CLOSED_IN_DEMO = new Set(['/connections', '/glossary']);
 const MORE_ITEMS: NavigationItem[] = [
   { to: '/linhas-do-tempo', labelKey: 'timelines:nav', icon: CalendarClock },
   { to: '/lixeira', labelKey: 'trash:nav', icon: Trash2 },
@@ -177,7 +181,7 @@ function SidebarNav({
       {MAIN_ITEMS.map(renderLink)}
       {group(
         'common:nav.data',
-        demo ? DATA_ITEMS.filter((item) => item.to !== '/connections') : DATA_ITEMS,
+        demo ? DATA_ITEMS.filter((item) => !CLOSED_IN_DEMO.has(item.to)) : DATA_ITEMS,
         Database,
       )}
       <div className="flex-1" />

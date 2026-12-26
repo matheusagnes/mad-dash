@@ -67,8 +67,15 @@ func history(ctx context.Context, conversation *models.Conversation, page *Page)
 			told = append(told, llm.Message{Role: llm.Tool, Text: text, CallID: call.ID})
 		}
 	}
-	if asked >= 0 && page != nil {
-		told[asked].Text += page.text()
+	if asked >= 0 {
+		known, err := meanings(ctx, told[asked].Text)
+		if err != nil {
+			return nil, err
+		}
+		told[asked].Text += known
+		if page != nil {
+			told[asked].Text += page.text()
+		}
 	}
 
 	return told, nil

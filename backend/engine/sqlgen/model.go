@@ -28,6 +28,7 @@ type Model struct {
 	nodes      map[string]expr.Node // of calculated fields
 	metrics    map[string]*model.Metric
 	formulas   map[string]expr.Node // of the metrics that are made of others
+	segments   map[string]*model.Segment
 	primary    string
 	parents    map[string]edge // the join that brings each table but the primary
 	order      []string        // tables but the primary, each after its parent
@@ -54,11 +55,19 @@ func Prepare(definition model.Definition) (*Model, error) {
 		nodes:      checked.Expressions,
 		metrics:    checked.Metrics,
 		formulas:   checked.Calculations,
+		segments:   checked.Segments,
 		primary:    definition.Primary,
 		parents:    map[string]edge{},
 	}
 	if definition.IsSQL() {
 		m.primary = baseAlias
+	}
+	for name, metric := range m.metrics {
+		if slices.ContainsFunc(metric.Filter, func(f model.Filter) bool { return f.Segment != "" }) {
+			written := *metric
+			written.Filter = m.Conditions(metric.Filter)
+			m.metrics[name] = &written
+		}
 	}
 	m.walkJoins()
 
@@ -106,18 +115,29 @@ func Accept(definition model.Definition, engine string) (*Model, error) {
 			return nil, err
 		}
 	}
+	for _, segment := range definition.Segments {
+		question := Question{Dimensions: []Dimension{{Field: definition.Fields[0].Name}}, Filters: segment.Filter}
+		if _, err := Build(&over, question, engine, options); err != nil {
+			return nil, of("Segment", "segment", segment.Name, err)
+		}
+	}
 	for _, metric := range definition.Metrics {
 		if _, err := Build(&over, Question{Metrics: []string{metric.Name}}, engine, options); err != nil {
-			if refused, ok := err.(*failure.Error); ok {
-				refused.Message = fmt.Sprintf("Metric '%s': %s", metric.Name, refused.Message)
-				refused.Details.Set("metric", metric.Name)
-			}
-
-			return nil, err
+			return nil, of("Metric", "metric", metric.Name, err)
 		}
 	}
 
 	return m, nil
+}
+
+// of says which part of a model an error is about.
+func of(what, key, name string, err error) error {
+	if refused, ok := err.(*failure.Error); ok {
+		refused.Message = fmt.Sprintf("%s '%s': %s", what, name, refused.Message)
+		refused.Details.Set(key, name)
+	}
+
+	return err
 }
 
 // Definition is the normal form of the model, the one to store.
@@ -153,6 +173,24 @@ func (m *Model) With(metrics ...model.Metric) (*Model, error) {
 	definition.Metrics = append(slices.Clone(definition.Metrics), metrics...)
 
 	return Prepare(definition)
+}
+
+// Conditions are the filters with the conditions of each segment in its place. An unknown
+// one stays, for Build to refuse it.
+func (m *Model) Conditions(filters []model.Filter) []model.Filter {
+	if !slices.ContainsFunc(filters, func(f model.Filter) bool { return f.Segment != "" }) {
+		return filters
+	}
+	var written []model.Filter
+	for _, filter := range filters {
+		if segment := m.segments[filter.Segment]; segment != nil {
+			written = append(written, segment.Filter...)
+		} else {
+			written = append(written, filter)
+		}
+	}
+
+	return written
 }
 
 // Field and Metric are nil when the model has none of that name.

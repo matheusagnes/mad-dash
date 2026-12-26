@@ -3,6 +3,6 @@ package tools
 import "slices"
 
 // All has every tool, in the order a person reads them when choosing what a token may do.
-var All = slices.Concat(orientation, connections, semantic, drawings, dashboardTools, sharing)
+var All = slices.Concat(orientation, connections, semantic, meaning, drawings, dashboardTools, sharing)
 
 var confirm = Argument{Name: "confirm", Type: boolean, Description: "Must be true.", Required: true}
