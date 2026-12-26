@@ -360,10 +360,12 @@ func TestTheContentOfARepository(t *testing.T) {
 	contains(t, owner.PostJSON(repository+"/propose", map[string]any{"message": "Nothing"}).AssertStatus(http.StatusUnprocessableEntity).Body, "nothing_to_propose")
 	owner.PostJSON("/api/v1/collections", map[string]any{"name": "West"}).AssertStatus(http.StatusCreated)
 	refused(t, owner.PostJSON(repository+"/propose", map[string]any{"message": "West", "branch": "main"}), http.StatusUnprocessableEntity, "repository.invalid")
+	proposed := owner.PostJSON(repository+"/propose", map[string]any{"message": "Add the west"}).AssertStatus(http.StatusCreated)
+	proposed.Status = http.StatusOK
 	made := data[struct {
 		Branch, Commit string
 		Files          int
-	}](t, owner.PostJSON(repository+"/propose", map[string]any{"message": "Add the west"}).AssertStatus(http.StatusCreated))
+	}](t, proposed)
 	if made.Files != 1 || !strings.HasPrefix(made.Branch, "mad-dash/") {
 		t.Errorf("got %+v", made)
 	}
