@@ -18,6 +18,7 @@ func TestTheFormatsOfAnOrganization(t *testing.T) {
 		{as("pt-BR", Formats{Numbers: "comma"}).Number(-1234.5, nil), "-1,234.50"},
 		{as("en", Formats{Numbers: "space"}).Number(1234.5, nil), "1\u00a0234,50"},
 		{as("en", Formats{Numbers: "point"}).Number(1234.5, money), "$1.234,50"},
+		{as("pt-BR", Formats{Numbers: "comma"}).Number(1234.5, money), "US$\u00a01,234.50"},
 		{as("en", Formats{Dates: "dmy"}).Styled("2026-12-31", "short"), "31/12/2026"},
 		{as("en", Formats{Dates: "dmy"}).Styled("2026-12-31", "weekday"), "Thu, 31/12"},
 		{as("en", Formats{Dates: "dmy"}).Styled("2026-12-31", "medium"), "Dec 31, 2026"},
