@@ -183,6 +183,8 @@ export interface DisplayStyle {
   order?: string[];
   /** waterfall: the name of the last bar. */
   totalLabel?: string;
+  /** map_br: the UF, for its municipalities in place of the states. */
+  region?: string;
   /** heatmap/calendar/map_br: what the colors say. */
   scale?: ScaleKind;
   middle?: number;

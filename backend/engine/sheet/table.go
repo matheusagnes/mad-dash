@@ -183,10 +183,10 @@ func tabulate(b block.Block) (table Table, ok bool) {
 		}
 		table.Headers = []string{"", b.Unit}
 	case *block.BrazilMap:
-		for _, state := range b.Data {
-			table.add(state.UF, Cell{state.Value, b.Format})
+		for _, place := range b.Data {
+			table.add(place.Label(), Cell{place.Value, b.Format})
 		}
-		table.Headers = []string{"UF", b.Unit}
+		table.Headers = []string{cmp.Or(b.Region, "UF"), b.Unit}
 	case *block.Tree:
 		return tree(b), true
 	case *block.Sankey:

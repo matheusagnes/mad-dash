@@ -334,6 +334,7 @@ var unrecorded = map[string]string{
 	"PUT /api/v1/organizations/current/themes/{}":     since,
 	"DELETE /api/v1/organizations/current/themes/{}":  since,
 	"GET /api/public/v1/brand/{}":                     since,
+	"GET /api/public/v1/places/{}":                    since,
 	"GET /api/v1/dashboards/{}/pictures/{}":           since,
 	"GET /api/embed/v1/dashboards/{}/pictures/{}":     since,
 	"GET /api/public/v1/dashboards/{}/pictures/{}":    since,

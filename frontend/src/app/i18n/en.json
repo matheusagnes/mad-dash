@@ -3724,6 +3724,13 @@
       "middleHint": "Below it is bad, above it is good.",
       "invert": "The lower, the better"
     },
+    "region": {
+      "title": "What the map shows",
+      "states": "States of Brazil",
+      "cities": "Municipalities of {{uf}}",
+      "stateHint": "The abbreviation, the name or the IBGE code of each state.",
+      "cityHint": "The name of each municipality, with or without the state, or its IBGE code."
+    },
     "goals": {
       "title": "Goals",
       "hint": "The goal shows in the chart with the name you give it.",

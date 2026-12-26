@@ -3724,6 +3724,13 @@
       "middleHint": "Por debajo es malo; por encima, bueno.",
       "invert": "Cuanto menor, mejor"
     },
+    "region": {
+      "title": "Qué muestra el mapa",
+      "states": "Estados de Brasil",
+      "cities": "Municipios de {{uf}}",
+      "stateHint": "La sigla, el nombre o el código del IBGE de cada estado.",
+      "cityHint": "El nombre de cada municipio, con o sin el estado, o el código del IBGE."
+    },
     "goals": {
       "title": "Metas",
       "hint": "La meta aparece en el gráfico con el nombre que le des.",

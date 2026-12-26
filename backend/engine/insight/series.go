@@ -115,12 +115,12 @@ func listed(b block.Block) []series {
 	case *block.Radar:
 		return bars(b.Series, b.Categories)
 	case *block.BrazilMap:
-		states := make([]block.Item, len(b.Data))
-		for i, state := range b.Data {
-			states[i] = block.Item{Label: state.UF, Value: state.Value}
+		places := make([]block.Item, len(b.Data))
+		for i, place := range b.Data {
+			places[i] = block.Item{Label: place.Label(), Value: place.Value}
 		}
 
-		return items(states, b.Partial || len(b.Notices) > 0, b.Format)
+		return items(places, b.Partial || len(b.Notices) > 0, b.Format)
 	case *block.Calendar:
 		days := series{name: "value", ordered: true, format: b.Format}
 		for _, day := range b.Days {

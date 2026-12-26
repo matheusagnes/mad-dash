@@ -1337,12 +1337,20 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
           const uf = str(d.uf)?.toUpperCase().trim();
           const value = num(d.value);
           if (uf === undefined || uf.length !== 2 || value === undefined) return null;
-          return { uf, value, shade: look(d.shade) ?? undefined, k: key(d.k) };
+          return {
+            uf,
+            code: str(d.code),
+            name: str(d.name),
+            value,
+            shade: look(d.shade) ?? undefined,
+            k: key(d.k),
+          };
         })
         .filter((v): v is MapBrDatum => v !== null);
       return data.length
         ? {
             type: 'map_br',
+            region: str(raw.region),
             title: str(raw.title),
             unit: str(raw.unit),
             format: blockFormat(raw.format),

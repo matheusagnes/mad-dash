@@ -50,6 +50,8 @@ type Notice struct {
 const (
 	UnknownState  = "unknown_state"
 	RepeatedState = "repeated_state"
+	UnknownCity   = "unknown_city"
+	RepeatedCity  = "repeated_city"
 	NoNumber      = "no_number"
 	NotPositive   = "not_positive"
 	NoDates       = "no_dates"

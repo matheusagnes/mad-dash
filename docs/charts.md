@@ -20,7 +20,7 @@ the screen, and no colors: a file is for working with the numbers.
 | Waterfall | 1 | 1 | what adds, what takes away, and the total at the end |
 | Heat map | 2 | 1 | a color for each pair |
 | Calendar | 1 date | 1 | a square for each day |
-| Map of Brazil | 1 | 1 | the state by its abbreviation, name or code of the IBGE |
+| Map of Brazil | 1 | 1 | the state by its abbreviation, name or code of the IBGE, or the [municipality](#municipalities) |
 | Radar | 1 | 1 or more | |
 | Treemap, Sunburst | 1 to 4 | 1 | from the largest group to the smallest |
 | Flow | 2 | 1 | from the first group to the second |
@@ -32,6 +32,19 @@ not a state, a row without a date, a negative slice of a pie. In a heat map and 
 **without a number is not a zero**: it stays without a color, and the legend says so.
 
 Charts with more than 45 dates get a slider to look closer at a part of them.
+
+### Municipalities
+
+A map of Brazil may show the municipalities of one state: choose it in **What the map shows**. A
+municipality is found by its name, with or without the state after it (`Campinas`, `Campinas - SP`,
+`campinas/sp`), or by its number of the IBGE, with seven digits or without the last one. Rows of
+another state, and names that no municipality has, are counted under the chart. A municipality
+without a row is not zero: it has a dashed line.
+
+The outlines are the public ones of the IBGE. This installation has them (`GET
+/api/public/v1/places/{uf}`), and only who opens such a map loads the ones of its state. In a PDF, where
+nobody can point at a place, the twelve largest are written under the map. There is no map of the
+municipalities of the whole country, where most of them would be smaller than a dot.
 
 ## Colors by rule
 

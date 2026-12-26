@@ -19,6 +19,7 @@ import (
 
 	"app/engine/block"
 	"app/engine/font"
+	"app/engine/widget"
 )
 
 func open(t testing.TB, limits Limits) *Painter {
@@ -240,6 +241,18 @@ func TestEachOneHasTheirOwnColorsAndFont(t *testing.T) {
 		if words.Texts[0].Color != color {
 			t.Errorf("got %s, want %s", words.Texts[0].Color, color)
 		}
+	}
+}
+
+func TestAMapOfMunicipalities(t *testing.T) {
+	drawing, err := open(t, usual).image(t.Context(), &block.BrazilMap{
+		Header: block.Header{Type: widget.Brazil}, Region: "RR", Data: []block.Place{{UF: "RR", Code: "1400100", Name: "Boa Vista", Value: 2}},
+	}, Look{Width: 640, Locale: "en"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Count(drawing.SVG, "<path"); got != 15 {
+		t.Errorf("%d municipalities were drawn", got)
 	}
 }
 

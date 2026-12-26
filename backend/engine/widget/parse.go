@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"app/engine/model"
+	"app/engine/places"
 )
 
 // Types are all of them, in the order they are offered.
@@ -129,6 +130,7 @@ func (n node) style() Style {
 	for _, color := range n.at("colors").items("must be a list of colors.") {
 		style.Colors = append(style.Colors, color.color())
 	}
+	style.Region = choice(n.at("region"), "", places.UFs()...)
 	style.Labels = each(n.at("labels"), "must map fields to labels.", node.words)
 	roles := n.at("comboRoles")
 	style.ComboRoles = map[string]Role{}

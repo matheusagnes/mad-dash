@@ -106,6 +106,7 @@ type Style struct {
 	TotalLabel string   `json:"totalLabel,omitzero"` // of a waterfall
 	Scale      Scale    `json:"scale,omitzero"`      // of a heat map, a calendar or a map
 	Middle     *float64 `json:"middle,omitzero"`     // of a Scale with two sides
+	Region     string   `json:"region,omitzero"`     // the UF of a map of municipalities
 
 	Horizontal  bool            `json:"horizontal,omitzero"`
 	Stacked     bool            `json:"stacked,omitzero"`

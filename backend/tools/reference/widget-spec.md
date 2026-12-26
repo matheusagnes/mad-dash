@@ -158,7 +158,7 @@ country. With SQL that is `splitCol`, the column whose values are the series.
 | scatter | `{xCol, yCol, sizeCol?, labelCol?, colorCol?}` |
 | heatmap | `{xCol, yCol, valueCol}` |
 | calendar | `{xCol, valueCol}`, where xCol is a day |
-| map_br | `{labelCol, valueCol}`, where labelCol is a state of Brazil: SP, São Paulo or 35 |
+| map_br | `{labelCol, valueCol}`, where labelCol is a state of Brazil: SP, São Paulo or 35. With `style.region: "SP"` it is a municipality of that state: Campinas, Campinas - SP or 3509502 |
 | treemap, sunburst | `{levels: [col, …], valueCol}`, from the largest group to the smallest |
 | sankey | `{labelCol, toCol, valueCol}`: from, to and how much |
 | boxplot | `{labelCol, valueCol}`. Each row is one number: group by something else too, such as the order |
@@ -203,6 +203,7 @@ is for one column each.
 - **bars, area**: `percent: true` makes 100% of each category.
 - **waterfall**: `order: [label, …]`, `totalLabel`, `invert` (going up is bad). `order` works in every
   chart with labels.
+- **map_br**: `region`, the abbreviation of a state, shows its municipalities in place of the states.
 - **heatmap, calendar, map_br**: `scale: intensity|good_bad`, `middle`, `min`, `max`, `invert`.
 - `legend: auto|bottom|right|off` and `showValues`.
 

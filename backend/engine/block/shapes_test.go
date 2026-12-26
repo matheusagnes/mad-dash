@@ -54,6 +54,12 @@ func TestShapes(t *testing.T) {
 			`{"type":"map_br","notices":[{"reason":"unknown_state","count":2,"examples":["Lisboa"]}],` +
 				`"data":[{"uf":"DF","value":5,"shade":{"strength":1}},{"uf":"PR","value":0},{"uf":"SP","value":3,"shade":{"strength":0.6}}]}`,
 		},
+		"municipalities of a state": {
+			answer("city:string n", []any{"Campinas - SP", 1.0}, []any{"3509502", 2.0}, []any{"santos", 0.0}, []any{"Niterói", 9.0}),
+			Spec{Type: widget.Brazil, Style: widget.Style{Region: "SP"}},
+			`{"type":"map_br","notices":[{"reason":"unknown_city","count":1,"examples":["Niterói"]}],"region":"SP",` +
+				`"data":[{"uf":"SP","code":"3509502","name":"Campinas","value":3,"shade":{"strength":1}},{"uf":"SP","code":"3548500","name":"Santos","value":0}]}`,
+		},
 		"averages of one state are not added": {
 			averages, Spec{Type: widget.Brazil},
 			`{"type":"map_br","notices":[{"reason":"repeated_state","count":1,"examples":["São Paulo"]}],` +
