@@ -541,7 +541,7 @@ func TestTheStoreGoesAwayInTheMiddleOfADelivery(t *testing.T) {
 	}
 
 	network.set(math.MaxInt64)
-	const was = "[[5002 7001 Person 999]]"
+	const was = "[[5002 7001 Person one]]"
 	if got, failure := ask(); got != was {
 		t.Errorf("when it came back it gave %s, %+v", got, failure)
 	}

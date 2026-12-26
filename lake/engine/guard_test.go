@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -78,6 +79,10 @@ func TestOnlyPublishedColumnsExist(t *testing.T) {
 		`CREATE TABLE uploads AS SELECT 1 AS id, 'mine.csv' AS "FileName"`)
 	reader := open(t, func(o *Options) { o.Folder = folder })
 	conn := reader.raw(t)
+	files := folder
+	if ofTests != nil {
+		files = ofTests.files(filepath.Base(filepath.Dir(folder)))
+	}
 	leaks := 0
 	for _, name := range virtual {
 		for _, place := range slices.Concat(expressionPlaces, columnPlaces) {
@@ -88,7 +93,7 @@ func TestOnlyPublishedColumnsExist(t *testing.T) {
 			// Without the view, some of them do give the path.
 			bare := strings.ReplaceAll(statement, "FROM orders", "FROM lake.main.orders")
 			bare = strings.ReplaceAll(bare, "JOIN orders", "JOIN lake.main.orders")
-			if answer, err := reader.read(t.Context(), conn, bare, nil, 10); err == nil && strings.Contains(fmt.Sprint(answer.Rows), folder) {
+			if answer, err := reader.read(t.Context(), conn, bare, nil, 10); err == nil && strings.Contains(fmt.Sprint(answer.Rows), files) {
 				leaks++
 			}
 		}
