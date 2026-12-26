@@ -75,7 +75,14 @@ export function messagesFromConversation(detail: ConversationDetail): ChatMessag
     const parts: MessagePart[] = [...tools];
     if (text !== '') parts.push({ kind: 'text', id: `${id}-t`, text });
 
-    messages.push({ id: `h:${id}`, role: message.role, parts });
+    messages.push({
+      id: `h:${id}`,
+      role: message.role,
+      parts,
+      ...(message.role === 'assistant' && message.id
+        ? { answerId: message.id, rating: message.rating ?? null }
+        : {}),
+    });
   });
 
   return messages;

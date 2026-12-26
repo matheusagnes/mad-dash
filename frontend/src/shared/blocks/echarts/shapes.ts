@@ -46,9 +46,12 @@ export function shapeToOption(block: ShapeBlock, t: ResolvedTheme, base: Option)
       const data = block.values.flatMap((row, y) =>
         row.map((value, x) => {
           const color = shadeColor(t, block.shades[y]?.[x]);
-          const keys: Array<[string | undefined, string]> = [
+          const keys: Array<[string | undefined, string | null]> = [
             [block.xKey, block.xLabels[x]!],
             [block.yKey, block.yLabels[y]!],
+            // Without a text there is no value.
+            [block.xPoint, block.xLabels[x] || null],
+            [block.yPoint, block.yLabels[y] || null],
           ];
           return {
             value: [x, y, value ?? '-'],

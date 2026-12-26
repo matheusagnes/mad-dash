@@ -106,7 +106,7 @@ it('retains an existing filter while replacing projections with a deterministic 
   await userEvent.click(screen.getByRole('button', { name: 'Comparar os 10 maiores grupos' }));
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'O que medir' }), 'revenue');
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Comparar por' }), 'seller');
-  expect(screen.getByText(/filtros atuais serão mantidos/)).toBeVisible();
+  expect(screen.getByText(/filtro atual será mantido/)).toBeVisible();
   expect(screen.getByText(/substitui medidas, agrupamentos/)).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Gerar análise' }));
   const next = useExploreStore.getState().question;

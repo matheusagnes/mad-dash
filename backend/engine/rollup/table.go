@@ -13,6 +13,7 @@ import (
 	"iter"
 	"maps"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -133,7 +134,9 @@ func (t *table) ask(stored Stored, question sqlgen.Question, options sqlgen.Opti
 		return nil, DefinitionChanged, nil
 	case !maps.EqualFunc(options.Params, t.params, func(a, b any) bool { return reflect.DeepEqual(a, b) }):
 		return nil, Params, nil
-	case len(question.Any) > 0:
+	case question.Records != nil:
+		return nil, RowsDiffer, nil // the ones of now, and with their hours
+	case len(question.Any) > 0, slices.ContainsFunc(question.Filters, func(f model.Filter) bool { return f.Bucket != "" }):
 		return nil, FilterNotCovered, nil
 	}
 	query, err := sqlgen.Build(t.Model, question, t.Engine, options)

@@ -215,7 +215,7 @@ export function ResultStage({
       {meta !== null && (
         <p className="text-xs text-muted-foreground">
           {t('result.meta', {
-            rows: meta.rowCount,
+            count: meta.rowCount,
             ms: meta.execMs ?? 0,
           })}
           {meta.truncated ? ` · ${t('result.truncated')}` : ''}

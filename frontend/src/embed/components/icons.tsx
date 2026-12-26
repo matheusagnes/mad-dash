@@ -13,6 +13,8 @@ const PATHS: Record<string, string> = {
   // Funnel — the phone-width filter drawer's toggle.
   filter: 'M3 5h18l-7 8v6l-4 2v-8L3 5z',
   chevron: 'M6 9l6 6 6-6',
+  // A pointer: what a click on the numbers opens.
+  points: 'M4 4l6.5 16 2.3-6.7L19.5 11 4 4z',
 };
 
 export function EIcon({ name, size = 14 }: { name: keyof typeof PATHS | string; size?: number }) {

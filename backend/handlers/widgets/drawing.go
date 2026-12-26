@@ -1,6 +1,7 @@
 package widgets
 
 import (
+	"encoding/base64"
 	"net/http"
 	"strings"
 
@@ -14,6 +15,8 @@ import (
 	"app/engine/block"
 	"app/engine/dashboard"
 	"app/engine/widget"
+	"app/exports"
+	files "app/handlers/exports"
 	"app/input"
 	"app/models"
 	"app/permissions"
@@ -23,9 +26,9 @@ import (
 	"app/usage"
 )
 
-// Preview draws a widget that was not saved, over a model or over a table. Whoever only
-// reads has the models: the rest takes SQL, or knowing the tables.
-func Preview(r *web.Request) *web.Response {
+// tried reads a widget that was not saved, over a model or over a table. Whoever only reads has
+// the models: the rest takes SQL, or knowing the tables.
+func tried(r *web.Request) (*boards.Card, *boards.Request, input.Data, error) {
 	data, may, err := read(r,
 		input.F("dataSourceUlid", "required_without:datasetUlid|string|max:26"),
 		input.F("datasetUlid", "sometimes|nullable|string|max:26"),
@@ -34,34 +37,68 @@ func Preview(r *web.Request) *web.Response {
 		input.F("spec", "required|array"),
 		input.F("params", "sometimes|array"),
 		input.F("reading", "sometimes|nullable"),
+		input.F("name", "sometimes|nullable|string|max:255"),
+		input.F("locale", "sometimes|nullable|string", input.In(files.Locales...)),
+		input.F("points", "sometimes|nullable"),
 	)
 	if err != nil {
-		return web.Fail(err)
+		return nil, nil, data, err
 	}
 	spec, _ := data.Get("spec")
 	reads := data.String("datasetUlid") != "" || data.String("table") == "" && widget.AsksQuestion(spec)
 	if !tenant.Role(r).Includes(models.Editor) && (!reads || data.String("kind") == string(widget.SQL)) {
-		return web.Fail(api.Fail(http.StatusForbidden, api.AuthForbidden, "Insufficient role.", map[string]models.Role{"requiredRole": models.Editor}))
+		return nil, nil, data, api.Fail(http.StatusForbidden, api.AuthForbidden, "Insufficient role.", map[string]models.Role{"requiredRole": models.Editor})
 	}
 	dataset, source, err := readBy(r, may, data)
 	if err != nil {
-		return web.Fail(err)
+		return nil, nil, data, err
 	}
 	if table := data.String("table"); dataset == nil && table != "" {
 		if dataset, err = boards.OfTable(r, source, table); err != nil {
-			return web.Fail(err)
+			return nil, nil, data, err
 		}
 	}
 	card, err := boards.Try(r, data.String("kind"), spec, dataset, source)
 	if err != nil {
+		return nil, nil, data, err
+	}
+	request := &boards.Request{Origin: "preview", Access: dashboard.Access{Studio: true}}
+
+	return card, request, data, request.Read(data)
+}
+
+// PreviewReport draws the first page of a report that was not saved, after its cover.
+func PreviewReport(r *web.Request) *web.Response {
+	card, request, data, err := tried(r)
+	if err != nil {
 		return web.Fail(err)
 	}
-	request := boards.Request{Origin: "preview", Access: dashboard.Access{Studio: true}}
-	if err := request.Read(data); err != nil {
+	if err := card.MustBeTable(); err != nil {
+		return web.Fail(err)
+	}
+	request.Table = boards.FirstPage()
+	images, err := exports.FirstPage(r, card, request, data.String("name"), *files.Reader(r, data))
+	if err != nil {
+		return web.Fail(err)
+	}
+	pages := make([]string, len(images))
+	for i, image := range images {
+		pages[i] = "data:image/png;base64," + base64.StdEncoding.EncodeToString(image)
+	}
+
+	return api.OK(struct {
+		Pages []string `json:"pages"`
+	}{pages})
+}
+
+// Preview draws a widget that was not saved.
+func Preview(r *web.Request) *web.Response {
+	card, request, _, err := tried(r)
+	if err != nil {
 		return web.Fail(err)
 	}
 	began := date.Now(r)
-	drawing, err := card.Draw(r, &request)
+	drawing, err := card.Draw(r, request)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -109,7 +146,7 @@ func Render(r *web.Request) *web.Response {
 	}
 
 	if request.Dashboard == nil { // the one of a dashboard is a part of it
-		audit.Viewed(r, audit.Subject{Kind: audit.Widget, Ref: card.Widget.ULID, Name: card.Name}, "")
+		audit.Viewed(r, audit.Subject{Kind: audit.Widget, Ref: card.Widget.ULID, Name: card.Name}, "", nil)
 	}
 
 	return answer(r, card, request, usage.Studio,
@@ -143,6 +180,21 @@ func Summarize(r *web.Request, card *boards.Card, request *boards.Request) *web.
 	return api.OK(summary)
 }
 
+// Question gives what a card asks, as the person is reading it, for them to go on in the
+// explorer.
+func Question(r *web.Request) *web.Response {
+	card, request, _, err := Asked(r, "render")
+	if err != nil {
+		return web.Fail(err)
+	}
+	explored, err := card.Explore(r, request)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(explored)
+}
+
 // AnswerOutside draws a card for somebody without an account, whom a click takes nowhere.
 func AnswerOutside(r *web.Request, card *boards.Card, request *boards.Request, reader usage.Reader) *web.Response {
 	return answer(r, card, request, reader, named(card), nil)
@@ -173,7 +225,7 @@ func answer(r *web.Request, card *boards.Card, request *boards.Request, reader u
 		drawing.Columns, open = nil, func(string) (bool, error) { return false, nil }
 	}
 
-	click, warnings, err := dashboard.OnClick(card.Spec.Display.Drill, drawing.Emit, request.Board.Filters, open)
+	click, warnings, err := dashboard.OnClick(drawing.Drill, drawing.Emit, request.Board.Filters, open)
 	if err != nil {
 		return web.Fail(err)
 	}

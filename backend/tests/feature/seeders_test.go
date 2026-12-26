@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
@@ -80,6 +81,34 @@ func TestEveryCardOfTheSeededDashboardsHasNumbers(t *testing.T) {
 	}
 }
 
+// A card that fails only leaves a warning in the file, which nobody would see here.
+func TestEveryCardOfTheSeededDashboardsIsInTheirPages(t *testing.T) {
+	settings, seen := printer(t)
+	settings["MD_SQLITE_ROOT"] = t.TempDir()
+	client := tests.New(t, settings)
+	seed(client, "showcase")
+	seed(client, "enterprise")
+	member := entered(t, client)
+	found, err := model.Query[models.Dashboard]().OrderBy("id").Get(client.Context())
+	if err != nil || len(found) != 6 {
+		t.Fatal(len(found), err)
+	}
+	for _, board := range found {
+		body := member.PostJSON(dashboards+"/"+board.ULID+"/exports", map[string]any{"locale": "en"}).AssertStatus(http.StatusAccepted).Body
+		if made := summaryOf(t, body); made.Status != models.ExportReady {
+			t.Errorf("%s: %s", board.Name, body)
+			continue
+		}
+		page := seen()
+		contains(t, page, `"title":"`+board.Name+`"`)
+		for _, wrong := range []string{"This card could not be drawn.", "You do not have access to this card.", "too many points"} {
+			if n := strings.Count(page, wrong); n > 0 {
+				t.Errorf("%s: %d cards say %q", board.Name, n, wrong)
+			}
+		}
+	}
+}
+
 func TestSeedingAgainLeavesWhatPeopleDid(t *testing.T) {
 	client := tests.New(t, map[string]string{"MD_SQLITE_ROOT": t.TempDir()})
 	seed(client, "showcase")
@@ -106,6 +135,30 @@ func TestSeedingAgainLeavesWhatPeopleDid(t *testing.T) {
 		left(t, client, table, count)
 	}
 	contains(t, member.Get(dashboards+"/"+board.ULID).AssertOK().Body, `"name":"Mine"`)
+}
+
+func TestTheExamplesEndToday(t *testing.T) {
+	root := t.TempDir()
+	client := tests.New(t, map[string]string{"MD_SQLITE_ROOT": root})
+	client.TravelTo(time.Date(2027, 3, 9, 15, 0, 0, 0, time.UTC))
+	seed(client, "demo")
+	found, err := filepath.Glob(filepath.Join(root, "demo", "*.sqlite"))
+	if err != nil || len(found) != 1 {
+		t.Fatal(found, err)
+	}
+	file, err := sql.Open("sqlite", found[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	var last, first string
+	var count int
+	if err := file.QueryRow("SELECT max(created_at), min(created_at), count(*) FROM orders").Scan(&last, &first, &count); err != nil {
+		t.Fatal(err)
+	}
+	if last > "2027-03-09" || last < "2027-03-01" || first > "2026-04-05" || count < 800 {
+		t.Errorf("%d orders from %s to %s", count, first, last)
+	}
 }
 
 func TestTheBooksOfTheEnterprise(t *testing.T) {

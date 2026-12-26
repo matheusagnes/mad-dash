@@ -29,6 +29,7 @@ type Visit struct {
 	Dashboard *models.Dashboard
 	AI        bool   // whether they may ask the assistant
 	Downloads bool   // whether they may make files of what they see
+	Goals     bool   // whether the charts show the goals of the organization
 	ThemeID   *int64 // the one of the token, before the one of the dashboard
 
 	TokenID int64 // of an embed
@@ -70,9 +71,15 @@ func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 	}
 	// What is published now may not have what the token was made to protect.
 	if v.versionID == nil {
-		if loose, err := unheld(document, v.locked); err != nil {
+		loose, err := unheld(document, v.locked)
+		if err != nil {
 			return nil, err
-		} else if len(loose) > 0 {
+		}
+		open, err := document.Unmatched(v.locked)
+		if err != nil {
+			return nil, err
+		}
+		if len(loose) > 0 || len(open) > 0 {
 			return nil, InvalidToken()
 		}
 	}
@@ -103,9 +110,9 @@ func unheld(document *boards.Document, locks map[string]any) ([]string, error) {
 // so it is all that the dashboard shows.
 func (v *Visit) Access(document *boards.Document) dashboard.Access {
 	if v.Channel == models.EmbedChannel {
-		return dashboard.Access{Allowed: v.allowed, Locked: v.locked}
+		return dashboard.Access{Allowed: v.allowed, Locked: v.locked, Goals: v.Goals}
 	}
-	access := dashboard.Access{}
+	access := dashboard.Access{Goals: v.Goals}
 	for i := range document.Filters {
 		access.Allowed = append(access.Allowed, document.Filters[i].Key)
 	}

@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/boards"
 	"app/content"
 	"app/engine/lineage"
 	enginemodel "app/engine/model"
@@ -154,6 +155,16 @@ func usersOf(ctx context.Context, may *permissions.Permissions, dataset *models.
 	if err != nil {
 		return nil, nil, err
 	}
+	// The ULID may be in a spec for something else, as where a click leads.
+	another := func(w models.Widget) bool {
+		if w.DatasetID != nil && *w.DatasetID == dataset.ID {
+			return false
+		}
+		sources, err := boards.Reads(&w)
+
+		return err == nil && !slices.Contains(sources, sqlgen.Source{Model: dataset.ULID})
+	}
+	all, known = slices.DeleteFunc(all, another), slices.DeleteFunc(known, another)
 	b := newBuilder(ctx)
 	// Only who knows the whole model gets here.
 	b.scopes = map[int64]*sqlgen.RowScope{dataset.DataSourceID: sqlgen.EveryRow}

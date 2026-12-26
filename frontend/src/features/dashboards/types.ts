@@ -290,6 +290,8 @@ export interface PublicLink {
   ai: boolean;
   /** Whether visitors may take the results out in a file. */
   downloads?: boolean;
+  /** Whether the charts show the goals of the organization. */
+  goals?: boolean;
   createdAt: string | null;
   revokedAt: string | null;
 }
@@ -302,6 +304,7 @@ export interface PublicLinkPayload {
   lastDay?: string | null;
   ai?: boolean;
   downloads?: boolean;
+  goals?: boolean;
 }
 
 export interface EmbedTokenSummary {
@@ -335,6 +338,8 @@ export interface EmbedTokenPayload {
   ai?: boolean;
   /** Whether the viewer may make files of what they see. On unless this person may not. */
   downloads?: boolean;
+  /** Show the goals of the organization in the charts. */
+  goals?: boolean;
 }
 
 export interface EmbedTokenCreated {

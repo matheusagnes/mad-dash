@@ -83,6 +83,21 @@ export const router = createBrowserRouter([
       {
         element: (
           <OrganizationGate>
+            <AuthLayout />
+          </OrganizationGate>
+        ),
+        children: [
+          {
+            path: '/conectar',
+            lazy: async () => ({
+              Component: (await import('@/features/mcp/ConnectProgramPage')).ConnectProgramPage,
+            }),
+          },
+        ],
+      },
+      {
+        element: (
+          <OrganizationGate>
             <StudioLayout />
           </OrganizationGate>
         ),
@@ -174,6 +189,18 @@ export const router = createBrowserRouter([
             }),
           },
           {
+            path: '/metas',
+            lazy: async () => ({
+              Component: (await import('@/features/goals/GoalsPage')).GoalsPage,
+            }),
+          },
+          {
+            path: '/metas/:ulid',
+            lazy: async () => ({
+              Component: (await import('@/features/goals/GoalPage')).GoalPage,
+            }),
+          },
+          {
             path: '/connections',
             lazy: async () => ({
               Component: (await import('@/app/pages/connections')).ConnectionListPage,
@@ -189,6 +216,20 @@ export const router = createBrowserRouter([
             path: '/connections/:ulid',
             lazy: async () => ({
               Component: (await import('@/app/pages/connections')).ConnectionViewPage,
+            }),
+          },
+          {
+            path: '/connectors',
+            lazy: async () => ({
+              Component: (await import('@/features/connectors/AccountsPage')).AccountsPage,
+            }),
+          },
+          {
+            // Where a service sends the browser back to. It is written in the app of each
+            // customer at that service, so it cannot change.
+            path: '/connectors/callback',
+            lazy: async () => ({
+              Component: (await import('@/features/connectors/CallbackPage')).CallbackPage,
             }),
           },
           {
@@ -237,6 +278,12 @@ export const router = createBrowserRouter([
                 lazy: async () => ({
                   Component: (await import('@/features/business-kits/BusinessKitsPage'))
                     .BusinessKitsPage,
+                }),
+              },
+              {
+                path: '/connectors/new',
+                lazy: async () => ({
+                  Component: (await import('@/features/connectors/NewAccountPage')).NewAccountPage,
                 }),
               },
               {
