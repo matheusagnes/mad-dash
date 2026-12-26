@@ -23,6 +23,7 @@ type DashboardReport struct {
 	Notes    []string
 	Files    []sheet.File      `json:"-"`
 	Charts   map[string][]byte `json:"-"` // PNG, by the name that a table gives
+	Brand    Brand
 }
 
 type Insights struct {
@@ -57,5 +58,5 @@ func (m DashboardReport) Build(context.Context) mail.Message {
 		message.ReplyTo = []mail.Address{mail.Addr(m.ReplyTo)}
 	}
 
-	return message
+	return m.Brand.on(message)
 }

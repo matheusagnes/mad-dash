@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/appearance"
 	"app/audit"
 	"app/factors"
 	"app/mails"
@@ -84,7 +85,11 @@ func ResetFactor(r *web.Request) *web.Response {
 		return web.Fail(api.NotFound())
 	}
 	if settings := services.From(r).Settings; settings.SendsEmail {
-		if err := mails.SecondFactor(r, member.User, models.FactorReset, settings.StudioURL); err != nil {
+		from, err := appearance.DoorstepMail(r)
+		if err == nil {
+			err = mails.SecondFactor(r, from, member.User, models.FactorReset, settings.StudioURL)
+		}
+		if err != nil {
 			return web.Fail(err)
 		}
 	}

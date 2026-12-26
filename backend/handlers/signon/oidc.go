@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/appearance"
 	"app/attributes"
 	"app/captcha"
 	"app/handlers/accounts"
@@ -60,6 +61,14 @@ func Options(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	door, err := appearance.Doorstep(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var brand *models.BrandSummary
+	if door != nil {
+		brand = door.Brand().Summary()
+	}
 
 	return api.OK(struct {
 		Enabled             bool         `json:"enabled"`
@@ -74,7 +83,9 @@ func Options(r *web.Request) *web.Response {
 		// Passkeys is whether anybody has one.
 		Passkeys bool           `json:"passkeys,omitzero"`
 		Captcha  *captchaOption `json:"captcha,omitzero"`
-	}{services.From(r).OIDC.Enabled(), settings.OIDCLabel, settings.RegistrationEnabled, saml, settings.SendsEmail, settings.Passwords.Min, offered(r), keys, captchaOf(settings.Captcha)})
+		// Brand is of the organization of the whole installation, and is left out without one.
+		Brand *models.BrandSummary `json:"brand,omitzero"`
+	}{services.From(r).OIDC.Enabled(), settings.OIDCLabel, settings.RegistrationEnabled, saml, settings.SendsEmail, settings.Passwords.Min, offered(r), keys, captchaOf(settings.Captcha), brand})
 }
 
 type captchaOption struct {

@@ -1,4 +1,5 @@
 import { api } from '@/lib/http';
+import type { Brand } from '@/shared/look';
 import type { SessionUser } from './session-store';
 
 export interface LoginPayload {
@@ -54,6 +55,8 @@ export interface SsoConfig {
   /** Absent until somebody has one. */
   passkeys?: boolean;
   captcha?: { provider: 'turnstile' | 'hcaptcha'; siteKey: string };
+  /** Of the organization that the installation shows to everybody. */
+  brand?: Brand;
 }
 
 /**

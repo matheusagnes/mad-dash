@@ -31,7 +31,7 @@ import type {
 // look the same in all three (src/shared/layout/responsive).
 export const GRID_COLS = DESKTOP_COLUMNS;
 export const GRID_ROW_HEIGHT = RESPONSIVE_ROW_HEIGHT;
-export const GRID_MARGIN: [number, number] = [RESPONSIVE_GAP, RESPONSIVE_GAP];
+export const GRID_GAP = RESPONSIVE_GAP;
 
 export const MAX_TABS = 10;
 export const MAX_TAB_TITLE = 60;
@@ -178,7 +178,7 @@ export function appendTextItem(
   variant: TextItem['variant'],
   text: string,
   tabId?: string | null,
-  more: Pick<TextItem, 'tone' | 'title' | 'dashboard' | 'url'> = {},
+  more: Pick<TextItem, 'tone' | 'title' | 'dashboard' | 'url' | 'picture'> = {},
 ): AnyLayoutItem[] {
   const onTab = itemsForTab(doc, tabId ?? null);
   const { tone = 'info', ...rest } = more;
@@ -195,8 +195,8 @@ export function appendTextItem(
       ...rest,
       x: 0,
       y: nextY(onTab),
-      w: variant === 'link' ? 4 : 12,
-      h: variant === 'heading' || variant === 'link' ? 1 : 2,
+      w: variant === 'link' || variant === 'image' ? 4 : 12,
+      h: variant === 'heading' || variant === 'link' ? 1 : variant === 'image' ? 3 : 2,
       ...(tabId ? { tabId } : {}),
     },
   ];

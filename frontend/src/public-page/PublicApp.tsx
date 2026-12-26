@@ -10,6 +10,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PdfButton } from '@/shared/export/PdfButton';
+import { BrandLogo } from '@/shared/layout/BrandLogo';
 import { applyPublishedLocale } from './i18n';
 import { isTextItem, normalizeDoc } from './lib/layout';
 import { usePublicStore } from './store';
@@ -26,6 +27,8 @@ import { PIcon } from './components/icons';
 // that folder — not even `import type` — or the chunk would be inlined back
 // into the public entry for every visitor (guarded by assistant/__tests__/lazy).
 const PublicAssistantPanel = lazy(() => import('./assistant/PublicAssistantPanel'));
+
+const API = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
 
 function BootScreen({ label }: { label: string }) {
   return (
@@ -143,6 +146,9 @@ export function PublicApp() {
     <div className="embed-app pub-app" tabIndex={-1}>
       <header className="pub-head">
         <div className="pub-head-text">
+          {dashboard.brand && (
+            <BrandLogo brand={dashboard.brand} base={API} name={dashboard.brand.name ?? ''} />
+          )}
           <h1 className="pub-title">{dashboard.name}</h1>
           {dashboard.description && <p className="pub-desc">{dashboard.description}</p>}
         </div>

@@ -1,4 +1,4 @@
-{{/* Inline styles and no images: Outlook and Gmail drop the rest. The address is also
+{{/* Inline styles, and no image but the logo: Outlook and Gmail drop the rest. The address is also
      written out because some corporate mail clients remove the link. */ -}}
 <!doctype html>
 <html lang="en">
@@ -15,15 +15,16 @@
                    style="width:640px;max-width:100%;background:#ffffff;border-radius:10px;border:1px solid #e5e7eb;">
                 <tr>
                     <td style="padding:24px 24px 8px;">
+                        {{with .Brand.Logo}}<p style="margin:0 0 16px;"><img src="cid:logo" alt="{{$.Brand.Title}}" width="{{$.Brand.LogoWidth}}" height="{{$.Brand.LogoHeight}}" style="display:block;border:0;"></p>{{end}}
                         <p style="margin:0 0 4px;font:600 11px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#6b7280;">
-                            mad-dash
+                            {{.Brand.Title}}
                         </p>
                         <h1 style="margin:0;font:700 20px/1.3 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827;">
                             Join {{.Organization}}
                         </h1>
                         <p style="margin:10px 0 0;font:400 14px/1.6 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#374151;">
                             {{if .Inviter}}<strong>{{.Inviter}}</strong> invited you to join{{else}}You were invited to join{{end}}
-                            <strong>{{.Organization}}</strong> on mad-dash as
+                            <strong>{{.Organization}}</strong> on {{.Brand.Title}} as
                             <strong>{{.Role}}</strong>.
                         </p>
                     </td>
@@ -32,7 +33,7 @@
                 <tr>
                     <td style="padding:20px 24px 4px;">
                         <a href="{{.AcceptURL}}"
-                           style="display:inline-block;padding:11px 18px;border-radius:8px;background:#111827;color:#ffffff;text-decoration:none;font:600 13px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
+                           style="display:inline-block;padding:11px 18px;border-radius:8px;background:{{.Brand.Button}};color:{{.Brand.ButtonText}};text-decoration:none;font:600 13px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
                             Accept the invitation
                         </a>
                     </td>

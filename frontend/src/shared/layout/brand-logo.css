@@ -1,0 +1,21 @@
+.blogo {
+  max-width: min(200px, 100%);
+  height: auto;
+  max-height: 40px;
+  object-fit: contain;
+}
+.blogo-dark,
+:root[data-theme='dark'] .blogo-light {
+  display: none;
+}
+:root[data-theme='dark'] .blogo-dark {
+  display: inline;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .blogo-light {
+    display: none;
+  }
+  :root:not([data-theme='light']) .blogo-dark {
+    display: inline;
+  }
+}

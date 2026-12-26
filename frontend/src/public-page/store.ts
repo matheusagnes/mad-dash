@@ -17,6 +17,7 @@ import { type ColumnSummary, type Reading, turned } from '@/shared/table/reading
 import { teamsHere } from '@/shared/team-browser';
 import type { Block } from '@/shared/blocks/types';
 import { applyPalette } from '@/shared/blocks/palette';
+import { fontCss, lookCss, showIcon, writeStyle } from '@/shared/look';
 import { PublicApi, PublicApiError } from './api';
 import { widgetItems } from './lib/layout';
 import {
@@ -72,6 +73,8 @@ interface PublicState {
     onProgress: (file: FileInTheMaking) => void,
     signal: AbortSignal,
   ): Promise<Blob>;
+  /** One of the pictures in the dashboard. */
+  picture(ulid: string): Promise<Blob>;
   /** Rejects when the server does not let a file be made. */
   askDownload(format: 'csv' | 'xlsx', widgetUlid?: string): Promise<void>;
   /** Changes some filters together, so each card is asked for once. */
@@ -183,7 +186,15 @@ export const usePublicStore = create<PublicState>((set, get) => {
             ),
           };
         }
-        applyPalette(dashboard.palette);
+        const { look, brand } = dashboard;
+        const base = get().apiBase.replace(/\/api\/public\/v1\/?$/, '');
+        writeStyle('look', look ? lookCss(look) : '');
+        writeStyle('font', fontCss(brand, base));
+        showIcon(brand, base);
+        if (look && look.mode !== 'auto') {
+          document.documentElement.setAttribute('data-theme', look.mode);
+        }
+        applyPalette(look?.palette ?? dashboard.palette);
         set({ dashboard, cells, status: 'ready', error: null });
         for (const item of renderable) void get().renderCell(item.widget);
         if (!isCounted) {
@@ -257,6 +268,11 @@ export const usePublicStore = create<PublicState>((set, get) => {
       const from = api;
       if (!from) throw new Error('There is no dashboard');
       return makePdf(from, get().filterValues, locale, onProgress, signal);
+    },
+
+    async picture(ulid) {
+      if (!api) throw new Error('There is no dashboard');
+      return api.picture(ulid);
     },
 
     async askDownload(format, widgetUlid) {

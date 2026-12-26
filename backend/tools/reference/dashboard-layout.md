@@ -34,6 +34,8 @@ without `tabId` is in the first tab. `icon` is one of: {{.Icons}}.
 - `variant: "callout"`: a band, with `tone` (info, pos, warn or neg) and maybe a `title`.
 - `variant: "link"`: a card to click on, with a `title`, and either `dashboard` (the ULID of
   another one) or `url` (an address with https). The `text` is what it says below.
+- `variant: "image"`: a `picture` that a person sent in the studio. You cannot send one: keep
+  its ULID. The `text` says what is in it, and `dashboard` or `url` may be where it leads.
 
 `{{"{{"}}key{{"}}"}}` in a text, in a title too, becomes the value of the filter with that key.
 

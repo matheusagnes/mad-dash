@@ -30,6 +30,7 @@ const (
 	EmbedSiteNotAllowed           = "embed.site_not_allowed"
 	LinkPasswordRequired          = "link.password_required"
 	LinkPasswordWrong             = "link.password_wrong"
+	ThemeUnreadable               = "theme.unreadable"
 	AIEmbedDisabled               = "ai.embed_disabled"
 	ResourceNotFound              = "resource.not_found"
 	AIConversationNotFound        = "ai.conversation_not_found"

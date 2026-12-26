@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/appearance"
 	"app/engine/ordered"
 	"app/input"
 	"app/mails"
@@ -105,7 +106,11 @@ func confirm(r *web.Request, user *models.User, field, password string) error {
 
 func changed(r *web.Request, user *models.User) *web.Response {
 	if settings := services.From(r).Settings; settings.SendsEmail {
-		if err := mails.PasswordChanged(r, user, settings.StudioURL); err != nil {
+		from, err := appearance.DoorstepMail(r)
+		if err == nil {
+			err = mails.PasswordChanged(r, from, user, settings.StudioURL)
+		}
+		if err != nil {
 			return web.Fail(err)
 		}
 	}

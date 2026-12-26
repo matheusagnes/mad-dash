@@ -30,6 +30,8 @@ const (
 
 	// LinkNote is the variant of a note that takes the reader somewhere else.
 	LinkNote = "link"
+	// PictureNote shows a picture, which may take the reader somewhere too.
+	PictureNote = "image"
 )
 
 // Layout is where the cards of a dashboard go. No tabs means a single one, without a bar.
@@ -69,9 +71,11 @@ type Note struct {
 	Kind    string `json:"kind"` // always text
 	ID      string `json:"id"`
 	Text    string `json:"text"`
-	Variant string `json:"variant"`        // text, heading, callout, link
+	Variant string `json:"variant"`        // text, heading, callout, link, image
 	Tone    string `json:"tone,omitzero"`  // of a callout: info, pos, warn, neg
 	Heading string `json:"title,omitzero"` // of a callout or a link
+	// Picture is the ULID of an attachment. The text says what is in it to who cannot see it.
+	Picture string `json:"picture,omitzero"`
 	// A link goes to another dashboard of the organization or to an https address.
 	Dashboard string `json:"dashboard,omitzero"`
 	URL       string `json:"url,omitzero"`
@@ -308,7 +312,7 @@ func parseNote(object *ordered.Map) (*Note, error) {
 		Kind:    "text",
 		ID:      get[string](object, "id"),
 		Text:    cut(get[string](object, "text"), MaxNote),
-		Variant: oneOf(get[string](object, "variant"), "text", "heading", "callout", LinkNote),
+		Variant: oneOf(get[string](object, "variant"), "text", "heading", "callout", LinkNote, PictureNote),
 	}
 	switch note.Variant {
 	case "":
@@ -319,17 +323,50 @@ func parseNote(object *ordered.Map) (*Note, error) {
 			note.Tone = "info"
 		}
 		note.Heading = cut(strings.TrimSpace(get[string](object, "title")), maxLabel)
+	case PictureNote:
+		if note.Picture = strings.ToLower(get[string](object, "picture")); !ulid.MatchString(note.Picture) {
+			return nil, failure.New(failure.Invalid, "There is no such picture.", failure.Details("field", "layout.items.picture"))
+		}
+		note.lead(object)
+		if note.Dashboard != "" && note.URL != "" || !note.leadsWell() {
+			return nil, failure.New(failure.Invalid,
+				"A picture leads to a dashboard or to an address that begins with https://.", failure.Details("field", "layout.items.url"))
+		}
 	case LinkNote:
 		note.Heading = cut(strings.TrimSpace(get[string](object, "title")), maxLabel)
-		note.Dashboard, note.URL = strings.ToLower(get[string](object, "dashboard")), strings.TrimSpace(get[string](object, "url"))
-		if note.Heading == "" || (note.Dashboard == "") == (note.URL == "") ||
-			note.Dashboard != "" && !ulid.MatchString(note.Dashboard) || note.URL != "" && !isSecure(note.URL) {
+		note.lead(object)
+		if note.Heading == "" || (note.Dashboard == "") == (note.URL == "") || !note.leadsWell() {
 			return nil, failure.New(failure.Invalid,
 				"A link needs a title, and either a dashboard or an address that begins with https://.", failure.Details("field", "layout.items.url"))
 		}
 	}
 
 	return note, nil
+}
+
+func (n *Note) lead(object *ordered.Map) {
+	n.Dashboard, n.URL = strings.ToLower(get[string](object, "dashboard")), strings.TrimSpace(get[string](object, "url"))
+}
+
+func (n *Note) leadsWell() bool {
+	return (n.Dashboard == "" || ulid.MatchString(n.Dashboard)) && (n.URL == "" || isSecure(n.URL))
+}
+
+// Pictures are the ones that its notes show.
+func (l *Layout) Pictures() []string {
+	var ulids []string
+	for _, item := range l.Items {
+		if item.Note != nil && item.Picture != "" {
+			ulids = append(ulids, item.Picture)
+		}
+	}
+
+	return ulids
+}
+
+// WithoutPictures is for a place that cannot have them.
+func (l *Layout) WithoutPictures() {
+	l.Items = slices.DeleteFunc(slices.Clone(l.Items), func(item Item) bool { return item.Note != nil && item.Picture != "" })
 }
 
 // isSecure tells whether an address may be a link. One with a name and a password would send
@@ -358,7 +395,13 @@ func (l *Layout) CloseLinks(open func(ulid string) bool) {
 	l.Items = slices.Clone(l.Items)
 	for i := range l.Items {
 		if note := l.Items[i].Note; note != nil && note.Dashboard != "" && !open(note.Dashboard) {
-			l.Items[i].Note = &Note{Kind: note.Kind, ID: note.ID, Variant: note.Variant, Closed: true}
+			// A picture stays, for it says nothing about where it led.
+			if closed := *note; note.Picture != "" {
+				closed.Dashboard = ""
+				l.Items[i].Note = &closed
+			} else {
+				l.Items[i].Note = &Note{Kind: note.Kind, ID: note.ID, Variant: note.Variant, Closed: true}
+			}
 		}
 	}
 }
