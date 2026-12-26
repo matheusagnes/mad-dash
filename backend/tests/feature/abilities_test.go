@@ -102,8 +102,8 @@ func TestATokenOpensTheWholeMenuOnlyWhenItWasGiven(t *testing.T) {
 	for _, other := range []string{"SP", "a1", "RJ"} {
 		lacks(t, records, `"`+other+`"`) // of another customer, and the lock itself
 	}
-	if months := readOpened(t, into(given, address+l.card, going(map[string]any{"at": ink, "by": map[string]string{"field": "day", "bucket": "month"}}))); len(months.Data.Block.Data) != 1 {
-		t.Errorf("the ink of RJ by month is %v", months.Data.Block.Data)
+	if months := readOpened(t, into(given, address+l.card, going(map[string]any{"at": ink, "by": map[string]string{"field": "day", "bucket": "month"}}))); len(months.Data.Block.Series) != 1 || !slices.Equal(months.Data.Block.Series[0].Values, []float64{30}) {
+		t.Errorf("the ink of RJ by month is %+v", months.Data.Block)
 	}
 
 	want := into(plain, address+l.card, going(map[string]any{"at": ink, "by": "nothing"})).Body
@@ -199,7 +199,7 @@ func TestWhatATokenMayDoIsAskedForByName(t *testing.T) {
 	contains(t, l.client.WithToken(token).Get(embed+"/dashboards/"+strings.TrimPrefix(l.board, dashboards+"/")).AssertOK().Body, `"can":["hooks"]`)
 	contains(t, l.owner.Get("/api/v1/embed-tokens").AssertOK().Body, `"can":["hooks"]`)
 	token, _ = issued(t, l.client, l.ana, strings.TrimPrefix(l.board, dashboards+"/"), nil)
-	lacks(t, l.client.WithToken(token).Get(embed+"/dashboards/"+strings.TrimPrefix(l.board, dashboards+"/")).AssertOK().Body, `"can"`)
+	contains(t, l.client.WithToken(token).Get(embed+"/dashboards/"+strings.TrimPrefix(l.board, dashboards+"/")).AssertOK().Body, `"can":[]`)
 }
 
 func TestADashboardIsReadInTheLanguageOfThePage(t *testing.T) {

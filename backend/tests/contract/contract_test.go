@@ -121,6 +121,7 @@ var better = map[string]string{
 	"Feature/BusinessKitTest/test-reviewed-notes-are-saved-and-rendered-unchanged-without-inventing-a-source-2afebb-03":                  "PHP cut the number at 14 digits",
 	"Feature/BusinessKitTest/test-sales-respects-the-explicit-status-mapping-and-currency-and-all-cards-render-ffb214-02":                "PHP cut the number at 14 digits",
 	"Feature/BusinessSampleTest/test-role-validation-and-sqlite-policy-apply-to-business-profile-1a4d40-02":                              "the only example is the one of a small business",
+	"Feature/CachePolicyTest/test-an-invalid-policy-is-refused-with-the-offending-field-364b54-01":                                       "there is a mode more, the adaptive",
 	"Feature/CachePolicyTest/test-an-invalid-policy-is-refused-with-the-offending-field-364b54-03":                                       "what is wrong with a schedule is said in the same words everywhere",
 	"Feature/CacheWarmupTest/test-an-editor-can-warm-a-dashboard-on-demand-82dc28-02":                                                    "an answer made ahead of people is not a visit that waited for it",
 	"Feature/ClickHouseDataSourceTest/test-unknown-engines-are-still-rejected-1c9be2-01":                                                 "there are more engines",

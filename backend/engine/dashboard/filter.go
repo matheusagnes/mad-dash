@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"app/engine/failure"
 	"app/engine/model"
@@ -286,7 +285,7 @@ func (f *Filter) blank(value any) bool {
 
 // dated gives a filter of dates the days of a period. Where only one day fits, it is the
 // first one.
-func (f *Filter) dated(value any, today time.Time) any {
+func (f *Filter) dated(value any, today period.Day) any {
 	switch f.Type {
 	case Date:
 		if text, ok := value.(string); ok {

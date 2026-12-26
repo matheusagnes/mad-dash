@@ -3,16 +3,16 @@ package dashboard
 import (
 	"maps"
 	"net/http"
-	"time"
 
 	"app/engine/failure"
 	"app/engine/model"
+	"app/engine/period"
 	"app/engine/sqlgen"
 )
 
 // Choices finds the filter whose options somebody asks for, and what the other filters leave
 // of them: the values they send, and the ones they cannot change.
-func (b *Board) Choices(key string, m *sqlgen.Model, access Access, sent map[string]any, today time.Time) (conditions []model.Filter, err error) {
+func (b *Board) Choices(key string, m *sqlgen.Model, access Access, sent map[string]any, today period.Day) (conditions []model.Filter, err error) {
 	filter := b.Sourced(key)
 	if filter == nil || !b.choosable(filter, access) {
 		return nil, NoChoices()

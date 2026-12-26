@@ -24,7 +24,7 @@ func (o Options) Dated(filter model.Filter) (model.Filter, error) {
 	return dated(filter, today)
 }
 
-func dated(filter model.Filter, today time.Time) (model.Filter, error) {
+func dated(filter model.Filter, today period.Day) (model.Filter, error) {
 	values, isList := filter.Value.([]any)
 	if !isList {
 		values = []any{filter.Value}
@@ -84,16 +84,16 @@ func Moves(filter model.Filter) bool {
 }
 
 // Today is the day that the periods count from.
-func (o Options) Today() (time.Time, error) {
+func (o Options) Today() (period.Day, error) {
 	if o.Now.IsZero() {
-		return time.Time{}, errors.New("sqlgen: a period needs Options.Now")
+		return period.Day{}, errors.New("sqlgen: a period needs Options.Now")
 	}
 	zone, err := time.LoadLocation(o.Timezone) // UTC when empty
 	if err != nil {
-		return time.Time{}, err
+		return period.Day{}, err
 	}
 
-	return period.Today(o.Now, zone), nil
+	return period.Day{Time: period.Today(o.Now, zone), Week: o.Week}, nil
 }
 
 // span is what somebody means by a value: a moment, or a whole day when it has no time.

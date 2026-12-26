@@ -27,12 +27,13 @@ const VIEWS = [...PROBLEMS, 'deliveries'] as const;
 /** What of the organization needs a hand: for administrators, who see all of it. */
 export function ContentHealthPage() {
   const { t } = useTranslation('operations');
-  const { isAdmin, isPending } = useCurrentRole();
+  const { can, isPending } = useCurrentRole();
+  const allowed = can('monitoring');
   const [params, setParams] = useSearchParams();
   const view = VIEWS.find((one) => one === params.get('view')) ?? 'failing';
 
   if (isPending) return <Skeleton className="h-60 w-full" />;
-  if (!isAdmin) return <EmptyState title={t('center.adminOnly')} />;
+  if (!allowed) return <EmptyState title={t('center.adminOnly')} />;
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
       <Link to="/operations" className="w-fit text-sm text-primary underline underline-offset-4">

@@ -4,11 +4,11 @@ import (
 	"cmp"
 	"maps"
 	"slices"
-	"time"
 
 	"app/engine/guard"
 	"app/engine/model"
 	"app/engine/params"
+	"app/engine/period"
 	"app/engine/sqltext"
 )
 
@@ -24,7 +24,7 @@ type Comparison struct {
 
 func (c Comparison) given() bool { return c.Filter != nil }
 
-func conditionOn(param model.Param, v any, today time.Time) (Comparison, string) {
+func conditionOn(param model.Param, v any, today period.Day) (Comparison, string) {
 	condition := Comparison{Column: param.Column, Kind: param.Type, Zoned: param.Time}
 	// The errors are about the parameter, because its column is not for everybody.
 	filter := model.Filter{Field: param.Name, Op: cmp.Or(param.Op, "=")}

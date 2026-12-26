@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSessionStore } from '@/features/auth/session-store';
 import { useCurrentRole, useReach } from '@/features/organizations/queries';
 import { type CustomerDetail, type CustomerPayload, customersApi } from './api';
 
@@ -8,13 +9,16 @@ export const customerKeys = {
   detail: (ulid: string) => [...customerKeys.all, 'detail', ulid] as const,
 };
 
-export const useCustomers = (enabled = true) =>
-  useQuery({
+export function useCustomers(enabled = true) {
+  // The demonstration has none, and refuses the question.
+  const demo = useSessionStore((state) => state.user?.demo);
+  return useQuery({
     queryKey: customerKeys.list(),
     queryFn: () => customersApi.list(),
-    enabled,
+    enabled: enabled && !demo,
     staleTime: 60_000,
   });
+}
 
 export const useCustomer = (ulid: string) =>
   useQuery({ queryKey: customerKeys.detail(ulid), queryFn: () => customersApi.show(ulid) });

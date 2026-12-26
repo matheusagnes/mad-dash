@@ -71,6 +71,10 @@ func (Organization) enter(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 
+	if err := Lend(r, chosen); err != nil {
+		return web.Fail(err)
+	}
+
 	// A person who only reads still has stars and first steps of their own. A key has not.
 	if user.Service && chosen.Role == models.Viewer && !reads(r) {
 		return web.Fail(api.Fail(http.StatusForbidden, api.AuthForbidden, "This API key only reads."))

@@ -53,12 +53,13 @@ export interface SamlConnection {
   groupRoleMap: Record<string, SsoRole>;
   defaultRole: SsoRole;
   lastLoginAt: string | null;
-  /** The four values an IdP admin pastes into their console. */
+  /** The values an IdP admin pastes into their console. */
   sp: {
     entityId: string;
     acsUrl: string;
     metadataUrl: string;
     loginUrl: string;
+    logoutUrl: string;
     certificate: string | null;
   };
   scim: { baseUrl: string };

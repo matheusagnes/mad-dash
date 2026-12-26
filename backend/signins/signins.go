@@ -20,7 +20,12 @@ func Start(r *web.Request, user *models.User, method models.Method, onlyIn *int6
 	return Open(r, user, tokens.Session{Method: method, OnlyIn: onlyIn})
 }
 
-// Open is Start for a session that does not do all that the person may.
+// StartSAML opens one that ends when the provider says so.
+func StartSAML(r *web.Request, user *models.User, onlyIn int64, provider models.ProviderSession) (string, error) {
+	return Open(r, user, tokens.Session{Method: models.BySAML, OnlyIn: &onlyIn, Provider: &provider})
+}
+
+// Open is Start for any session, also one that does not do all that the person may.
 func Open(r *web.Request, user *models.User, session tokens.Session) (string, error) {
 	if err := Record(r, &user.ID, session.Method, models.SignedIn, session.OnlyIn); err != nil {
 		return "", err

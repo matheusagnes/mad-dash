@@ -767,3 +767,25 @@ func TestAFileBeingWrittenWithAJournalOpens(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// A token takes the place of the password at each connection.
+func TestTheTokenOfAnIdentityIsThePassword(t *testing.T) {
+	for name, source := range servers(t) {
+		if source.Engine != Postgres && source.Engine != MySQL {
+			continue
+		}
+		password, settings, asked := source.Password, quick, 0
+		settings.Enter = func(_ context.Context, given Source) (string, time.Duration, error) {
+			asked++
+			if given.Username != source.Username || given.Password != "" {
+				t.Errorf("%s: asked for %+v", name, given)
+			}
+
+			return password, time.Minute, nil
+		}
+		source.Password, source.Identity = "", "aws"
+		if _, err := open(t, settings).Ping(t.Context(), source); err != nil || asked == 0 {
+			t.Errorf("%s: asked %d times, %v", name, asked, err)
+		}
+	}
+}

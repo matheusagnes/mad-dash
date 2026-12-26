@@ -46,6 +46,8 @@ export interface AppState {
   clientId: string;
   fields: string[];
   callback: string;
+  /** The apps of the service have no secret. */
+  public: boolean;
   connections: number;
 }
 

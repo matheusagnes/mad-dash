@@ -30,6 +30,7 @@ import {
   isWarehouseEngine,
   SSL_MODES,
   sslUses,
+  type CloudIdentity,
   type DataSource,
   type DataSourcePayload,
   type Engine,
@@ -56,6 +57,8 @@ export interface ConnectionFormValues {
   /** '' on edit = keep the stored private key. */
   sshPrivateKey: string;
   readOnly: boolean;
+  /** '' enters with a password or a key. */
+  identity: CloudIdentity | '';
   /** pgsql/mysql only — options.ssl_mode, ssl_ca and ssl_cert. The key goes in credentials. */
   sslMode: SslMode;
   sslCa: string;
@@ -161,6 +164,7 @@ export function connectionFormSchema(t: TFunction<'connections'>, hasStoredCrede
       sshPassword: z.string(),
       sshPrivateKey: z.string(),
       readOnly: z.boolean(),
+      identity: z.enum(['', 'aws', 'google', 'azure']),
       sslMode: z.enum(SSL_MODES),
       sslCa: z.string(),
       sslCert: z.string(),
@@ -183,7 +187,14 @@ export function connectionFormSchema(t: TFunction<'connections'>, hasStoredCrede
       if (values.engine === 'bigquery') {
         // The project may be omitted — the service-account key carries one —
         // but the dataset and the key itself cannot be guessed.
-        if (values.credentials.trim() === '' && !hasStoredCredentials) {
+        if (values.identity !== '' && !values.projectId.trim()) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['projectId'],
+            message: t('validation.projectRequired'),
+          });
+        }
+        if (values.identity === '' && values.credentials.trim() === '' && !hasStoredCredentials) {
           ctx.addIssue({
             code: 'custom',
             path: ['credentials'],
@@ -286,6 +297,7 @@ export function emptyConnectionValues(): ConnectionFormValues {
     sshPassword: '',
     sshPrivateKey: '',
     readOnly: true,
+    identity: '',
     sslMode: 'prefer',
     sslCa: '',
     sslCert: '',
@@ -323,6 +335,7 @@ export function valuesFromDatasource(dataSource: DataSource): ConnectionFormValu
     sshPassword: '',
     sshPrivateKey: '',
     readOnly: dataSource.readOnly,
+    identity: dataSource.options?.cloud_identity ?? '',
     sslMode:
       dataSource.options?.ssl_mode ?? (dataSource.engine === 'oracle' ? 'disable' : 'prefer'),
     sslCa: dataSource.options?.ssl_ca ?? '',
@@ -354,7 +367,7 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
   const sqlite = values.engine === 'sqlite';
   const warehouse = isWarehouseEngine(values.engine);
   // No host to tunnel to on a cloud warehouse: both are public HTTPS APIs.
-  const ssh = !sqlite && !warehouse && values.mode === 'ssh';
+  const ssh = !sqlite && !warehouse && values.identity === '' && values.mode === 'ssh';
   // BigQuery is ONE global endpoint keyed by project; Snowflake keeps the
   // account identifier in `host` but has no configurable port.
   const hostless = sqlite || values.engine === 'bigquery';
@@ -362,7 +375,7 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
   const payload: DataSourcePayload = {
     name: values.name.trim(),
     engine: values.engine,
-    mode: sqlite || warehouse ? 'direct' : values.mode,
+    mode: ssh ? 'ssh' : 'direct',
     database: values.database.trim(),
     readOnly: values.readOnly,
     host: hostless ? null : values.host.trim() || null,
@@ -377,7 +390,7 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
 
   // BigQuery authenticates with the key file alone; Snowflake keeps `password`
   // for the PASSPHRASE of an encrypted private key.
-  if (!sqlite && values.engine !== 'bigquery' && values.password !== '') {
+  if (!sqlite && values.engine !== 'bigquery' && values.identity === '' && values.password !== '') {
     payload.password = values.password;
   }
 
@@ -387,7 +400,7 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
     hasSslModes(values.engine) &&
     sslUses(values.sslMode).certificate &&
     values.sslCert.trim() !== '';
-  if ((warehouse || shows) && values.credentials.trim() !== '') {
+  if (((warehouse && values.identity === '') || shows) && values.credentials.trim() !== '') {
     payload.credentials = values.credentials.trim();
   }
 
@@ -429,6 +442,10 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
       warehouse: values.warehouse.trim(),
       role: values.role.trim(),
     };
+  }
+
+  if (values.identity !== '') {
+    payload.options = { ...payload.options, cloud_identity: values.identity };
   }
 
   if (ssh) {

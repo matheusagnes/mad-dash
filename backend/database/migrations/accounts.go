@@ -143,6 +143,8 @@ func accountTables(ctx context.Context) error {
 			table.ForeignID("host_login_id").Nullable().Index().Constrained().CascadeOnDelete()
 			table.ForeignID("customer_id").Nullable().Index().Constrained().CascadeOnDelete()
 			table.JSON("can_json").Nullable()
+			table.JSON("provider").Nullable()
+			table.Char("provider_digest").Length(64).Nullable().Index()
 			table.String("ip_address").Length(45).Nullable()
 			table.String("device").Length(80).Nullable()
 			table.Timestamp("last_used_at").Nullable()

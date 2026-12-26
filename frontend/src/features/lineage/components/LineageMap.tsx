@@ -115,10 +115,12 @@ export function LineageMap({ view, chosen, onChoose, onToggle }: LineageViewProp
                   data-lineage={row.id}
                   data-dim={isDim || undefined}
                   className={cn(
-                    // Not see-through when dim: lines go behind it.
-                    'flex items-center overflow-hidden rounded-md border bg-card text-foreground [&>*]:transition-opacity',
+                    // Not see-through when dim: lines go behind it. Its name can still be read.
+                    'flex items-center overflow-hidden rounded-md border',
+                    isDim
+                      ? 'bg-background text-muted-foreground [&_svg]:opacity-40'
+                      : 'bg-card text-foreground',
                     row.id === chosen ? 'border-primary ring-1 ring-primary' : 'border-border',
-                    isDim && '[&>*]:opacity-40',
                   )}
                   style={{ height: ROW, marginBottom: GAP, marginLeft: row.depth * INDENT }}
                 >

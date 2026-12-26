@@ -6,6 +6,7 @@ import { BrandPanel } from '@/features/brand/BrandPanel';
 import { ThemesPanel } from '@/features/brand/ThemesPanel';
 import { useOpenCustomer } from '@/features/customers/open-customer';
 import { useCurrentRole } from '@/features/organizations/queries';
+import type { Ability } from '@/features/organizations/types';
 import { AccountPanels } from '@/features/account/AccountPanels';
 import { ApiKeysPanel } from '@/features/api-keys/ApiKeysPanel';
 import { AssistantPanel } from '@/features/assistant/components/AssistantPanel';
@@ -15,9 +16,12 @@ import { SignInRulesPanel } from '@/features/second-factor/SignInRulesPanel';
 import { McpPanel } from '@/features/mcp/components/McpPanel';
 import { WebhooksPanel } from '@/features/webhooks/WebhooksPanel';
 import { ChannelsPanel } from '@/features/notifications/components/ChannelsPanel';
+import { useAccessGroups } from '@/features/access/groups';
+import { MailPanel } from '@/features/notifications/components/MailPanel';
 import { GroupsPanel } from '@/features/access/components/GroupsPanel';
 import { ContentAsCodePanel } from '@/features/content-code/ContentAsCodePanel';
 import { DataAccessInventoryPanel } from '@/features/access/components/DataAccessInventoryPanel';
+import { useDescribedSources } from '@/features/metadata/access';
 import { MembersPanel } from '@/features/organization/components/MembersPanel';
 import { InvitationsPanel } from '@/features/organization/components/InvitationsPanel';
 import { CachePolicyPanel } from '@/features/settings/components/CachePolicyPanel';
@@ -46,8 +50,8 @@ const SsoPanel = lazy(() =>
 
 interface Page {
   id: string;
-  /** Who has it. Everybody else does not know that it is there. */
-  who: 'all' | 'editor' | 'admin';
+  /** Who has it, administrators apart. Everybody else does not know that it is there. */
+  who: 'all' | 'editor' | 'admin' | 'takesCareOfGroups' | 'describesTables' | Ability;
   /** The first panel already has the title of the page. */
   isTitled?: boolean;
   panels: ReactNode;
@@ -62,7 +66,7 @@ const GROUPS: { id: string; pages: Page[] }[] = [
       { id: 'workspace', who: 'all', isTitled: true, panels: <OrganizationPanel /> },
       {
         id: 'appearance',
-        who: 'admin',
+        who: 'settings',
         panels: (
           <>
             <BrandPanel />
@@ -72,6 +76,7 @@ const GROUPS: { id: string; pages: Page[] }[] = [
       },
       { id: 'assistant', who: 'admin', panels: <AssistantPanel /> },
       { id: 'delivery', who: 'all', isTitled: true, panels: <ChannelsPanel /> },
+      { id: 'email', who: 'admin', isTitled: true, panels: <MailPanel /> },
     ],
   },
   {
@@ -88,7 +93,7 @@ const GROUPS: { id: string; pages: Page[] }[] = [
           </>
         ),
       },
-      { id: 'groups', who: 'admin', isTitled: true, panels: <GroupsPanel /> },
+      { id: 'groups', who: 'takesCareOfGroups', isTitled: true, panels: <GroupsPanel /> },
       {
         id: 'security',
         who: 'admin',
@@ -108,7 +113,7 @@ const GROUPS: { id: string; pages: Page[] }[] = [
     id: 'data',
     pages: [
       { id: 'data-access', who: 'admin', panels: <DataAccessInventoryPanel /> },
-      { id: 'metadata', who: 'admin', isTitled: true, panels: <MetadataPanel /> },
+      { id: 'metadata', who: 'describesTables', isTitled: true, panels: <MetadataPanel /> },
       { id: 'content-as-code', who: 'admin', isTitled: true, panels: <ContentAsCodePanel /> },
     ],
   },
@@ -127,9 +132,9 @@ const GROUPS: { id: string; pages: Page[] }[] = [
   {
     id: 'operation',
     pages: [
-      { id: 'cache', who: 'admin', isTitled: true, panels: <CachePolicyPanel /> },
-      { id: 'usage', who: 'admin', isTitled: true, panels: <UsagePanel /> },
-      { id: 'performance', who: 'admin', isTitled: true, panels: <QueryPerformancePanel /> },
+      { id: 'cache', who: 'settings', isTitled: true, panels: <CachePolicyPanel /> },
+      { id: 'usage', who: 'monitoring', isTitled: true, panels: <UsagePanel /> },
+      { id: 'performance', who: 'monitoring', isTitled: true, panels: <QueryPerformancePanel /> },
     ],
   },
 ];
@@ -145,8 +150,10 @@ const MOVED: Record<string, string> = {
 /** Addressable settings with permission gates before any panel is mounted. */
 export function SettingsPage() {
   const { t } = useTranslation('settings');
-  const { isAdmin, isPending, role } = useCurrentRole();
+  const { isAdmin, can, isPending, role } = useCurrentRole();
   const { external } = useOpenCustomer();
+  const led = useAccessGroups(isAdmin || role === 'editor');
+  const described = useDescribedSources(!external);
   const { pathname, hash } = useLocation();
   const navigate = useNavigate();
   const id = pathname.slice('/settings'.length).replace(/^\/+|\/+$/g, '');
@@ -157,13 +164,20 @@ export function SettingsPage() {
   if (id === '' && role !== null)
     return <Navigate to={isAdmin ? '/settings/team' : '/settings/workspace'} replace />;
 
+  const has: Record<Page['who'], boolean> = {
+    all: true,
+    editor: role === 'editor',
+    admin: false,
+    takesCareOfGroups: (led.data?.length ?? 0) > 0,
+    describesTables: described.data.length > 0,
+    settings: can('settings'),
+    monitoring: can('monitoring'),
+    deliveries: can('deliveries'),
+    data: can('data'),
+  };
   const groups = GROUPS.map((group) => ({
     ...group,
-    pages: group.pages.filter(
-      ({ id, who }) =>
-        (who === 'all' || isAdmin || (who === 'editor' && role === 'editor')) &&
-        (!external || id === 'account'),
-    ),
+    pages: group.pages.filter(({ id, who }) => (external ? id === 'account' : isAdmin || has[who])),
   })).filter((group) => group.pages.length > 0);
   const current = groups.flatMap((group) => group.pages).find((page) => page.id === id);
 

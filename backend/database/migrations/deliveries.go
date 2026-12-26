@@ -9,6 +9,21 @@ import (
 // deliveryTables hold what is sent, and where to.
 func deliveryTables(ctx context.Context) error {
 	return create(ctx,
+		table{"mail_settings", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Unique().Constrained().CascadeOnDelete()
+			table.String("sender_name").Length(120).Nullable()
+			table.String("reply_to").Nullable()
+			table.String("style").Length(16)
+			table.JSON("domains").Nullable()
+			table.String("host").Nullable()
+			table.Integer("port").Nullable()
+			table.String("encryption").Length(16).Nullable()
+			table.String("username").Nullable()
+			table.Text("password").Nullable()
+			table.String("sender_address").Nullable()
+			table.Timestamps()
+		}},
 		table{"notification_channels", func(table *schema.Blueprint) {
 			table.ID()
 			table.ULID("ulid").Unique()

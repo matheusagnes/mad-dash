@@ -252,3 +252,31 @@ func TestTheDatesOfATableAreAsOnTheScreen(t *testing.T) {
 		}
 	}
 }
+
+// The texts are the ones of Intl in the browser for "fr".
+func TestFrench(t *testing.T) {
+	french := Of("fr-CA")
+	euros := &model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "EUR"}}
+	dollars := &model.Format{Kind: "currency", FormatOptions: model.FormatOptions{Currency: "USD"}}
+	at := time.Date(2026, 2, 9, 15, 4, 0, 0, time.UTC)
+	for _, c := range []struct{ got, want string }{
+		{french.Number(1234.5, nil), "1\u202f234,50"},
+		{french.Number(-1234.5, euros), "-1\u202f234,50\u00a0€"},
+		{french.Number(1234.5, dollars), "1\u202f234,50\u00a0$US"},
+		{french.Percent(12.3), "12,3\u00a0%"},
+		{french.Number(1, &model.Format{Kind: model.Weekday}), "lundi"},
+		{french.Date("2026-02-09"), "09/02/2026"},
+		{french.Moment(at), "09/02/2026 15:04 UTC"},
+		{french.Styled("2026-02-09", "medium"), "9 févr 2026"},
+		{french.Styled("2026-02-09", "long"), "9 février 2026"},
+		{french.Styled("2026-02-09", "weekday"), "lun. 09/02"},
+		{french.Styled("2026-02-09", "day_month"), "09 févr"},
+		{french.Styled("2026-02-09", "month_long"), "février 2026"},
+		{french.Styled("2026-02-09", "quarter"), "T1 2026"},
+		{french.With(Formats{Dates: "ymd"}).Styled("2026-02-09", "weekday"), "lun. 02-09"},
+	} {
+		if c.got != c.want {
+			t.Errorf("got %q instead of %q", c.got, c.want)
+		}
+	}
+}

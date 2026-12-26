@@ -1,12 +1,12 @@
 # Public demonstration with temporary workspaces
 
 The `/demo` entry lets a visitor try the actual Studio without signing up. Visitors
-can choose Portuguese, English or Spanish before creating the example. Choosing
+can choose Portuguese, English, Spanish or French before creating the example. Choosing
 **Try with sample data** creates a private organization, a temporary editor and a
 separate SQLite copy of the small-business example. It opens the ready dashboard:
 sales, average order, a target, receivables and seller/customer breakdowns. All
-figures are fictional BRL data from June–September 2026, including in English and
-Spanish. See [sample definitions](onboarding.md#the-sample-data-is-a-real-database).
+figures are fictional BRL data from June–September 2026, whatever the
+language. See [sample definitions](onboarding.md#the-sample-data-is-a-real-database).
 
 The visitor can inspect the data, change analyses, create dashboards and publish
 inside that temporary workspace. The banner shows the remaining time and links to

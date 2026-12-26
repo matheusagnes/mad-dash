@@ -207,7 +207,7 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   **scoped JWTs**, **locked parameters as row-level security** (mint per customer; they
   can only ever see their rows), per-dashboard origin allowlists, instant revocation and
   key rotation. The embedded page receives rendered blocks only — never SQL, schemas or
-  credentials. [Host guide →](docs/embedding.md)
+  credentials. [Host guide →](docs/embedding.md) · [With Next.js →](docs/nextjs-embed.md)
 - **Public links** — an anonymous `/p/{token}` page of a dashboard or of one card, serving
   the published snapshot and nothing else, with a password and a last day if you want, and a
   count of visits. Revocable in one click; re-enabling mints a different token.
@@ -401,7 +401,7 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 - **Keyboard-first** — `g d`/`g m` to navigate, `c` to create, `⌘S` to save, `⌘⇧P` to
   publish, `⌘K` to search, `?` for the cheat sheet, with bare letters staying out of the
   way while you type in a field or in Monaco. [Reference →](docs/onboarding.md)
-- **i18n** — pt-BR (the default), English and Spanish out of the box, ~3,000 keys each
+- **i18n** — pt-BR (the default), English, Spanish and French out of the box, ~7,000 keys each
   with three-way parity enforced in CI. The embed and public-link entries ship their own
   isolated bundles, so the studio's strings never reach a customer's iframe.
 
@@ -495,6 +495,7 @@ mad-dash/
 | [templates](docs/templates.md) | one dashboard copied for each customer, and brought up to date |
 | [brand and themes](docs/brand-and-themes.md) | name, logo, icon, color, font, saved themes and pictures in dashboards |
 | [embedding](docs/embedding.md) | iframe embeds, scoped JWTs, locked params, the embedded assistant |
+| [nextjs-embed](docs/nextjs-embed.md) | the same in an application made with Next.js |
 | [assistant](docs/assistant.md) | the Studio assistant: BYOK keys, its tools, its limits |
 | [mcp](docs/mcp.md) | the MCP Gateway for external agents |
 | [notifications](docs/notifications.md) | channels, subscriptions, alerts, insight digests, PDF export |

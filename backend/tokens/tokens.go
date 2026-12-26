@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"hash/crc32"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -81,7 +82,8 @@ type Session struct {
 	IP, Device string
 	OnlyIn     *int64     // the one organization it works in, or nil for all
 	Until      *time.Time // when it ends by itself, if before the others do
-	Host       *int64     // the system that vouched for the person
+	Provider   *models.ProviderSession
+	Host       *int64 // the system that vouched for the person
 	// Can is what it may do in the page of that system, or nil for a session of the studio.
 	Can      []string
 	Customer *int64
@@ -106,6 +108,10 @@ func Issue(ctx context.Context, user *models.User, session Session) (string, err
 	if session.Device != "" {
 		token.Device = &session.Device
 	}
+	if session.Provider != nil {
+		token.Provider = new(db.NewJSON(*session.Provider))
+		token.ProviderDigest = new(ofProvider(session.Provider.Connection, session.Provider.NameID))
+	}
 	if err := model.Create(ctx, &token); err != nil {
 		return "", err
 	}
@@ -113,15 +119,36 @@ func Issue(ctx context.Context, user *models.User, session Session) (string, err
 	return strconv.FormatInt(token.ID, 10) + "|" + secret, nil
 }
 
-// Revoke ends the session the request came with.
-func Revoke(r *web.Request) error {
+// Revoke ends the session the request came with, and returns it, or nil for none.
+func Revoke(r *web.Request) (*models.AccessToken, error) {
 	token, err := find(r)
 	if token == nil || err != nil {
-		return err
+		return nil, err
 	}
 
-	return model.Delete(r, token)
+	return token, model.Delete(r, token)
 }
+
+// RevokeProvider ends the sessions that began with the ones of a provider: all of a person, or
+// the ones it names. One that the provider gave no name to could be any of them.
+func RevokeProvider(ctx context.Context, connection, nameID string, sessions []string) error {
+	open, err := model.Query[models.AccessToken]().WhereEq("provider_digest", ofProvider(connection, nameID)).Get(ctx)
+	if err != nil {
+		return err
+	}
+	for i := range open {
+		if named := open[i].Provider.V.Session; len(sessions) > 0 && named != "" && !slices.Contains(sessions, named) {
+			continue
+		}
+		if err := model.Delete(ctx, &open[i]); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func ofProvider(connection, nameID string) string { return Digest(connection + "\n" + nameID) }
 
 // RevokeAll ends every session of a person.
 func RevokeAll(ctx context.Context, user int64) error { return RevokeOthers(ctx, user, 0) }

@@ -324,7 +324,7 @@ func (v *viewer) describe(ctx context.Context, runs []models.QueryRun) ([]run, e
 			ID: one.ID, Source: one.Source, Status: one.Status, DetailsRestricted: v.restricted(one),
 			ExecMS: one.ExecMS, CacheHit: one.CacheHit, CreatedAt: api.Time(&one.CreatedAt),
 		}
-		if source := sources[one.DataSourceID]; source != nil {
+		if source := sources[one.DataSourceID]; source != nil && v.may.See(models.DataSourceSubject, source.ID) {
 			shown[i].DataSource = &subject{source.ULID, source.Name, source.Engine, source.DeletedAt != nil}
 		}
 		if one.UserID != nil && users[*one.UserID] != nil {
@@ -488,7 +488,10 @@ func ShowPerformance(r *web.Request) *web.Response {
 		t := &perSource[i]
 		bySource[i] = sourceShown{Deleted: true, Runs: t.Runs, Failed: t.Failed, AvgMS: t.mean(), MaxMS: t.Worst}
 		if s := sources[t.DataSourceID]; s != nil {
-			bySource[i].ULID, bySource[i].Name, bySource[i].Engine, bySource[i].Deleted = &s.ULID, &s.Name, &s.Engine, s.DeletedAt != nil
+			bySource[i].Deleted = s.DeletedAt != nil
+			if v.may.See(models.DataSourceSubject, s.ID) {
+				bySource[i].ULID, bySource[i].Name, bySource[i].Engine = &s.ULID, &s.Name, &s.Engine
+			}
 		}
 	}
 

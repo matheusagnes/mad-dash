@@ -26,6 +26,7 @@ var open = []string{
 	"GET /api/v1/auth/saml/{connection}/login", "GET /api/v1/auth/saml/{connection}/metadata", "POST /api/v1/auth/saml/{connection}/acs",
 	// The own system of an organization signs who the person is.
 	"POST /api/v1/auth/host",
+	"GET /api/v1/auth/saml/{connection}/logout", "POST /api/v1/auth/saml/{connection}/logout",
 	// Whoever has the address was invited.
 	"GET /api/v1/invitations/{token}", "POST /api/v1/invitations/{token}/accept",
 	// Refused unless the installation is a demonstration.
