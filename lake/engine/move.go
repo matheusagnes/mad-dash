@@ -73,14 +73,14 @@ func (w *Writer) Move(ctx context.Context, to string) (*Moved, error) {
 	}
 	done := &Moved{Moved: true}
 	for _, table := range tables {
-		if err := w.run(ctx, "CREATE TABLE moved."+table.name()+" AS SELECT * FROM lake."+table.name()); err != nil {
+		if err := w.run(ctx, "CREATE TABLE moved."+table.full()+" AS SELECT * FROM lake."+table.full()); err != nil {
 			return nil, err
 		}
-		had, rows, err := w.sum(ctx, "lake."+table.name())
+		had, rows, err := w.sum(ctx, "lake."+table.full())
 		if err != nil {
 			return nil, err
 		}
-		has, _, err := w.sum(ctx, "moved."+table.name())
+		has, _, err := w.sum(ctx, "moved."+table.full())
 		if err != nil {
 			return nil, err
 		}
@@ -95,20 +95,20 @@ func (w *Writer) Move(ctx context.Context, to string) (*Moved, error) {
 	return done, w.rest()
 }
 
-type named struct{ schema, table string }
+type tableName struct{ schema, table string }
 
-func (n named) name() string { return identifier(n.schema) + "." + identifier(n.table) }
+func (n tableName) full() string { return identifier(n.schema) + "." + identifier(n.table) }
 
 // every table of the lake, and the ones beside the published ones.
-func (w *session) every(ctx context.Context) ([]named, error) {
+func (w *session) every(ctx context.Context) ([]tableName, error) {
 	rows, err := w.conn.QueryContext(ctx, "SELECT schema_name, table_name FROM duckdb_tables() WHERE database_name = 'lake' ORDER BY ALL")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var tables []named
+	var tables []tableName
 	for rows.Next() {
-		var one named
+		var one tableName
 		if err := rows.Scan(&one.schema, &one.table); err != nil {
 			return nil, err
 		}
@@ -237,7 +237,7 @@ func (w *session) empty(ctx context.Context) error {
 		return err
 	}
 	for _, table := range tables {
-		if err := run(ctx, w.conn, "DROP TABLE lake."+table.name()); err != nil {
+		if err := run(ctx, w.conn, "DROP TABLE lake."+table.full()); err != nil {
 			return err
 		}
 	}
