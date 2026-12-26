@@ -29,7 +29,8 @@ type Past struct {
 	Undone   bool `json:"undone"`
 }
 
-// Changes are the last ones of a target. Each person has their own, and administrators everybody's.
+// Changes are the last ones of a target. Each person has their own, and administrators who see every
+// row have everybody's.
 func (a *Access) Changes(ctx context.Context) *model.Builder[models.WriteChange] {
 	query := tenant.Query[models.WriteChange](ctx).WhereEq("write_target_id", a.Target.ID).OrderByDesc("id")
 	switch {
@@ -165,7 +166,7 @@ func (a *Access) Undo(ctx context.Context, ulid string) (*models.WriteChange, er
 	}
 	undo := models.WriteChange{Kind: models.WriteUndo, RequestKey: "undo:" + past.ULID, UndoesID: &past.ID}
 
-	return a.write(ctx, undo, func(t *table) ([]Entry, error) {
+	return a.write(ctx, undo, nil, func(t *table) ([]Entry, error) {
 		if t.source != past.DataSourceID {
 			return nil, conflict(0, Gone) // it was in the database of another customer
 		}

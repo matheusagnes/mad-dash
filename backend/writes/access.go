@@ -28,7 +28,7 @@ type Access struct {
 	Source *models.DataSource
 	// Fields are the ones that the person may know of.
 	Fields []writing.Field
-	// Undoes: they may undo what others did.
+	// Undoes: they may see and undo what others did.
 	Undoes bool
 
 	rows *sqlgen.RowScope
@@ -62,7 +62,8 @@ func Find(ctx context.Context, ulid string) (*Access, error) {
 	if err != nil {
 		return nil, err
 	}
-	access.Undoes = tenant.Role(ctx).Includes(models.Admin)
+	// The record has the values of rows, and the rules hold for administrators too.
+	access.Undoes = tenant.Role(ctx).Includes(models.Admin) && !access.restricted()
 	if may.External() && !access.Source.PerCustomer && access.Source.CustomerID == nil && access.rows == sqlgen.EveryRow {
 		// Nothing in this database says which rows are of their customer.
 		return nil, api.NotFound()
@@ -216,7 +217,7 @@ func key(target *models.WriteTarget) []writing.Field {
 }
 
 // restricted: they do not see every row, so the reasons of the database could tell them of others.
-func (a *Access) restricted() bool { return len(a.only) > 0 }
+func (a *Access) restricted() bool { return len(a.only) > 0 || len(a.fixed) > 0 }
 
 func invalid(details any) error {
 	return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The request payload is invalid.", details)

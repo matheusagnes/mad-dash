@@ -55,6 +55,8 @@ const (
 	WritePending = "pending"
 	WriteDone    = "done"
 	WriteUnknown = "unknown"
+	// WriteFailed is of a procedure, which may have kept something by itself before it failed.
+	WriteFailed = "failed"
 )
 
 // The kinds of a WriteChange.

@@ -69,7 +69,7 @@ func (a *Access) Apply(ctx context.Context, request string, changes []Change) (*
 		}
 	}
 
-	return a.write(ctx, models.WriteChange{Kind: models.WriteRows, RequestKey: request}, func(t *table) ([]Entry, error) {
+	return a.write(ctx, models.WriteChange{Kind: models.WriteRows, RequestKey: request}, nil, func(t *table) ([]Entry, error) {
 		entries := make([]Entry, len(ready))
 		for i, change := range ready {
 			entry, err := t.apply(i, change)
@@ -347,7 +347,8 @@ func (t *table) create(columns []string, values []any) ([]any, error) {
 
 // write writes down what work is going to keep before the database of the customer keeps it. If
 // this server stops in between, the record says that nobody knows, and not that nothing was done.
-func (a *Access) write(ctx context.Context, change models.WriteChange, work func(*table) ([]Entry, error)) (*models.WriteChange, error) {
+// Called is what the record of a procedure has.
+func (a *Access) write(ctx context.Context, change models.WriteChange, called []Entry, work func(*table) ([]Entry, error)) (*models.WriteChange, error) {
 	source, err := sources.Answering(ctx, a.Source)
 	if err != nil {
 		return nil, err
@@ -372,14 +373,21 @@ func (a *Access) write(ctx context.Context, change models.WriteChange, work func
 	change.WriteTargetID, change.DataSourceID, change.Status = a.Target.ID, source.ID, models.WritePending
 	err = databases.Write(ctx, source, func(writer *sources.Writer) error {
 		of.Writer = writer
+		if a.Target.Kind == models.WriteProcedure {
+			// It may keep something by itself and fail after, so it is written down before it runs.
+			entries = called
+			if err := a.note(ctx, &change, entries); err != nil {
+				return err
+			}
+			_, err := work(of)
+
+			return err
+		}
 		var err error
 		if entries, err = work(of); err != nil {
 			return err
 		}
 		change.RowCount = len(entries)
-		if a.Target.Kind == models.WriteProcedure {
-			change.RowCount = 0
-		}
 
 		return a.note(ctx, &change, entries)
 	})
@@ -387,6 +395,9 @@ func (a *Access) write(ctx context.Context, change models.WriteChange, work func
 	if failure, _ := errors.AsType[*api.Error](err); err != nil {
 		if failure != nil && failure.Code == api.WriteUnknown {
 			a.settle(after, &change, models.WriteUnknown, entries)
+		} else if change.ID != 0 && a.Target.Kind == models.WriteProcedure {
+			a.settle(after, &change, models.WriteFailed, entries)
+			err = halfway(err)
 		} else if change.ID != 0 {
 			if _, err := tenant.Query[models.WriteChange](after).WhereEq("id", change.ID).Delete(after); err != nil {
 				slog.ErrorContext(after, "A change that was not made is still in the record.", "error", err)
@@ -398,6 +409,17 @@ func (a *Access) write(ctx context.Context, change models.WriteChange, work func
 	a.settle(after, &change, models.WriteDone, entries)
 
 	return &change, nil
+}
+
+// halfway is the error of a procedure that began. No transaction reaches what it kept by itself.
+func halfway(err error) error {
+	var details any
+	if failure, ok := errors.AsType[*api.Error](err); ok {
+		details = failure.Details
+	}
+
+	return errors.Join(api.Fail(http.StatusUnprocessableEntity, api.WriteFailed,
+		"The procedure failed, and may have changed something before that. Look at the rows before trying again.", details), err)
 }
 
 func (a *Access) isNew(ctx context.Context, request string) error {
@@ -475,7 +497,7 @@ func (a *Access) settle(ctx context.Context, change *models.WriteChange, status 
 // a row is needed by others, says what there is in the ones that they do not see.
 func (a *Access) discreet(err error) error {
 	failure, _ := errors.AsType[*api.Error](err)
-	if failure == nil || failure.Code != api.WriteRefused || !a.restricted() {
+	if failure == nil || failure.Code != api.WriteRefused && failure.Code != api.WriteFailed || !a.restricted() {
 		return err
 	}
 	if details, ofDatabase := failure.Details.(*ordered.Map); ofDatabase {
@@ -505,8 +527,8 @@ func (a *Access) Call(ctx context.Context, request string, sent map[string]any) 
 		return nil, err
 	}
 
-	return a.write(ctx, models.WriteChange{Kind: models.WriteCall, RequestKey: request}, func(t *table) ([]Entry, error) {
-		return []Entry{{After: told}}, t.Writer.Do(statement)
+	return a.write(ctx, models.WriteChange{Kind: models.WriteCall, RequestKey: request}, []Entry{{After: told}}, func(t *table) ([]Entry, error) {
+		return nil, t.Writer.Do(statement)
 	})
 }
 

@@ -40,6 +40,7 @@ const (
 	WriteConflict                 = "write.conflict"
 	WriteRepeated                 = "write.repeated"
 	WriteUnknown                  = "write.unknown"
+	WriteFailed                   = "write.failed"
 	ResourceNotFound              = "resource.not_found"
 	AIConversationNotFound        = "ai.conversation_not_found"
 	InvitationInvalid             = "invitation.invalid"
