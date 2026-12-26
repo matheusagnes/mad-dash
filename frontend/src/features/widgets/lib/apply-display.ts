@@ -202,6 +202,7 @@ function carry(input: Record<string, unknown>, block: Block): void {
     if (typeof value === 'string') input[key] = value;
   }
   if ('labelFormat' in block) input.labelFormat = block.labelFormat;
+  if ('seriesFormat' in block) input.seriesFormat = block.seriesFormat;
   if ('notices' in block) input.notices = block.notices;
   if ('format' in block) input.format = block.format;
 }

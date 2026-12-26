@@ -273,7 +273,8 @@ type Map struct {
 	SubCol    string   `json:"subCol,omitzero"`
 	TitleCol  string   `json:"titleCol,omitzero"`
 	RightCol  string   `json:"rightCol,omitzero"`
-	ToCol     string   `json:"toCol,omitzero"` // where a flow goes, from LabelCol
+	ToCol     string   `json:"toCol,omitzero"`    // where a flow goes, from LabelCol
+	SplitCol  string   `json:"splitCol,omitzero"` // each value of it is a series
 	StartCol  string   `json:"startCol,omitzero"`
 	EndCol    string   `json:"endCol,omitzero"`
 	Levels    []string `json:"levels,omitzero"` // of a tree, from the outside

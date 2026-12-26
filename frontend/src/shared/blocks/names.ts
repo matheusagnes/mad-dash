@@ -9,6 +9,19 @@ import type { Block, BlockFormat, TreeNode } from './types';
 type Format = BlockFormat | null | undefined;
 type Write = (label: string, format: Format) => string;
 
+/** Of a name as "1 · Orders", only what comes first is a value of the data. */
+export function nameSeries<T extends { name: string }>(
+  items: T[],
+  format: Format,
+  write: Write = formatLabel,
+): T[] {
+  if (!format) return items;
+  return items.map((item) => {
+    const [value = '', ...rest] = item.name.split(' · ');
+    return { ...item, name: [write(value, format), ...rest].join(' · ') };
+  });
+}
+
 function rewrite(block: Block, write: Write): Block {
   if (block.type === 'pivot') {
     const path = (headers: string[], formats: typeof block.rowFormats) =>
@@ -25,6 +38,8 @@ function rewrite(block: Block, write: Write): Block {
   }
   const labelFormat = 'labelFormat' in block ? block.labelFormat : undefined;
   const name = (label: string) => write(label, labelFormat);
+  const series = <T extends { name: string }>(items: T[]): T[] =>
+    nameSeries(items, 'seriesFormat' in block ? block.seriesFormat : undefined, write);
   const each = <T extends { label: string }>(items: T[]): T[] =>
     items.map((item) => ({ ...item, label: name(item.label) }));
 
@@ -43,13 +58,14 @@ function rewrite(block: Block, write: Write): Block {
       return { ...block, items: each(block.items) };
     case 'list':
       return { ...block, items: block.items.map((item) => ({ ...item, title: name(item.title) })) };
-    case 'bars':
     case 'combo':
-    case 'radar':
       return { ...block, categories: block.categories.map(name) };
+    case 'bars':
+    case 'radar':
+      return { ...block, categories: block.categories.map(name), series: series(block.series) };
     case 'line':
     case 'area':
-      return { ...block, xLabels: block.xLabels.map(name) };
+      return { ...block, xLabels: block.xLabels.map(name), series: series(block.series) } as Block;
     case 'trend':
       return { ...block, xLabels: block.xLabels?.map(name) };
     case 'heatmap':

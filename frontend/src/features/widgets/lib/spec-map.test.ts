@@ -141,6 +141,8 @@ describe('charts with more than one group', () => {
     ['heatmap', { xCol: 'region', yCol: 'month', valueCol: 'total' }],
     ['sankey', { labelCol: 'region', toCol: 'month', valueCol: 'total' }],
     ['treemap', { levels: ['region', 'month', 'city'], valueCol: 'total' }],
+    ['line', { xCol: 'region', splitCol: 'month', series: [{ name: 'total', col: 'total' }] }],
+    ['radar', { labelCol: 'region', splitCol: 'month', series: [{ name: 'total', col: 'total' }] }],
     ['calendar', { xCol: 'region', valueCol: 'total' }],
     ['map_br', { labelCol: 'region', valueCol: 'total' }],
     ['gantt', undefined],
@@ -148,11 +150,14 @@ describe('charts with more than one group', () => {
     expect(deriveMap(type, mapping)).toEqual(map);
   });
 
-  it.each(['heatmap', 'sankey', 'treemap'] as const)('%s opens again as it was saved', (type) => {
-    const map = deriveMap(type, mapping)!;
-    const saved = { ...sqlSpec(map), display: { type, style: {} } };
-    expect(deriveMap(type, mappingFromSpec(saved))).toEqual(map);
-  });
+  it.each(['heatmap', 'sankey', 'treemap', 'bars', 'area'] as const)(
+    '%s opens again as it was saved',
+    (type) => {
+      const map = deriveMap(type, mapping)!;
+      const saved = { ...sqlSpec(map), display: { type, style: {} } };
+      expect(deriveMap(type, mappingFromSpec(saved))).toEqual(map);
+    },
+  );
 
   it('needs its groups', () => {
     expect(mappingSatisfies('heatmap', wells('region', 'total'))).toBe(false);
