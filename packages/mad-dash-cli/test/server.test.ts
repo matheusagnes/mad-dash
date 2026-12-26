@@ -28,7 +28,7 @@ async function person(path: string, body: unknown, token?: string) {
 it.skipIf(url === undefined)('takes the content out and puts a change back', async () => {
   const { token } = await person('/auth/login', { email: 'demo@mad-dash.dev', password: 'mad-dash-demo' });
   const { key } = await person(
-    '/api-keys',
+    '/organizations/current/api-keys',
     { name: 'CLI test', role: 'admin', ttlDays: 1, scopes: ['code:write'] },
     token,
   );

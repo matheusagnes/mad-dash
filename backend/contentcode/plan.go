@@ -136,6 +136,9 @@ func prepare(ctx context.Context, may *permissions.Permissions, files modelcode.
 		return nil, err
 	}
 
+	for _, status := range []modelcode.Status{modelcode.Created, modelcode.Updated, modelcode.Unchanged, modelcode.Removed, modelcode.Unmanaged, modelcode.Conflict} {
+		w.plan.Counts[string(status)] = 0
+	}
 	for _, entry := range w.plan.Entries {
 		w.plan.Counts[string(entry.Status)]++
 		w.plan.CanApply = w.plan.CanApply && entry.Status != modelcode.Conflict
