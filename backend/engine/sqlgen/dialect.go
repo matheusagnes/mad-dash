@@ -120,7 +120,9 @@ var dialects = map[string]*dialect{
 			"month": "period_diff(extract(year_month from {0}), extract(year_month from {1}))",
 			"year":  "(extract(year from {0}) - extract(year from {1}))",
 		},
-		extract:    map[string]string{"week": "week({0}, 3)", "weekday": "(weekday({0}) + 1)"},
+		extract: map[string]string{"week": "week({0}, 3)", "weekday": "(weekday({0}) + 1)"},
+		// MariaDB gives the variance of whole numbers with only four decimals.
+		aggregates: map[model.Aggregation]string{model.Variance: "var_samp({0} * 1e0)"},
 		adds:       map[string]string{"": "date_add({0}, interval {1} {2})"},
 		position:   "locate({1}, {0})",
 		divide:     guardedDivision,
