@@ -12,6 +12,7 @@ const (
 	AuthResetUnavailable          = "auth.reset_unavailable"
 	AuthResetInvalid              = "auth.reset_invalid"
 	AuthTooManyAttempts           = "auth.too_many_attempts"
+	AuthSecondFactorRequired      = "auth.second_factor_required"
 	PlanUpgradeRequired           = "plan.upgrade_required"
 	EmbedWidgetOutOfScope         = "embed.widget_out_of_scope"
 	AIEmbedDisabled               = "ai.embed_disabled"

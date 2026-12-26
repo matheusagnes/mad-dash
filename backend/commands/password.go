@@ -25,16 +25,10 @@ func (*SetPassword) Arguments() []laravel.Argument {
 }
 
 func (*SetPassword) Run(ctx context.Context, c *console.Console) error {
-	found, err := model.Query[models.User]().WhereRaw("LOWER(email) = ?", strings.ToLower(c.Args[0])).WhereEq("service", false).Limit(2).Get(ctx)
+	user, err := person(ctx, c, c.Args[0])
 	if err != nil {
 		return err
 	}
-	if len(found) != 1 {
-		c.Errorf("%d accounts have the address %q.", len(found), c.Args[0])
-
-		return misused
-	}
-	user := &found[0]
 	password, err := c.Secret(ctx, "New password", console.Validate(func(answer string) error {
 		if problem := passwords.Problem(ctx, answer); problem != "" {
 			return errors.New(problem)
@@ -59,4 +53,19 @@ func (*SetPassword) Run(ctx context.Context, c *console.Console) error {
 	c.Successf("%s has a new password, and has to sign in again everywhere.", user.Email)
 
 	return nil
+}
+
+// person finds an account by its address.
+func person(ctx context.Context, c *console.Console, email string) (*models.User, error) {
+	found, err := model.Query[models.User]().WhereRaw("LOWER(email) = ?", strings.ToLower(email)).WhereEq("service", false).Limit(2).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(found) != 1 {
+		c.Errorf("%d accounts have the address %q.", len(found), email)
+
+		return nil, misused
+	}
+
+	return &found[0], nil
 }

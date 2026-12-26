@@ -62,8 +62,7 @@ func ResetPassword(r *web.Request) *web.Response {
 // UpdatePassword ends the other sessions, and not the one it is asked in.
 func UpdatePassword(r *web.Request) *web.Response {
 	user := r.User[models.User]()
-	// A provider that answers for one organization does not decide who enters the others.
-	if !user.HasPassword() || user.OnlyIn != 0 {
+	if !mayDecide(user) {
 		return web.Fail(api.Fail(http.StatusForbidden, api.AuthForbidden, "This session cannot change a password."))
 	}
 	data, err := input.Read(r)

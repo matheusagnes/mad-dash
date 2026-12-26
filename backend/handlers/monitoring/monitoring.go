@@ -13,6 +13,7 @@ import (
 
 	"app/access"
 	"app/api"
+	"app/factors"
 	"app/input"
 	"app/models"
 	"app/monitoring"
@@ -44,9 +45,15 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	ids := make([]int64, len(allowed))
-	for i := range allowed {
-		ids[i] = allowed[i].OrganizationID
+	ids := make([]int64, 0, len(allowed))
+	for _, one := range allowed {
+		missing, err := factors.Missing(r, r.User[models.User](), one.Organization)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if !missing {
+			ids = append(ids, one.OrganizationID)
+		}
 	}
 	page, err := model.Query[models.Organization]().WhereIn("id", ids).
 		WhereContainsIf(data.String("search") != "", "name", data.String("search")).

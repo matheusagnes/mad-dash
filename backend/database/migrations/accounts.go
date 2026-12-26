@@ -20,6 +20,7 @@ func accountTables(ctx context.Context) error {
 			table.JSON("cache_policy").Nullable()
 			table.BigInteger("timelines_epoch").Nullable()
 			table.Boolean("row_security_enforced").Default(false)
+			table.Boolean("requires_second_factor").Default(false)
 			table.Timestamps()
 			table.SoftDeletes()
 		}},
@@ -57,10 +58,27 @@ func accountTables(ctx context.Context) error {
 			table.Timestamp("expires_at").Index()
 			table.Timestamps()
 		}},
+		table{"second_factors", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("user_id").Unique().Constrained().CascadeOnDelete()
+			table.Text("secret")
+			table.Timestamp("confirmed_at").Nullable()
+			table.BigInteger("last_step").Default(0)
+			table.Timestamps()
+		}},
+		table{"recovery_codes", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("second_factor_id").Constrained().CascadeOnDelete()
+			table.Char("hash").Length(64)
+			table.Timestamp("created_at")
+
+			table.Unique("second_factor_id", "hash")
+		}},
 		table{"sign_ins", func(table *schema.Blueprint) {
 			table.ID()
 			table.ForeignID("user_id").Nullable().Constrained().CascadeOnDelete()
 			table.ForeignID("only_in").Nullable().References("organizations").CascadeOnDelete()
+			table.ForeignID("by_id").Nullable().References("users").NullOnDelete()
 			table.String("method").Length(16)
 			table.String("outcome").Length(24)
 			table.String("ip_address").Length(45).Nullable()
