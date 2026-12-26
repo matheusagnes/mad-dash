@@ -49,7 +49,11 @@ export function useUpdateSnippet() {
 
 export function useWriteSnippet() {
   return useMutation({
-    mutationFn: ({ ulid, dataSourceUlid, names }: {
+    mutationFn: ({
+      ulid,
+      dataSourceUlid,
+      names,
+    }: {
       ulid: string;
       dataSourceUlid: string;
       names: Record<string, string>;

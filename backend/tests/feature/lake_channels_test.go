@@ -222,6 +222,7 @@ func TestNoChannelGivesATableOfTheLakeThatIsForOthers(t *testing.T) {
 			"/api/v1/lineage/graph":                           {"node=dataset:" + m.boxes, "node=widget:" + m.cards["closed"], "node=datasource:" + source},
 			"/api/v1/lineage/impact":                          {"node=dataset:" + m.boxes},
 			"/api/v1/metadata/datasources/{ulid}/columns":     {"table=sales", "table=qxsalaries"},
+			"/api/v1/operations/content":                      {"problem=failing", "problem=duplicated", "problem=broken"},
 			"/api/v1/questions/joins":                         {"model=" + m.dataset, "model=" + m.boxes, "widget=" + m.cards["closed"]},
 			"/api/v1/questions/source":                        {"model=" + m.boxes, "widget=" + m.cards["closed"], "table=qxsalaries&dataSource=" + source},
 			"/api/v1/search":                                  {"q=qx", "q=sales"},

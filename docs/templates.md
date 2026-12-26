@@ -68,3 +68,12 @@ stop the others.
 
 Agents have `list_templates`, `get_template` and `apply_template`, which takes `dryRun` and asks a person first in the chat of
 the studio.
+
+## Ready-made dashboards
+
+Under the templates are the dashboards that come with the product, one for each service that a
+[connected account](connected-accounts.md) may be of: ads, social networks, sites and searches. An account that already
+has rows gets its dashboard with one click, filed in the place of the customer that the connection is of. The cards are
+made of the tables that the account reads, so one that reads less has fewer cards.
+
+It is a dashboard like any other: change it, or make it a template for the other customers.

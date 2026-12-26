@@ -21,6 +21,8 @@ function renderActions(overrides: Partial<Parameters<typeof ViewActions>[0]> = {
       onExportXlsx={noop}
       onExportPdf={noop}
       onPresent={noop}
+      onTv={noop}
+      onCopyAddress={noop}
       onRefresh={noop}
       refreshing={false}
       pdfProgress={null}
@@ -46,7 +48,15 @@ describe('dashboard reading actions', () => {
     await user.click(screen.getByRole('button', { name: 'Mais ações' }));
     expect(
       (await screen.findAllByRole('menuitem')).map((item) => item.textContent?.trim()),
-    ).toEqual(['Assinaturas', 'Incorporar', 'Exportar Excel', 'Exportar PDF', 'Versões']);
+    ).toEqual([
+      'Assinaturas',
+      'Incorporar',
+      'Exportar Excel',
+      'Exportar PDF',
+      'Copiar link com os filtros',
+      'Modo TV',
+      'Versões',
+    ]);
     expect(screen.getByText('Baixar resultados carregados')).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Versões' })).toHaveAttribute(
       'href',
@@ -63,7 +73,13 @@ describe('dashboard reading actions', () => {
     await user.click(screen.getByRole('button', { name: 'Mais ações' }));
     expect(
       (await screen.findAllByRole('menuitem')).map((item) => item.textContent?.trim()),
-    ).toEqual(['Exportar Excel', 'Exportar PDF', 'Versões']);
+    ).toEqual([
+      'Exportar Excel',
+      'Exportar PDF',
+      'Copiar link com os filtros',
+      'Modo TV',
+      'Versões',
+    ]);
   });
   it('hides embedding until a publication exists and supports keyboard export', async () => {
     const user = userEvent.setup();

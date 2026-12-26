@@ -4375,6 +4375,17 @@
       "widthsHint": "In pixels, from {{least}} to {{most}}. Empty fits the content.",
       "automatic": "Automatic",
       "list": "Show as a list"
+    },
+    "mix": {
+      "title": "Calculation with other cards",
+      "hint": "Puts the number of this card together with the ones of others, as each person sees them: what two networks spent, or revenue divided by spend.",
+      "add": "Another card",
+      "formula": "Calculation",
+      "label": "Name of the result",
+      "remove": "Take out {{name}}",
+      "unused": "Use {{name}} in the calculation, or take the card out.",
+      "most": "At most 10 cards.",
+      "unknown": "A card that you do not see"
     }
   },
   "dash": {
@@ -4446,7 +4457,10 @@
       "exportXlsx": "Export Excel",
       "layoutPublished": "Layout published on {{date}}",
       "publicationHint": "This date describes the dashboard layout, not when the source data changed.",
-      "filtersNotKept": "The filters could not be kept for your next visit."
+      "filtersNotKept": "The filters could not be kept for your next visit.",
+      "copyAddress": "Copy link with the filters",
+      "addressCopied": "Link copied, with the filters and the tab of now.",
+      "addressFailed": "Could not copy the link."
     },
     "text": {
       "text": "Text",
@@ -4657,7 +4671,9 @@
         "date_range": "Date range",
         "select": "Select",
         "boolean": "Yes/No",
-        "period": "Group dates by"
+        "period": "Group dates by",
+        "location": "Place",
+        "id": "Code (ID)"
       },
       "optionsTitle": "Options",
       "optionsStatic": "Static",
@@ -4693,7 +4709,29 @@
       "byNone": "Does not depend",
       "manual": "Apply the filters with a button",
       "manualHint": "Readers change several filters and only then update the charts.",
-      "sourceSeen": "People with a link or on a site only see values from the cards of this model. If the filter only reaches cards of SQL or of another model, they see all of them."
+      "sourceSeen": "People with a link or on a site only see values from the cards of this model. If the filter only reaches cards of SQL or of another model, they see all of them.",
+      "session": "Take the choice to the other dashboards",
+      "sessionHint": "For the dashboards that have a filter with the same key, until this browser tab is closed.",
+      "shownIn": "Where it is",
+      "shownInBar": "With the other filters",
+      "note": "Text: {{text}}",
+      "group": "Group",
+      "groupNone": "No group",
+      "place": "What the place is",
+      "places": {
+        "any": "Any place",
+        "country": "Country",
+        "state": "State",
+        "city": "City",
+        "postal": "Postal code"
+      },
+      "idHint": "Looks for the exact code. With “Multiple” it takes a list pasted from a spreadsheet.",
+      "bar": "Where the filters are",
+      "bars": {
+        "top": "Above the cards",
+        "side": "In a side panel",
+        "floating": "In a button that follows the screen"
+      }
     },
     "shareModal": {
       "title": "Share dashboard",
@@ -5602,6 +5640,10 @@
         "apply_template": {
           "running": "Applying the template to the customers…",
           "done": "Template applied"
+        },
+        "compare_customers": {
+          "running": "Comparing customers…",
+          "done": "Customers compared"
         },
         "list_metrics": {
           "running": "Listing metrics…",
@@ -7552,7 +7594,8 @@
       "source_replaced": "Replaced a connection in the content",
       "customer_databases_changed": "Changed the databases of the customers",
       "template_chosen": "Chose a dashboard as a template, or stopped",
-      "template_applied": "Applied a template to a customer"
+      "template_applied": "Applied a template to a customer",
+      "customer_overview_changed": "Changed the indicators of the customer overview"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -7767,7 +7810,8 @@
       "analytics": "Site and search",
       "sales": "Shops and sales",
       "crm": "CRM",
-      "email": "Email marketing"
+      "email": "Email marketing",
+      "calls": "Calls and messages"
     },
     "services": {
       "rest": "Any address that answers with JSON",
@@ -7779,6 +7823,20 @@
       "google_ads": "Spend and conversions by campaign, group and keyword",
       "google_analytics": "Visits, channels, pages and events of a site (GA4)",
       "google_search_console": "What people searched for at Google before coming to the site",
+      "youtube": "Views, minutes watched and videos of a channel",
+      "threads": "Views, followers and posts of a profile",
+      "tiktok": "Followers and videos of a profile",
+      "tiktok_ads": "Spend, conversions and campaigns",
+      "microsoft_ads": "Spend, results and campaigns of Bing and its partners",
+      "spotify_ads": "Spend, results and campaigns of Spotify",
+      "linkedin_pages": "Reach, followers and engagement of a page",
+      "business_profile": "How people find a place on Google and Maps",
+      "local_services": "Leads and cost of Google Local Services",
+      "linkedin_ads": "Spend, leads and campaigns",
+      "pinterest": "Impressions, followers and pins of a profile",
+      "pinterest_ads": "Spend, purchases and campaigns",
+      "x_ads": "Spend, clicks and campaigns",
+      "chatgpt_ads": "Spend, conversions and campaigns",
       "hotmart": "Sales, subscriptions and what was left for you",
       "kiwify": "Sales, campaigns and products",
       "eduzz": "Sales, campaigns and products",
@@ -7787,18 +7845,30 @@
       "nuvemshop": "Orders, products and customers of a store",
       "olist": "Orders, invoices, products and contacts of the ERP",
       "magazord": "The lists that the API of your store has",
+      "cardapio_web": "Orders, channels and products of a restaurant",
+      "repediu": "Sales and campaigns of a restaurant",
       "rd_crm": "Deals, pipelines, sources and contacts",
       "pipedrive": "Deals, pipelines and people",
       "hubspot": "Deals, pipelines and contacts",
       "kommo": "Leads, pipelines and contacts",
       "gohighlevel": "Opportunities, pipelines and contacts of a location",
+      "callrail": "Calls, sources and leads",
+      "twilio": "What calls and messages cost",
+      "ahrefs": "Visits from Google, links and positions",
+      "keyword_com": "The position of each word in Google",
       "rd_marketing": "Emails, funnel and conversion pages",
       "activecampaign": "Emails, automations and deals",
       "mailchimp": "Emails sent and the size of the lists",
       "egoi": "Emails sent and their results",
       "klaviyo": "Emails, automations and the revenue they brought",
       "hubspot_marketing": "Emails sent and their results",
-      "airtable": "A table of a base"
+      "airtable": "A table of a base",
+      "ifood": "Sales, charges and payouts of a store",
+      "kwai_ads": "Spend, clicks and conversions of the campaigns",
+      "phonetrack": "The lists that its API gives you",
+      "greatpages": "The lists that its API gives you",
+      "namtab": "The lists that its API gives you",
+      "leaper": "The lists that its API gives you"
     },
     "steps": {
       "connect": "Connection",
@@ -7852,7 +7922,13 @@
       "accountId": "Account ID",
       "token": "Access token",
       "workspace": "Workspace address",
-      "location": "Location ID"
+      "location": "Location ID",
+      "keySid": "SID of the API key",
+      "keySecret": "Secret of the API key",
+      "developerToken": "Developer token",
+      "refreshToken": "Refresh token",
+      "corpId": "Company ID (corp ID)",
+      "agentId": "Agency ID (agent ID)"
     },
     "placeholders": {
       "url": "https://",
@@ -7865,7 +7941,8 @@
       "attribution": "How long after the ad a result still counts. Changing it later reads everything again.",
       "clientSecret": "It is encrypted and not shown again, not even to you.",
       "consumerSecret": "It is encrypted and not shown again, not even to you.",
-      "token": "It is encrypted and not shown again, not even to you."
+      "token": "It is encrypted and not shown again, not even to you.",
+      "keySecret": "It is encrypted and not shown again, not even to you."
     },
     "choices": {
       "auth": {
@@ -8065,7 +8142,7 @@
         "name": "Google",
         "steps": [
           "At console.cloud.google.com, create a project or choose one.",
-          "In \"APIs & Services\", enable the ones that you will use: Google Sheets API, Google Ads API, Google Analytics Data API with the Google Analytics Admin API, or Google Search Console API.",
+          "In \"APIs & Services\", enable the ones that you will use: Google Sheets API, Google Ads API, Google Analytics Data API with the Google Analytics Admin API, Google Search Console API, or YouTube Data API v3 with the YouTube Analytics API.",
           "For Google Ads, ask in the console for the production access of the project. Without it, Google only shows test accounts.",
           "In \"Google Auth Platform\", fill in the name of the app and the audience. With an external audience in testing, only the addresses that you list can sign in, and the access ends in 7 days.",
           "In \"Clients\", create one of the type \"Web application\" and paste the return address below in \"Authorized redirect URIs\".",
@@ -8115,6 +8192,98 @@
           "Paste the return address below in the field of callback URLs.",
           "Copy the Client ID and the Client Secret here.",
           "The statistics need the Pro or the Advanced plan in the account that will be read."
+        ]
+      },
+      "threads": {
+        "name": "Threads",
+        "steps": [
+          "At developers.facebook.com, create an app and choose to use the Threads API.",
+          "Add the permissions threads_basic and threads_manage_insights.",
+          "Paste the return address below into the redirect callback URLs of Threads.",
+          "While the app is in development, only the testers of Threads that you add to it get in. For others, Meta asks for a review of the app.",
+          "Copy the ID and the secret of the Threads app here. They are not the ones of the app of Meta."
+        ]
+      },
+      "tiktok": {
+        "name": "TikTok",
+        "steps": [
+          "At developers.tiktok.com, create an app and add the Login Kit.",
+          "Add the scopes user.info.basic, user.info.profile, user.info.stats and video.list.",
+          "Paste the return address below into the redirect URI of the Login Kit, for the web.",
+          "Send the app for the review of TikTok. Until then, only the accounts of its sandbox get in.",
+          "Copy the client key and the client secret here. The app of TikTok Ads is another one."
+        ]
+      },
+      "tiktok_ads": {
+        "name": "TikTok Ads",
+        "steps": [
+          "At business-api.tiktok.com, become a developer and create an app.",
+          "Among the permissions, mark only the ones to read the ad accounts, the campaigns and the reports.",
+          "Paste the return address below into the advertiser redirect URL.",
+          "Wait for TikTok to approve the app, and copy its ID and its secret here."
+        ]
+      },
+      "linkedin": {
+        "name": "LinkedIn",
+        "steps": [
+          "At linkedin.com/developers, create an app and link it to the page of your company.",
+          "In Products, ask for the Advertising API. LinkedIn reviews the request.",
+          "In Auth, paste the return address below into the authorized redirect URLs.",
+          "Copy the client ID and the primary client secret here."
+        ]
+      },
+      "pinterest": {
+        "name": "Pinterest",
+        "steps": [
+          "At developers.pinterest.com, with a business account, ask for an app.",
+          "Paste the return address below into the redirect URIs of the app.",
+          "With trial access the app already reads. Ask for standard access when more people will use it.",
+          "Copy the app ID and the app secret key here. The same app serves the ads."
+        ]
+      },
+      "x": {
+        "name": "X",
+        "steps": [
+          "At developer.x.com, create an app and ask X for access to the Ads API.",
+          "In the settings of user authentication, choose a web app, a confidential client, and paste the return address below into the callback URL.",
+          "Ask for the permission ads.read only.",
+          "Copy the client ID and the client secret of OAuth 2.0 here. They are not the API key."
+        ]
+      },
+      "linkedin_pages": {
+        "name": "LinkedIn pages",
+        "steps": [
+          "At linkedin.com/developers, create an app only for this and link it to the page of your company.",
+          "In \"Products\", ask for the Community Management API. It has to be the only product of the app, and LinkedIn reviews the request.",
+          "In \"Auth\", paste the return address below in the authorized redirect URLs.",
+          "Copy the client ID and the primary secret here."
+        ]
+      },
+      "microsoft_ads": {
+        "name": "Microsoft Ads",
+        "steps": [
+          "At entra.microsoft.com, register an app for accounts of any organization and personal ones.",
+          "In \"Authentication\", add the platform Web with the return address below.",
+          "In \"Certificates & secrets\", create a client secret.",
+          "In the developer portal of Microsoft Advertising, ask for a developer token of production.",
+          "Copy the application ID, the secret and the token here."
+        ]
+      },
+      "spotify": {
+        "name": "Spotify",
+        "steps": [
+          "At developer.spotify.com/dashboard, create an app and choose the Ads API.",
+          "Paste the return address below in the redirect URIs.",
+          "Accept the terms of the Ads API in the Ads Manager of Spotify with the same account.",
+          "Copy the client ID and the client secret here."
+        ]
+      },
+      "cardapio_web": {
+        "name": "Cardápio Web",
+        "steps": [
+          "In the CW App Store, register as an integrator and ask for an app.",
+          "Ask for the permissions \"auth\" and \"orders\" and nothing else, and give the return address below as the redirect URI.",
+          "Copy the client ID here. The apps of this service have no secret."
         ]
       }
     },
@@ -8195,6 +8364,63 @@
         "In airtable.com/create/tokens, create a token.",
         "In the scopes, add data.records:read and schema.bases:read.",
         "In the access, choose the bases that can be read, and copy the token here."
+      ],
+      "chatgpt_ads": [
+        "In the Ads Manager of ChatGPT, open the settings of the ad account and create a key for the Advertiser API.",
+        "Choose the access only to read, and paste the key here. Each key is of one ad account."
+      ],
+      "callrail": [
+        "In CallRail, open Settings → Integrations → API Keys and create a key for API v3.",
+        "Paste the key here. It opens the accounts that its user sees."
+      ],
+      "twilio": [
+        "In the console of Twilio, copy the Account SID, which begins with AC.",
+        "Create an API key and copy its SID, which begins with SK, and its secret. The secret is shown only once.",
+        "mad-dash only asks for the usage of the account."
+      ],
+      "ahrefs": [
+        "In Ahrefs, the owner or an administrator opens Account settings → API keys and creates a key.",
+        "Paste the key here. Each reading uses units of your plan."
+      ],
+      "keyword_com": [
+        "In Keyword.com, open Settings → Account and copy the API token.",
+        "Paste it here. This service has no token only to read; mad-dash only asks for the positions."
+      ],
+      "repediu": [
+        "Ask the team of Repediu for a credential to read through Open Delivery. It comes as a client ID and a client secret.",
+        "In the panel of Repediu, each restaurant turns on your integration.",
+        "Paste the two here. They open the restaurants that turned it on."
+      ],
+      "ifood": [
+        "In developer.ifood.com.br, register an app of the centralized type, with the modules Merchant, Financial and Analytics and nothing else.",
+        "The owner of the store allows the app in the portal of iFood.",
+        "Paste the client ID and the client secret here. They open the stores that allowed the app."
+      ],
+      "kwai_ads": [
+        "Create a developer account in Kwai for Business.",
+        "Ask Kwai for the Marketing API by e-mail, as its documentation says, and only for the reports (ad_mapi_report). The agency confirms who you are.",
+        "The answer has the client ID, the secret key and the refresh token. Paste them here.",
+        "Fill in the ID of the company, or the ID of the agency when the credential is of one."
+      ],
+      "phonetrack": [
+        "Ask the support of the service for access to its API: the address, the key and the lists that it has. It does not publish them.",
+        "Type the address and choose the kind of access that they told you.",
+        "Then add a table for each list, with the address that the service gave."
+      ],
+      "greatpages": [
+        "Ask the support of the service for access to its API: the address, the key and the lists that it has. It does not publish them.",
+        "Type the address and choose the kind of access that they told you.",
+        "Then add a table for each list, with the address that the service gave."
+      ],
+      "namtab": [
+        "Ask the support of the service for access to its API: the address, the key and the lists that it has. It does not publish them.",
+        "Type the address and choose the kind of access that they told you.",
+        "Then add a table for each list, with the address that the service gave."
+      ],
+      "leaper": [
+        "Ask the support of the service for access to its API: the address, the key and the lists that it has. It does not publish them.",
+        "Type the address and choose the kind of access that they told you.",
+        "Then add a table for each list, with the address that the service gave."
       ]
     },
     "documentation": "Documentation of the service",
@@ -8428,7 +8654,85 @@
       "base": "Base database",
       "failed": "The customers could not be loaded.",
       "baseHint": "Each customer has its own database here. Without choosing one, it uses the numbers of the base database."
-    }
+    },
+    "overview": {
+      "title": "Overview",
+      "subtitle": "The customers side by side, with the same indicators.",
+      "choose": "Choose indicators",
+      "customer": "Customer",
+      "days": "Period",
+      "lastDays": "Last {{count}} days",
+      "team": "Team",
+      "everybody": "Everybody",
+      "period": "From {{from}} to {{to}}, compared with {{before}} to {{until}}",
+      "total": "Total",
+      "totalOf_one": "of {{count}} customer",
+      "totalOf_other": "of {{count}} customers",
+      "totalMissing_one": "{{count}} is missing: it could not be read",
+      "totalMissing_other": "{{count}} are missing: they could not be read",
+      "failed": "The overview could not be loaded.",
+      "totalFailed": "The total could not be worked out.",
+      "tooMany": "There are more than 300 customers: choose somebody of the team to see the total.",
+      "empty": "No indicators yet",
+      "emptyHint": "Choose what to follow of each customer: spend, sales, return.",
+      "emptyTeam": "An administrator has not chosen the indicators yet.",
+      "nobody": "No customers here",
+      "status": {
+        "none": "No data",
+        "empty": "No result",
+        "failed": "Failed",
+        "currencies": "Different currencies",
+        "no_total": "No total"
+      },
+      "statusHint": {
+        "none": "There is nothing to read of this customer here.",
+        "empty": "The calculation has no result, as in a division by zero.",
+        "failed": "It could not be read now. Check the connection.",
+        "currencies": "Different currencies are not added up.",
+        "no_total": "An average does not add up: there is no total."
+      },
+      "from": "Made of: {{names}}",
+      "change": "{{change}} from the period before",
+      "page": "Page {{page}} of {{pages}}",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "indicators": {
+      "title": "Indicators of the overview",
+      "hint": "Each indicator is a column. A sum puts together metrics of several sources; a formula uses the other indicators.",
+      "name": "Name",
+      "kind": "What it is",
+      "sum": "A metric, or a sum of metrics",
+      "formula": "A formula over other indicators",
+      "expression": "Formula",
+      "names": "Names to use: {{names}}",
+      "percent": "Show as a percentage",
+      "add": "Add an indicator",
+      "addReading": "Add another metric to the sum",
+      "model": "Model",
+      "metric": "Metric",
+      "field": "Date",
+      "by": "Field with the code of the customer",
+      "byNone": "The model already is of one customer",
+      "remove": "Remove {{name}}",
+      "removeReading": "Remove this metric",
+      "up": "Move {{name}} up",
+      "down": "Move {{name}} down",
+      "search": "Find a model",
+      "choose": "Choose…",
+      "gone": "A model that does not exist any more",
+      "problems": {
+        "customers_mixed": "This model has the rows of several customers. Choose the field with the code of the customer.",
+        "adds": "Only sums and counts are put together. Leave one metric, or change this one.",
+        "readings_or_formula": "Choose a metric or write a formula.",
+        "unknown_indicator": "The formula has a name that is of no other indicator.",
+        "formula": "This formula cannot be worked out.",
+        "other": "It could not be saved. Check the indicators."
+      }
+    },
+    "code": "Code",
+    "codeHint": "How your systems tell this customer in the tables with the rows of several. The overview uses it.",
+    "codeTaken": "Another customer has this code."
   },
   "lake": {
     "nav": "Lake",
@@ -8995,6 +9299,35 @@
     },
     "names": "Fields and metrics"
   },
+  "tv": {
+    "title": "TV mode",
+    "description": "Shows one dashboard after the other on a screen that nobody touches, and refreshes the numbers by itself.",
+    "dashboards": "Dashboards",
+    "search": "Search for a dashboard",
+    "turn": "Time of each tab",
+    "refresh": "Refresh the numbers every",
+    "colors": "Colors",
+    "colorsOfDevice": "The ones of whoever opens it",
+    "light": "Light",
+    "dark": "Dark",
+    "seconds": "{{count}} seconds",
+    "minutes_one": "{{count}} minute",
+    "minutes_other": "{{count}} minutes",
+    "hours_one": "{{count}} hour",
+    "hours_other": "{{count}} hours",
+    "session": "The TV has to be signed in to an account, and shows only what that account may see.",
+    "start": "Start",
+    "copy": "Copy link",
+    "copied": "Copied",
+    "nothing": "No dashboard to show",
+    "nothingHint": "Open a dashboard, choose “TV mode” in its menu and copy the link that is there.",
+    "place": "{{at}} of {{of}}",
+    "back": "Previous",
+    "next": "Next",
+    "pause": "Pause",
+    "play": "Continue",
+    "leave": "Leave the TV mode"
+  },
   "contentCode": {
     "title": "Content as code",
     "subtitle": "Dashboards, cards, models and the rest of what you made, as text files. Keep them in git, review the changes, and take them to another organization.",
@@ -9208,6 +9541,15 @@
       "source_change_unsupported": "The copy reads another connection already. Delete the copy to start again.",
       "read_only": "You may only see the copy of this customer.",
       "other": "Some part of the template does not fit the connection of this customer."
+    },
+    "ready": {
+      "title": "Ready to use",
+      "hint": "Dashboards made for each service. Connect the account, and the dashboard has its numbers, in the place of the customer that the connection is of.",
+      "search": "Find a service",
+      "connect": "Connect an account",
+      "more_one": "{{count}} more account",
+      "more_other": "{{count}} more accounts",
+      "nothing": "No service has this name."
     }
   },
   "metrics": {

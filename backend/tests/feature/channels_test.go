@@ -731,7 +731,7 @@ var writes = strings.Fields(`
 	POST /api/v1/collections/mine POST /api/v1/collections/move POST /api/v1/collections/trash
 	POST /api/v1/customers PATCH /api/v1/customers/{ulid} POST /api/v1/customers/{ulid}/archive POST /api/v1/customers/{ulid}/reopen
 	POST /api/v1/customers/{ulid}/resume PUT /api/v1/customers/{ulid}/team POST /api/v1/customers/{ulid}/people
-	PUT /api/v1/datasources/{ulid}/databases
+	PUT /api/v1/datasources/{ulid}/databases PUT /api/v1/customers/overview/indicators
 	PUT /api/v1/templates/{ulid} POST /api/v1/templates/{ulid}/plan POST /api/v1/templates/{ulid}/copies
 	POST /api/v1/collections PATCH /api/v1/collections/{ulid} PUT /api/v1/collections/{ulid}/access
 	PUT /api/v1/governance/favorites/{type}/{ulid} PUT /api/v1/governance/pins/{type}/{ulid} POST /api/v1/governance/pins/order
@@ -1109,6 +1109,7 @@ func (m *market) agents(t *testing.T) {
 	arguments := map[string][]map[string]any{
 		"whoami":                  {{}},
 		"list_customers":          {{}},
+		"compare_customers":       {{}, {"days": "7", "totals": true}},
 		"search":                  {{"q": "customers"}, {"q": "qxpay"}},
 		"list_data_sources":       {{}},
 		"get_data_source_schema":  {{"dataSourceUlid": source}, {"dataSourceUlid": source, "tableFilter": "qx"}, {"dataSourceUlid": source, "refresh": true}},

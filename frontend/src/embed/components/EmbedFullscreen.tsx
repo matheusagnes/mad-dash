@@ -34,7 +34,6 @@ export function EmbedFullscreen({ widgetUlid }: { widgetUlid: string }) {
   return (
     <ResultFullscreen
       key={widgetUlid}
-      card={widgetUlid}
       namespace="embed"
       result={cell}
       dashboardName={dashboardName}

@@ -64,9 +64,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  server.use(
-    http.get('*/api/v1/snippets', () => HttpResponse.json({ data: SNIPPETS })),
-  );
+  server.use(http.get('*/api/v1/snippets', () => HttpResponse.json({ data: SNIPPETS })));
 });
 
 describe('SnippetsMenu — listing', () => {
@@ -164,9 +162,7 @@ describe('SnippetsMenu — save selection as a snippet', () => {
     renderMenu({ selection: 'WHERE o.status = :status' });
 
     await user.click(screen.getByRole('button', { name: 'Snippets' }));
-    await user.click(
-      await screen.findByRole('button', { name: 'Salvar seleção como snippet' }),
-    );
+    await user.click(await screen.findByRole('button', { name: 'Salvar seleção como snippet' }));
 
     // The dialog opens with the SELECTION already in the body field.
     const dialog = await screen.findByRole('dialog');
@@ -191,9 +187,7 @@ describe('SnippetsMenu — save selection as a snippet', () => {
     renderMenu({ selection: 'WHERE 1 = 1' });
 
     await user.click(screen.getByRole('button', { name: 'Snippets' }));
-    await user.click(
-      await screen.findByRole('button', { name: 'Salvar seleção como snippet' }),
-    );
+    await user.click(await screen.findByRole('button', { name: 'Salvar seleção como snippet' }));
     await screen.findByRole('dialog');
 
     expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled();

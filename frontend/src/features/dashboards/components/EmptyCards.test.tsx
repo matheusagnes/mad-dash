@@ -1,4 +1,5 @@
 import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
 import { renderWithProviders } from '../__tests__/test-utils';
@@ -73,4 +74,38 @@ it('shows the author every card', async () => {
   draw(true);
   await act(() => new Promise((done) => setTimeout(done, 50)));
   expect(card()).not.toBeNull();
+});
+
+it('keeps the card that has the filter, or nobody could undo it', async () => {
+  const user = userEvent.setup();
+  renderWithProviders(
+    <Canvas
+      doc={doc}
+      tabId={null}
+      dashUlid="d1"
+      filterDefs={[{ ...defs[0], in: 'w1' }]}
+      editMode={false}
+    />,
+  );
+  await user.type(await screen.findByRole('textbox', { name: 'UF' }), 'SP{Enter}');
+  expect(useEditorStore.getState().filterValues).toEqual({ uf: 'SP' });
+  expect(card()).not.toBeNull();
+});
+
+it('writes a filter in the address of a link, as one piece of it', () => {
+  useEditorStore.setState({ filterValues: { uf: '../x?<img src=x onerror=alert(1)>' } });
+  const link = { ...doc.items[1], variant: 'link', title: 'Pedido', text: '' };
+  const url = 'https://erp.example/orders/{{uf}}';
+  renderWithProviders(
+    <Canvas
+      doc={{ tabs: [], items: [{ ...link, url } as LayoutDoc['items'][number]] }}
+      tabId={null}
+      dashUlid="d1"
+      filterDefs={defs}
+      editMode={false}
+    />,
+  );
+  expect(screen.getByRole('link').getAttribute('href')).toBe(
+    'https://erp.example/orders/..%2Fx%3F%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E',
+  );
 });

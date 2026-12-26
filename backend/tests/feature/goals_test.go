@@ -690,7 +690,7 @@ func TestWhoReadsAPartHasTheGoalOfThatPart(t *testing.T) {
 
 func TestTheValuesOfThePartsOfAGoal(t *testing.T) {
 	w := tell(t, nil)
-	dataset, goal := w.branched()
+	_, goal := w.branched()
 	owner, url := w.client.WithToken(w.ana.Token), goals+"/"+goal
 	one := func(part any) map[string]any {
 		return map[string]any{"values": []any{map[string]any{"part": part, "unit": "month", "startsOn": "2027-01-01", "value": nil}}}

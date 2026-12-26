@@ -224,6 +224,7 @@ func (d *Document) checkReferences() error {
 			return refuse("unknown_reference", "source")
 		}
 	}
+	made := map[string]bool{} // the ones that are installed before
 	for _, w := range d.Widgets {
 		if keys.Sources[w.Source] == "" {
 			return refuse("unknown_reference", "source")
@@ -234,6 +235,10 @@ func (d *Document) checkReferences() error {
 		if _, err := keys.Spec(w.Spec); err != nil {
 			return err
 		}
+		if slices.ContainsFunc(mixed(w.Spec), func(key string) bool { return !made[key] }) {
+			return refuse("unknown_reference", "mix")
+		}
+		made[w.Key] = true
 	}
 	for _, board := range d.Dashboards {
 		if _, err := keys.Layout(board.Layout); err != nil {
@@ -272,6 +277,13 @@ func (r References) Spec(written jsontext.Value) (any, error) {
 			return nil, err
 		}
 	}
+	// A number that is made with the ones of other widgets is nothing without them.
+	cards := mix(tree)
+	for name := range ordered.Entries(cards) {
+		if err := change(cards, name, r.Widgets, "mix"); err != nil {
+			return nil, err
+		}
+	}
 	if r.Goals == nil {
 		return withoutGoals(tree), nil
 	}
@@ -283,6 +295,27 @@ func (r References) Spec(written jsontext.Value) (any, error) {
 	}
 
 	return tree, change(inside(tree, "goal"), "set", r.Goals, "goal")
+}
+
+// mix has the widgets whose numbers make the one of this one, by their names in its formula.
+func mix(spec any) any {
+	return inside(inside(inside(inside(spec, "display"), "style"), "mix"), "cards")
+}
+
+// mixed are the ones of mix. They are installed before the widget that reads them.
+func mixed(written jsontext.Value) []string {
+	spec, err := ordered.Decode(written)
+	if err != nil {
+		return nil
+	}
+	var all []string
+	for _, card := range ordered.Entries(mix(spec)) {
+		if name, _ := card.(string); name != "" {
+			all = append(all, name)
+		}
+	}
+
+	return all
 }
 
 // withoutGoals takes out the goals of the organization, and the ones of other cards, which may
@@ -328,10 +361,15 @@ func sources(question any) []any {
 }
 
 // CardsRead are the ones that a spec leads to by the names of a file: Answers, which its
-// questions read, and Goals, whose numbers it draws as goals.
+// questions and its formula read, and Goals, whose numbers it draws as goals.
 func CardsRead(spec any) (answers, goals []string) {
 	for _, source := range slices.Concat(sources(inside(spec, "query")), sources(inside(spec, "pivot"))) {
 		if name, _ := inside(source, "widget").(string); name != "" {
+			answers = append(answers, name)
+		}
+	}
+	for _, card := range ordered.Entries(mix(spec)) {
+		if name, _ := card.(string); name != "" {
 			answers = append(answers, name)
 		}
 	}

@@ -178,7 +178,9 @@ export function CachePolicyForm({
             onChange={(event) => setTimes(event.target.value)}
           />
           <p className="text-xs text-muted-foreground">
-            {t('times.help', { count: Math.round(((Number.parseInt(times, 10) || 1) / 6) * 10) / 10 })}
+            {t('times.help', {
+              count: Math.round(((Number.parseInt(times, 10) || 1) / 6) * 10) / 10,
+            })}
           </p>
         </div>
       )}

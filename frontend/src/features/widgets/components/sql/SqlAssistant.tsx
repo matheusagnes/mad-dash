@@ -94,11 +94,7 @@ export function SqlAssistant({
               disabled={(ask.trim() === '' && !error) || draft.isPending}
             >
               {t(
-                draft.isPending
-                  ? 'assistant.writing'
-                  : error
-                    ? 'assistant.fix'
-                    : 'assistant.write',
+                draft.isPending ? 'assistant.writing' : error ? 'assistant.fix' : 'assistant.write',
               )}
             </Button>
           </form>

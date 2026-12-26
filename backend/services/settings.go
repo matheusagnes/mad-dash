@@ -672,14 +672,27 @@ func connectorSettings(env *config.Env) ConnectorSettings {
 		return &connector.App{ClientID: strings.TrimSpace(env.String(id)), ClientSecret: strings.TrimSpace(env.String(secret)), Fields: map[string]string{}}
 	}
 
+	microsoft := app("MD_CONNECTOR_MICROSOFT_ADS_CLIENT_ID", "MD_CONNECTOR_MICROSOFT_ADS_CLIENT_SECRET")
+	microsoft.Fields["developerToken"] = strings.TrimSpace(env.String("MD_CONNECTOR_MICROSOFT_ADS_DEVELOPER_TOKEN"))
+
 	return ConnectorSettings{
 		Apps: map[string]*connector.App{
-			"google":       app("MD_CONNECTOR_GOOGLE_CLIENT_ID", "MD_CONNECTOR_GOOGLE_CLIENT_SECRET"),
-			"meta":         app("MD_CONNECTOR_META_CLIENT_ID", "MD_CONNECTOR_META_CLIENT_SECRET"),
-			"nuvemshop":    app("MD_CONNECTOR_NUVEMSHOP_CLIENT_ID", "MD_CONNECTOR_NUVEMSHOP_CLIENT_SECRET"),
-			"olist":        app("MD_CONNECTOR_OLIST_CLIENT_ID", "MD_CONNECTOR_OLIST_CLIENT_SECRET"),
-			"rd_marketing": app("MD_CONNECTOR_RD_MARKETING_CLIENT_ID", "MD_CONNECTOR_RD_MARKETING_CLIENT_SECRET"),
-			"rd_crm":       app("MD_CONNECTOR_RD_CRM_CLIENT_ID", "MD_CONNECTOR_RD_CRM_CLIENT_SECRET"),
+			"google":         app("MD_CONNECTOR_GOOGLE_CLIENT_ID", "MD_CONNECTOR_GOOGLE_CLIENT_SECRET"),
+			"meta":           app("MD_CONNECTOR_META_CLIENT_ID", "MD_CONNECTOR_META_CLIENT_SECRET"),
+			"linkedin":       app("MD_CONNECTOR_LINKEDIN_CLIENT_ID", "MD_CONNECTOR_LINKEDIN_CLIENT_SECRET"),
+			"linkedin_pages": app("MD_CONNECTOR_LINKEDIN_PAGES_CLIENT_ID", "MD_CONNECTOR_LINKEDIN_PAGES_CLIENT_SECRET"),
+			"microsoft_ads":  microsoft,
+			"spotify":        app("MD_CONNECTOR_SPOTIFY_CLIENT_ID", "MD_CONNECTOR_SPOTIFY_CLIENT_SECRET"),
+			"pinterest":      app("MD_CONNECTOR_PINTEREST_CLIENT_ID", "MD_CONNECTOR_PINTEREST_CLIENT_SECRET"),
+			"threads":        app("MD_CONNECTOR_THREADS_CLIENT_ID", "MD_CONNECTOR_THREADS_CLIENT_SECRET"),
+			"tiktok":         app("MD_CONNECTOR_TIKTOK_CLIENT_ID", "MD_CONNECTOR_TIKTOK_CLIENT_SECRET"),
+			"tiktok_ads":     app("MD_CONNECTOR_TIKTOK_ADS_CLIENT_ID", "MD_CONNECTOR_TIKTOK_ADS_CLIENT_SECRET"),
+			"x":              app("MD_CONNECTOR_X_CLIENT_ID", "MD_CONNECTOR_X_CLIENT_SECRET"),
+			"cardapio_web":   app("MD_CONNECTOR_CARDAPIO_WEB_CLIENT_ID", ""),
+			"nuvemshop":      app("MD_CONNECTOR_NUVEMSHOP_CLIENT_ID", "MD_CONNECTOR_NUVEMSHOP_CLIENT_SECRET"),
+			"olist":          app("MD_CONNECTOR_OLIST_CLIENT_ID", "MD_CONNECTOR_OLIST_CLIENT_SECRET"),
+			"rd_marketing":   app("MD_CONNECTOR_RD_MARKETING_CLIENT_ID", "MD_CONNECTOR_RD_MARKETING_CLIENT_SECRET"),
+			"rd_crm":         app("MD_CONNECTOR_RD_CRM_CLIENT_ID", "MD_CONNECTOR_RD_CRM_CLIENT_SECRET"),
 		},
 		AtOnce: max(1, env.Int("MD_CONNECTORS_AT_ONCE", 3)),
 		Space:  int64(max(1, env.Int("MD_CONNECTORS_MAX_MB", 2048))) << 20,

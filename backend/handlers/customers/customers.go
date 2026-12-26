@@ -4,8 +4,11 @@ package customers
 import (
 	"context"
 	"net/http"
+	"slices"
+	"strings"
 
 	"go.laravel.com/db"
+	"go.laravel.com/str"
 	"go.laravel.com/web"
 
 	"app/api"
@@ -22,6 +25,7 @@ import (
 type summary struct {
 	ULID       string  `json:"ulid"`
 	Name       string  `json:"name"`
+	Code       *string `json:"code"`
 	ArchivedAt *string `json:"archivedAt"`
 	// Brand is how its people see the product: the one of the organization with this one over it.
 	Brand  *models.BrandSummary `json:"brand"`
@@ -93,7 +97,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	c := &models.Customer{Name: data.String("name")}
+	c := &models.Customer{Name: data.String("name"), Code: written(data, "code")}
 	brand, err := dressed(r, models.Brand{}, data)
 	if err != nil {
 		return web.Fail(err)
@@ -122,6 +126,10 @@ func Update(r *web.Request) *web.Response {
 	if data.Has("name") {
 		name = data.String("name")
 	}
+	code := c.Code
+	if data.Has("code") {
+		code = written(data, "code")
+	}
 	brand, err := dressed(r, c.Brand(), data)
 	if err != nil {
 		return web.Fail(err)
@@ -134,7 +142,7 @@ func Update(r *web.Request) *web.Response {
 	if data.Has("downloads") {
 		downloads = data.Bool("downloads")
 	}
-	if err := customers.Change(r, c, name, brand, downloads); err != nil {
+	if err := customers.Change(r, c, name, code, brand, downloads); err != nil {
 		return web.Fail(err)
 	}
 
@@ -269,10 +277,40 @@ func read(r *web.Request, name string, more ...input.Field) (input.Data, error) 
 
 	return data.Validate(r, append(more,
 		input.F("name", name+"|string|max:100", input.Matching(input.OneLine), tenant.Unique(r, "customers", "name", except)),
+		input.F("code", "sometimes|nullable|string|max:120", input.Matching(input.OneLine), oneCode(r, except)),
 		input.F("accent", "sometimes|nullable|string", input.Matching(func(text string) bool { return text == "" || look.IsColor(text) })),
 		input.F("logo", "sometimes|nullable|string|max:26"),
 		input.F("logoDark", "sometimes|nullable|string|max:26"),
 	)...)
+}
+
+// written is nil for an empty text.
+func written(data input.Data, field string) *string {
+	if text := strings.TrimSpace(data.String(field)); text != "" {
+		return &text
+	}
+
+	return nil
+}
+
+// oneCode refuses a code that another customer has, however it is written: a database may take
+// both for the same, and one would have the rows of the other.
+func oneCode(ctx context.Context, except *int64) input.Rule {
+	plain := func(text string) string { return strings.ToLower(str.ASCII(strings.TrimSpace(text))) }
+
+	return input.Rule{Name: "unique", Check: func(_ context.Context, value any) (bool, error) {
+		text, _ := value.(string)
+		if plain(text) == "" {
+			return true, nil
+		}
+		others := tenant.Query[models.Customer](ctx).WhereNotNull("code")
+		if except != nil {
+			others = others.Where("id", "<>", *except)
+		}
+		taken, err := others.Pluck[string](ctx, "code")
+
+		return !slices.ContainsFunc(taken, func(other string) bool { return plain(other) == plain(text) }), err
+	}}
 }
 
 func dressed(ctx context.Context, brand models.Brand, data input.Data) (models.Brand, error) {
@@ -385,7 +423,7 @@ func summaries(ctx context.Context, found ...models.Customer) ([]summary, map[in
 	for i := range found {
 		c := &found[i]
 		shown[i] = summary{
-			ULID: c.ULID, Name: c.Name, ArchivedAt: api.Time(c.ArchivedAt), Brand: appearance.Brand(ctx, c).Summary(),
+			ULID: c.ULID, Name: c.Name, Code: c.Code, ArchivedAt: api.Time(c.ArchivedAt), Brand: appearance.Brand(ctx, c).Summary(),
 			Team: people(groups[c.ID][models.Team]), People: people(groups[c.ID][models.People]),
 			Waiting: len(c.Paused.V), CreatedAt: api.Time(&c.CreatedAt),
 		}

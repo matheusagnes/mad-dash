@@ -139,3 +139,52 @@ it('says how to make the first one, and that one is not there', async () => {
   open();
   await waitFor(() => expect(screen.getByText(/Este modelo não existe/)).toBeInTheDocument());
 });
+
+it('offers the dashboards that come with the product, for the accounts that have rows', async () => {
+  const account = (ulid: string, more: object) => ({
+    ...name(ulid),
+    connector: 'meta_ads',
+    customer: null,
+    ready: true,
+    dashboard: null,
+    tables: [{ stream: 'totals', enabled: true, lastRun: null, syncedAt: '2027-01-01T00:00:00Z' }],
+    ...more,
+  });
+  const service = { category: 'ads', ready: true };
+  const made: string[] = [];
+  server.use(
+    http.get('*/api/v1/templates', () => HttpResponse.json({ data: [] })),
+    http.get('*/api/v1/connectors', () =>
+      HttpResponse.json({
+        data: [
+          { ...service, name: 'meta_ads', title: 'Meta Ads', board: true },
+          { ...service, name: 'files', title: 'Planilha', board: false },
+        ],
+      }),
+    ),
+    http.get('*/api/v1/connectors/accounts', () =>
+      HttpResponse.json({
+        data: [
+          account('Conta do Kilo', { customer: name('Kilo') }),
+          account('Conta do Zulu', { dashboard: name('board-zulu') }),
+          account('Sem linhas', { tables: [] }),
+        ],
+      }),
+    ),
+    http.post('*/api/v1/connectors/accounts/:ulid/dashboard', ({ params }) => {
+      made.push(String(params.ulid));
+      return HttpResponse.json({ data: name('board-kilo') });
+    }),
+  );
+  renderWithProviders(<TemplatesPage />);
+  const gallery = await screen.findByRole('region', { name: 'Prontos para usar' });
+  expect(within(gallery).queryByText('Planilha')).toBeNull();
+  expect(
+    await within(gallery).findByRole('link', { name: 'Abrir painel de Conta do Zulu' }),
+  ).toHaveAttribute('href', '/dashboards/board-zulu');
+  expect(within(gallery).queryByText('Sem linhas')).toBeNull();
+  await userEvent.click(
+    within(gallery).getByRole('button', { name: 'Criar painel de Conta do Kilo' }),
+  );
+  await waitFor(() => expect(made).toEqual(['Conta do Kilo']));
+});
