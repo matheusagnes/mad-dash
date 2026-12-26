@@ -3099,6 +3099,7 @@
       "assistant": "Assistant",
       "delivery": "Delivery channels",
       "email": "Email",
+      "referrals": "Referrals",
       "team": "Team",
       "groups": "Access groups",
       "security": "Security",
@@ -5554,7 +5555,8 @@
       "not_verified": "In this organization the assistant only uses verified models and dashboards, and this is not one.",
       "unavailable": "The provider of the assistant did not answer, or refused the key. Check the key in the settings.",
       "no_formula": "No formula came out of that. Say it with the names of the fields, or write it yourself.",
-      "no_sql": "No SQL came out of that. Say it with the names of the tables, or write it yourself."
+      "no_sql": "No SQL came out of that. Say it with the names of the tables, or write it yourself.",
+      "slack_refused": "Slack did not take the token."
     },
     "rate": {
       "limited": "Too many requests. Wait a moment."
@@ -5704,7 +5706,9 @@
       "page": "The page of the service is not a file. Use the address of publication or download.",
       "currency": "This data connection already has accounts in another currency. Keep this one in a new one, so the amounts are not added.",
       "dashboard_hidden": "There is a dashboard for this service already, and you have no access to it. Ask whoever takes care of the dashboards.",
-      "scope": "One of the permissions was left out at the page of the service. Connect again, and allow all of them."
+      "scope": "One of the permissions was left out at the page of the service. Connect again, and allow all of them.",
+      "link_over": "This link does not work any more. Ask whoever sent it for another one.",
+      "link_full": "This link connected too many accounts already. Ask for another one."
     },
     "question": {
       "sourceMissing": "What this question reads is not there any more.",
@@ -9023,7 +9027,23 @@
     },
     "documentation": "Documentation of the service",
     "sample": "List to begin from",
-    "otherTable": "Another one"
+    "otherTable": "Another one",
+    "invited": {
+      "title": "Connect your accounts",
+      "who": "{{organization}} will read the data of the accounts that you choose here. Nothing in them is published or changed, and you can take the access away at the service itself whenever you want.",
+      "choose": "What do you want to connect?",
+      "another": "Connect one more account",
+      "connected": "Connected accounts",
+      "back": "Go back",
+      "close": "All done. You can close this page.",
+      "accounts": "You signed in as {{identity}}. Choose the accounts that may be read.",
+      "again": "Choose again",
+      "notReady": "{{organization}} has not prepared this service yet. Tell whoever sent you the link.",
+      "over": "This link does not work any more",
+      "overHint": "It expired or was closed. Ask whoever sent it for another one.",
+      "failed": "The page did not load",
+      "failedHint": "Check your connection and open the link again."
+    }
   },
   "webhooks": {
     "title": "Webhooks",
@@ -9051,6 +9071,7 @@
       "file_downloaded": "File downloaded",
       "subscription_sent": "Subscription sent",
       "alert_triggered": "Alert went off",
+      "account_connected": "Account connected",
       "member_added": "Person joined",
       "member_removed": "Person left"
     },
@@ -10510,6 +10531,55 @@
       "expectedRoas": "Revenue for each 1 of budget",
       "maxCpa": "Above it, each sale loses money",
       "minRoas": "Below it, the ad loses money"
+    }
+  },
+  "referrals": {
+    "title": "Bring others",
+    "hint": "Whoever makes an organization with your link is written down here. A payment or a discount is agreed with who runs this installation.",
+    "start": "Make my link",
+    "link": "Your link",
+    "copy": "Copy",
+    "copied": "Copied",
+    "empty": "Nobody came with the link yet.",
+    "total_one": "{{count}} organization came with the link",
+    "total_other": "{{count}} organizations came with the link",
+    "joined": "Joined on {{at}}",
+    "left": "Does not exist any more",
+    "privacy": "Only the day is shown, without the name of who came.",
+    "failed": "Could not load the referrals."
+  },
+  "slack": {
+    "title": "Assistant in Slack",
+    "hint": "Each person asks with the access that they have here. In Slack the assistant only reads: to create or change something, use the studio.",
+    "failed": "Could not load Slack.",
+    "notSaved": "Could not save. Try again.",
+    "refused": "Slack did not take the token ({{reason}}).",
+    "copyManifest": "Copy manifest",
+    "copied": "Copied",
+    "token": "Bot token",
+    "signingSecret": "Signing secret",
+    "connect": "Connect",
+    "connecting": "Connecting…",
+    "connected": "Connected to {{team}}. Each person says who they are in Settings › Account and sign-in.",
+    "inChannels": "Answer in channels",
+    "inChannelsHint": "Everybody in the channel reads the answer, which has the access of who asked. When it is off, it only answers in direct messages.",
+    "remove": "Disconnect",
+    "removeHint": "The assistant stops answering in Slack, and people have to say who they are again.",
+    "steps": {
+      "manifest": "Copy the manifest of the app.",
+      "create": "Create an app from a manifest at",
+      "install": "Install it in your Slack, and paste here the Bot User OAuth Token and the Signing Secret."
+    },
+    "mine": {
+      "title": "Slack",
+      "hint": "Ask about your data in the Slack of {{team}}. Get a code and send it to the assistant in a direct message.",
+      "linked": "The assistant in the Slack of {{team}} knows who you are.",
+      "code": "Get a code",
+      "another": "Get another code",
+      "copy": "Copy",
+      "send_one": "Send it to the assistant in a direct message, in the Slack of {{team}}. It works for {{count}} minute, once. Do not give this code to anybody.",
+      "send_other": "Send it to the assistant in a direct message, in the Slack of {{team}}. It works for {{count}} minutes, once. Do not give this code to anybody.",
+      "leave": "Unlink"
     }
   },
   "metrics": {

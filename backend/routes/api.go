@@ -50,6 +50,7 @@ import (
 	"app/handlers/questions"
 	"app/handlers/reference"
 	"app/handlers/regions"
+	"app/handlers/referrals"
 	"app/handlers/rowpolicies"
 	"app/handlers/search"
 	"app/handlers/semanticcode"
@@ -112,6 +113,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		notices(member)
 		tokensOfAgents(member)
 		clients(member)
+		invitesOthers(member)
 		talks(signedIn, member)
 		identity(member.Middleware(access.Person{}, access.Role{Minimum: models.Admin}))
 
@@ -120,6 +122,14 @@ func API(route *routing.Router, cfg *config.Config) {
 		invite.Post("/organizations/current/invitations", invitations.Store).Name("organizations.invitations.store")
 		invite.Post("/organizations/current/invitations/{ulid}/resend", invitations.Resend).Name("organizations.invitations.resend")
 		invite.Post("/customers/{ulid}/people", invitations.StorePerson).Name("customers.people.store")
+	})
+}
+
+// invitesOthers holds the link that an organization shares.
+func invitesOthers(member *routing.Router) {
+	member.Prefix("/referrals").Name("referrals.").Middleware(access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
+		route.Get("/", referrals.Show).Name("show")
+		route.Post("/", referrals.Join).Name("join")
 	})
 }
 
@@ -156,6 +166,7 @@ func talks(signedIn, member *routing.Router) {
 	own.Middleware(access.ThrottleConnectionTests{}).Post("/{provider}/test", assistant.TestPersonalKey).Name("test")
 
 	member.Middleware(access.ThrottleAssistant{}, access.Role{Minimum: models.Editor}).Post("/ai/chat", assistant.Chat).Name("ai.chat")
+	member.Middleware(access.ThrottleAssistant{}, access.Role{Minimum: models.Editor}).Post("/ai/ask", assistant.Ask).Name("ai.ask")
 	member.Prefix("/ai/conversations").Name("ai.conversations.").Middleware(access.Role{Minimum: models.Editor}).Group(func(route *routing.Router) {
 		route.Get("/", assistant.IndexConversations).Name("index")
 		route.Get("/{conversation}", assistant.ShowConversation).Name("show")
@@ -177,6 +188,14 @@ func talks(signedIn, member *routing.Router) {
 		route.Get("/usage", assistant.Usage).Name("usage")
 		route.Get("/reviews", assistant.IndexReviews).Name("reviews.index")
 		route.Get("/reviews/{conversation}", assistant.ShowReview).Name("reviews.show")
+		route.Get("/slack", assistant.ShowSlack).Name("slack.show")
+		route.Put("/slack", assistant.UpdateSlack).Name("slack.update")
+		route.Delete("/slack", assistant.DestroySlack).Name("slack.destroy")
+	})
+	member.Prefix("/ai/slack/me").Name("ai.slack.me.").Middleware(access.Person{}, access.Role{Minimum: models.Editor}).Group(func(route *routing.Router) {
+		route.Get("/", assistant.ShowSlackPerson).Name("show")
+		route.Post("/code", assistant.StoreSlackCode).Name("code")
+		route.Delete("/", assistant.DestroySlackPerson).Name("destroy")
 	})
 	member.Prefix("/ai/org-keys").Name("ai.org-keys.").Middleware(access.Person{}, access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
 		route.Get("/", assistant.IndexKeys).Name("index")
@@ -215,7 +234,13 @@ func accountsOfOthers(route *routing.Router) {
 	calling.Post("/logins", connectors.StartLogin).Name("logins.store")
 	calling.Post("/logins/finish", connectors.FinishLogin).Name("logins.finish")
 
+	admin := route.Middleware(access.Role{Minimum: models.Admin}).Prefix("/links").Name("links.")
+	admin.Get("/", connectors.IndexLinks).Name("index")
+	admin.Post("/", connectors.StoreLink).Name("store")
+	admin.Delete("/{link}", connectors.DestroyLink).Name("destroy")
+
 	route.Get("/accounts", connectors.IndexAccounts).Name("accounts.index")
+	route.Middleware(access.ThrottleQueries{}).Get("/accounts/{account}/tables/{table}/rows", connectors.Rows).Name("accounts.rows")
 	route.Get("/accounts/{account}", connectors.ShowAccount).Name("accounts.show")
 	calling.Post("/accounts", connectors.StoreAccounts).Name("accounts.store")
 	editor.Patch("/accounts/{account}", connectors.UpdateAccount).Name("accounts.update")

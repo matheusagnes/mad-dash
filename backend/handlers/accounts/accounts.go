@@ -19,6 +19,7 @@ import (
 	"app/models"
 	"app/passwords"
 	"app/permissions"
+	"app/referrals"
 	"app/services"
 	"app/signins"
 	"app/tenant"
@@ -46,6 +47,7 @@ func Register(r *web.Request) *web.Response {
 		input.F("password", passwords.Rules(r)...),
 		input.F("organizationName", "required|string|max:255"),
 		input.F("locale", "sometimes|string|max:8"),
+		input.F("referral", "sometimes|nullable|string|max:64"),
 		captchaField,
 	)
 	if err != nil {
@@ -64,7 +66,7 @@ func Register(r *web.Request) *web.Response {
 			return session{}, err
 		}
 		name := data.String("organizationName")
-		if err := Open(ctx, &user, name, name); err != nil {
+		if err := Open(ctx, &user, name, name, data.String("referral")); err != nil {
 			return session{}, err
 		}
 
@@ -77,8 +79,9 @@ func Register(r *web.Request) *web.Response {
 	return api.Created(created)
 }
 
-// Open creates an account and an organization that it owns.
-func Open(ctx context.Context, user *models.User, organizationName, slug string) error {
+// Open creates an account and an organization that it owns. The referral is the code of the link
+// that the person came with, or nothing.
+func Open(ctx context.Context, user *models.User, organizationName, slug, referral string) error {
 	slug, err := models.OrganizationSlug(ctx, slug)
 	if err != nil {
 		return err
@@ -92,8 +95,11 @@ func Open(ctx context.Context, user *models.User, organizationName, slug string)
 		return err
 	}
 	now := date.Now(ctx)
+	if err := model.Create(ctx, &models.Membership{OrganizationID: organization.ID, UserID: user.ID, Role: models.Owner, JoinedAt: &now}); err != nil {
+		return err
+	}
 
-	return model.Create(ctx, &models.Membership{OrganizationID: organization.ID, UserID: user.ID, Role: models.Owner, JoinedAt: &now})
+	return referrals.Record(ctx, referral, organization.ID)
 }
 
 func Login(r *web.Request) *web.Response {

@@ -61,6 +61,7 @@ var resources = map[string]string{
 	"webhooks":                              models.WebhooksResource,
 	"organizations":                         models.OrganizationResource,
 	"customers":                             models.OrganizationResource,
+	"referrals":                             models.OrganizationResource,
 	"onboarding":                            models.OrganizationResource,
 	"mcp":                                   models.OrganizationResource,
 	"ai":                                    models.AssistantResource,
@@ -68,6 +69,7 @@ var resources = map[string]string{
 	"ai.usage":                              models.OrganizationResource,
 	"ai.reviews":                            models.OrganizationResource,
 	"ai.org-keys":                           models.OrganizationResource,
+	"ai.slack":                              models.OrganizationResource,
 	"lake":                                  models.OrganizationResource, // it copies whole tables
 	"cache":                                 models.OperationResource,
 	"query-runs":                            models.OperationResource,

@@ -35,7 +35,7 @@ func monitoring(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := accounts.Open(ctx, &owner, "Loja Horizonte", "monitoring-0"); err != nil {
+	if err := accounts.Open(ctx, &owner, "Loja Horizonte", "monitoring-0", ""); err != nil {
 		return err
 	}
 	viewer.CurrentOrganizationID = owner.CurrentOrganizationID

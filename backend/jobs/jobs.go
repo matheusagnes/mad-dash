@@ -12,13 +12,14 @@ import (
 	"app/outside"
 	"app/passwords"
 	"app/schemas"
+	"app/slack"
 	"app/studies"
 	"app/webhooks"
 )
 
 var All = []any{
 	deliveries.CheckAlert{}, deliveries.SendSubscription{}, boards.WarmDashboard{}, exports.Write{}, studies.Work{},
-	schemas.Sync{}, metrics.Beat{}, passwords.SendLink{}, webhooks.Deliver{}, outside.TellClosed{}, comments.Tell{},
+	schemas.Sync{}, metrics.Beat{}, passwords.SendLink{}, webhooks.Deliver{}, outside.TellClosed{}, comments.Tell{}, slack.Answer{},
 }
 
 // Workflows are what goes on for hours, in many short jobs.

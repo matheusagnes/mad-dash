@@ -22,6 +22,7 @@ here have names and never a value of the data.
 | `file.downloaded` | somebody took a file |
 | `subscription.sent` | a subscription was sent |
 | `alert.triggered` | an alert went off |
+| `account.connected` | an account of another service began to be read. `details` has `connector` and `externalId` |
 | `member.added`, `member.removed` | a person joined or left |
 
 ## The message
@@ -100,6 +101,7 @@ everything.
 | `dashboard.link_*` | `sharing:read` |
 | `file.*` | `files:read` |
 | `subscription.sent`, `alert.triggered` | `deliveries:read` |
+| `account.connected` | `sources:read` |
 | `member.*` | `organization:read` |
 
 The webhooks that a key made end when it is revoked.

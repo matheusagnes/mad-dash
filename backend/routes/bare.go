@@ -12,6 +12,8 @@ import (
 	"app/deliveries"
 	"app/handlers/agents"
 	"app/handlers/appearance"
+	"app/handlers/assistant"
+	"app/handlers/connectors"
 	"app/handlers/oauth"
 	"app/handlers/outside"
 	"app/handlers/provisioning"
@@ -55,6 +57,18 @@ func visitors(route *routing.Router) {
 	// These are for anybody: the page to sign in shows a brand.
 	channel.Middleware(access.ThrottleBrand{}).Get(models.BrandFiles+"{ulid}", appearance.ShowBrandFile).Name("public.brand")
 	channel.Middleware(access.ThrottleBrand{}).Get("/api/public/v1/places/{uf}", outside.Places).Name("public.places")
+	// Slack signs what it sends, and says so in the body.
+	channel.Middleware(access.Channel{Name: models.PublicChannel}, access.ThrottleDirectories{}).
+		Post("/api/public/v1/slack/{organization}", assistant.SlackEvents).Name("public.slack")
+	channel.Prefix("/api/public/v1/connect/{token}").Name("public.connect.").
+		Middleware(access.Channel{Name: models.PublicChannel}, access.ThrottleConnects{}, access.ConnectLink{}).Group(func(route *routing.Router) {
+		route.Get("/", connectors.ShowInvited).Name("show")
+		route.Post("/connections", connectors.StoreInvited).Name("connections.store")
+		route.Post("/logins", connectors.StartInvited).Name("logins.store")
+		route.Post("/logins/finish", connectors.FinishInvited).Name("logins.finish")
+		route.Get("/connections/{connection}/accounts", connectors.AvailableInvited).Name("connections.accounts")
+		route.Post("/accounts", connectors.AddInvited).Name("accounts.store")
+	})
 	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.Channel{Name: models.PublicChannel}, access.ThrottleUnlocks{}).
 		Post("/dashboards/{token}/unlock", outside.Unlock).Name("unlock")
 	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.Channel{Name: models.PublicChannel}, access.PublicLink{}, access.ThrottleVisitors{}).
