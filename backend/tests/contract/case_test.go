@@ -412,7 +412,9 @@ var downloads = regexp.MustCompile(`,"downloads":(true|false)`)
 
 // asked is what the assistant has now: the limit of a group, and an answer that has an id,
 // for the person to say what they thought of it.
-var asked = regexp.MustCompile(`"rating":null,|"assistantMonthly":null,|,"messageId":"<uuid:\d+>"`)
+var asked = regexp.MustCompile(`"rating":null,|"assistantMonthly":null,`)
+
+var finished = regexp.MustCompile(`("type":"finish"),"messageId":"[^"]+"`)
 
 // dates are how the labels, the headers and the columns with dates are written, which PHP
 // left as the database gave them.
@@ -436,7 +438,7 @@ func alike(want, got string) (string, string) {
 	for _, added := range []*regexp.Regexp{downloads, missing, seal, asked} {
 		got = added.ReplaceAllString(got, "")
 	}
-	got = owned.ReplaceAllString(more.Replace(got), "")
+	got = finished.ReplaceAllString(owned.ReplaceAllString(more.Replace(got), ""), "$1")
 	want = strings.ReplaceAll(want, `"activationAvailable":false,`, "")
 	if dates.MatchString(got) {
 		got = strings.ReplaceAll(dates.ReplaceAllString(got, ""), ",}", "}")
