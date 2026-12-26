@@ -18,9 +18,9 @@ import (
 	"app/appearance"
 	"app/audit"
 	"app/customers"
+	"app/doors"
 	"app/mails"
 	"app/models"
-	"app/outside"
 	"app/tenant"
 	"app/webhooks"
 )
@@ -106,7 +106,7 @@ func SaveLink(ctx context.Context, link *models.PostLink, terms LinkTerms, autho
 		action := models.PostLinkChanged
 		if link.ID == 0 {
 			action = models.PostLinkOpened
-			link.Token, link.CreatedBy, link.CustomerID, link.Posts = outside.NewToken(), tenant.Author(ctx), posts[0].CustomerID, db.NewJSON(ids)
+			link.Token, link.CreatedBy, link.CustomerID, link.Posts = doors.NewToken(), tenant.Author(ctx), posts[0].CustomerID, db.NewJSON(ids)
 			if err := tenant.Create(ctx, link); err != nil {
 				return err
 			}
@@ -144,7 +144,7 @@ type visitKey struct{}
 func LinkOf(ctx context.Context) *models.PostLink { return ctx.Value(visitKey{}).(*models.PostLink) }
 
 func byToken(ctx context.Context, token string) (context.Context, *models.PostLink, error) {
-	if token = outside.LinkToken(token); token == "" {
+	if token = doors.LinkToken(token); token == "" {
 		return nil, nil, api.NotFound()
 	}
 	link, err := tenant.Unscoped[models.PostLink]("the link says which organization it is of").WhereEq("token", token).WhereNull("revoked_at").First(ctx)
@@ -157,7 +157,7 @@ func byToken(ctx context.Context, token string) (context.Context, *models.PostLi
 	}
 	// Who comes with a link has no role.
 	ctx = context.WithValue(tenant.WithOrganization(ctx, &home), visitKey{}, &link)
-	day, err := outside.Day(ctx)
+	day, err := doors.Day(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -185,14 +185,14 @@ func EnterWithLink(ctx context.Context, token, key string) (context.Context, err
 		return nil, err
 	}
 	if !door(link).Opens(ctx, key) {
-		return nil, outside.Locked(ctx)
+		return nil, doors.Locked(ctx)
 	}
 
 	return ctx, nil
 }
 
-func door(link *models.PostLink) outside.Door {
-	return outside.Door{Kind: "post link", ID: link.ID, Password: link.Password}
+func door(link *models.PostLink) doors.Door {
+	return doors.Door{Kind: "post link", ID: link.ID, Password: link.Password}
 }
 
 // Unlock gives the key that opens a link with a password.

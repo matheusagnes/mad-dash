@@ -12,11 +12,11 @@ import (
 	"app/api"
 	"app/appearance"
 	"app/customers"
+	"app/doors"
 	"app/engine/look"
 	"app/engine/social"
 	"app/input"
 	"app/models"
-	"app/outside"
 	"app/posting"
 	"app/services"
 	"app/tenant"
@@ -69,7 +69,7 @@ func linksOf(ctx context.Context, found []models.PostLink) ([]link, error) {
 			ulids[post.ID] = post.ULID
 		}
 	}
-	today, err := outside.Day(ctx)
+	today, err := doors.Day(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -126,7 +126,7 @@ func saveLink(r *web.Request, found *models.PostLink, posts string, answer func(
 		terms.Password = new(data.String("password"))
 	}
 	if data.Has("lastDay") {
-		today, err := outside.Day(r)
+		today, err := doors.Day(r)
 		if err != nil {
 			return web.Fail(err)
 		}

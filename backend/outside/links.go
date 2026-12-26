@@ -2,13 +2,7 @@ package outside
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
-	"net/http"
-	"regexp"
 	"slices"
-	"strings"
-	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -19,30 +13,12 @@ import (
 	"app/audit"
 	"app/boards"
 	"app/customers"
+	"app/doors"
 	"app/models"
 	"app/permissions"
 	"app/tenant"
 	"app/usage"
 )
-
-var linkToken = regexp.MustCompile(`\A[0-9a-f]{64}\z`)
-
-// NewToken is the secret in the address of a link.
-func NewToken() string {
-	secret := make([]byte, 32)
-	_, _ = rand.Read(secret) // never fails
-
-	return hex.EncodeToString(secret)
-}
-
-// LinkToken is one as it is kept, or nothing when it cannot be of a link.
-func LinkToken(typed string) string {
-	if typed = strings.ToLower(typed); !linkToken.MatchString(typed) {
-		return ""
-	}
-
-	return typed
-}
 
 // Terms of a link are what somebody decides about it. Nil leaves one as it is, or as a new
 // link is born.
@@ -178,13 +154,6 @@ func standing(links *model.Builder[models.PublicLink]) *model.Builder[models.Pub
 // today in the organization as its value.
 const Lasting = "(last_day IS NULL OR last_day >= ?)"
 
-// Day is today, as the last day of a link is written.
-func Day(ctx context.Context) (string, error) {
-	today, err := tenant.Today(ctx)
-
-	return today.Format(time.DateOnly), err
-}
-
 // Publicize returns the link of what was already offered, which is a dashboard or a card of
 // it, and whether it is new. There is only one for each: another address would break the
 // copies that people have.
@@ -222,7 +191,7 @@ func (s shown) publicize(ctx context.Context, theirs []int64, terms LinkTerms) (
 				downloads = &may
 			}
 			link = &models.PublicLink{
-				Token: NewToken(), Enabled: true, WidgetULID: optional(s.card),
+				Token: doors.NewToken(), Enabled: true, WidgetULID: optional(s.card),
 				AIEnabled: terms.AI != nil && *terms.AI, DownloadsEnabled: *downloads,
 				GoalsShown: terms.Goals != nil && *terms.Goals, NumbersShown: terms.Numbers != nil && *terms.Numbers,
 				Password: password, CustomerID: terms.For.id(), CreatedBy: tenant.Author(ctx), Customers: db.JSON[[]int64]{V: theirs},
@@ -351,15 +320,10 @@ func enter(ctx context.Context, token, key string, isTimeline bool) (context.Con
 		return nil, api.NotFound()
 	}
 	if !door(link).Opens(ctx, key) {
-		return nil, Locked(ctx)
+		return nil, doors.Locked(ctx)
 	}
 
 	return ctx, nil
-}
-
-// Locked asks for the password of a link. The page that does it speaks as the organization.
-func Locked(ctx context.Context) error {
-	return api.Fail(http.StatusUnauthorized, api.LinkPasswordRequired, "This link has a password.", map[string]any{"locale": tenant.Organization(ctx).Locale()})
 }
 
 // AgainWithLink enters with a link that somebody used before, and whose password they had, if it
@@ -371,7 +335,7 @@ func AgainWithLink(ctx context.Context, id int64) (context.Context, error) {
 }
 
 func byToken(ctx context.Context, token string) (context.Context, *models.PublicLink, error) {
-	if token = LinkToken(token); token == "" {
+	if token = doors.LinkToken(token); token == "" {
 		return nil, nil, api.NotFound()
 	}
 
@@ -404,7 +368,7 @@ func follow(ctx context.Context, column string, value any) (context.Context, *mo
 	if err != nil {
 		return nil, nil, err
 	}
-	today, err := Day(ctx)
+	today, err := doors.Day(ctx)
 	if err != nil {
 		return nil, nil, err
 	}

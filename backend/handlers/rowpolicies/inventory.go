@@ -12,6 +12,7 @@ import (
 
 	"app/api"
 	"app/boards"
+	"app/doors"
 	enginemodel "app/engine/model"
 	"app/engine/ordered"
 	"app/engine/widget"
@@ -229,7 +230,7 @@ func (i *inspection) readPublished(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	today, err := outside.Day(ctx)
+	today, err := doors.Day(ctx)
 	if err != nil {
 		return err
 	}
