@@ -4,11 +4,11 @@ import { BlockRenderer } from './BlockRenderer';
 import { blockToRows } from './blockToRows';
 import { validateBlock } from './contract/validate';
 import { chartHit } from './drill';
-import { contrast, inkOn, mix } from './echarts/parts';
+import { contrast, inkOn, mix } from './color';
 import { echarts } from './echarts/core';
 import { blockToOption, isEChartable } from './echarts/options';
 import { setBlockLocale } from './format';
-import { MOST_COLOR } from './Look';
+import { MOST_COLOR } from './look-props';
 import type { Block } from './types';
 
 afterEach(() => {

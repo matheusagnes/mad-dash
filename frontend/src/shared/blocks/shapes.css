@@ -96,7 +96,7 @@
   margin-top: 1px;
 }
 
-.scale-legend {
+.heat-legend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -106,7 +106,7 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.scale-ramp {
+.heat-ramp {
   width: 96px;
   height: 8px;
   border-radius: 4px;
@@ -116,28 +116,28 @@
     var(--c-1)
   );
 }
-.scale-from-pos {
-  --scale-from: var(--pos);
+.heat-from-pos {
+  --heat-from: var(--pos);
 }
-.scale-from-neg {
-  --scale-from: var(--neg);
+.heat-from-neg {
+  --heat-from: var(--neg);
 }
-.scale-to-pos {
-  --scale-to: var(--pos);
+.heat-to-pos {
+  --heat-to: var(--pos);
 }
-.scale-to-neg {
-  --scale-to: var(--neg);
+.heat-to-neg {
+  --heat-to: var(--neg);
 }
-.scale-both {
-  background: linear-gradient(to right, var(--scale-from), var(--surface), var(--scale-to));
+.heat-both {
+  background: linear-gradient(to right, var(--heat-from), var(--surface), var(--heat-to));
 }
-.scale-none {
+.heat-none {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   margin-left: 6px;
 }
-.scale-gap {
+.heat-gap {
   width: 12px;
   height: 10px;
   border-radius: 2px;

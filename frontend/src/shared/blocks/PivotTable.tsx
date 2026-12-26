@@ -15,7 +15,8 @@ import type { PivotBlock } from './types';
 import { buildPivotModel, type PivotModelCell } from './pivot-model';
 
 import { formatLabel, formatNumber } from './format';
-import { Looked, lookProps } from './Look';
+import { Looked } from './Look';
+import { lookProps } from './look-props';
 
 export interface PivotCellClickInfo {
   /** Row-axis path of the clicked cell (full for data cells, prefix for subtotals). */

@@ -23,6 +23,8 @@ export interface CurrentOrganization {
    * dashboard is an artifact with an author.
    */
   locale: string | null;
+  /** The colors of the charts, absent while they are the ones of the product. */
+  palette?: string[];
   createdAt: string | null;
 }
 
@@ -31,6 +33,8 @@ export interface OrganizationPayload {
   timezone?: string | null;
   /** null CLEARS it (published pages go back to the reader's browser). */
   locale?: string | null;
+  /** null goes back to the ones of the product. */
+  palette?: string[] | null;
 }
 
 /**

@@ -14,7 +14,8 @@ import { categoryColor } from '../category-color';
 import { formatDate, formatLabel, formatNumber, getBlockLocale } from '../format';
 import { gaps } from '../gaps';
 import { blockTexts } from '../texts';
-import { catAxis, frame, inkOn, mix, money, shadeColor, valAxis, valueLabel } from './parts';
+import { inkOn, mix } from '../color';
+import { catAxis, frame, money, shadeColor, valAxis, valueLabel } from './parts';
 import { escaped, fmtBR, resolveColor, type ResolvedTheme } from './theme';
 
 export type ShapeBlock =

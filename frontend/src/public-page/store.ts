@@ -13,6 +13,7 @@
 import { create } from 'zustand';
 import { type ColumnSummary, isPart, type Reading, turned, wholeOf } from '@/shared/table/reading';
 import type { Block } from '@/shared/blocks/types';
+import { applyPalette } from '@/shared/blocks/palette';
 import { PublicApi, PublicApiError } from './api';
 import { widgetItems } from './lib/layout';
 import {
@@ -166,6 +167,7 @@ export const usePublicStore = create<PublicState>((set, get) => {
             ),
           };
         }
+        applyPalette(dashboard.palette);
         set({ dashboard, cells, status: 'ready', error: null });
         for (const item of renderable) void get().renderCell(item.widget);
       } catch (e) {

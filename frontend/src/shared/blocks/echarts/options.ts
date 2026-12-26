@@ -17,6 +17,7 @@ import type {
   LineBlock,
   Block,
 } from '../types';
+import { inkOn } from '../color';
 import { formatLabel, formatNumber } from '../format';
 import { markerLabel, overflowLabel, type EventMarker } from '../annotations';
 import {
@@ -24,7 +25,6 @@ import {
   frame,
   goalMark,
   guideSeries,
-  inkOn,
   money,
   shared,
   sharedFormat,

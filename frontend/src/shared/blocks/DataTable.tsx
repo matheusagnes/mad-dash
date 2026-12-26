@@ -9,7 +9,8 @@ import type { BadgeItem, TableBlock, TableColumn } from './types';
 import { Icon } from './Icon';
 import { Badge } from './Badge';
 import { formatLabel, formatNumber, safeLinkHref } from './format';
-import { Looked, lookProps } from './Look';
+import { Looked } from './Look';
+import { lookProps } from './look-props';
 
 type Row = Record<string, string | number | BadgeItem>;
 

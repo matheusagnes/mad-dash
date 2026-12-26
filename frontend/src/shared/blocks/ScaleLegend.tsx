@@ -19,20 +19,20 @@ export function ScaleLegend({
   const leastTone = least.shade?.tone ?? (most.shade?.tone === 'pos' ? 'neg' : 'pos');
   const mostTone = most.shade?.tone ?? (least.shade?.tone === 'neg' ? 'pos' : 'neg');
   return (
-    <div className="scale-legend">
+    <div className="heat-legend">
       <span>{formatNumber(least.value, format)}</span>
       <span
         aria-hidden="true"
         className={
           isDiverging
-            ? `scale-ramp scale-both scale-from-${leastTone} scale-to-${mostTone}`
-            : 'scale-ramp'
+            ? `heat-ramp heat-both heat-from-${leastTone} heat-to-${mostTone}`
+            : 'heat-ramp'
         }
       />
       <span>{formatNumber(most.value, format)}</span>
       {hasGaps && (
-        <span className="scale-none">
-          <span aria-hidden="true" className="scale-gap" /> {blockTexts().noData}
+        <span className="heat-none">
+          <span aria-hidden="true" className="heat-gap" /> {blockTexts().noData}
         </span>
       )}
     </div>
