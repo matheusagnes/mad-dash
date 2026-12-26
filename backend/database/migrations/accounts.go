@@ -110,11 +110,28 @@ func accountTables(ctx context.Context) error {
 
 			table.Index("user_id", "created_at")
 		}},
+		// The clients of the organization, each with what is only theirs.
+		table{"customers", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("name").Length(120)
+			table.JSON("brand_json").Default("{}")
+			table.JSON("paused_json").Default("[]")
+			table.Timestamp("archived_at").Nullable()
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+
+			table.Unique("organization_id", "name")
+			// For keys that also say the organization, so that no row joins two of them.
+			table.Unique("organization_id", "id")
+		}},
 		table{"organization_user", func(table *schema.Blueprint) {
 			table.ID()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
 			table.ForeignID("user_id").Constrained().CascadeOnDelete()
 			table.String("role").Length(16)
+			table.Boolean("external").Default(false)
 			table.Timestamp("invited_at").Nullable()
 			table.Timestamp("joined_at").Nullable()
 			table.String("provision_source").Length(16).Default("local")
@@ -136,6 +153,7 @@ func accountTables(ctx context.Context) error {
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.String("prefix").Length(16)
 			table.Char("hash").Length(64).Unique()
+			table.JSON("scopes").Nullable()
 			table.Timestamp("last_used_at").Nullable()
 			table.Timestamp("expires_at").Nullable()
 			table.Timestamp("revoked_at").Nullable()
@@ -143,12 +161,64 @@ func accountTables(ctx context.Context) error {
 
 			table.Index("organization_id", "revoked_at")
 		}},
+		table{"api_key_usage", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("api_key_id").Constrained().CascadeOnDelete()
+			table.Date("day")
+			table.String("scope").Length(32)
+			table.BigInteger("requests")
+			table.BigInteger("refused")
+			table.BigInteger("failed")
+
+			table.Unique("api_key_id", "day", "scope")
+			table.Index("day")
+		}},
+		table{"webhooks", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Index().Constrained().CascadeOnDelete()
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.String("name").Length(120)
+			table.Text("url")
+			table.String("host")
+			table.Text("secret")
+			table.Text("old_secret").Nullable()
+			table.Timestamp("old_secret_until").Nullable()
+			table.JSON("events")
+			table.Boolean("enabled")
+			table.BigInteger("given_up").Default(0)
+			table.Timestamp("last_delivered_at").Nullable()
+			table.String("last_error").Nullable()
+			table.String("stopped_for").Length(16).Nullable()
+			table.Timestamps()
+		}},
+		table{"webhook_deliveries", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("webhook_id").Constrained().CascadeOnDelete()
+			table.String("event").Length(48)
+			table.Text("body")
+			table.String("status").Length(16)
+			table.BigInteger("attempts").Default(0)
+			table.Integer("http_status").Nullable()
+			table.String("error").Nullable()
+			table.Timestamp("next_attempt_at").Nullable()
+			table.Timestamp("delivered_at").Nullable()
+			table.Timestamps()
+
+			table.Index("webhook_id", "id")
+			table.Index("status", "next_attempt_at")
+			table.Index("created_at")
+		}},
 		table{"organization_invitations", func(table *schema.Blueprint) {
 			table.ID()
 			table.ULID("ulid").Unique()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
 			table.String("email")
 			table.String("role").Length(16)
+			table.ForeignID("customer_id").Nullable().Constrained().CascadeOnDelete()
 			table.Char("token").Length(64).Unique()
 			table.ForeignID("invited_by").Nullable().References("users").NullOnDelete()
 			table.Timestamp("expires_at")

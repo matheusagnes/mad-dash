@@ -225,18 +225,14 @@ var (
 func (c Column) Adds() bool { return notes[c.Name] == [3]string{} }
 
 // Note is what somebody has to know of a column before they use it, or empty.
-func Note(name, language string) string {
-	return notes[name][languages[language[:min(2, len(language))]]]
-}
+func Note(name, language string) string { return In(language, notes[name]) }
 
 var languages = map[string]int{"en": 0, "pt": 1, "es": 2}
 
 // Title is the name of a column or of a table for people, or empty.
-func Title(name, language string) string {
-	found, ok := words[name]
-	if !ok {
-		return ""
-	}
+func Title(name, language string) string { return In(language, words[name]) }
 
-	return found[languages[language[:min(2, len(language))]]]
+// In picks the one of three texts, as the ones of words, that is in the language.
+func In(language string, texts [3]string) string {
+	return texts[languages[language[:min(2, len(language))]]]
 }

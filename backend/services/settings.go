@@ -100,6 +100,7 @@ type Settings struct {
 	HistoryAge      time.Duration // MD_QUERY_RUN_RETENTION_DAYS, until a query is forgotten
 	AuditAge        time.Duration // MD_AUDIT_RETENTION_DAYS, until a line of the audit trail is forgotten
 	CallsAge        time.Duration // MD_MCP_LOG_RETENTION_DAYS, until a call of an agent is forgotten
+	WebhooksAge     time.Duration // MD_WEBHOOK_RETENTION_DAYS, until an event that was sent is forgotten
 	HistoryDays     int           // MD_QUERY_RUN_MAX_STATS_DAYS, at most in one summary
 	Xray            kit.XrayLimits
 	Lineage         lineage.Limits
@@ -159,10 +160,18 @@ type AISettings struct {
 	Answer int           // MD_AI_MAX_OUTPUT_TOKENS, for each one
 	Turn   time.Duration // MD_AI_TURN_TIMEOUT
 
+	Studies  StudySettings
 	Visitors VisitorSettings
 
 	Digests       bool          // MD_AI_DIGEST_ENABLED, for a model to write about what moved
 	DigestTimeout time.Duration // MD_AI_DIGEST_TIMEOUT
+}
+
+// StudySettings are for each research or presentation, which works by itself.
+type StudySettings struct {
+	Queries int           // MD_AI_STUDY_MAX_QUERIES, charts that it asks the databases for
+	Tokens  int64         // MD_AI_STUDY_MAX_TOKENS
+	Time    time.Duration // MD_AI_STUDY_TIMEOUT
 }
 
 // VisitorSettings are for the questions of people without an account, which the
@@ -330,6 +339,7 @@ func settings(env *config.Env) Settings {
 		TrashAge:    days(env, "MD_TRASH_RETENTION_DAYS", 30),
 		HistoryAge:  days(env, "MD_QUERY_RUN_RETENTION_DAYS", 90),
 		AuditAge:    days(env, "MD_AUDIT_RETENTION_DAYS", 365),
+		WebhooksAge: days(env, "MD_WEBHOOK_RETENTION_DAYS", 30),
 		CallsAge:    days(env, "MD_MCP_LOG_RETENTION_DAYS", 90),
 		HistoryDays: max(1, env.Int("MD_QUERY_RUN_MAX_STATS_DAYS", 90)),
 		Xray: kit.XrayLimits{
@@ -453,6 +463,11 @@ func settings(env *config.Env) Settings {
 			Tokens:   int64(env.Int("MD_AI_MAX_TOKENS", 1_000_000)),
 			Answer:   env.Int("MD_AI_MAX_OUTPUT_TOKENS", 16_384),
 			Turn:     seconds(env, "MD_AI_TURN_TIMEOUT", 600),
+			Studies: StudySettings{
+				Queries: max(1, env.Int("MD_AI_STUDY_MAX_QUERIES", 40)),
+				Tokens:  int64(max(1, env.Int("MD_AI_STUDY_MAX_TOKENS", 600_000))),
+				Time:    min(seconds(env, "MD_AI_STUDY_TIMEOUT", 600), StudyJob-time.Minute),
+			},
 			Visitors: VisitorSettings{
 				Steps:         max(1, env.Int("MD_AI_EMBED_MAX_STEPS", 6)),
 				Timeout:       seconds(env, "MD_AI_EMBED_TIMEOUT", 45),
@@ -598,6 +613,9 @@ type ChartSettings struct {
 	Path   string // MD_CHARTS_PATH, empty for the one beside the studio
 	Limits chart.Limits
 }
+
+// StudyJob is how long the queue gives to a study.
+const StudyJob = 30 * time.Minute
 
 // ExportJob is how long making a file may take. The query of one stops before.
 const ExportJob = 10 * time.Minute

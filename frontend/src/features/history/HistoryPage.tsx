@@ -14,6 +14,7 @@ import { useDataset } from '@/features/datasets/queries';
 import { BrokenRefs, brokenRefsOf } from '@/features/lineage/components/BrokenRefs';
 import { useBuilderStore } from '@/features/widgets/builder-store';
 import { useWidget } from '@/features/widgets/queries';
+import { errorText } from '@/lib/error-text';
 import { ApiError } from '@/lib/http';
 import {
   AlertDialog,
@@ -102,7 +103,6 @@ function RestoreDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation('history');
-  const { t: tErrors } = useTranslation('errors');
   const navigate = useNavigate();
   const restore = useRestoreVersion(of, ulid);
   const error = restore.error instanceof ApiError ? restore.error : null;
@@ -142,9 +142,7 @@ function RestoreDialog({
         {breaks && <BrokenRefs broken={breaks} />}
         {restore.isError && !breaks && (
           <p role="alert" className="text-sm text-destructive">
-            {tErrors(error?.code ?? 'http.unexpected', {
-              defaultValue: error?.message ?? tErrors('http.unexpected'),
-            })}
+            {errorText(error)}
           </p>
         )}
         <AlertDialogFooter>

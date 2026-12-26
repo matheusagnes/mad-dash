@@ -39,6 +39,9 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   what each column means.
 - `boards/`: widgets and dashboards: saving, publishing and drawing them. What a reader gets
   comes from the published version, layout, filters and widgets alike.
+- `customers/`: the clients of the organization: what is of each one, its team, its people, archiving.
+  Who sees what is still decided in `permissions/`, and `access/customer.go` has the only routes that
+  the people of a customer have.
 - `content/`: what every kind of content has: lists, collections, stars, pins and badges.
 - `versions/`: each model and widget as it was every time it was saved. `semantic.Save` and
   `boards.SaveWidget` write them: nothing else changes the content of one.
@@ -49,6 +52,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   asks a person before it runs them.
 - `oauth/`: programs that people connect to their account through MCP.
 - `conversations/`: the chat of the studio: turns, history and approvals.
+- `studies/`: what the assistant does by itself: researches and presentations. Every number in
+  them comes from a query, and `engine/insight` puts it in the text.
 - `explainer/`: the assistant of visitors, who only read the dashboard that they see.
 - `aikeys/`: the keys of the language models, of people and organizations, and what the
   ones of an organization are spent on.
@@ -81,6 +86,10 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   `../lake` is the program that keeps them, with a module of its own.
 - `deliveries/`: alerts and subscriptions: who is due, with whose access each one is drawn,
   and that nothing is sent twice. `notify/`: what a message says in each channel.
+- `webhooks/`: tells other systems what happens, with names and never a value: signed, tried
+  again, with a history. `audit.Record` is what calls it for most events.
+- `openapi/`: the description of the public API, which `go test ./tests/openapi -update` writes
+  from the handlers. A new route has its scope in `access/scopes.go`.
 - `mails/`, `resources/views/mails/`: the emails. `smtp/` delivers them.
 - `appearance/`: how what an organization shows looks: its brand, themes, logos and the pictures
   of the cards. `engine/look` makes all the colors from a few, and `engine/media` cleans files.
@@ -94,6 +103,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `uploads/`: tables made of the spreadsheets that people send, which `engine/intake` reads.
 - `connectors/`: the accounts of other services: the credentials, and the readings that put rows in
   tables of `uploads/`. `engine/connector` has one file for each service and never sees the database.
+- `ready/`: the dashboard that each service has, as a package of `solutions/`. `engine/connector/guides.go`
+  is what the assistants know of how each one counts.
 - `engine/`: SQL, semantic layer, transports, guards, charts.
   - `transport/`: queries on the databases of the customers. One pool and one SSH tunnel
     for each source, shared by every request.

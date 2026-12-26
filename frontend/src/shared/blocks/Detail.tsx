@@ -1,14 +1,13 @@
 // Key-value record card for a single entity (e.g. a `read_<entity>` result).
 
+import { BlockHead } from './BlockHead';
 import type { DetailBlock } from './types';
 import { focusIfScrolls } from './focus-if-scrolls';
 
 export function Detail({ block }: { block: DetailBlock }) {
   return (
     <div className="block" ref={focusIfScrolls}>
-      {block.title && (
-        <div className="block-head"><span className="block-title">{block.title}</span></div>
-      )}
+      <BlockHead title={block.title} />
       <div className="detail">
         {block.items.map((it, i) => (
           <div className="dt-row" key={i}>

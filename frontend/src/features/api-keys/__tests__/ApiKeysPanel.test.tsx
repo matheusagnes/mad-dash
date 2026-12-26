@@ -19,8 +19,10 @@ const key = (id: number, change: Partial<ApiKey> = {}): ApiKey => ({
   account: `KEY${id}`,
   name: 'Portal',
   role: 'editor',
+  scopes: null,
   prefix: 'mdkey_0123456789',
   lastUsedAt: null,
+  requests: 0,
   expiresAt: null,
   createdAt: '2026-12-01T10:00:00+00:00',
   createdBy: 'Ana',
@@ -115,4 +117,58 @@ it('tells an expired key, and revokes one only after a question', async () => {
   await user.click(question.getByRole('button', { name: 'Revogar' }));
   await waitFor(() => expect(screen.queryByText('Old')).not.toBeInTheDocument());
   expect(screen.getByText('Portal')).toBeInTheDocument();
+});
+
+it('limits a key to some parts of the API', async () => {
+  const sent: unknown[] = [];
+  server.use(
+    http.get(path, () => HttpResponse.json({ data: [] })),
+    http.post(path, async ({ request }) => {
+      sent.push(await request.json());
+      return HttpResponse.json({ data: { ...key(1), key: 'mdkey_secret' } }, { status: 201 });
+    }),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<ApiKeysPanel />);
+  await user.click(await screen.findByRole('button', { name: 'Criar chave' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  await user.type(dialog.getByLabelText('Nome'), 'Portal');
+  await user.click(dialog.getByRole('checkbox', { name: /Só algumas partes da API/ }));
+  expect(dialog.getByRole('button', { name: 'Criar chave' })).toBeDisabled();
+  await user.selectOptions(dialog.getByLabelText('Relatórios e arquivos'), 'Ler');
+  await user.selectOptions(dialog.getByLabelText('Cartões'), 'Ler e alterar');
+  await user.selectOptions(dialog.getByLabelText('Cartões'), 'Nada');
+  await user.click(dialog.getByRole('button', { name: 'Criar chave' }));
+  await screen.findByLabelText('Chave');
+  expect(sent).toEqual([{ name: 'Portal', role: 'editor', ttlDays: 365, scopes: ['files:read'] }]);
+});
+
+it('shows what a key asked for', async () => {
+  const days = Array.from({ length: 30 }, (_, i) => ({
+    day: `2026-12-${String(i + 1).padStart(2, '0')}`,
+    requests: i === 29 ? 7 : 0,
+    refused: 0,
+    failed: 0,
+  }));
+  server.use(
+    http.get(path, () =>
+      HttpResponse.json({ data: [key(1, { requests: 7, scopes: ['dashboards:read'] })] }),
+    ),
+    http.get(`${path}/1/usage`, () =>
+      HttpResponse.json({
+        data: { days, scopes: [{ scope: 'dashboards:read', requests: 7, refused: 1, failed: 0 }] },
+      }),
+    ),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<ApiKeysPanel />);
+  expect(await screen.findByText(/7 pedidos em 30 dias/)).toBeInTheDocument();
+  expect(screen.getByText('1 parte da API')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Uso da chave Portal' }));
+  const row = await screen.findByRole('row', { name: /Dashboards e linhas do tempo: Ler/ });
+  expect(
+    within(row)
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent),
+  ).toEqual(['7', '1', '0']);
 });

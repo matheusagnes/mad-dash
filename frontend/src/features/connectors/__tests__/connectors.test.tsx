@@ -121,6 +121,9 @@ const account = (change: Partial<Account> = {}): Account => ({
   enabled: true,
   nextAt: null,
   dataSource: { ulid: 'D1', name: 'Loja' },
+  customer: null,
+  ready: false,
+  dashboard: null,
   connection: { ulid: null, name: 'Loja', status: 'active' },
   titles: {},
   tables: [table()],
@@ -193,6 +196,35 @@ it('says how each account is, in words, and shows what a service sends as text',
   expect(screen.getByText(/deixou de enviar: total/)).toBeInTheDocument();
   expect(document.body.textContent).not.toContain('never-shown');
   expect(screen.getByRole('button', { name: 'Atualizar Folha agora' })).toBeDisabled();
+});
+
+it('makes the ready dashboard once there are rows, and opens the one that there is', async () => {
+  const user = userEvent.setup();
+  given('editor', [
+    account({
+      name: 'Anúncios',
+      ready: true,
+      customer: { ulid: 'C1', name: '<img src=x onerror=1>' },
+    }),
+    account({ ulid: 'A2', name: 'Nova', ready: true, tables: [table({ syncedAt: null })] }),
+    account({ ulid: 'A3', name: 'Site', ready: true, dashboard: { ulid: 'B3', name: 'Site' } }),
+  ]);
+  const asked: string[] = [];
+  server.use(
+    http.post(`${base}/accounts/:ulid/dashboard`, ({ params }) => {
+      asked.push(String(params.ulid));
+      return HttpResponse.json({ data: { ulid: 'B1', name: 'Meta Ads' } }, { status: 201 });
+    }),
+  );
+  renderWithProviders(<AccountsPage />);
+  await user.click(await screen.findByRole('button', { name: 'Criar painel de Anúncios' }));
+  await waitFor(() => expect(asked).toEqual(['A1']));
+  expect(screen.getByText(/<img src=x onerror=1>/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Criar painel de Nova' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Abrir painel de Site' })).toHaveAttribute(
+    'href',
+    '/dashboards/B3',
+  );
 });
 
 it('says in the history why a table may not add up', async () => {
@@ -308,6 +340,11 @@ it('connects an API, from its address to the first reading', async () => {
       return HttpResponse.json({ data: [account()] }, { status: 201 });
     }),
   );
+  server.use(
+    http.get('*/api/v1/customers', () =>
+      HttpResponse.json({ data: [{ ulid: 'CU1', name: 'Padaria', archivedAt: null }] }),
+    ),
+  );
   const user = userEvent.setup();
   renderWithProviders(<NewAccountPage />);
   await user.click(await screen.findByRole('button', { name: /API \(JSON\)/ }));
@@ -326,6 +363,7 @@ it('connects an API, from its address to the first reading', async () => {
   await user.click(screen.getByRole('button', { name: 'Continuar' }));
 
   expect(await screen.findByLabelText('Nome da conexão de dados')).toHaveValue('Últimos pedidos');
+  await user.selectOptions(await screen.findByLabelText('Cliente'), 'Padaria');
   await user.click(screen.getByRole('button', { name: 'Começar a ler' }));
   await waitFor(() => expect(sent).toHaveLength(3));
   expect(sent[0]).toEqual({
@@ -335,6 +373,7 @@ it('connects an API, from its address to the first reading', async () => {
   expect(sent[2]).toMatchObject({
     connection: 'C1',
     dataSourceName: 'Últimos pedidos',
+    customerUlid: 'CU1',
     restricted: false,
     hours: 24,
     accounts: [

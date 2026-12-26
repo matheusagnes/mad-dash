@@ -4,21 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { NativeSelect } from '@/features/datasets/components/NativeSelect';
 import { useReadableDatasets } from '@/features/datasets/queries';
 import type { Dataset } from '@/features/datasets/types';
-import { errorKey, ApiError } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
 import { GOAL_KINDS, type GoalKind } from '@/shared/blocks/types';
 import { Button } from '@/shared/ui/button';
 import { DialogFooter } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { type Goal, type OpenGoal, useChangeGoal, useCreateGoal } from './api';
-
-export function useFailure() {
-  const { t } = useTranslation('errors');
-  return (error: unknown) =>
-    error instanceof ApiError
-      ? t(errorKey(error), { defaultValue: error.message })
-      : t('http.unexpected');
-}
 
 const datesOf = (dataset?: Dataset) =>
   (dataset?.definition.fields ?? []).filter(({ type }) => type === 'date' || type === 'datetime');
@@ -34,7 +26,6 @@ export function GoalForm({
 }) {
   const { t } = useTranslation('goals');
   const id = useId();
-  const failure = useFailure();
   const datasets = useReadableDatasets();
   const create = useCreateGoal();
   const change = useChangeGoal();
@@ -154,7 +145,7 @@ export function GoalForm({
       </fieldset>
       {(save.isError || datasets.isError) && (
         <p role="alert" className="text-sm text-destructive">
-          {failure(save.error ?? datasets.error)}
+          {errorText(save.error ?? datasets.error)}
         </p>
       )}
       <DialogFooter>

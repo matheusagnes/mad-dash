@@ -258,7 +258,12 @@ type ConnectorAccountSummary struct {
 	Enabled    bool           `json:"enabled"`
 	NextAt     *string        `json:"nextAt"`
 	DataSource ConnectorPlace `json:"dataSource"`
-	Connection ConnectorWay   `json:"connection"`
+	// Customer is whose the data source is, or nil.
+	Customer *ConnectorPlace `json:"customer"`
+	// Ready tells whether there is a dashboard to make, and Dashboard is the one that was made.
+	Ready      bool            `json:"ready"`
+	Dashboard  *ConnectorPlace `json:"dashboard"`
+	Connection ConnectorWay    `json:"connection"`
 	// Titles are the names of its tables and columns in the language of who asks.
 	Titles  map[string]string       `json:"titles"`
 	Tables  []ConnectorTableSummary `json:"tables"`

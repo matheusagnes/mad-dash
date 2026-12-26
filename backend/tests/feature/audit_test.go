@@ -46,9 +46,14 @@ func lines(t *testing.T, client *laraveltest.Client, as tests.Person, query stri
 
 // elsewhere are the actions that this test does not make: the tests of each one look for its
 // line.
-var elsewhere = []models.AuditAction{
+var elsewhere = append([]models.AuditAction{
 	models.SentAction, models.ConversationRead, models.AgentActed,
 	models.LakeAdded, models.LakeEdited, models.LakeRemoved, models.LakeLetIn, models.LakeTurnedAway,
+}, aboutCustomers...)
+
+var aboutCustomers = []models.AuditAction{
+	models.CustomerCreated, models.CustomerChanged, models.CustomerArchived, models.CustomerReopened, models.CustomerResumed, models.CustomerDeleted,
+	models.CustomerTeamChanged, models.CustomerPersonAdded, models.CustomerPersonRemoved, models.CustomerContent,
 }
 
 func TestTheTrailHasEveryActionAndNoSecret(t *testing.T) {
@@ -509,6 +514,7 @@ var (
 	PUT /api/v1/ai/settings
 	POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id} PUT /api/v1/mcp/config POST /api/v1/mcp/authorization DELETE /api/v1/mcp/tokens/{id}
 	POST /api/v1/organizations/current/api-keys DELETE /api/v1/organizations/current/api-keys/{id}
+	POST /api/v1/webhooks PATCH /api/v1/webhooks/{ulid} DELETE /api/v1/webhooks/{ulid} POST /api/v1/webhooks/{ulid}/secret
 	POST /api/v1/organizations/current/groups PUT /api/v1/organizations/current/groups/{ulid} DELETE /api/v1/organizations/current/groups/{ulid}
 	POST /api/v1/organizations/current/invitations DELETE /api/v1/organizations/current/invitations/{ulid}
 	PUT /api/v1/organizations/current/sign-in-rules DELETE /api/v1/organizations/current/row-security
@@ -521,6 +527,9 @@ var (
 	POST /api/v1/lake/tables PUT /api/v1/lake/tables/{ulid} DELETE /api/v1/lake/tables/{ulid}
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/publish POST /api/v1/lake/tables/{ulid}/runs/{run}/discard
 	PUT /api/v1/sso/connection POST /api/v1/sso/connection/keypair POST /api/v1/sso/scim/tokens DELETE /api/v1/sso/scim/tokens/{id}
+	POST /api/v1/customers PATCH /api/v1/customers/{ulid} DELETE /api/v1/customers/{ulid} PUT /api/v1/customers/{ulid}/team
+	POST /api/v1/customers/{ulid}/archive POST /api/v1/customers/{ulid}/reopen POST /api/v1/customers/{ulid}/resume
+	POST /api/v1/customers/{ulid}/people DELETE /api/v1/customers/{ulid}/people/{userUlid}
 	PUT /api/v1/collections/{ulid}/access PUT /api/v1/datasources/{ulid}/access
 	PUT /api/v1/datasources/{ulid}/row-policy PUT /api/v1/datasources/{ulid}/row-policy/protection
 	POST /api/v1/datasources/{ulid}/query POST /api/v1/datasets/{ulid}/preview POST /api/v1/downloads
@@ -529,15 +538,16 @@ var (
 	POST /api/v1/dashboards/{ulid}/embed-token DELETE /api/v1/embed-tokens/{jti} POST /api/v1/dashboards/{ulid}/integration-preview`)
 	unrecorded = []string{
 		"/api/v1/auth/logout", "/api/v1/auth/passkey/question", "/api/v1/auth/password/forgot", "/api/v1/me/", "/api/v1/demo/", "/api/v1/onboarding/",
-		"/api/v1/organizations/switch", "/api/v1/organizations/current/invitations/{ulid}/resend", "/api/v1/ai/chat", "/api/v1/ai/conversations", "/api/v1/ai/org-keys/{provider}/test",
+		"/api/v1/organizations/switch", "/api/v1/organizations/current/invitations/{ulid}/resend", "/api/v1/ai/chat", "/api/v1/ai/conversations", "/api/v1/ai/studies", "/api/v1/ai/org-keys/{provider}/test",
 		"/api/v1/organizations/current/brand/files", "/api/v1/organizations/current/themes/check", "/api/v1/organizations/current/pictures",
 		"/api/v1/sso/connection/metadata", "/api/v1/sso/connection/test",
+		"/api/v1/webhooks/{ulid}/test", "/api/v1/webhooks/{ulid}/deliveries/",
 		"/api/v1/datasources/{ulid}/row-policy/review", "/api/v1/datasources/{ulid}/row-policy/preview",
 		// When a table is copied, and how fast: not what is in it, and each copy is in its history.
 		"/api/v1/lake/tables/{ulid}/runs", "/api/v1/lake/datasources/{ulid}/pace",
 		// The content.
 		"/api/v1/browse/", "/api/v1/cache/", "/api/v1/collections", "/api/v1/connectors", "/api/v1/dashboards", "/api/v1/datasets", "/api/v1/datasources",
-		"/api/v1/exports/", "/api/v1/glossary", "/api/v1/goals", "/api/v1/letterheads", "/api/v1/governance/", "/api/v1/metadata/", "/api/v1/notification-channels", "/api/v1/semantic-code/",
+		"/api/v1/exports/", "/api/v1/formulas/", "/api/v1/glossary", "/api/v1/goals", "/api/v1/letterheads", "/api/v1/governance/", "/api/v1/metadata/", "/api/v1/notification-channels", "/api/v1/semantic-code/",
 		"/api/v1/snippets", "/api/v1/solution-packages/", "/api/v1/timelines", "/api/v1/trash/", "/api/v1/uploads/", "/api/v1/widgets",
 	}
 )

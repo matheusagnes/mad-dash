@@ -146,6 +146,18 @@ export const router = createBrowserRouter([
             }),
           },
           {
+            path: '/customers',
+            lazy: async () => ({
+              Component: (await import('@/features/customers/CustomersPage')).CustomersPage,
+            }),
+          },
+          {
+            path: '/customers/:ulid',
+            lazy: async () => ({
+              Component: (await import('@/features/customers/CustomerPage')).CustomerPage,
+            }),
+          },
+          {
             path: '/widgets',
             lazy: async () => ({ Component: (await import('@/app/pages/widgets')).WidgetListPage }),
           },
@@ -181,6 +193,18 @@ export const router = createBrowserRouter([
           {
             path: '/models/:ulid',
             lazy: async () => ({ Component: (await import('@/app/pages/models')).ModelViewPage }),
+          },
+          {
+            path: '/studies',
+            lazy: async () => ({
+              Component: (await import('@/features/studies/StudiesPage')).StudiesPage,
+            }),
+          },
+          {
+            path: '/studies/:ulid',
+            lazy: async () => ({
+              Component: (await import('@/features/studies/StudyPage')).StudyPage,
+            }),
           },
           {
             path: '/glossary',

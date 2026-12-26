@@ -14,6 +14,8 @@ import (
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/audit"
+	"app/customers"
 	"app/engine/connector"
 	"app/engine/transport"
 	"app/models"
@@ -42,7 +44,8 @@ type Chosen struct {
 type Adding struct {
 	Source     string // the data source where the tables go, or empty for a new one
 	SourceName string
-	Restricted bool // whether the new one is only for who is given access
+	Restricted bool   // whether the new one is only for who is given access
+	Customer   *int64 // whose the new one is, or nil
 	Hours      int
 	Accounts   []Chosen
 }
@@ -80,6 +83,35 @@ func FindAccount(ctx context.Context, may *permissions.Permissions, ulid string)
 	}
 
 	return account, may.MustEdit(models.DataSourceSubject, account.DataSourceID)
+}
+
+// Streams are the tables that are read of the accounts of the same service in the same data source, by the
+// name that the connector gives them, and the currency of all of them. It is empty when one has none that
+// is known: a symbol on a sum of two currencies would be a lie.
+func Streams(ctx context.Context, account *models.ConnectorAccount) (names map[string]string, currency string, err error) {
+	beside, err := tenant.Query[models.ConnectorAccount](ctx).WhereEq("data_source_id", account.DataSourceID).WhereEq("connector", account.Connector).Get(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	ids := make([]int64, len(beside))
+	var currencies []string
+	for i, one := range beside {
+		ids[i] = one.ID
+		currencies = append(currencies, "")
+		if one.Currency != nil {
+			currencies[i] = *one.Currency
+		}
+	}
+	if currencies = slices.Compact(currencies); len(currencies) == 1 {
+		currency = currencies[0]
+	}
+	tables, err := tenant.Query[models.ConnectorTable](ctx).WhereIn("connector_account_id", ids).WhereEq("enabled", true).Get(ctx)
+	names = map[string]string{}
+	for _, table := range tables {
+		names[table.Stream] = table.Name
+	}
+
+	return names, currency, err
 }
 
 func TablesOf(ctx context.Context, accounts ...int64) ([]models.ConnectorTable, error) {
@@ -389,9 +421,12 @@ func shelf(ctx context.Context, may *permissions.Permissions, adding *Adding) (*
 	now := date.Now(ctx)
 	source := &models.DataSource{
 		Name: short(cmpOr(adding.SourceName, "Accounts"), 255), Engine: transport.SQLite, Mode: "direct", ReadOnly: true,
-		Status: "ok", LastCheckedAt: &now, CreatedBy: tenant.Author(ctx), Restricted: adding.Restricted,
+		Status: "ok", LastCheckedAt: &now, CreatedBy: tenant.Author(ctx), Restricted: adding.Restricted || adding.Customer != nil, CustomerID: adding.Customer,
 	}
 	if err := tenant.Create(ctx, source); err != nil {
+		return nil, err
+	}
+	if err := customers.Moved(ctx, models.DataSourceSubject, source.ID, audit.OfDataSource(source), nil, adding.Customer, db.Values{}); err != nil {
 		return nil, err
 	}
 

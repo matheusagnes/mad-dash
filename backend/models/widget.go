@@ -15,6 +15,7 @@ type Widget struct {
 	ULID           string     `json:"-" db:"ulid"`
 	OrganizationID int64      `json:"-"`
 	CollectionID   *int64     `json:"-"`
+	DashboardID    *int64     `json:"-"` // the only one that it is for, nil in the library
 	DatasetID      *int64     `json:"-"`
 	DataSourceID   int64      `json:"-"`
 	Kind           string     `json:"-"` // of widget.Kind

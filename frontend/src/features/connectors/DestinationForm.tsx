@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CustomerField } from '@/features/customers/CustomerField';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
@@ -8,7 +9,7 @@ import { selectClass } from './Fields';
 
 export type Destination = Pick<
   Adding,
-  'dataSourceUlid' | 'dataSourceName' | 'restricted' | 'hours'
+  'dataSourceUlid' | 'dataSourceName' | 'restricted' | 'customerUlid' | 'hours'
 >;
 
 /** Where the rows are kept, and how often they are read. */
@@ -33,6 +34,7 @@ export function DestinationForm({
   );
   const [source, setSource] = useState('');
   const [name, setName] = useState(suggestion);
+  const [customer, setCustomer] = useState('');
   const [restricted, setRestricted] = useState(false);
   const [hours, setHours] = useState(rhythms.at(-1) ?? 24);
 
@@ -43,7 +45,12 @@ export function DestinationForm({
         event.preventDefault();
         onSubmit(
           source === ''
-            ? { dataSourceName: name.trim(), restricted, hours }
+            ? {
+                dataSourceName: name.trim(),
+                restricted,
+                hours,
+                ...(customer !== '' && { customerUlid: customer }),
+              }
             : { dataSourceUlid: source, hours },
         );
       }}
@@ -82,6 +89,7 @@ export function DestinationForm({
               {t('sourceNameHint')}
             </p>
           </div>
+          <CustomerField value={customer} isNew disabled={saving} onChange={setCustomer} />
           <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border p-3 text-sm">
             <input
               type="checkbox"

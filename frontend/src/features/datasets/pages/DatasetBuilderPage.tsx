@@ -26,7 +26,8 @@ import { useInsightActions } from '@/features/assistant/insights';
 import { ModelMenu } from '@/features/history/SavedContentMenu';
 import { useDatasetSaveGuard } from '@/features/lineage/components/DatasetSaveGuard';
 import { LineagePanel } from '@/features/lineage/components/LineagePanel';
-import { ApiError, errorKey } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
+import { ApiError } from '@/lib/http';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
@@ -62,7 +63,6 @@ function stringArray(value: unknown): string[] {
 
 function ServerErrorPanel({ error }: { error: ApiError }) {
   const { t } = useTranslation('models');
-  const { t: tErrors } = useTranslation('errors');
   const details = error.details ?? {};
   const line = typeof details.line === 'number' ? details.line : undefined;
   const col = typeof details.col === 'number' ? details.col : undefined;
@@ -73,7 +73,7 @@ function ServerErrorPanel({ error }: { error: ApiError }) {
       className="flex flex-col gap-2 rounded-lg border border-destructive/50 bg-destructive/5 p-4 text-sm"
     >
       <p className="font-medium text-destructive">{t('builder.serverErrorTitle')}</p>
-      <p className="text-foreground">{tErrors(errorKey(error), { defaultValue: error.message })}</p>
+      <p className="text-foreground">{errorText(error)}</p>
       <p className="font-mono text-xs text-muted-foreground">
         {error.code}
         {line !== undefined && ` · ${t('builder.expressionAt', { line, col: col ?? 1 })}`}

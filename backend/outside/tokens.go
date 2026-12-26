@@ -86,6 +86,16 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 			"No card of the published dashboard uses these parameters, so locking them would protect nothing.",
 			map[string][]string{"params": loose})
 	}
+	open, err := document.Unmatched(terms.Params)
+	if err != nil {
+		return nil, err
+	}
+	if len(open) > 0 {
+		return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed,
+			"These cards join another source and keep the rows of it that match nothing, which the locked values would not choose. "+
+				"Connect every locked filter to a field of the card, or keep only the rows of the question in the join.",
+			map[string][]string{"cards": open})
+	}
 	board := document.Dashboard
 	settings := services.From(ctx).Settings.Embed
 	ttl := min(cmp.Or(terms.TTL, settings.TTL), settings.MaxTTL)
