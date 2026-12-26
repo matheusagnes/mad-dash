@@ -76,7 +76,7 @@ var resources = map[string]string{
 var asks = []string{
 	"widgets.preview", "datasets.preview", "datasets.probe", "datasources.query",
 	"downloads.store", "widgets.exports.store", "dashboards.exports.store",
-	"browse.business-kits.preview", "semantic-code.plan", "goals.spreadsheet", "formulas.check", "solution-packages.inspect", "solution-packages.plan",
+	"browse.business-kits.preview", "semantic-code.plan", "goals.spreadsheet", "formulas.check", "widgets.sql", "snippets.write", "solution-packages.inspect", "solution-packages.plan",
 }
 
 // ScopeOf is what a key needs to have for a route, by the name and the method of it, or "" when
