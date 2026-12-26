@@ -10,16 +10,16 @@ import (
 	"app/tests"
 )
 
-const ask = "/api/v1/ai/ask"
+const askOnce = "/api/v1/ai/ask"
 
-type asked struct {
+type replied struct {
 	Answer, ConversationID string
 	Steps                  []struct{ Tool, Error string }
 }
 
-func answerOf(t *testing.T, body string) (got asked) {
+func answerOf(t *testing.T, body string) (got replied) {
 	t.Helper()
-	read := struct{ Data *asked }{&got}
+	read := struct{ Data *replied }{&got}
 	if err := json.Unmarshal([]byte(body), &read, json.MatchCaseInsensitiveNames(true)); err != nil {
 		t.Fatalf("%s: %v", body, err)
 	}
@@ -40,7 +40,7 @@ func TestAProgramAsksAndOnlyReads(t *testing.T) {
 
 	model.will(calling(using{"c1", "run_sql", map[string]any{"dataSourceUlid": source.ULID, "sql": "SELECT SUM(total) AS total FROM orders"}},
 		using{"c2", "delete_dashboard", map[string]any{"ulid": "any", "confirm": true}}), saying("You sold 35."))
-	body := owner.PostJSON(ask, map[string]any{"question": "How much did we sell?"}).AssertOK().Body
+	body := owner.PostJSON(askOnce, map[string]any{"question": "How much did we sell?"}).AssertOK().Body
 	got := answerOf(t, body)
 	if got.Answer != "You sold 35." || len(got.Steps) != 2 || got.Steps[0].Tool != "run_sql" || got.Steps[1].Error == "" {
 		t.Errorf("%+v", got)
@@ -54,14 +54,14 @@ func TestAProgramAsksAndOnlyReads(t *testing.T) {
 	}
 
 	model.will(saying("Yes."))
-	owner.PostJSON(ask, map[string]any{"question": "Sure?", "conversationId": got.ConversationID}).AssertOK()
+	owner.PostJSON(askOnce, map[string]any{"question": "Sure?", "conversationId": got.ConversationID}).AssertOK()
 	contains(t, model.last(), "How much did we sell?")
-	client.WithToken(bob.Token).PostJSON(ask, map[string]any{"question": "And?", "conversationId": got.ConversationID}).AssertNotFound()
-	client.WithToken(leo.Token).PostJSON(ask, map[string]any{"question": "How much?"}).AssertForbidden()
-	owner.PostJSON(ask, map[string]any{}).AssertStatus(http.StatusUnprocessableEntity)
+	client.WithToken(bob.Token).PostJSON(askOnce, map[string]any{"question": "And?", "conversationId": got.ConversationID}).AssertNotFound()
+	client.WithToken(leo.Token).PostJSON(askOnce, map[string]any{"question": "How much?"}).AssertForbidden()
+	owner.PostJSON(askOnce, map[string]any{}).AssertStatus(http.StatusUnprocessableEntity)
 
 	model.will(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) })
-	failed := owner.PostJSON(ask, map[string]any{"question": "Again?"}).AssertStatus(http.StatusBadGateway).Body
+	failed := owner.PostJSON(askOnce, map[string]any{"question": "Again?"}).AssertStatus(http.StatusBadGateway).Body
 	contains(t, failed, `"ai.unavailable"`)
 	contains(t, failed, `"reason":"key_refused"`)
 	if strings.Contains(failed, aiKey) {

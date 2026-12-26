@@ -34,6 +34,7 @@ vi.mock('@/features/solutions/SolutionPackagesPanel', () => ({
   SolutionPackagesPanel: () => <div>Solution packages panel</div>,
 }));
 vi.mock('@/features/api-keys/ApiKeysPanel', () => ({ ApiKeysPanel: () => 'API keys panel' }));
+vi.mock('@/features/slack/SlackPanel', () => ({ SlackPanel: () => <p>Slack panel</p> }));
 vi.mock('@/features/webhooks/WebhooksPanel', () => ({ WebhooksPanel: () => 'Webhooks panel' }));
 vi.mock('@/features/assistant/components/AssistantPanel', () => ({
   AssistantPanel: () => 'Assistant panel',

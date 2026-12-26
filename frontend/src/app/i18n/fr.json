@@ -5218,7 +5218,8 @@
       "not_verified": "Dans cette organisation, l’assistant n’utilise que des modèles et des tableaux de bord vérifiés, et celui-ci ne l’est pas.",
       "unavailable": "Le fournisseur de l’assistant n’a pas répondu, ou a refusé la clé. Vérifiez la clé dans les paramètres.",
       "no_formula": "Aucune formule n’en est sortie. Formulez-la avec les noms des champs, ou écrivez-la vous-même.",
-      "no_sql": "Aucun SQL n’en est sorti. Dites-le avec les noms des tables, ou écrivez-le vous-même."
+      "no_sql": "Aucun SQL n’en est sorti. Dites-le avec les noms des tables, ou écrivez-le vous-même.",
+      "slack_refused": "Slack n’a pas accepté le jeton."
     },
     "rate": {
       "limited": "Trop de demandes. Patientez un instant."
@@ -9862,5 +9863,39 @@
     "left": "N’existe plus",
     "privacy": "Seule la date est affichée, sans le nom de l’organisation.",
     "failed": "Impossible de charger les parrainages."
+  },
+  "slack": {
+    "title": "Assistant dans Slack",
+    "hint": "Chacun pose ses questions avec l’accès qu’il a ici. Dans Slack, l’assistant ne fait que lire : pour créer ou modifier quelque chose, utilisez le studio.",
+    "failed": "Impossible de charger Slack.",
+    "notSaved": "Impossible d’enregistrer. Réessayez.",
+    "refused": "Slack n’a pas accepté le jeton ({{reason}}).",
+    "copyManifest": "Copier le manifeste",
+    "copied": "Copié",
+    "token": "Jeton du bot",
+    "signingSecret": "Signing secret",
+    "connect": "Connecter",
+    "connecting": "Connexion…",
+    "connected": "Connecté à {{team}}. Chacun s’identifie dans Paramètres › Compte et accès.",
+    "inChannels": "Répondre dans les canaux",
+    "inChannelsHint": "Tout le canal lit la réponse, qui utilise l’accès de la personne qui a posé la question. Désactivé, il ne répond qu’en message direct.",
+    "remove": "Déconnecter",
+    "removeHint": "L’assistant ne répond plus dans Slack et chacun devra s’identifier à nouveau.",
+    "steps": {
+      "manifest": "Copiez le manifeste de l’application.",
+      "create": "Créez une application à partir d’un manifeste sur",
+      "install": "Installez-la dans votre Slack et collez ici le Bot User OAuth Token et le Signing Secret."
+    },
+    "mine": {
+      "title": "Slack",
+      "hint": "Interrogez vos données dans le Slack de {{team}}. Générez un code et envoyez-le à l’assistant en message direct.",
+      "linked": "L’assistant du Slack de {{team}} sait qui vous êtes.",
+      "code": "Générer un code",
+      "another": "Générer un autre code",
+      "copy": "Copier",
+      "send_one": "Envoyez-le à l’assistant en message direct dans le Slack de {{team}}. Il est valable {{count}} minute, une seule fois. Ne donnez ce code à personne.",
+      "send_other": "Envoyez-le à l’assistant en message direct dans le Slack de {{team}}. Il est valable {{count}} minutes, une seule fois. Ne donnez ce code à personne.",
+      "leave": "Dissocier"
+    }
   }
 }

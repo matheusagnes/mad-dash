@@ -184,6 +184,14 @@ func talks(signedIn, member *routing.Router) {
 		route.Get("/usage", assistant.Usage).Name("usage")
 		route.Get("/reviews", assistant.IndexReviews).Name("reviews.index")
 		route.Get("/reviews/{conversation}", assistant.ShowReview).Name("reviews.show")
+		route.Get("/slack", assistant.ShowSlack).Name("slack.show")
+		route.Put("/slack", assistant.UpdateSlack).Name("slack.update")
+		route.Delete("/slack", assistant.DestroySlack).Name("slack.destroy")
+	})
+	member.Prefix("/ai/slack/me").Name("ai.slack.me.").Middleware(access.Person{}, access.Role{Minimum: models.Editor}).Group(func(route *routing.Router) {
+		route.Get("/", assistant.ShowSlackPerson).Name("show")
+		route.Post("/code", assistant.StoreSlackCode).Name("code")
+		route.Delete("/", assistant.DestroySlackPerson).Name("destroy")
 	})
 	member.Prefix("/ai/org-keys").Name("ai.org-keys.").Middleware(access.Person{}, access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
 		route.Get("/", assistant.IndexKeys).Name("index")

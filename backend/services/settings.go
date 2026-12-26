@@ -166,6 +166,8 @@ type AISettings struct {
 	Answer int           // MD_AI_MAX_OUTPUT_TOKENS, for each one
 	Turn   time.Duration // MD_AI_TURN_TIMEOUT
 
+	Slack string // SLACK_URL, of its API
+
 	Studies  StudySettings
 	Visitors VisitorSettings
 
@@ -475,6 +477,7 @@ func settings(env *config.Env) Settings {
 			Tokens:   int64(env.Int("MD_AI_MAX_TOKENS", 1_000_000)),
 			Answer:   env.Int("MD_AI_MAX_OUTPUT_TOKENS", 16_384),
 			Turn:     seconds(env, "MD_AI_TURN_TIMEOUT", 600),
+			Slack:    strings.TrimRight(env.String("SLACK_URL", "https://slack.com/api"), "/"),
 			Studies: StudySettings{
 				Queries: max(1, env.Int("MD_AI_STUDY_MAX_QUERIES", 40)),
 				Tokens:  int64(max(1, env.Int("MD_AI_STUDY_MAX_TOKENS", 600_000))),

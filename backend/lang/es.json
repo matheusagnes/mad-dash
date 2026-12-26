@@ -112,5 +112,15 @@
     "about to pass the limit": "va a pasar el límite",
     "over the limit": "pasó el límite",
     "at or above the minimum": "en el mínimo o por encima",
-    "below the minimum": "por debajo del mínimo"
+    "below the minimum": "por debajo del mínimo",
+    "Done. Now ask me about your data.": "Listo. Ahora pregúnteme sobre sus datos.",
+    "I do not know who you are yet. Open :address, get a code, and send it to me in a direct message.": "Todavía no sé quién es usted. Abra :address, genere un código y envíemelo por mensaje directo.",
+    "I only answer in direct messages here.": "Aquí solo respondo por mensaje directo.",
+    "Write your question after my name.": "Escriba la pregunta después de mi nombre.",
+    "You have no access to the assistant now. Talk to an administrator.": "Ahora no tiene acceso al asistente. Hable con un administrador.",
+    "Looking at the data…": "Consultando los datos…",
+    "I could not answer. Try again in a while.": "No pude responder. Inténtelo de nuevo en un rato.",
+    "There is no AI account for you to ask with. Add one in the assistant of the studio, or talk to an administrator.": "No hay una cuenta de IA para usted. Agregue una en el asistente del estudio o hable con un administrador.",
+    "The questions of this month are over.": "Las preguntas de este mes se terminaron.",
+    "Answered with what :person may see.": "Respondido con lo que :person puede ver."
 }

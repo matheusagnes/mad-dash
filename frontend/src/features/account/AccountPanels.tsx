@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { DevicesPanel } from '@/features/devices/DevicesPanel';
 import { MyProgramsPanel } from '@/features/mcp/components/MyProgramsPanel';
+import { MySlackPanel } from '@/features/slack/MySlackPanel';
 import { SecondFactorPanel } from '@/features/second-factor/SecondFactorPanel';
 import { PasskeysPanel } from './PasskeysPanel';
 import { PasswordPanel } from './PasswordPanel';
@@ -17,6 +18,7 @@ export function AccountPanels() {
       <PasskeysPanel />
       <DevicesPanel />
       <MyProgramsPanel />
+      <MySlackPanel />
       <section className="flex flex-col gap-4">
         <header>
           <h3 className="text-base font-semibold">{t('sessions.title')}</h3>

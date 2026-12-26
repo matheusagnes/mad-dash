@@ -5218,7 +5218,8 @@
       "not_verified": "In this organization the assistant only uses verified models and dashboards, and this is not one.",
       "unavailable": "The provider of the assistant did not answer, or refused the key. Check the key in the settings.",
       "no_formula": "No formula came out of that. Say it with the names of the fields, or write it yourself.",
-      "no_sql": "No SQL came out of that. Say it with the names of the tables, or write it yourself."
+      "no_sql": "No SQL came out of that. Say it with the names of the tables, or write it yourself.",
+      "slack_refused": "Slack did not take the token."
     },
     "rate": {
       "limited": "Too many requests. Wait a moment."
@@ -9862,5 +9863,39 @@
     "left": "Does not exist any more",
     "privacy": "Only the day is shown, without the name of who came.",
     "failed": "Could not load the referrals."
+  },
+  "slack": {
+    "title": "Assistant in Slack",
+    "hint": "Each person asks with the access that they have here. In Slack the assistant only reads: to create or change something, use the studio.",
+    "failed": "Could not load Slack.",
+    "notSaved": "Could not save. Try again.",
+    "refused": "Slack did not take the token ({{reason}}).",
+    "copyManifest": "Copy manifest",
+    "copied": "Copied",
+    "token": "Bot token",
+    "signingSecret": "Signing secret",
+    "connect": "Connect",
+    "connecting": "Connecting…",
+    "connected": "Connected to {{team}}. Each person says who they are in Settings › Account and sign-in.",
+    "inChannels": "Answer in channels",
+    "inChannelsHint": "Everybody in the channel reads the answer, which has the access of who asked. When it is off, it only answers in direct messages.",
+    "remove": "Disconnect",
+    "removeHint": "The assistant stops answering in Slack, and people have to say who they are again.",
+    "steps": {
+      "manifest": "Copy the manifest of the app.",
+      "create": "Create an app from a manifest at",
+      "install": "Install it in your Slack, and paste here the Bot User OAuth Token and the Signing Secret."
+    },
+    "mine": {
+      "title": "Slack",
+      "hint": "Ask about your data in the Slack of {{team}}. Get a code and send it to the assistant in a direct message.",
+      "linked": "The assistant in the Slack of {{team}} knows who you are.",
+      "code": "Get a code",
+      "another": "Get another code",
+      "copy": "Copy",
+      "send_one": "Send it to the assistant in a direct message, in the Slack of {{team}}. It works for {{count}} minute, once. Do not give this code to anybody.",
+      "send_other": "Send it to the assistant in a direct message, in the Slack of {{team}}. It works for {{count}} minutes, once. Do not give this code to anybody.",
+      "leave": "Unlink"
+    }
   }
 }

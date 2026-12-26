@@ -5218,7 +5218,8 @@
       "not_verified": "Nesta organização o assistente só usa modelos e dashboards verificados, e este não é.",
       "unavailable": "O provedor do assistente não respondeu, ou recusou a chave. Confira a chave nas configurações.",
       "no_formula": "Não saiu uma fórmula disso. Diga com os nomes dos campos, ou escreva você.",
-      "no_sql": "Não saiu um SQL disso. Diga com os nomes das tabelas, ou escreva você."
+      "no_sql": "Não saiu um SQL disso. Diga com os nomes das tabelas, ou escreva você.",
+      "slack_refused": "O Slack não aceitou o token."
     },
     "rate": {
       "limited": "Muitas requisições. Aguarde um instante."
@@ -9862,5 +9863,39 @@
     "left": "Não existe mais",
     "privacy": "Mostramos só a data, sem o nome de quem entrou.",
     "failed": "Não foi possível carregar as indicações."
+  },
+  "slack": {
+    "title": "Assistente no Slack",
+    "hint": "Cada pessoa pergunta com o acesso que tem aqui. No Slack o assistente só lê: para criar ou mudar algo, use o estúdio.",
+    "failed": "Não foi possível carregar o Slack.",
+    "notSaved": "Não foi possível salvar. Tente de novo.",
+    "refused": "O Slack não aceitou o token ({{reason}}).",
+    "copyManifest": "Copiar manifesto",
+    "copied": "Copiado",
+    "token": "Token do bot",
+    "signingSecret": "Signing secret",
+    "connect": "Conectar",
+    "connecting": "Conectando…",
+    "connected": "Conectado a {{team}}. Cada pessoa se identifica em Configurações › Conta e acesso.",
+    "inChannels": "Responder em canais",
+    "inChannelsHint": "Todos no canal leem a resposta, que usa o acesso de quem perguntou. Desligado, só responde em mensagem direta.",
+    "remove": "Desconectar",
+    "removeHint": "O assistente para de responder no Slack e as pessoas precisam se identificar de novo.",
+    "steps": {
+      "manifest": "Copie o manifesto do aplicativo.",
+      "create": "Crie um aplicativo a partir de um manifesto em",
+      "install": "Instale no seu Slack e cole aqui o Bot User OAuth Token e o Signing Secret."
+    },
+    "mine": {
+      "title": "Slack",
+      "hint": "Pergunte sobre os seus dados no Slack de {{team}}. Gere um código e envie ao assistente em mensagem direta.",
+      "linked": "O assistente do Slack de {{team}} já sabe quem você é.",
+      "code": "Gerar código",
+      "another": "Gerar outro código",
+      "copy": "Copiar",
+      "send_one": "Envie ao assistente em mensagem direta no Slack de {{team}}. Vale por {{count}} minuto, uma vez. Não passe este código a ninguém.",
+      "send_other": "Envie ao assistente em mensagem direta no Slack de {{team}}. Vale por {{count}} minutos, uma vez. Não passe este código a ninguém.",
+      "leave": "Desvincular"
+    }
   }
 }

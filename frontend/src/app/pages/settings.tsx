@@ -16,6 +16,7 @@ import { SignInRulesPanel } from '@/features/second-factor/SignInRulesPanel';
 import { McpPanel } from '@/features/mcp/components/McpPanel';
 import { ReferralsPanel } from '@/features/referrals/ReferralsPanel';
 import { useAuthOptions } from '@/features/auth/password';
+import { SlackPanel } from '@/features/slack/SlackPanel';
 import { WebhooksPanel } from '@/features/webhooks/WebhooksPanel';
 import { ChannelsPanel } from '@/features/notifications/components/ChannelsPanel';
 import { useAccessGroups } from '@/features/access/groups';
@@ -74,7 +75,16 @@ const GROUPS: { id: string; pages: Page[] }[] = [
           </>
         ),
       },
-      { id: 'assistant', who: 'admin', panels: <AssistantPanel /> },
+      {
+        id: 'assistant',
+        who: 'admin',
+        panels: (
+          <>
+            <AssistantPanel />
+            <SlackPanel />
+          </>
+        ),
+      },
       { id: 'delivery', who: 'all', isTitled: true, panels: <ChannelsPanel /> },
       { id: 'email', who: 'admin', isTitled: true, panels: <MailPanel /> },
       { id: 'referrals', who: 'admin', isTitled: true, panels: <ReferralsPanel /> },

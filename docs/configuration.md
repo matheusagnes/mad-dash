@@ -387,6 +387,7 @@ insight digest still ships.
 
 | Env | Default | Meaning |
 |---|---|---|
+| `SLACK_URL` | `https://slack.com/api` | where the API of Slack is, for the [assistant in Slack](slack.md) |
 | `MD_AI_PROVIDER` | `openrouter` | provider a user gets before choosing one: any [provider](assistant.md#accounts) that needs no address |
 | `MD_AI_MODEL` | `minimax/minimax-m2` | model a user gets before choosing one |
 | `MD_AI_MAX_STEPS` | `16` | tool-call rounds the **studio** assistant may take per turn |

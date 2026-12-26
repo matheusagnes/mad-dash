@@ -136,6 +136,7 @@ const (
 	DatasourceUnreachable         = "datasource.unreachable"
 	AICatalogUnavailable          = "ai.catalog_unavailable"
 	AIUnavailable                 = "ai.unavailable"
+	SlackRefused                  = "ai.slack_refused"
 	AINoFormula                   = "ai.no_formula"
 	AINoSQL                       = "ai.no_sql"
 	AIEmbedUnavailable            = "ai.embed_unavailable"
