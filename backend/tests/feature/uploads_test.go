@@ -332,10 +332,10 @@ func TestNothingInAFileIsTakenForSQL(t *testing.T) {
 	if got := inFile(t, root, ana, `select a_drop_table_sales || acao_2 || "select" from sales`); got != "'); drop table sales; --36" {
 		t.Errorf("got %s", got)
 	}
-	for _, name := range []string{"sales.png", "sales", "sales.xls"} {
+	for _, name := range []string{"sales.png", "sales", "sales.xml"} {
 		file := csv("other", "create", "a\n1\n")
 		file.name = name
-		contains(t, file.to(t, client, ana, "csv").AssertStatus(http.StatusUnprocessableEntity).Body, `"mimes:csv,txt,xlsx"`)
+		contains(t, file.to(t, client, ana, "csv").AssertStatus(http.StatusUnprocessableEntity).Body, `"mimes:csv,txt,xlsx,xls,ods"`)
 	}
 }
 
