@@ -21,6 +21,7 @@ type User struct {
 	Password              string     `json:"-"`
 	CurrentOrganizationID *int64     `json:"-"`
 	Locale                string     `json:"locale"`
+	Service               bool       `json:"-"` // the account of a key, which nobody signs in to
 	DeactivatedAt         *time.Time `json:"-"`
 	DemoExpiresAt         *time.Time `json:"-"`
 	CreatedAt             time.Time  `json:"-"`

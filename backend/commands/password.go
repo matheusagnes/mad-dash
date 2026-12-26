@@ -25,7 +25,7 @@ func (*SetPassword) Arguments() []laravel.Argument {
 }
 
 func (*SetPassword) Run(ctx context.Context, c *console.Console) error {
-	found, err := model.Query[models.User]().WhereRaw("LOWER(email) = ?", strings.ToLower(c.Args[0])).Limit(2).Get(ctx)
+	found, err := model.Query[models.User]().WhereRaw("LOWER(email) = ?", strings.ToLower(c.Args[0])).WhereEq("service", false).Limit(2).Get(ctx)
 	if err != nil {
 		return err
 	}

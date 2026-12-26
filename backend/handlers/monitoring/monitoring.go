@@ -131,7 +131,7 @@ func Allow(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	membership, err := tenant.Query[models.Membership](r).WhereNull("deactivated_at").
+	membership, err := tenant.People(r).WhereNull("deactivated_at").
 		WhereIn("user_id", db.Table("users").WhereEq("ulid", r.PathValue("userUlid")).WhereNull("deactivated_at").Select("id")).
 		With("user").First(r)
 	if db.IsNotFound(err) {

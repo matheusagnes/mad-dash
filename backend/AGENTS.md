@@ -31,7 +31,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `handlers/`, `models/`, `actions/`, `jobs/`, `commands/`: as in the framework's guides.
 - `studio/`: serves the files of the frontend. `release/`: which version this is.
 - `access/`: middleware that decides who enters a route.
-- `tenant/`: the only door to the rows of an organization.
+- `tenant/`: the only door to the rows of an organization. `tenant.People` are the members
+  who are not the account of an API key.
 - `permissions/`: what a member may do with each data source and collection.
   `rowaccess/`: whether they may read all of its rows.
 - `catalog/`: the tables of the customers as people should see them: names, what is hidden,

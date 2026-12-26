@@ -8,6 +8,7 @@ import (
 	"app/access"
 	"app/handlers/accounts"
 	"app/handlers/agents"
+	"app/handlers/apikeys"
 	"app/handlers/assistant"
 	"app/handlers/browse"
 	"app/handlers/caching"
@@ -57,27 +58,27 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Get("/demo/config", demo.Config).Name("demo.config")
 		route.Middleware(access.ThrottleDemo{}).Post("/demo/sessions", demo.Start).Name("demo.start")
 		route.Middleware(token, access.ThrottleDemo{}, access.Demo{}).Post("/demo/reset", demo.Reset).Name("demo.reset")
-		public(route.Middleware(access.ThrottleSignIn{}, token.Optional(), access.Demo{}))
+		public(route.Middleware(access.ThrottleSignIn{}, token.Optional(), access.Demo{}, access.Person{}))
 		route.Get("/auth/sso-config", signon.Options).Name("auth.sso-config")
 		route.Get("/auth/saml/{connection}/metadata", signon.Metadata).Name("auth.saml.metadata")
 		signOn(route.Middleware(access.ThrottleSignOn{}))
 
 		signedIn := route.Middleware(token, access.Demo{})
-		signedIn.Post("/auth/logout", accounts.Logout).Name("auth.logout")
+		signedIn.Middleware(access.Person{}).Post("/auth/logout", accounts.Logout).Name("auth.logout")
 		signedIn.Get("/auth/me", accounts.Me).Name("auth.me")
 		signedIn.Middleware(access.Active{}).Get("/operations/organizations", monitoring.Index).Name("operations.organizations")
 		member := signedIn.Middleware(access.Organization{})
 		inside(member)
-		own(signedIn.Middleware(access.Active{}).Prefix("/me").Name("me."))
+		own(signedIn.Middleware(access.Active{}, access.Person{}).Prefix("/me").Name("me."))
 		connections(member)
 		boards(member)
 		notices(member)
 		tokensOfAgents(member)
 		talks(signedIn, member)
-		identity(member.Middleware(access.Role{Minimum: models.Admin}))
+		identity(member.Middleware(access.Person{}, access.Role{Minimum: models.Admin}))
 
 		// Attempts count even when they are refused.
-		invite := route.Middleware(token, access.ThrottleInvitations{}, access.Demo{}, access.Organization{}, access.Role{Minimum: models.Admin})
+		invite := route.Middleware(token, access.ThrottleInvitations{}, access.Demo{}, access.Organization{}, access.Person{}, access.Role{Minimum: models.Admin})
 		invite.Post("/organizations/current/invitations", invitations.Store).Name("organizations.invitations.store")
 		invite.Post("/organizations/current/invitations/{ulid}/resend", invitations.Resend).Name("organizations.invitations.resend")
 	})
@@ -86,7 +87,7 @@ func API(route *routing.Router, cfg *config.Config) {
 // talks holds the routes of the assistant. The keys of a person go with them to any
 // organization.
 func talks(signedIn, member *routing.Router) {
-	own := signedIn.Prefix("/me/llm-keys").Name("me.llm-keys.")
+	own := signedIn.Middleware(access.Person{}).Prefix("/me/llm-keys").Name("me.llm-keys.")
 	own.Get("/", assistant.IndexPersonalKeys).Name("index")
 	own.Put("/{provider}", assistant.UpdatePersonalKey).Name("update")
 	own.Delete("/{provider}", assistant.DestroyPersonalKey).Name("destroy")
@@ -97,7 +98,7 @@ func talks(signedIn, member *routing.Router) {
 		route.Get("/", assistant.IndexConversations).Name("index")
 		route.Get("/{conversation}", assistant.ShowConversation).Name("show")
 	})
-	member.Prefix("/ai/org-keys").Name("ai.org-keys.").Middleware(access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
+	member.Prefix("/ai/org-keys").Name("ai.org-keys.").Middleware(access.Person{}, access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
 		route.Get("/", assistant.IndexKeys).Name("index")
 		route.Put("/{provider}", assistant.UpdateKey).Name("update")
 		route.Delete("/{provider}", assistant.DestroyKey).Name("destroy")
@@ -274,9 +275,8 @@ func boards(route *routing.Router) {
 		editor.Post("/{ulid}/public-link", dashboards.StoreLink).Name("public-link.store")
 		editor.Delete("/{ulid}/public-link", dashboards.DestroyLink).Name("public-link.destroy")
 		editor.Get("/{ulid}/integration", dashboards.ShowIntegration).Name("integration")
-		issuer := route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor})
-		issuer.Post("/{ulid}/embed-token", dashboards.StoreToken).Name("embed-token")
-		issuer.Post("/{ulid}/integration-preview", dashboards.StorePreview).Name("integration-preview")
+		route.Middleware(access.ThrottleEmbeds{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/embed-token", dashboards.StoreToken).Name("embed-token")
+		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/integration-preview", dashboards.StorePreview).Name("integration-preview")
 	})
 	route.Prefix("/embed-tokens").Name("embed-tokens.").Middleware(access.Role{Minimum: models.Editor}).Group(func(route *routing.Router) {
 		route.Get("/", dashboards.IndexTokens).Name("index")
@@ -338,8 +338,9 @@ func notices(route *routing.Router) {
 			Post("/{channel}/test", notifications.TestChannel).Name("test")
 	})
 	route.Prefix("/widgets/{widget}/alerts").Name("widgets.alerts.").Group(func(route *routing.Router) {
-		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		editor := route.Middleware(access.Person{}, access.Role{Minimum: models.Editor})
 		route.Get("/", notifications.IndexAlerts).Name("index")
+		// What is sent goes on being drawn for who saved it, so that has to be somebody.
 		editor.Post("/", notifications.StoreAlert).Name("store")
 		route.Middleware(access.ThrottleRenders{}, access.Role{Minimum: models.Editor}).
 			Post("/preview", notifications.PreviewAlert).Name("preview")
@@ -347,7 +348,7 @@ func notices(route *routing.Router) {
 		editor.Delete("/{alert}", notifications.DestroyAlert).Name("destroy")
 	})
 	route.Prefix("/dashboards/{dashboard}/subscriptions").Name("dashboards.subscriptions.").Group(func(route *routing.Router) {
-		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		editor := route.Middleware(access.Person{}, access.Role{Minimum: models.Editor})
 		route.Get("/", notifications.IndexSubscriptions).Name("index")
 		editor.Post("/", notifications.StoreSubscription).Name("store")
 		editor.Patch("/{subscription}", notifications.UpdateSubscription).Name("update")
@@ -358,7 +359,7 @@ func notices(route *routing.Router) {
 // tokensOfAgents holds the screen that connects a program through MCP.
 func tokensOfAgents(route *routing.Router) {
 	route.Prefix("/mcp").Name("mcp.").Group(func(route *routing.Router) {
-		admin := route.Middleware(access.Role{Minimum: models.Admin})
+		admin := route.Middleware(access.Person{}, access.Role{Minimum: models.Admin})
 		route.Get("/config", agents.ShowConfig).Name("config")
 		route.Get("/tool-catalog", agents.IndexTools).Name("tool-catalog")
 		route.Get("/tokens", agents.IndexTokens).Name("tokens.index")
@@ -417,30 +418,35 @@ func own(route *routing.Router) {
 func inside(route *routing.Router) {
 	route.Prefix("/organizations").Name("organizations.").Group(func(route *routing.Router) {
 		route.Get("/current", organizations.Show).Name("current")
-		route.Post("/switch", organizations.Switch).Name("switch")
+		route.Middleware(access.Person{}).Post("/switch", organizations.Switch).Name("switch")
 		route.Get("/timezones", organizations.Timezones).Name("timezones")
 		route.Get("/members", members.Index).Name("members.index")
 
 		admin := route.Middleware(access.Role{Minimum: models.Admin})
 		admin.Patch("/current", organizations.Update).Name("update")
-		admin.Post("/members", members.Store).Name("members.store")
-		admin.Patch("/members/{userUlid}", members.Update).Name("members.update")
-		admin.Delete("/members/{userUlid}", members.Destroy).Name("members.destroy")
-		admin.Get("/members/{userUlid}/sessions", members.IndexSessions).Name("members.sessions.index")
-		admin.Delete("/members/{userUlid}/sessions", members.DestroySessions).Name("members.sessions.all")
-		admin.Delete("/members/{userUlid}/sessions/{id}", members.DestroySession).Name("members.sessions.destroy")
-		admin.Get("/current/sign-ins", members.IndexSignIns).Name("sign-ins")
-		admin.Put("/members/{userUlid}/operational-monitoring", monitoring.Allow).Name("members.operational-monitoring")
+		admin.Get("/current/data-access-inventory", rowpolicies.Inventory).Name("data-access-inventory")
 		route.Get("/current/operational-diagnostics", monitoring.Show).Name("operational-diagnostics")
 
-		admin.Get("/current/invitations", invitations.Index).Name("invitations.index")
-		admin.Delete("/current/invitations/{ulid}", invitations.Destroy).Name("invitations.destroy")
+		people := route.Middleware(access.Person{}, access.Role{Minimum: models.Admin})
+		people.Post("/members", members.Store).Name("members.store")
+		people.Patch("/members/{userUlid}", members.Update).Name("members.update")
+		people.Delete("/members/{userUlid}", members.Destroy).Name("members.destroy")
+		people.Get("/members/{userUlid}/sessions", members.IndexSessions).Name("members.sessions.index")
+		people.Delete("/members/{userUlid}/sessions", members.DestroySessions).Name("members.sessions.all")
+		people.Delete("/members/{userUlid}/sessions/{id}", members.DestroySession).Name("members.sessions.destroy")
+		people.Get("/current/sign-ins", members.IndexSignIns).Name("sign-ins")
+		people.Put("/members/{userUlid}/operational-monitoring", monitoring.Allow).Name("members.operational-monitoring")
 
-		admin.Get("/current/data-access-inventory", rowpolicies.Inventory).Name("data-access-inventory")
+		people.Get("/current/invitations", invitations.Index).Name("invitations.index")
+		people.Delete("/current/invitations/{ulid}", invitations.Destroy).Name("invitations.destroy")
 
-		admin.Get("/current/groups", groups.Index).Name("groups.index")
-		admin.Post("/current/groups", groups.Store).Name("groups.store")
-		admin.Put("/current/groups/{ulid}", groups.Update).Name("groups.update")
-		admin.Delete("/current/groups/{ulid}", groups.Destroy).Name("groups.destroy")
+		people.Get("/current/api-keys", apikeys.Index).Name("api-keys.index")
+		people.Post("/current/api-keys", apikeys.Store).Name("api-keys.store")
+		people.Delete("/current/api-keys/{id}", apikeys.Destroy).Name("api-keys.destroy")
+
+		people.Get("/current/groups", groups.Index).Name("groups.index")
+		people.Post("/current/groups", groups.Store).Name("groups.store")
+		people.Put("/current/groups/{ulid}", groups.Update).Name("groups.update")
+		people.Delete("/current/groups/{ulid}", groups.Destroy).Name("groups.destroy")
 	})
 }

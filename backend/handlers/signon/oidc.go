@@ -156,7 +156,7 @@ func account(ctx context.Context, identity oidc.Identity) (*models.User, error) 
 	}
 	user := &existing[0]
 	// Two accounts whose addresses only differ in the case could be of two people.
-	if len(existing) > 1 || user.DeactivatedAt != nil || user.DemoExpiresAt != nil {
+	if len(existing) > 1 || user.DeactivatedAt != nil || user.DemoExpiresAt != nil || user.Service {
 		return nil, errRefused
 	}
 	if user.EmailVerifiedAt != nil {

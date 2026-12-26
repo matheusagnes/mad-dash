@@ -116,7 +116,7 @@ func Login(r *web.Request) *web.Response {
 		return web.Fail(blocked)
 	}
 	// Takes the same time with and without an account, and answers the same.
-	if !hash.From(r).CheckLogin(data.String("password"), user.Password) || user.DeactivatedAt != nil {
+	if !hash.From(r).CheckLogin(data.String("password"), user.Password) || user.DeactivatedAt != nil || user.Service {
 		if err := signins.Record(r, known, models.ByPassword, models.WrongPassword, nil); err != nil {
 			return web.Fail(err)
 		}

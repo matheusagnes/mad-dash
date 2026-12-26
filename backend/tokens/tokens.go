@@ -27,9 +27,12 @@ import (
 // touchEvery is how often the last use of a session is written down.
 const touchEvery = time.Minute
 
-// User returns who sent the request, or nil for a session that does not exist, is over
+// User returns who sent the request, which may be a key, or nil for a session that does not exist, is over
 // or belongs to someone who is gone.
 func User(r *web.Request) (*models.User, error) {
+	if secret := r.BearerToken(); strings.HasPrefix(secret, keyPrefix) {
+		return byKey(r, secret)
+	}
 	token, err := find(r)
 	if token == nil || err != nil {
 		return nil, err

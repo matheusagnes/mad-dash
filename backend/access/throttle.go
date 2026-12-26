@@ -5,6 +5,7 @@ import (
 	"go.laravel.com/web"
 	"strconv"
 
+	"app/models"
 	"app/services"
 	"app/tenant"
 )
@@ -74,6 +75,18 @@ type ThrottleQueries struct{}
 
 func (ThrottleQueries) Handle(r *web.Request, next web.Next) *web.Response {
 	return middleware.ThrottlePerMinute(60).WithBucket("md-query").Handle(r, next)
+}
+
+// ThrottleEmbeds has room for the server of a customer, which asks for a token each time
+// that somebody opens a page.
+type ThrottleEmbeds struct{}
+
+func (ThrottleEmbeds) Handle(r *web.Request, next web.Next) *web.Response {
+	if !r.User[models.User]().Service {
+		return ThrottleQueries{}.Handle(r, next)
+	}
+
+	return middleware.ThrottlePerMinute(1200).WithBucket("md-embed").Handle(r, next)
 }
 
 // ThrottleRenders has room for opening many dashboards: each card is one request, and most
