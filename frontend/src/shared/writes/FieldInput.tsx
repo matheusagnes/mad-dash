@@ -36,6 +36,10 @@ export function FieldInput({ field, id, label, value, wrong, onChange }: Props) 
           ['false', t('filters:no')],
         ]
       : field.options?.map((option) => [option, option]);
+  // What the database has may be none of them, and the person has to see it.
+  if (choices && value !== '' && !choices.some(([option]) => option === value)) {
+    choices.unshift([value, value]);
+  }
   if (choices) {
     return (
       <select {...same} onChange={(event) => onChange(event.target.value)}>

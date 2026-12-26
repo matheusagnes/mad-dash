@@ -71,6 +71,14 @@ export function say(value: Value | undefined, i18n: I18n, kind?: WriteField['kin
   if (typeof value === 'number') {
     return value.toLocaleString(i18n.language, { maximumFractionDigits: 20 });
   }
+  if (kind === 'number' || kind === 'integer') {
+    // As a text it keeps all the digits.
+    return /^-?\d+(\.\d+)?$/.test(value)
+      ? new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 20 }).format(
+          value as `${number}`,
+        )
+      : value;
+  }
   if (kind !== 'date' && kind !== 'datetime' && kind !== 'moment') return value;
   // The hour stays as the database has it: only the day is in the order of the person.
   return value.replace(DAY, (day) => {
