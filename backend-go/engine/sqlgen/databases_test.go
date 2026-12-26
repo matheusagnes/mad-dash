@@ -259,9 +259,11 @@ func shop(t *testing.T, prefix string, change ...func(*model.Definition)) *sqlge
 		}
 		d.Fields = append(d.Fields,
 			model.Field{Name: "id", Type: model.Number, Table: "o", Column: "id"},
+			model.Field{Name: "big", Type: model.Number, Expression: "1500000000"},
 			model.Field{Name: "moment", Type: model.Datetime, Table: "o", Column: "moment"})
 		d.Metrics = append(d.Metrics,
 			model.Metric{Name: "average", Agg: model.Avg, Field: "total"},
+			model.Metric{Name: "bigs", Agg: model.Sum, Field: "big"},
 			model.Metric{Name: "each", Agg: model.Avg, Field: "qty"},
 			model.Metric{Name: "lowest", Agg: model.Min, Field: "total"},
 			model.Metric{Name: "products", Agg: model.CountDistinct, Field: "product"})
@@ -318,6 +320,9 @@ func shopQuestions(t *testing.T, prefix string) []question {
 
 		// The quantities are integers, and their average is not.
 		{text: `{"metrics":["each"],"filters":[{"field":"product","op":"is_not_null"}]}`, want: "\n2.2", divides: true},
+
+		// Each one fits in 32 bits, and their sum does not.
+		{text: `{"metrics":["bigs"]}`, want: "\n10500000000"},
 
 		{text: `{"dimensions":["country"],"metrics":["highest"],"filters":[{"field":"revenue","op":">","value":50}]}`, want: "\nBR | 100"},
 		{text: `{"dimensions":["product"],"filters":[{"field":"orders_with_pens","op":">=","value":2}]}`, want: "\npen"},
