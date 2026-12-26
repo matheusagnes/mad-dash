@@ -603,7 +603,22 @@ local day rather than the UTC one.
 > local time, leave the timezone **unset** — buckets are then computed on the values
 > as stored, which is the pre-existing behaviour and remains the default.
 
-Per engine:
+### First day of the week and formats
+
+**Settings → Organization** also chooses the day that weeks begin on, how dates are written
+(`31/12/2026`, `12/31/2026`, `2026-12-31` or `31.12.2026`) and how numbers are (`1,234.5`, `1.234,5`
+or `1 234,5`). What nobody chooses follows the language of who reads, and weeks begin on Monday.
+
+The day of the week changes the numbers: a group by week, the periods such as "this week", the
+comparisons, the goals and the copies all follow it. The formats only change how the same number is
+written, in the studio, in embeds and public links, in emails, images and PDF files. The rows of a
+CSV or a spreadsheet have the plain value, for another program to read.
+
+`PATCH /api/v1/organizations/current` has them in `formats`: `firstWeekday` (0 for Sunday to 6 for
+Saturday), `dates` (`dmy`, `mdy`, `ymd`, `dmy-dots`) and `numbers` (`point`, `comma`, `space`: what
+is before the decimals). Send them together: one left out follows the language.
+
+### Conversion in each database
 
 | Engine | Conversion | Notes |
 |---|---|---|

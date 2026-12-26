@@ -92,7 +92,7 @@ func (d *drawer) period(ctx context.Context) error {
 		return api.Fail(http.StatusUnprocessableEntity, api.WidgetInvalidSpec, "The goal of this card does not exist any more. Choose another one.",
 			map[string]string{"field": "goal", "reason": "goal_missing"})
 	}
-	span := target.Of(gauge.Unit, d.today)
+	span := target.Of(gauge.Unit, d.today.Time)
 	goal := &widget.Goal{Field: set.Field, From: span.From.Format(time.DateOnly), To: span.To.Format(time.DateOnly), Kind: target.Kind(set.Kind)}
 	question := d.Spec.Query
 	size, isThere := set.size(set.asked(d.filters(question.Filters)), gauge.Unit, span.From)
@@ -309,7 +309,7 @@ func Now(ctx context.Context, goal *models.Goal, source *models.DataSource) (*Go
 		return nil, err
 	}
 	for _, unit := range []string{"month", "year", "day"} {
-		size, ok := values[goal.ID][""].For(unit, target.Of(unit, today).From, metric.Adds())
+		size, ok := values[goal.ID][""].For(unit, target.Of(unit, today.Time).From, metric.Adds())
 		now := &GoalNow{Unit: unit}
 		card := &Card{Widget: &models.Widget{}, Kind: widget.Model, Dataset: goal.Dataset, Model: m, Source: source, Spec: &widget.Spec{
 			Kind: widget.Model, Query: &sqlgen.Question{Metrics: []string{goal.Metric}},

@@ -12,6 +12,7 @@ import (
 	"app/engine/expr"
 	"app/engine/failure"
 	"app/engine/model"
+	"app/engine/period"
 )
 
 // writer writes the parts of one query.
@@ -250,7 +251,7 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 	case *expr.DateDiff:
 		out = w.diff(node.Unit, clock(node.End), clock(node.Start))
 	case *expr.DateTrunc:
-		out = format(w.buckets[node.Unit], day(node.Operand))
+		out = w.begin(node.Unit, day(node.Operand))
 	case *expr.DateAdd:
 		out = w.add(node.Unit, write(node.Count), day(node.Operand))
 	case *expr.Call:
@@ -280,7 +281,7 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 		case node.Name == "text_before" || node.Name == "text_after":
 			out = w.cut(node, args)
 		case node.Name == "today":
-			var today time.Time
+			var today period.Day
 			today, failed = w.options.Today()
 			out = format(w.casts["date"], w.literal(today.Format(time.DateOnly)))
 		default:

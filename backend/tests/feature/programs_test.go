@@ -458,7 +458,8 @@ func TestAnAgentKeepsGoalsAndWebhooks(t *testing.T) {
 // Nothing that changes something is only for reading, in what the person agrees to.
 func TestEveryToolHasTheScopeOfWhatItDoes(t *testing.T) {
 	// They are for editors, and change nothing.
-	looks := []string{"run_sql", "test_data_source", "list_versions", "list_dashboard_versions", "list_notification_channels", "list_webhooks", "preview_alert"}
+	looks := []string{"run_sql", "test_data_source", "list_versions", "list_dashboard_versions", "list_notification_channels", "list_webhooks", "preview_alert",
+		"list_templates", "get_template", "read_content_files", "plan_content_files"}
 	for i := range tools.All {
 		tool := &tools.All[i]
 		reads := tool.Scope() == tools.ToRead

@@ -32622,7 +32622,8 @@
         "tags": [
           "templates"
         ],
-        "x-role": "editor"
+        "x-role": "editor",
+        "x-scope": "content:read"
       }
     },
     "/api/v1/templates/{ulid}": {
@@ -32732,7 +32733,8 @@
         "tags": [
           "templates"
         ],
-        "x-role": "editor"
+        "x-role": "editor",
+        "x-scope": "content:read"
       },
       "put": {
         "description": "Update makes a template of a dashboard, or an ordinary one again. The copies stay.",
@@ -32802,7 +32804,8 @@
         "tags": [
           "templates"
         ],
-        "x-role": "editor"
+        "x-role": "editor",
+        "x-scope": "content:write"
       }
     },
     "/api/v1/templates/{ulid}/copies": {
@@ -32912,7 +32915,8 @@
         "tags": [
           "templates"
         ],
-        "x-role": "editor"
+        "x-role": "editor",
+        "x-scope": "content:write"
       }
     },
     "/api/v1/templates/{ulid}/plan": {
@@ -33022,7 +33026,8 @@
         "tags": [
           "templates"
         ],
-        "x-role": "editor"
+        "x-role": "editor",
+        "x-scope": "content:read"
       }
     },
     "/api/v1/timelines": {

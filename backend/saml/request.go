@@ -15,18 +15,20 @@ import (
 	"time"
 )
 
-// Request asks the provider to sign somebody in.
-type Request struct {
+// Message goes to the provider through the browser.
+type Message struct {
 	ID         string
 	RelayState string // comes back next to the answer
 	To         string // the address at the provider
+	name       string // SAMLRequest or SAMLResponse
 	document   string
 }
 
-func NewRequest(entityID, acs, nameIDFormat, to string, now time.Time) Request {
+// NewRequest asks the provider to sign somebody in.
+func NewRequest(entityID, acs, nameIDFormat, to string, now time.Time) Message {
 	id := "_" + rand.Text() // the name of an element cannot start with a digit
 
-	return Request{id, rand.Text(), to, `<samlp:AuthnRequest xmlns:samlp="` + protocolNS + `" xmlns:saml="` + assertionNS + `"` +
+	return Message{id, rand.Text(), to, "SAMLRequest", `<samlp:AuthnRequest xmlns:samlp="` + protocolNS + `" xmlns:saml="` + assertionNS + `"` +
 		` ID="` + id + `" Version="2.0" IssueInstant="` + now.UTC().Format(time.RFC3339) + `" Destination="` + escape(to) + `"` +
 		` ProtocolBinding="` + postBinding + `" AssertionConsumerServiceURL="` + escape(acs) + `">` +
 		`<saml:Issuer>` + escape(entityID) + `</saml:Issuer>` +
@@ -42,14 +44,14 @@ func escape(text string) string {
 	return escaped.String()
 }
 
-// Address has the request in its query, signed when there is a key.
-func (r Request) Address(key *rsa.PrivateKey) (string, error) {
+// Address has the message in its query, signed when there is a key.
+func (m Message) Address(key *rsa.PrivateKey) (string, error) {
 	var short bytes.Buffer
 	writer, err := flate.NewWriter(&short, flate.BestCompression)
 	if err != nil {
 		return "", err
 	}
-	if _, err := writer.Write([]byte(r.document)); err != nil {
+	if _, err := writer.Write([]byte(m.document)); err != nil {
 		return "", err
 	}
 	if err := writer.Close(); err != nil {
@@ -57,7 +59,10 @@ func (r Request) Address(key *rsa.PrivateKey) (string, error) {
 	}
 
 	// What is signed is the text of the query, in this order.
-	query := "SAMLRequest=" + url.QueryEscape(base64.StdEncoding.EncodeToString(short.Bytes())) + "&RelayState=" + url.QueryEscape(r.RelayState)
+	query := m.name + "=" + url.QueryEscape(base64.StdEncoding.EncodeToString(short.Bytes()))
+	if m.RelayState != "" {
+		query += "&RelayState=" + url.QueryEscape(m.RelayState)
+	}
 	if key != nil {
 		query += "&SigAlg=" + url.QueryEscape("http://www.w3.org/2001/04/xmldsig-more#rsa-sha256")
 		sum := sha256.Sum256([]byte(query))
@@ -68,11 +73,11 @@ func (r Request) Address(key *rsa.PrivateKey) (string, error) {
 		query += "&Signature=" + url.QueryEscape(base64.StdEncoding.EncodeToString(signature))
 	}
 	separator := "?"
-	if strings.Contains(r.To, "?") {
+	if strings.Contains(m.To, "?") {
 		separator = "&"
 	}
 
-	return r.To + separator + query, nil
+	return m.To + separator + query, nil
 }
 
 // submit is the only script of the page, and Policy lets no other run.
@@ -98,10 +103,10 @@ var form = template.Must(template.New("form").Parse(`<!doctype html>
 `))
 
 // Page is a form that sends itself, for providers that only take the request that way.
-func (r Request) Page() (string, error) {
+func (m Message) Page() (string, error) {
 	var page strings.Builder
 	err := form.Execute(&page, map[string]string{
-		"To": r.To, "Document": base64.StdEncoding.EncodeToString([]byte(r.document)), "RelayState": r.RelayState,
+		"To": m.To, "Document": base64.StdEncoding.EncodeToString([]byte(m.document)), "RelayState": m.RelayState,
 	})
 
 	return page.String(), err

@@ -46,6 +46,7 @@ import instead.
 | Entity ID / Audience URI / Identifier | `{APP_URL}/api/v1/auth/saml/{connection}/metadata` |
 | ACS URL / Reply URL / Single sign-on URL | `{APP_URL}/api/v1/auth/saml/{connection}/acs` |
 | Metadata file | `{APP_URL}/api/v1/auth/saml/{connection}/metadata` |
+| Single logout URL (optional) | `{APP_URL}/api/v1/auth/saml/{connection}/logout` |
 | Sign-in URL (for a bookmark or a portal tile) | `{APP_URL}/api/v1/auth/saml/{connection}/login` |
 | SCIM base URL | `{APP_URL}/scim/v2` |
 
@@ -260,6 +261,25 @@ organization uses.
 The provider of one organization answers for that organization only. A person who is also
 in others does not reach them in a session that came from SAML: the other ones need the
 password, the provider of the installation or their own SAML connection.
+
+### Signing out of both
+
+Write the **single logout URL** of the provider in the panel, and the one of mad-dash in the
+provider. It is optional, and it goes both ways:
+
+- Who signs out here goes to the provider, which ends its session and those of the other programs.
+  Only the sessions that came from that provider do it.
+- Who signs out in the provider, or in another program, has the sessions of that sign-in ended here.
+  When the provider says which one it was (`SessionIndex`), the others of the person go on. The
+  sessions that came from a password go on too.
+
+A request that ends a session has to be signed by the certificate of the connection, and to be
+recent. What does not work, and why:
+
+| What | Why |
+|---|---|
+| An encrypted `NameID` in a request of the provider | refused: turn off its encryption for the logout |
+| `ResponseLocation` in the metadata | not read: the answer goes to the same URL |
 
 ---
 

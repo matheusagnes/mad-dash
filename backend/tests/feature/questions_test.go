@@ -357,7 +357,8 @@ func TestACardThatIsOnlyOnItsDashboard(t *testing.T) {
 // However many answers a question reads, the database gets one statement, and the limits of time
 // and of rows are the ones of any other.
 func TestAQuestionOfManyAnswersIsOneStatement(t *testing.T) {
-	r := reused(t, map[string]string{"MD_STATEMENT_TIMEOUT_MS": "500"})
+	// The first question is quick, though not when the race detector looks at it.
+	r := reused(t, map[string]string{"MD_STATEMENT_TIMEOUT_MS": "4000"})
 	(&told{t: t, source: r.source}).exec(tickets)
 	_, of := modeled(t, r.client, r.ana, r.source, ticketModel())
 	each := r.make(t, "Each", map[string]any{"display": map[string]any{"type": "table"}, "query": map[string]any{
@@ -391,7 +392,7 @@ func TestAQuestionOfManyAnswersIsOneStatement(t *testing.T) {
 	contains(t, whole, `"truncated":true`)
 	began := time.Now()
 	contains(t, ask("!=", map[string]any{"metrics": []string{"revenue"}}), `"code":"query.timeout"`)
-	if took := time.Since(began); took > 5*time.Second {
+	if took := time.Since(began); took > 15*time.Second {
 		t.Errorf("it took %s", took)
 	}
 }

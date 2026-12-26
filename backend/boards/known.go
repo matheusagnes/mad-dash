@@ -9,6 +9,7 @@ import (
 
 	"app/engine/dashboard"
 	enginemodel "app/engine/model"
+	"app/engine/period"
 	"app/engine/sqlgen"
 	"app/engine/widget"
 	"app/models"
@@ -83,7 +84,7 @@ func (c *Card) hidden(ctx context.Context) (func(name string) bool, error) {
 	}
 	if c.feeds != nil {
 		// What it reads besides its model has names of its own, and one hidden part closes it.
-		known, err := c.view(time.Unix(0, 0), func(m *sqlgen.Model) *sqlgen.Model { return m.Under(rows) })
+		known, err := c.view(period.Day{Time: time.Unix(0, 0)}, func(m *sqlgen.Model) *sqlgen.Model { return m.Under(rows) })
 		if err == nil {
 			err = c.Spec.Check(known, c.Source.Engine)
 		}

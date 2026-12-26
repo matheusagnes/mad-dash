@@ -56,17 +56,20 @@ func openSides(t *testing.T) *sideBySide {
 func (s *sideBySide) spent(name, table, currency string) string {
 	s.t.Helper()
 	money := map[string]any{"currency": currency}
-	field := func(name, kind string) map[string]any {
-		return map[string]any{"name": name, "type": kind, "table": "a", "column": name}
+	field := func(column, kind string) map[string]any {
+		return map[string]any{"name": column, "type": kind, "table": "a", "column": column}
+	}
+	amount := func(column string) map[string]any {
+		return map[string]any{"name": "in_" + column, "type": "number", "table": "a", "column": column}
 	}
 
 	return s.made("/api/v1/datasets", map[string]any{"name": name, "dataSourceUlid": s.source, "definition": map[string]any{
 		"primary": "a", "tables": []any{map[string]any{"alias": "a", "name": table}},
-		"fields": []any{field("day", "date"), field("account", "string"), field("spend", "number"), field("revenue", "number")},
+		"fields": []any{field("day", "date"), field("account", "string"), amount("spend"), amount("revenue")},
 		"metrics": []any{
-			map[string]any{"name": "spend", "agg": "sum", "field": "spend", "semanticType": "currency", "formatOptions": money},
-			map[string]any{"name": "revenue", "agg": "sum", "field": "revenue", "semanticType": "currency", "formatOptions": money},
-			map[string]any{"name": "usual", "agg": "avg", "field": "spend"},
+			map[string]any{"name": "spend", "agg": "sum", "field": "in_spend", "semanticType": "currency", "formatOptions": money},
+			map[string]any{"name": "revenue", "agg": "sum", "field": "in_revenue", "semanticType": "currency", "formatOptions": money},
+			map[string]any{"name": "usual", "agg": "avg", "field": "in_spend"},
 		},
 	}})
 }

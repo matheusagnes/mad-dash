@@ -8,13 +8,13 @@ import (
 	"slices"
 	"time"
 
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 
 	"app/api"
 	"app/customers"
 	"app/engine/dashboard"
 	"app/engine/model"
+	"app/engine/period"
 	"app/engine/sqlgen"
 	"app/engine/widget"
 	"app/models"
@@ -135,10 +135,9 @@ func (d *Document) Options(ctx context.Context, may *permissions.Permissions, as
 	if err != nil {
 		return nil, err
 	}
-	options := sqlgen.Options{MaxRows: min(filter.Source.Limit, services.From(ctx).Settings.FieldValuesRows), Now: date.Now(ctx), Params: values}
-	if chosen := tenant.Organization(ctx).Timezone; chosen != nil {
-		options.Timezone = *chosen
-	}
+	options := sqlgen.Options{MaxRows: min(filter.Source.Limit, services.From(ctx).Settings.FieldValuesRows), Params: values}
+	clock := sources.Clock(ctx)
+	options.Now, options.Timezone, options.Week = clock.Now, clock.Timezone, clock.Week
 	origin := sources.Origin{Name: asking.Origin, EmbedJTI: asking.EmbedJTI, DashboardID: &d.Dashboard.ID}
 	if dataset.ID != 0 {
 		origin.DatasetID = &dataset.ID
@@ -172,7 +171,7 @@ type rowsOfCards struct {
 // rowsRead finds which rows count in the cards that a filter reaches, so that its options name
 // nothing that a visitor could not find in them. A card of another model, or of SQL, cannot
 // tell: there the author chose what the options are.
-func (d *Document) rowsRead(filter *dashboard.Filter, access dashboard.Access, today time.Time) (read rowsOfCards, err error) {
+func (d *Document) rowsRead(filter *dashboard.Filter, access dashboard.Access, today period.Day) (read rowsOfCards, err error) {
 	var failed error
 	err = d.eachCard(func(ulid string, card *Card) {
 		if failed != nil {

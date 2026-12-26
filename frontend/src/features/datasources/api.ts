@@ -18,6 +18,9 @@ export const datasourcesApi = {
 
   get: (ulid: string) => api.get<DataSource>(`${BASE}/${ulid}`),
 
+  /** The servers that the installation enters with its own identity in a cloud. */
+  identity: () => api.get<{ hosts: string[] }>(`${BASE}/identity`),
+
   create: (payload: DataSourcePayload) => api.post<DataSource>(BASE, payload),
 
   update: (ulid: string, payload: Partial<DataSourcePayload>) =>

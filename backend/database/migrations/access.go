@@ -16,6 +16,7 @@ func accessTables(ctx context.Context) error {
 			table.String("name").Length(160)
 			table.String("description").Length(1000).Nullable()
 			table.Boolean("blocks_downloads").Default(false)
+			table.JSON("abilities").Nullable()
 			table.Integer("assistant_monthly").Nullable()
 			table.JSON("agent_tools").Nullable()
 			// The team of a customer, or its people.
@@ -33,6 +34,7 @@ func accessTables(ctx context.Context) error {
 			table.BigInteger("organization_id")
 			table.BigInteger("access_group_id")
 			table.BigInteger("user_id")
+			table.Boolean("manages").Default(false)
 
 			table.Primary("access_group_id", "user_id")
 			table.Index("organization_id", "user_id")

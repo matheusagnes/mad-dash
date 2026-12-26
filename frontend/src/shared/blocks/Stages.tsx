@@ -107,10 +107,10 @@ export function Stages({ block }: { block: StagesBlock }) {
                     <div className="stg-cap">{step.label}</div>
                     <div className={'stg-val tone-' + (step.tone ?? 'neutral')}>
                       {withUnit(
-                      formatNumber(step.value, step.format ?? block.format),
-                      block.unit,
-                      step.format ?? block.format,
-                    )}
+                        formatNumber(step.value, step.format ?? block.format),
+                        block.unit,
+                        step.format ?? block.format,
+                      )}
                     </div>
                   </div>
                 </div>

@@ -11,6 +11,7 @@ import (
 	"app/engine/dashboard"
 	"app/engine/failure"
 	"app/engine/model"
+	"app/engine/period"
 	"app/engine/sqlgen"
 )
 
@@ -22,7 +23,7 @@ func field(name string) dashboard.Binding {
 }
 
 // today has a month before it with fewer days.
-var today = time.Date(2025, 3, 31, 0, 0, 0, 0, time.UTC)
+var today = period.Day{Time: time.Date(2025, 3, 31, 0, 0, 0, 0, time.UTC)}
 
 type bindings = map[string]dashboard.Binding
 

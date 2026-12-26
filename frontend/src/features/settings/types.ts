@@ -9,6 +9,7 @@
  * distinct from an absent key.
  */
 
+import type { Formats } from '@/shared/formats';
 import type { Brand } from '@/shared/look';
 
 export interface CurrentOrganization {
@@ -18,7 +19,7 @@ export interface CurrentOrganization {
   planCode: string | null;
   timezone: string | null;
   /**
-   * The language this workspace PUBLISHES in ('pt-BR' | 'en' | 'es'), or null
+   * The language this workspace PUBLISHES in ('pt-BR' | 'en' | 'es' | 'fr'), or null
    * when nobody chose one. It is not the studio language — every member reads
    * the studio in their own — it is the language a public link and an embedded
    * iframe fall back to instead of the VISITOR's browser, because a published
@@ -27,6 +28,8 @@ export interface CurrentOrganization {
   locale: string | null;
   /** The colors of the charts, absent while they are the ones of the product. */
   palette?: string[];
+  /** Absent while dates and numbers follow the language of who reads. */
+  formats?: Formats;
   /** Absent when nobody chose anything. */
   brand?: Brand;
   createdAt: string | null;
@@ -41,6 +44,8 @@ export interface OrganizationPayload {
   locale?: string | null;
   /** null goes back to the ones of the product. */
   palette?: string[] | null;
+  /** null goes back to the ones of the language. */
+  formats?: Formats | null;
 }
 
 /**
