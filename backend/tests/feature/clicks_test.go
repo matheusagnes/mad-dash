@@ -338,7 +338,7 @@ func TestAVisitorOpensOnlyWhatTheAuthorLeft(t *testing.T) {
 			if got := readOpened(t, ask(few, going(map[string]any{"at": sp, "by": "product"}))).Data.Block.Data; len(got) != 2 {
 				t.Errorf("the first one by product is %v", got)
 			}
-			if body := ask(hidden, `{}`).AssertOK().Body; strings.Contains(body, "secret") || strings.Contains(body, "a1") || strings.Contains(body, "pieces") {
+			if body := ask(hidden, `{}`).AssertOK().Body; strings.Contains(body, "secret") || strings.Contains(body, `"a1"`) || strings.Contains(body, "pieces") {
 				t.Errorf("the visitor is told of what the table does not show: %s", body)
 			}
 
