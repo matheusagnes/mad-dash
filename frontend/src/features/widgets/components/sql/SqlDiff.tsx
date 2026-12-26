@@ -23,11 +23,11 @@ export function SqlDiff({ before, after }: { before: string; after: string }) {
             className={cn(
               'whitespace-pre px-2',
               kind === 'added' && 'bg-emerald-500/15',
-              kind === 'removed' && 'bg-destructive/15 text-muted-foreground',
+              kind === 'removed' && 'bg-destructive/15',
             )}
           >
             {kind !== 'same' && <span className="sr-only">{t(`assistant.${kind}`)}: </span>}
-            <span aria-hidden className="mr-2 select-none text-muted-foreground">
+            <span aria-hidden className="mr-2 select-none">
               {SIGN[kind]}
             </span>
             {text}

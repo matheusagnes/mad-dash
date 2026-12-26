@@ -108,6 +108,12 @@ func TestTheResultOfSQLIsExplored(t *testing.T) {
 	contains(t, body, `south`)
 	lacks(t, body, `north`) // the parameter has its default
 	lacks(t, body, "SELECT")
+	// Every column when nothing is chosen, and a sum of one that has the name of the screen.
+	query := asks["spec"].(map[string]any)["query"].(map[string]any)
+	query["dimensions"] = []any{}
+	contains(t, reader.PostJSON(widgets+"/preview", asks).AssertOK().Body, `south`)
+	query["measures"], query["metrics"] = []any{map[string]any{"name": "sum_many", "agg": "sum", "field": "many"}}, []string{"sum_many"}
+	reader.PostJSON(widgets+"/preview", asks).AssertOK()
 	r.restrict()
 	r.owner.PatchJSON(widgets+"/"+card, map[string]any{"collectionUlid": r.collection}).AssertOK()
 	refused(t, reader.PostJSON(widgets+"/preview", asks), http.StatusForbidden, "auth.forbidden")

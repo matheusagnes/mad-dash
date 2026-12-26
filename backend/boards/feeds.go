@@ -378,12 +378,12 @@ func selected(name string, spec *widget.Spec) (*Feed, error) {
 			failure.Details("reason", "source_columns"))
 	}
 	definition := meaning.Explore(name, columns)
-	definition.Base, definition.SQL, definition.Primary, definition.Tables = "sql", spec.SQL, "", nil
+	definition.Base, definition.SQL, definition.Primary, definition.Tables, definition.Metrics = "sql", spec.SQL, "", nil, nil
 	for i := range definition.Fields {
 		field := &definition.Fields[i]
 		field.Table, field.Column, field.Type = "", given[i].Name, given[i].Type
 	}
-	m, err := sqlgen.Prepare(definition)
+	m, err := sqlgen.PrepareRows(definition)
 
 	return &Feed{Name: name, Spec: spec, model: m}, err
 }

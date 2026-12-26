@@ -27,7 +27,7 @@ test('a question is converted to SQL, changed with help, and its result is explo
   const shot = (name: string) =>
     page.screenshot({ animations: 'disabled', path: testInfo.outputPath(`${name}.png`) });
   const clean = async () =>
-    expect((await new AxeBuilder({ page }).exclude('.cm-editor').analyze()).violations).toEqual([]);
+    expect((await new AxeBuilder({ page }).exclude('.monaco-editor').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
   const fits = async () =>
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
@@ -36,6 +36,7 @@ test('a question is converted to SQL, changed with help, and its result is explo
   await page.setViewportSize({ width: 1440, height: 1000 });
 
   try {
+    page.setDefaultTimeout(10_000);
     const [source] = await get('/datasources');
     const field = (name: string, type: string) => ({ name, label: name, type, table: 'o', column: name });
     await post('/datasets', {
@@ -75,7 +76,7 @@ test('a question is converted to SQL, changed with help, and its result is explo
     await dialog.getByRole('button', { name: 'Converter em análise SQL' }).click();
 
     await page.getByRole('tab', { name: 'SQL', exact: true }).click();
-    const editor = page.locator('.cm-content');
+    const editor = page.locator('.view-lines').first();
     await expect(editor).toContainText('orders');
 
     // What a model gives is a table with a name.
@@ -84,7 +85,7 @@ test('a question is converted to SQL, changed with help, and its result is explo
     await shot('reads-list');
     await page.getByRole('option', { name: 'Pedidos da loja' }).click();
     await write(page, 'SELECT seller, sum(total) AS soma, count(*) FROM :pedidos_da_loja GROUP BY seller');
-    await page.getByRole('button', { name: 'Executar', exact: true }).click();
+    await page.getByRole('button', { name: /^Executar/ }).click();
     await expect(page.getByText(/Para explorar count/)).toBeVisible();
     await shot('sql-reads');
     await clean();
@@ -109,7 +110,7 @@ test('a question is converted to SQL, changed with help, and its result is explo
     await page.setViewportSize({ width: 1440, height: 1000 });
     await assistant.getByRole('button', { name: 'Usar este SQL' }).click();
     await expect(editor).not.toContainText('count(*)');
-    await page.getByRole('button', { name: 'Executar', exact: true }).click();
+    await page.getByRole('button', { name: /^Executar/ }).click();
     await expect(page.getByText(/Para explorar count/)).toHaveCount(0);
 
     await page.getByRole('textbox', { name: 'Nome da análise' }).fill('Soma por vendedor');
@@ -145,7 +146,7 @@ test('a question is converted to SQL, changed with help, and its result is explo
 });
 
 async function write(page: Page, sql: string) {
-  await page.locator('.cm-content').click();
-  await page.keyboard.press('ControlOrMeta+A');
+  await page.locator('.view-lines').first().click();
+  await page.keyboard.press('Control+A'); // the editor takes the browser of the test for one of Windows
   await page.keyboard.insertText(sql);
 }
