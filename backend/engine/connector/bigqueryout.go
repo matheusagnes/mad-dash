@@ -30,7 +30,8 @@ const (
 )
 
 var (
-	bigQueryName    = regexp.MustCompile(`^[A-Za-z0-9_]{1,1024}$`)
+	// Google takes 1024 letters, and an expression of Go repeats 1000 times at most.
+	bigQueryName    = regexp.MustCompile(`^[A-Za-z0-9_]{1,1000}$`)
 	bigQueryProject = regexp.MustCompile(`^[a-z][a-z0-9.-]{4,60}(:[a-z][a-z0-9-]{4,28})?$`)
 )
 
