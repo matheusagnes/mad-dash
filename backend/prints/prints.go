@@ -176,7 +176,7 @@ func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*dr
 			texts = append(texts, chart.Text{Title: item.Heading, Text: item.Text, Tone: item.Tone, URL: item.Note.URL})
 		}
 	}
-	told, err := b.Document.Tell(ctx, locale.Of(b.Locale), func(ctx context.Context, ulid string) (*boards.Drawing, error) {
+	told, err := b.Document.Tell(ctx, d.reader, func(ctx context.Context, ulid string) (*boards.Drawing, error) {
 		_, drawing, err := b.Card(ctx, ulid)
 
 		return drawing, err

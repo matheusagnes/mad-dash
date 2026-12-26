@@ -143,7 +143,7 @@ export function PassageEditor({ item, filterDefs, onChange, onNumber, onDone }: 
       </div>
       <textarea
         ref={area}
-        className="field-sizing-content block min-h-32 w-full resize-y rounded-b-lg bg-transparent p-3 text-base leading-7 focus-visible:outline-none"
+        className="[field-sizing:content] block min-h-32 w-full resize-y rounded-b-lg bg-transparent p-3 text-base leading-7 focus-visible:outline-none"
         value={item.text}
         maxLength={MAX_PASSAGE_LENGTH}
         aria-label={tDash('text.editorLabel')}

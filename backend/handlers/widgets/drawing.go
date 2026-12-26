@@ -14,7 +14,6 @@ import (
 	"app/content"
 	"app/engine/block"
 	"app/engine/dashboard"
-	"app/engine/locale"
 	"app/engine/widget"
 	"app/exports"
 	files "app/handlers/exports"
@@ -205,7 +204,7 @@ func Figures(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return api.OK(boards.FiguresOf(drawing, locale.Of(*files.Reader(r, data))))
+	return api.OK(boards.FiguresOf(drawing, tenant.Reader(r, *files.Reader(r, data))))
 }
 
 // Summary sums up one column of a table, over all its rows.

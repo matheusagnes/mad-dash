@@ -8,11 +8,11 @@ import (
 	"app/api"
 	"app/boards"
 	"app/engine/dashboard"
-	"app/engine/locale"
 	"app/handlers/exports"
 	"app/input"
 	"app/permissions"
 	"app/prints"
+	"app/tenant"
 )
 
 // Figures are the numbers in the texts of a dashboard, as who asks may read them.
@@ -48,7 +48,7 @@ func AnswerFigures(r *web.Request, may *permissions.Permissions, document *board
 	}
 	// As many rows as a page has on paper, or a text would say one thing there and another here.
 	request.Board, request.Dashboard, request.Table = document.Board, document.Dashboard, prints.Reading()
-	told, err := document.Tell(r, locale.Of(*exports.Reader(r, data)), func(ctx context.Context, ulid string) (*boards.Drawing, error) {
+	told, err := document.Tell(r, tenant.Reader(r, *exports.Reader(r, data)), func(ctx context.Context, ulid string) (*boards.Drawing, error) {
 		card, err := document.Card(ctx, ulid)
 		if card != nil && may != nil && !card.Seen(may) {
 			return nil, boards.NotSeen()
