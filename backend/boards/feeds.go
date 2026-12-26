@@ -18,6 +18,7 @@ import (
 	"app/permissions"
 	"app/rowaccess"
 	"app/semantic"
+	"app/services"
 	"app/tenant"
 )
 
@@ -207,12 +208,17 @@ func (c *Card) Written() []any {
 var ErrFeed = api.Fail(http.StatusForbidden, api.AuthForbidden, "This question reads something that you do not have access to.",
 	map[string]string{"reason": "source_hidden"})
 
-// kept finds what is stored now, in one data source.
+// kept finds what is stored now, in one data source. Its answers have everything: what the
+// reader may not know of is taken out of them later.
 func kept(ctx context.Context, source *models.DataSource) finder {
 	return func(named sqlgen.Source) (*Feed, error) {
 		if named.Table != "" {
-			dataset, err := OfTable(ctx, source, named.Table)
+			schema, err := services.From(ctx).Databases.Whole(ctx, source)
 			if err != nil {
+				return nil, err
+			}
+			dataset, _, err := tableIn(schema.Schema, source, named.Table)
+			if err != nil || dataset == nil {
 				return nil, err
 			}
 
@@ -293,11 +299,18 @@ func notASource(name string) error {
 func (c *Card) feed(ctx context.Context, may *permissions.Permissions) error {
 	find := kept(ctx, c.Source)
 	reads := func(named sqlgen.Source) (*Feed, error) {
-		if named.Table != "" && !tenant.Role(ctx).Includes(models.Editor) {
+		if named.Table == "" {
+			return find(named)
+		}
+		if !tenant.Role(ctx).Includes(models.Editor) {
 			return nil, api.Fail(http.StatusForbidden, api.AuthForbidden, "Insufficient role.", map[string]models.Role{"requiredRole": models.Editor})
 		}
+		dataset, err := OfTable(ctx, c.Source, named.Table)
+		if err != nil {
+			return nil, err
+		}
 
-		return find(named)
+		return feedOf(named.Table, dataset)
 	}
 	if err := c.fed(reads); err != nil || c.feeds == nil {
 		return err

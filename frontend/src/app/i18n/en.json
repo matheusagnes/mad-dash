@@ -5306,6 +5306,7 @@
       "invalid_document": "The package format is invalid.",
       "invalid_mapping": "The connection mapping is invalid.",
       "unknown_keys": "The package contains unsupported properties.",
+      "question_sources": "A question on this dashboard joins or asks other sources, and a package cannot carry that yet. Take it out of the dashboard first.",
       "too_many_dependencies": "The solution exceeds the dependency limit per package.",
       "unsupported_version": "This package version is not supported. Update mad-dash before importing."
     },

@@ -32,7 +32,7 @@ var demoRoutes = []string{
 	"v1.organizations.current", "v1.organizations.timezones", "v1.organizations.themes.index",
 	"v1.onboarding.show", "v1.onboarding.start", "v1.onboarding.skip", "v1.onboarding.step",
 	"v1.widgets.index", "v1.widgets.store", "v1.widgets.show", "v1.widgets.update", "v1.widgets.destroy",
-	"v1.widgets.preview", "v1.widgets.render", "v1.widgets.summary",
+	"v1.widgets.preview", "v1.widgets.render", "v1.widgets.summary", "v1.questions.source", "v1.questions.joins",
 	"v1.datasets.index", "v1.datasets.store", "v1.datasets.show", "v1.datasets.update",
 	"v1.datasets.preview", "v1.datasets.probe", "v1.datasets.field-values",
 	"v1.datasets.versions.index", "v1.datasets.versions.show", "v1.datasets.versions.restore",

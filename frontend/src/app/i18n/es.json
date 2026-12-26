@@ -5306,6 +5306,7 @@
       "invalid_document": "El formato del paquete no es válido.",
       "invalid_mapping": "La asociación de conexiones no es válida.",
       "unknown_keys": "El paquete contiene propiedades no compatibles.",
+      "question_sources": "Una pregunta de este dashboard une o consulta otras fuentes, y el paquete todavía no lo lleva. Quita la pregunta del dashboard primero.",
       "too_many_dependencies": "La solución supera el límite de dependencias por paquete.",
       "unsupported_version": "Esta versión del paquete no es compatible. Actualiza mad-dash antes de importar."
     },
