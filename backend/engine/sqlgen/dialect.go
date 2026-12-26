@@ -734,7 +734,11 @@ var dialects = map[string]*dialect{
 			"substr":  "substr(cast({0} as varchar), {1}, {2})",
 			"substr2": "substr(cast({0} as varchar), {1})",
 		},
-		aggregates: map[model.Aggregation]string{model.Avg: "avg(cast({0} as double))"},
+		aggregates: map[model.Aggregation]string{
+			model.Avg: "avg(cast({0} as double))",
+			// Beside a count of what is distinct, it says that a count of no rows is empty.
+			model.Count: "coalesce(sum(case when {0} is not null then 1 end), 0)",
+		},
 		// Its own are guesses, and need an extension.
 		spreads: map[model.Aggregation]string{
 			model.StdDev:   "case when count({0}) > 1 then sqrt(sum(({0} - {3}) * ({0} - {3})) / (count({0}) - 1)) end",
