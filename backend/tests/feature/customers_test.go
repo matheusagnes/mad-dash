@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -60,7 +61,7 @@ func (a *clientele) as(person tests.Person) *laraveltest.Client {
 
 func openClientele(t *testing.T, more map[string]string) *clientele {
 	t.Helper()
-	settings := map[string]string{"MD_AUTH_PER_MINUTE": "100", "MD_NOTIFY_BACKOFF_MS": "1", "MD_NOTIFY_ATTEMPTS": "1", "MD_STUDIO_URL": "https://bi.example.com"}
+	settings := map[string]string{"MD_SQLITE_ROOT": filepath.Dir(t.TempDir()), "MD_AUTH_PER_MINUTE": "100", "MD_NOTIFY_BACKOFF_MS": "1", "MD_NOTIFY_ATTEMPTS": "1", "MD_STUDIO_URL": "https://bi.example.com"}
 	for name, value := range more {
 		settings[name] = value
 	}
