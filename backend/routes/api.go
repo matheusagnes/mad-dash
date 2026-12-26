@@ -49,6 +49,7 @@ import (
 	"app/handlers/oauth"
 	"app/handlers/onboarding"
 	"app/handlers/organizations"
+	"app/handlers/owncode"
 	"app/handlers/posts"
 	"app/handlers/questions"
 	"app/handlers/reference"
@@ -60,6 +61,7 @@ import (
 	"app/handlers/signon"
 	"app/handlers/snippets"
 	"app/handlers/solutions"
+	"app/handlers/spaces"
 	"app/handlers/sso"
 	"app/handlers/studies"
 	"app/handlers/templates"
@@ -418,6 +420,8 @@ func connections(route *routing.Router) {
 		route.Get("/limits", transforms.Limits).Name("limits")
 		asking.Post("/", transforms.Store).Name("store")
 		asking.Post("/from-model", transforms.Convert).Name("convert")
+		route.Post("/flow", transforms.Flow).Name("flow")
+		route.Post("/flow/sql", transforms.Written).Name("flow.sql")
 		route.Get("/{ulid}", transforms.Show).Name("show")
 		asking.Put("/{ulid}", transforms.Update).Name("update")
 		route.Delete("/{ulid}", transforms.Destroy).Name("destroy")
@@ -554,6 +558,15 @@ func connections(route *routing.Router) {
 		editor.Post("/", glossary.Store).Name("store")
 		editor.Patch("/{ulid}", glossary.Update).Name("update")
 		editor.Delete("/{ulid}", glossary.Destroy).Name("destroy")
+	})
+	route.Prefix("/spaces").Name("spaces.").Middleware(access.Role{Minimum: models.Admin}, access.Person{}).Group(func(route *routing.Router) {
+		reads := route.Middleware(access.ThrottleQueries{})
+		route.Get("/", spaces.Index).Name("index")
+		reads.Post("/", spaces.Store).Name("store")
+		route.Delete("/{ulid}", spaces.Destroy).Name("destroy")
+		route.Post("/{ulid}/enter", spaces.Enter).Name("enter")
+		reads.Post("/{ulid}/plan", spaces.Plan).Name("plan")
+		reads.Post("/{ulid}/bring", spaces.Bring).Name("bring")
 	})
 	route.Prefix("/letterheads").Name("letterheads.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
@@ -898,6 +911,7 @@ func own(route *routing.Router) {
 	route.Get("/account", accounts.ShowAccount).Name("account")
 	route.Put("/password", accounts.UpdatePassword).Name("password")
 	route.Put("/emails", accounts.UpdateEmails).Name("emails")
+	route.Put("/language", accounts.UpdateLanguage).Name("language")
 	route.Post("/second-factor", accounts.BeginFactor).Name("second-factor.begin")
 	route.Post("/second-factor/confirm", accounts.ConfirmFactor).Name("second-factor.confirm")
 	route.Post("/second-factor/recovery-codes", accounts.RenewRecoveryCodes).Name("second-factor.recovery-codes")
@@ -956,6 +970,11 @@ func inside(route *routing.Router) {
 		settings.Get("/current/brand", appearance.ShowBrand).Name("brand.show")
 		settings.Put("/current/brand", appearance.UpdateBrand).Name("brand.update")
 		settings.Middleware(access.ThrottleQueries{}).Post("/current/brand/files", appearance.StoreBrandFile).Name("brand.files.store")
+		people.Put("/current/own-code", owncode.Update).Name("own-code.update")
+		authors := editor.Middleware(access.Person{})
+		authors.Get("/current/own-code", owncode.Show).Name("own-code.show")
+		authors.Post("/current/own-code/asked", owncode.Ask).Name("own-code.ask")
+		authors.Post("/current/own-code/allowed", owncode.Allow).Name("own-code.allow")
 		editor.Get("/current/themes", appearance.IndexThemes).Name("themes.index")
 		settings.Post("/current/themes", appearance.StoreTheme).Name("themes.store")
 		settings.Post("/current/themes/check", appearance.CheckTheme).Name("themes.check")

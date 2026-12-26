@@ -29,6 +29,8 @@ export interface RowRule {
 export interface RowPolicyDocument {
   source: { ulid: string; name: string };
   enabled: boolean;
+  /** The attribute of each person with their role in the database, which decides in place of the rules. */
+  roleAttribute: string | null;
   connectionReviewed: boolean;
   baseline: string;
   rules: RowRule[];

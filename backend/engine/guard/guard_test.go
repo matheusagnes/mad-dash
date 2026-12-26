@@ -118,6 +118,8 @@ func TestRefused(t *testing.T) {
 		{"clickhouse", "SELECT 1 FORMAT `CSV`", "format"},
 		{"pgsql", "SELECT dblink_connect('x')", "dblink_connect"},
 		{"pgsql", "SELECT pg_ls_dir ('x')", "pg_ls_dir"},
+		{"pgsql", "SELECT * FROM pgr_dijkstra('SELECT 1', 1, 2)", "pgr_dijkstra"},
+		{"pgsql", "SELECT * FROM xpath_table('id', 'x', 't', '/a', 'true') AS t(id int)", "xpath_table"},
 		{"pgsql", `SELECT "lo_import"('x')`, "lo_import"},
 		{"pgsql", `SELECT u&"x"`, "u&"},
 		{"oracle", "SELECT utl_http.request('http://x') FROM dual", "utl_http"},

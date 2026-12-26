@@ -962,6 +962,11 @@
       "copyFailed": "It could not be copied.",
       "convert": "Convert to a SQL analysis",
       "toTable": "Save as a table"
+    },
+    "table": {
+      "changing": "You are changing the question of a generated table. The table only changes when you save it.",
+      "use": "Use in the table",
+      "leave": "Go back without changing"
     }
   },
   "cache": {
@@ -1609,6 +1614,7 @@
       "removeTitle": "Stop sending {{name}}?",
       "removeHint": "Nothing else is sent. What is already in {{service}} stays there.",
       "reasons": {
+        "unauthorized": "The service refused the access. Reconnect it in Data > Connected accounts.",
         "access": "Whoever saved this may no longer see all of it. Review it and save it again.",
         "query": "The table could not be read. Open the analysis and check it.",
         "too_many": "The table has more rows than can be sent. Filter the analysis: a part is never sent as if it were everything.",
@@ -2761,7 +2767,8 @@
         "same_source": "It already reads from this connection.",
         "other_customer": "The other connection is of a customer, and this one is not theirs: who sees the dashboards would read the numbers of somebody else.",
         "unprotected": "People would read more than they may in the other connection. Change its rules about rows first.",
-        "review_stale": "Something changed since you checked. Check again."
+        "review_stale": "Something changed since you checked. Check again.",
+        "roles": "In one of the two connections the database decides what each person reads, so it is not possible to tell what would change for each one."
       },
       "access": {
         "title": "The rules about rows of the other connection are not the same:",
@@ -3458,6 +3465,14 @@
         "label": "Only what the rules allow",
         "hint": "Each person sees the rows and columns in the rules of this connection.",
         "confirm": "Protect with the rules"
+      },
+      "roles": {
+        "label": "What the database lets each one read",
+        "hint": "Each person reads with their own role of the database, which decides about tables, columns and rows. The rules here are not used.",
+        "confirm": "Protect with the roles",
+        "attribute": "Attribute with the name of the role",
+        "attributeHint": "Each person needs this attribute with one role in it, and the account of this connection has to be a member of every role. Whoever has none reads nothing.",
+        "effects": "SQL analyses go on opening, with the role of each person. Public links and embeds stop showing this data, and nobody but administrators writes in it. The names of all the tables still appear to whoever may use the connection."
       },
       "open": {
         "label": "Everything",
@@ -5044,7 +5059,8 @@
       "sheet": "Spreadsheet",
       "live": "Quotes and weather",
       "action": "Button that writes",
-      "records": "Table to edit"
+      "records": "Table to edit",
+      "html": "Own code"
     },
     "tabs": {
       "label": "Dashboard tabs",
@@ -5867,7 +5883,9 @@
       "depth": "There are too many collections, one inside the other. The limit is 8.",
       "personalFolder": "A personal collection cannot be moved, shared or deleted.",
       "onlyBuilder": "With this connection you may use the builder, and not SQL. Talk to whoever manages its access.",
-      "noQueries": "With this connection you see what others made, and make no queries. Talk to whoever manages its access."
+      "noQueries": "With this connection you see what others made, and make no queries. Talk to whoever manages its access.",
+      "noRole": "You have no role to read this data with. Ask an administrator.",
+      "roleWrites": "This data cannot be written with your access."
     },
     "download": {
       "forbidden": "Downloading results is turned off for you. Talk to whoever manages the organization."
@@ -5937,6 +5955,7 @@
       "forbidden": "Whoever connected may not read this at the service.",
       "limited": "The service asked to wait.",
       "unavailable": "The service did not answer. We try again by ourselves.",
+      "no_answer": "The service did not answer. Try again in a moment.",
       "address": "This address cannot be used.",
       "rejected": "The service did not accept the request. Check the options.",
       "missing": "This is not at the service any more, or the connection does not reach it.",
@@ -8935,6 +8954,9 @@
       "rows_written": "Wrote rows in the database",
       "procedure_called": "Ran a procedure",
       "writing_undone": "Undid a change in the database",
+      "space_created": "Created a development space",
+      "space_brought": "Brought changes of a development space",
+      "space_erased": "Erased a development space",
       "transform_added": "Made a generated table",
       "transform_changed": "Changed a generated table",
       "transform_removed": "Deleted a generated table",
@@ -11016,7 +11038,10 @@
       "source_missing": "The model, the card or the table that this card reads is not in this connection.",
       "source_cycle": "This card ends up reading its own answer.",
       "other": "What is in the file is not valid: {{message}}",
-      "too_many_maps": "The destination has as many maps as it can. Delete one that nobody uses."
+      "too_many_maps": "The destination has as many maps as it can. Delete one that nobody uses.",
+      "too_many_spaces": "There are 10 spaces already. Erase one first.",
+      "space_in_space": "This is a space already.",
+      "space_unreadable": "Something in the content cannot be read. Fix or delete it, and try again."
     },
     "invalid": {
       "url": "This address cannot be used. It begins with https://, has no user or password in it, and is not of an internal network.",
@@ -11050,7 +11075,37 @@
     "proposed_one": "{{count}} file in the branch {{branch}}",
     "proposed_other": "{{count}} files in the branch {{branch}}",
     "cliTitle": "From the command line",
-    "cliHint": "For a pipeline, or for an agent that works with the files. It uses an API key of an administrator."
+    "cliHint": "For a pipeline, or for an agent that works with the files. It uses an API key of an administrator.",
+    "spaces": {
+      "title": "Development spaces",
+      "hint": "A copy of the content to change without anybody seeing it. When it is ready, bring the changes. Only administrators enter.",
+      "none": "No spaces yet.",
+      "failed": "The spaces could not be loaded.",
+      "name": "Name of the new space",
+      "nameHint": "The connections go too, with the same databases and passwords, without the login that writes. Alerts and scheduled deliveries do not leave a space.",
+      "create": "Create space",
+      "made": "Created by {{name}}, {{at}}",
+      "somebody": "somebody who left",
+      "leftOut_one": "{{count}} item was not copied",
+      "leftOut_other": "{{count}} items were not copied",
+      "leftOutHint": "Spreadsheets that were sent, accounts of other services and the lake stay in the organization only, with everything that reads them. What could not be read is left out too.",
+      "enter": "Enter",
+      "bringHome": "Bring changes",
+      "bringCopy": "Update the space",
+      "erase": "Erase",
+      "eraseTitle": "Erase the space {{name}}?",
+      "eraseHint": "Everything in it goes away, and so does what was not brought yet. This cannot be undone.",
+      "homeHint": "What changed in the space comes to the organization.",
+      "copyHint": "What changed in the organization since then goes to the space.",
+      "conflicts_one": "{{count}} file changed in both sides",
+      "conflicts_other": "{{count}} files changed in both sides",
+      "conflictsHome": "Check the ones that should be as they are in the space. The others stay as they are in the organization.",
+      "conflictsCopy": "Check the ones that should be as they are in the organization. The others stay as they are in the space.",
+      "inside": "You are in a development space. Nobody outside it sees what changes here.",
+      "leave": "Back to the organization",
+      "insideHint": "This is a space already. Go back to the organization to bring the changes.",
+      "nothing": "Nothing changed."
+    }
   },
   "search": {
     "title": "Search",
@@ -11685,6 +11740,8 @@
     "text": "Text",
     "where": "Where to publish",
     "noProfile": "No page is turned on here. An administrator does it in Publishing accounts.",
+    "noProfileHere": "The pages that are on belong to customers. Choose the customer of the post.",
+    "noProfileOfCustomer": "The pages that are on are not of this customer. Choose another one, or ask an administrator to turn one on in Publishing accounts.",
     "at": "When",
     "atHint": "Time of {{zone}}. Without a date, it goes out when somebody confirms it.",
     "noTime": "Remove the date",
@@ -12407,6 +12464,51 @@
       "engine": "This kind of database is only read."
     }
   },
+  "owncode": {
+    "failed": "That did not work. Try again.",
+    "panel": {
+      "title": "Code in cards",
+      "name": "Let cards run your own code",
+      "hint": "Editors can draw a card with HTML and JavaScript. The code runs closed off: no network, no session of the reader, and only the data of the card. It still writes whatever it wants inside the card, so turn this on only if you trust your editors.",
+      "on": "Cards may run code now.",
+      "off": "No card runs code any more."
+    },
+    "sign": {
+      "by": "Code allowed by {{name}} on {{date}}",
+      "waiting": "This code is waiting for a person to allow it",
+      "off": "Own code is off in this organization"
+    },
+    "dialog": {
+      "hint": "HTML with styles and scripts, in one text. It cannot reach the internet: pictures and libraries go inside the text itself.",
+      "off": "Own code is off. An administrator turns it on in Settings, Security.",
+      "code": "Code",
+      "file": "Open a file",
+      "long": "The code is over 100,000 bytes.",
+      "preview": "Preview",
+      "try": "Try it",
+      "untried": "Click Try it to see how it looks.",
+      "save": "Allow and use"
+    },
+    "table": {
+      "title": "Own drawing",
+      "hint": "Your code draws the rows in place of the table. Files and alerts still have the table.",
+      "write": "Write code",
+      "change": "Change code",
+      "remove": "Back to the table"
+    },
+    "card": {
+      "title": "Card with your own code",
+      "name": "Name of the card",
+      "nameHint": "Screen readers read it.",
+      "cards": "Cards that the code may read",
+      "cardsHint": "The code gets the rows of these cards, with the filters of whoever is looking.",
+      "short": "Name in the code",
+      "card": "Card",
+      "remove": "Remove",
+      "add": "Add a card",
+      "wrongName": "Use only plain letters, numbers, - and _, each name once."
+    }
+  },
   "transforms": {
     "nav": "Generated tables",
     "title": "Generated tables",
@@ -12621,6 +12723,188 @@
         "drop": "The table would lose {{found}} rows at once, over {{limit}}%.",
         "unique": "Repeated rows in {{columns}}: {{found}}.",
         "filled": "Rows without a value in {{columns}}: {{found}}."
+      }
+    },
+    "flow": {
+      "views": "How to see the query",
+      "view": {
+        "drawing": "Drawing",
+        "sql": "SQL"
+      },
+      "hint": "Build the table in blocks: begin with a table of the lake and add one step after another. The last block becomes the table.",
+      "behind": "The drawing has a block to finish. The SQL below is the one from before it. If you change the SQL, the drawing is made again from it.",
+      "map": "Drawing of the table",
+      "list": "Steps of the table",
+      "empty": "Choose a table to begin.",
+      "noTables": "The lake has no table that you can read yet.",
+      "addTable": "Bring a table",
+      "choose": "Choose",
+      "chooseColumn": "Choose the column",
+      "gone": "{{column}} (not there any more)",
+      "drag": "Or drag a step onto a block:",
+      "dragLink": "Drag it to the block that will read this one",
+      "run": "See the result",
+      "isResult": "Becomes the table",
+      "isUnfinished": "To finish",
+      "readsFrom": "Reads from: {{what}}.",
+      "edit": "Edit {{block}}",
+      "editShort": "Edit",
+      "see": "See",
+      "remove": "Remove {{block}}",
+      "removeShort": "Remove",
+      "addAfter": "Add a step after {{block}}",
+      "addShort": "Add",
+      "makeResult": "Use as the result",
+      "block": "Block {{block}}",
+      "name": "Name of the block",
+      "nameInText": "The SQL of another block uses this name. To change it, change that SQL first.",
+      "nameTaken": "Choose a name that no other block has.",
+      "reads": "Reads from",
+      "joinsWith": "Joins with",
+      "columnsAre": "Columns: {{what}}",
+      "inExplorer": "Change in the explorer",
+      "model": "Model",
+      "and": "and",
+      "or": "or",
+      "loose_one": "{{what}} is not part of the table. Connect this block to another or remove it.",
+      "loose_other": "These blocks are not part of the table: {{what}}. Connect them to another or remove them.",
+      "ids": {
+        "filter": "filtered",
+        "columns": "columns",
+        "calculate": "calculated",
+        "join": "joined",
+        "group": "summary",
+        "sql": "query"
+      },
+      "kinds": {
+        "table": "Table",
+        "filter": "Filter",
+        "columns": "Choose columns",
+        "calculate": "Calculate",
+        "join": "Join",
+        "group": "Group",
+        "sql": "SQL"
+      },
+      "says": {
+        "table": "Table of the lake",
+        "model": "Data model",
+        "filter": "Keeps the rows where {{what}}",
+        "columns": "Keeps only {{what}}",
+        "calculate": "Works out {{what}}",
+        "left": "Brings what {{what}} has, by {{by}}",
+        "inner": "Keeps what is in {{what}} too, by {{by}}",
+        "group": "One row for each {{by}}, with {{what}}",
+        "total": "A single row, with {{what}}",
+        "sql": "SQL over {{what}}"
+      },
+      "ops": {
+        "=": "is",
+        "!=": "is not",
+        ">": "is more than",
+        ">=": "is at least",
+        "<": "is less than",
+        "<=": "is at most",
+        "in": "is one of",
+        "not_in": "is none of",
+        "between": "is between",
+        "contains": "contains",
+        "starts_with": "begins with",
+        "ends_with": "ends with",
+        "is_null": "is empty",
+        "is_not_null": "is filled in"
+      },
+      "units": {
+        "day": "By day",
+        "week": "By week",
+        "month": "By month",
+        "quarter": "By quarter",
+        "year": "By year"
+      },
+      "functions": {
+        "count": "How many rows",
+        "count_distinct": "How many different",
+        "sum": "Sum",
+        "avg": "Average",
+        "min": "Smallest",
+        "max": "Largest",
+        "median": "Median"
+      },
+      "filter": {
+        "which": "Which rows stay",
+        "all": "The ones that pass every condition",
+        "any": "The ones that pass at least one",
+        "add": "Add condition",
+        "addExpression": "Write the condition in SQL",
+        "remove": "Remove condition {{n}}",
+        "column": "Column of condition {{n}}",
+        "op": "Comparison of condition {{n}}",
+        "value": "Value of condition {{n}}",
+        "until": "Until, in condition {{n}}",
+        "list": "Values of condition {{n}}, with commas between them",
+        "expression": "Condition {{n}} in SQL"
+      },
+      "columns": {
+        "column": "Column {{n}}",
+        "as": "New name of column {{n}}",
+        "add": "Add column",
+        "addAll": "Add the other {{count}}",
+        "remove": "Remove the column {{column}}"
+      },
+      "calculate": {
+        "as": "Name of calculation {{n}}",
+        "name": "Name of the column",
+        "expression": "Formula of calculation {{n}}",
+        "hint": "The formula is in the SQL of the lake, and uses the columns by their names.",
+        "add": "Add calculation",
+        "remove": "Remove calculation {{n}}"
+      },
+      "join": {
+        "which": "Which rows stay",
+        "left": "All from before, with what there is on the other side",
+        "inner": "Only the ones with a match on both sides",
+        "on": "What connects the two sides",
+        "leftColumn": "Column from before, pair {{n}}",
+        "rightColumn": "Column of the other side, pair {{n}}",
+        "add": "Add pair",
+        "remove": "Remove pair {{n}}",
+        "brings": "Columns that come from the other side"
+      },
+      "group": {
+        "by": "One row for each",
+        "column": "Group by, {{n}}",
+        "unit": "Period of group {{n}}",
+        "asIs": "As it is",
+        "as": "Name of group {{n}}",
+        "addBy": "Add group",
+        "removeBy": "Remove group {{n}}",
+        "summaries": "With these numbers",
+        "function": "How number {{n}} is made",
+        "of": "Column of number {{n}}",
+        "summaryAs": "Name of number {{n}}",
+        "addSummary": "Add number",
+        "removeSummary": "Remove number {{n}}"
+      },
+      "sql": {
+        "label": "SQL of the block",
+        "hint": "A SELECT over the tables of the lake or over other blocks, by their names."
+      },
+      "problems": {
+        "from": "Choose where the block “{{block}}” reads from.",
+        "missing": "The block “{{block}}” reads from a block that is not there any more.",
+        "cycle": "The block “{{block}}” would end up reading itself. Change where it reads from.",
+        "repeated": "There are two blocks with the name “{{block}}”.",
+        "name": "A block has no name, or one that is too long.",
+        "result": "Choose which block becomes the table.",
+        "many": "There are too many blocks or parts. Split it into two tables.",
+        "long": "The query is too long. Split it into two tables.",
+        "condition": "A condition of “{{block}}” is not finished.",
+        "columns": "Choose the columns of “{{block}}”, each with a name of its own.",
+        "calculation": "A calculation of “{{block}}” is not finished.",
+        "on": "Choose the columns that connect the two sides of “{{block}}”.",
+        "by": "Choose what “{{block}}” groups by.",
+        "summary": "A number of “{{block}}” is not finished.",
+        "sql": "The SQL of “{{block}}” is not one whole query.",
+        "other": "The block “{{block}}” is not right."
       }
     },
     "inspect": {

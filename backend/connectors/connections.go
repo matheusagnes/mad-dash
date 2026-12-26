@@ -182,7 +182,7 @@ func Edit(ctx context.Context, connection *models.ConnectorConnection, name *str
 		return nil
 	}
 
-	return model.Update(ctx, connection, values)
+	return store(ctx, connection, values)
 }
 
 // Check asks the service whether a connection still works.
@@ -403,7 +403,7 @@ func Finish(ctx context.Context, link *models.ConnectorLink, state, code string)
 			map[string]string{"identity": *connection.Identity})
 	}
 
-	return &connection, model.Update(ctx, &connection, db.Values{
+	return &connection, store(ctx, &connection, db.Values{
 		"secret": sealed, "own_app": own, "client_id": app.ClientID, "status": models.ConnectionActive, "error": nil, "error_reason": nil,
 		"access_until": known(tokens.Until), "renew_until": lasting(tokens), "renewed_at": now, "identity": nullable(short(identity.Name, 255)), "fields": db.NewJSON(begun.Fields),
 	})

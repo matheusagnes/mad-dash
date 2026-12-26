@@ -762,7 +762,7 @@ var writes = strings.Fields(`
 	POST /api/v1/ai/studies POST /api/v1/ai/studies/{ulid}/start POST /api/v1/ai/studies/{ulid}/stop
 	PUT /api/v1/ai/org-keys/{provider} PUT /api/v1/me/llm-keys/{provider} POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id}
 	PUT /api/v1/mcp/config POST /api/v1/mcp/authorization
-	POST /api/v1/me/passkeys POST /api/v1/me/passkeys/question POST /api/v1/me/providers/{provider} PUT /api/v1/me/password PUT /api/v1/me/emails POST /api/v1/me/second-factor
+	POST /api/v1/me/passkeys POST /api/v1/me/passkeys/question POST /api/v1/me/providers/{provider} PUT /api/v1/me/password PUT /api/v1/me/emails PUT /api/v1/me/language POST /api/v1/me/second-factor
 	POST /api/v1/me/second-factor/confirm POST /api/v1/me/second-factor/recovery-codes POST /api/v1/me/second-factor/remove
 	POST /api/v1/onboarding/intent POST /api/v1/onboarding/reset POST /api/v1/onboarding/sample-data POST /api/v1/onboarding/skip
 	POST /api/v1/browse/business-kits/example
@@ -770,6 +770,8 @@ var writes = strings.Fields(`
 	PATCH /api/v1/organizations/current POST /api/v1/organizations/current/api-keys POST /api/v1/organizations/current/api-keys/{id}/secret POST /api/v1/organizations/current/groups
 	PUT /api/v1/organizations/current/groups/{ulid} PUT /api/v1/organizations/current/groups/{ulid}/members POST /api/v1/organizations/current/invitations
 	POST /api/v1/organizations/current/invitations/{ulid}/resend PUT /api/v1/organizations/current/sign-in-rules
+	POST /api/v1/spaces POST /api/v1/spaces/{ulid}/enter POST /api/v1/spaces/{ulid}/plan POST /api/v1/spaces/{ulid}/bring
+	PUT /api/v1/organizations/current/own-code POST /api/v1/organizations/current/own-code/asked POST /api/v1/organizations/current/own-code/allowed
 	PUT /api/v1/organizations/current/mail POST /api/v1/organizations/current/mail/test
 	POST /api/v1/organizations/members PATCH /api/v1/organizations/members/{userUlid}
 	PUT /api/v1/organizations/members/{userUlid}/attributes PUT /api/v1/organizations/members/{userUlid}/operational-monitoring
@@ -808,6 +810,7 @@ var writes = strings.Fields(`
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/cancel POST /api/v1/lake/tables/{ulid}/runs/{run}/publish
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/discard POST /api/v1/lake/tables/{ulid}/runs/{run}/back
 	POST /api/v1/transforms PUT /api/v1/transforms/{ulid} POST /api/v1/transforms/{ulid}/runs POST /api/v1/transforms/{ulid}/runs/{run}/cancel
+	POST /api/v1/transforms/flow POST /api/v1/transforms/flow/sql
 	POST /api/v1/transforms/from-model POST /api/v1/transforms/{ulid}/model POST /api/v1/transforms/{ulid}/versions/{version}/restore PUT /api/v1/transforms/{ulid}/opening
 	POST /api/v1/transform-schedules PUT /api/v1/transform-schedules/{ulid} POST /api/v1/transform-schedules/{ulid}/runs
 	POST /api/v1/datasets/{ulid}/tests PUT /api/v1/datasets/{ulid}/tests/{test} POST /api/v1/datasets/{ulid}/tests/{test}/runs

@@ -34,7 +34,8 @@ type Rows struct {
 func RowsOf(ctx context.Context, source *models.DataSource) (Rows, error) {
 	rules, err := rowaccess.Rules(ctx, source, nil)
 
-	return Rows{source, source.RowSecurityEnabled, rules, source.PerCustomer}, err
+	// What a role of the database reads is not known here.
+	return Rows{source, source.RowSecurityEnabled && !source.ByRole(), rules, source.PerCustomer}, err
 }
 
 // Opened is what these rows open to the groups of people that the others, which may be none,

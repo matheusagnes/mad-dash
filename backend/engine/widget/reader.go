@@ -140,6 +140,16 @@ func (n node) text(problem string) string {
 	return value
 }
 
+// code is a text that is not for people, which has a limit of its own.
+func (n node) code() string {
+	value, ok := n.value.(string)
+	if n.given() && !ok {
+		n.refuse("must be a text.")
+	}
+
+	return value
+}
+
 func (n node) column() string { return strings.TrimSpace(n.text("must be a column name.")) }
 
 func (n node) flag() bool {

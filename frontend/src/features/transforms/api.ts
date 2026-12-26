@@ -1,4 +1,5 @@
 import { api, http } from '@/lib/http';
+import type { Flow } from './flow/flow';
 import type {
   Inspection,
   Limits,
@@ -36,6 +37,8 @@ export const transformsApi = {
   restore: (ulid: string, version: number) =>
     api.post<Transform>(`${BASE}/${ulid}/versions/${version}/restore`),
   open: (ulid: string, open: boolean) => api.put<Transform>(`${BASE}/${ulid}/opening`, { open }),
+  flow: (sql: string) => api.post<Flow>(`${BASE}/flow`, { sql }),
+  flowSql: (flow: Flow) => api.post<{ sql: string; loose: string[] }>(`${BASE}/flow/sql`, { flow }),
   convert: (wish: { datasetUlid: string; name: string; label: string }) =>
     api.post<Transform>(`${BASE}/from-model`, wish),
   readInModel: (ulid: string) => api.post<Transform>(`${BASE}/${ulid}/model`),

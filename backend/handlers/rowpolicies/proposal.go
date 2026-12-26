@@ -38,6 +38,7 @@ type state struct {
 	Connection   string
 	Enabled      bool
 	Enforced     bool
+	Role         *string // the attribute with the role of each member
 	Review       *string
 	Members      []member // the active ones
 	Groups       []people
@@ -70,7 +71,7 @@ func current(ctx context.Context, source *models.DataSource) (*state, error) {
 	}
 	now := &state{
 		Organization: organization, Source: source.ID, Enforced: enforced, Connection: connection,
-		Enabled: source.RowSecurityEnabled, Review: source.RowSecurityConnectionHash,
+		Enabled: source.RowSecurityEnabled, Role: source.RoleAttribute, Review: source.RowSecurityConnectionHash,
 	}
 	now.Members, err = db.Select[member](ctx, `SELECT u.id, u.ulid, m.role FROM organization_user m JOIN users u ON u.id = m.user_id
 		WHERE m.organization_id = ? AND m.deactivated_at IS NULL AND u.deactivated_at IS NULL ORDER BY u.id`, organization)

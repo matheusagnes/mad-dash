@@ -61,8 +61,32 @@ function embedElement(): Plugin {
   };
 }
 
+/** The frame where the code of a card runs, closed in development as the server closes it. */
+function closedFrame(): Plugin {
+  const policy =
+    "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; " +
+    "base-uri 'none'; form-action 'none'";
+  const code =
+    '; img-src data: blob:; font-src data:; media-src data: blob:; ' +
+    "require-trusted-types-for 'script'; trusted-types default";
+  return {
+    name: 'md-closed-frame',
+    configureServer(server) {
+      server.middlewares.use('/frame.html', (req, res, next) => {
+        const own = `${req.headers.host}/code.html`;
+        res.setHeader('Content-Security-Policy', `${policy}; frame-src ${own}`);
+        next();
+      });
+      server.middlewares.use('/code.html', (_req, res, next) => {
+        res.setHeader('Content-Security-Policy', policy + code);
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), publicLinkRewrite(), embedElement()],
+  plugins: [react(), publicLinkRewrite(), closedFrame(), embedElement()],
   resolve: {
     dedupe: ['react', 'react-dom'],
     alias: {

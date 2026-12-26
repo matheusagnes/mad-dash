@@ -41,6 +41,7 @@ var resources = map[string]string{
 	"trash":                                 models.ContentResource,
 	"solution-packages":                     models.ContentResource,
 	"templates":                             models.ContentResource,
+	"spaces":                                models.CodeResource,
 	"content-code":                          models.CodeResource,
 	"dashboards.share":                      models.SharingResource,
 	"dashboards.public-link":                models.SharingResource,

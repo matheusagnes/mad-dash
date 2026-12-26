@@ -53,6 +53,21 @@ func (d *Databases) SampleFile(ctx context.Context) string {
 	return filepath.Join(filepath.Dir(d.settings.Uploads), "samples", "org_"+strings.ToLower(tenant.Organization(ctx).ULID)+".sqlite")
 }
 
+// EraseFiles deletes every file of an organization that is not there any more.
+func (d *Databases) EraseFiles(ctx context.Context) error {
+	accounts := filepath.Dir(d.AccountsFile(ctx, &models.DataSource{}))
+	failed := errors.Join(d.Copies(tenant.Organization(ctx)).Remove(), os.RemoveAll(accounts))
+	for _, file := range []string{d.OwnFile(ctx), d.SampleFile(ctx)} {
+		for _, part := range []string{"", "-wal", "-shm"} {
+			if err := os.Remove(file + part); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				failed = errors.Join(failed, err)
+			}
+		}
+	}
+
+	return failed
+}
+
 // DemoFile is a database of the organization that the seeders make.
 func (d *Databases) DemoFile(name string) string {
 	return filepath.Join(filepath.Dir(d.settings.Uploads), "demo", name+".sqlite")

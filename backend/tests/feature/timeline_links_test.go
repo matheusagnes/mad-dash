@@ -158,7 +158,8 @@ func TestALinkToATimelineIsOfOneCustomer(t *testing.T) {
 	a.owner.PatchJSON(dashboards+"/"+board, map[string]any{"layout": showing()}).AssertOK()
 	a.owner.PatchJSON(dashboards+"/"+board, map[string]any{"collectionUlid": a.zulu.collection, "confirmAccess": true}).AssertOK()
 	refused(t, a.client.Get(publicTimelines+token), http.StatusNotFound, "resource.not_found")
-	contains(t, a.owner.Get(theirs+"/links").AssertOK().Body, `"waits":true`)
+	// It is of the first one for good: nobody may confirm it for the other.
+	contains(t, a.owner.Get(theirs+"/links").AssertOK().Body, `"closed":true,"waits":false`)
 
 	// Nobody outside sees anything of who is no longer a customer.
 	a.owner.PostJSON(clients+"/"+a.kilo.ulid+"/archive", nil)

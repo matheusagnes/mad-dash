@@ -100,6 +100,29 @@ func appendCell(line []byte, cell any) ([]byte, error) {
 	return nil, fmt.Errorf("a %T cannot be copied", cell)
 }
 
+// AppendRow writes a row as Add does, of columns that hide nothing.
+func AppendRow(line []byte, columns []Column, row []any) ([]byte, error) {
+	line = append(line, '{')
+	for i, column := range columns {
+		cell := value(column.Type, row[i])
+		if cell == nil {
+			continue
+		}
+		if line[len(line)-1] != '{' {
+			line = append(line, ',')
+		}
+		var err error
+		if line, err = jsontext.AppendQuote(line, column.Name); err == nil {
+			line, err = appendCell(append(line, ':'), cell)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("the column %q: %w", column.Name, err)
+		}
+	}
+
+	return append(line, '}'), nil
+}
+
 // Done gives the file its name.
 func (f *File) Done() error {
 	err := errors.Join(f.lines.Flush(), f.gzip.Close(), f.file.Sync(), f.file.Close())

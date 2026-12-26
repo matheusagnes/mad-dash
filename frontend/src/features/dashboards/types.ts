@@ -68,7 +68,8 @@ export interface TextItem extends LayoutGeometry {
     | 'action'
     | 'records'
     | 'sheet'
-    | 'live';
+    | 'live'
+    | 'html';
   /** action and records only: the table or the procedure that they write in. */
   write?: string;
   /** action and records only: which column has the value of each filter, by the key of the filter. */
@@ -79,6 +80,9 @@ export interface TextItem extends LayoutGeometry {
   sheet?: Sheet;
   /** sheet only: the results, calculated by the server. */
   block?: TableBlock;
+  /** html only: the code that draws it, and the cards whose rows it sees, by its names for them. */
+  html?: string;
+  cards?: Record<string, string>;
   /** image only: the file, which who sees the dashboard may ask for. */
   picture?: string;
   /** Numbers over the picture. */

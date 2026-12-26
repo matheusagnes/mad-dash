@@ -232,6 +232,22 @@ choose **Save as a table**: that one follows the model when it changes.
   Going back to one makes the table again from it, and is a new version itself.
 - They count in the space of the organization, and in how many tables a lake may have.
 
+**In blocks.** The page of a table shows its query as a drawing: the tables that it reads, and a block for each
+thing that is done to their rows. The steps are to filter, choose and rename columns, calculate, join, group, and any
+SQL. Drag a step onto a block, or use the list beside the drawing, which says the same in words and does the same
+with the keyboard; on a phone there is only the list. In the drawing, the arrows go from one block to another and
+Delete takes one away.
+
+- Only the query is kept. The blocks are written as one, with a part of its `WITH` for each block, and are read from
+  it again. **Drawing** and **SQL** show the same query, and going from one to the other changes nothing in it.
+- A query that the drawing would not write letter by letter is a single block of SQL, with all of its text. So is a
+  part of it that somebody changed by hand, and the parts around it go on being blocks.
+- A block that is not finished does not change the query, and the table cannot be saved until it is. The page says
+  what is missing, and which blocks the table is not made of.
+- The formulas of **Calculate**, and a condition that is written by hand, are in the SQL of the lake.
+- A table that is made of a question over a model shows the question as blocks. **Change in the explorer** opens it
+  there, and **Use in the table** brings it back: it stays a question, so that the table goes on following the model.
+
 **When they are made** is up to the schedules under the list, up to 50 in an organization. A schedule takes the tables
 with one of its labels, or all of them when it has none, at an hour or from time to time, and at most every
 15 minutes. A table that others need is made before them, even without the label. When it fails, the

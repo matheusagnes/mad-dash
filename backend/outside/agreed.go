@@ -56,6 +56,10 @@ type Standing struct {
 
 // Stands tells what a link opens, to the members who may change it.
 func Stands(ctx context.Context, board *models.Dashboard, link *models.PublicLink) (Standing, error) {
+	// A link of a customer stays closed when the dashboard goes to another: a new one is made for that.
+	if stands, err := customers.Stands(ctx, link.CustomerID, board.CollectionID); err != nil || !stands {
+		return Standing{Closed: true}, err
+	}
 	document, err := open(ctx, board, board.PublishedVersionID, text(link.WidgetULID))
 	if refused(err) {
 		return Standing{Closed: true}, nil

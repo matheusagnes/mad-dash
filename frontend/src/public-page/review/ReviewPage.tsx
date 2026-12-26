@@ -26,6 +26,9 @@ function keptName(): string {
   }
 }
 
+/** The clock of an organization that did not choose one is the one of the browser, as in the studio. */
+const hereZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 /** The addresses of the files end after an hour, so what is older is read again to be seen. */
 const STALE = 50 * 60_000;
 
@@ -149,7 +152,7 @@ export default function ReviewPage({ apiBase, token }: { apiBase: string; token:
         <ReviewCard
           key={post.ulid}
           post={post}
-          zone={review.timezone ?? 'UTC'}
+          zone={review.timezone ?? hereZone}
           language={i18n.language}
           name={name}
           onName={call}
