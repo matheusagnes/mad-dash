@@ -105,6 +105,7 @@ type message struct {
 	Organization thing          `json:"organization"`
 	By           *actor         `json:"by"` // null for a visitor, or for the server
 	Subject      Subject        `json:"subject"`
+	Customer     *thing         `json:"customer"` // whose the subject is, or null for the organization
 	Details      map[string]any `json:"details"`
 }
 
@@ -137,8 +138,12 @@ func Emit(ctx context.Context, event string, subject Subject, details map[string
 		if err != nil {
 			return err
 		}
+		customer, err := customerOf(ctx, subject)
+		if err != nil {
+			return err
+		}
 		for i := range found {
-			if err := send(ctx, &found[i], event, by, subject, details); err != nil {
+			if err := send(ctx, &found[i], event, by, subject, customer, details); err != nil {
 				return err
 			}
 		}
@@ -168,8 +173,8 @@ func author(ctx context.Context) (*actor, error) {
 }
 
 // send leaves the message of an event for the queue.
-func send(ctx context.Context, webhook *models.Webhook, event string, by *actor, subject Subject, details map[string]any) error {
-	delivery, err := write(ctx, webhook, event, by, subject, details)
+func send(ctx context.Context, webhook *models.Webhook, event string, by *actor, subject Subject, customer *thing, details map[string]any) error {
+	delivery, err := write(ctx, webhook, event, by, subject, customer, details)
 	if err != nil {
 		return err
 	}
@@ -178,7 +183,7 @@ func send(ctx context.Context, webhook *models.Webhook, event string, by *actor,
 	return err
 }
 
-func write(ctx context.Context, webhook *models.Webhook, event string, by *actor, subject Subject, details map[string]any) (*models.WebhookDelivery, error) {
+func write(ctx context.Context, webhook *models.Webhook, event string, by *actor, subject Subject, customer *thing, details map[string]any) (*models.WebhookDelivery, error) {
 	home, now := tenant.Organization(ctx), date.Now(ctx)
 	if details == nil {
 		details = map[string]any{}
@@ -189,7 +194,7 @@ func write(ctx context.Context, webhook *models.Webhook, event string, by *actor
 		return nil, err
 	}
 	body, err := json.Marshal(message{
-		delivery.ULID, event, now.UTC().Truncate(time.Second), thing{home.ULID, home.Name}, by, subject, details,
+		delivery.ULID, event, now.UTC().Truncate(time.Second), thing{home.ULID, home.Name}, by, subject, customer, details,
 	}, json.Deterministic(true))
 	if err != nil {
 		return nil, err
