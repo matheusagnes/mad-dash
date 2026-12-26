@@ -5,3 +5,5 @@
 /storage/app/mad-dash
 /storage/framework/air
 /storage/framework/air-queue
+/database/*.sqlite
+/database/*.sqlite-*

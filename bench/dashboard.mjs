@@ -96,7 +96,7 @@ async function person(index, table) {
   }
   const dashboard = await api('POST', '/dashboards', { name: 'Bench' });
   await api('PATCH', `/dashboards/${dashboard.ulid}`, {
-    layout: widgets.map((widget, i) => ({ widget, x: (i % 3) * 4, y: Math.floor(i / 3) * 4, w: 4, h: 4 })),
+    layout: { tabs: [], items: widgets.map((widget, i) => ({ widget, x: (i % 3) * 4, y: Math.floor(i / 3) * 4, w: 4, h: 4 })) },
   });
   return { api, widgets, dashboard: dashboard.ulid };
 }

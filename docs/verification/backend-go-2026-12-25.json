@@ -1,0 +1,142 @@
+{
+  "backend": "Go 1.27, one static binary",
+  "image": "built from commit 2908892",
+  "command": "bench/run.sh mad-dash-bench:go",
+  "note": "Compare with backend-baseline-2026-12-25.json. The machine was also doing other work.",
+  "runs": [
+    {
+      "measuredAt": "2026-12-26T00:18:50.079Z",
+      "host": {
+        "cpu": "Apple M4 Pro",
+        "webCpuLimit": 4
+      },
+      "imageMB": 67,
+      "startupMs": 167,
+      "memory": {
+        "idle": {
+          "app": "10.93MiB",
+          "worker": "10.94MiB",
+          "scheduler": "11.39MiB"
+        },
+        "afterLoad": {
+          "app": "29.58MiB",
+          "worker": "9.676MiB",
+          "scheduler": "9.715MiB"
+        }
+      },
+      "requestMs": {
+        "me": {
+          "p50": 1.6,
+          "p95": 2.8,
+          "max": 7.8,
+          "samples": 49
+        },
+        "collections": {
+          "p50": 1.4,
+          "p95": 1.9,
+          "max": 9.2,
+          "samples": 49
+        }
+      },
+      "openMs": {
+        "smallTable": {
+          "p50": 128.7,
+          "p95": 172.9,
+          "max": 174.8,
+          "samples": 23
+        },
+        "largeTable": {
+          "p50": 158.4,
+          "p95": 211.6,
+          "max": 220.6,
+          "samples": 23
+        },
+        "cached": {
+          "p50": 51,
+          "p95": 66.5,
+          "max": 72.7,
+          "samples": 23
+        }
+      },
+      "customerConnectionsPerOpen": 0.1,
+      "load": {
+        "viewers": 20,
+        "opens": 400,
+        "opensPerSecond": 70.1,
+        "openMs": {
+          "p50": 272.5,
+          "p95": 392.6,
+          "max": 450.6,
+          "samples": 400
+        }
+      }
+    },
+    {
+      "measuredAt": "2026-12-26T00:19:27.630Z",
+      "host": {
+        "cpu": "Apple M4 Pro",
+        "webCpuLimit": 4
+      },
+      "imageMB": 67,
+      "startupMs": 217,
+      "memory": {
+        "idle": {
+          "app": "10.7MiB",
+          "worker": "10.62MiB",
+          "scheduler": "10.38MiB"
+        },
+        "afterLoad": {
+          "app": "33.65MiB",
+          "worker": "9.691MiB",
+          "scheduler": "9.039MiB"
+        }
+      },
+      "requestMs": {
+        "me": {
+          "p50": 2.1,
+          "p95": 2.9,
+          "max": 3.4,
+          "samples": 49
+        },
+        "collections": {
+          "p50": 2,
+          "p95": 3.3,
+          "max": 14.2,
+          "samples": 49
+        }
+      },
+      "openMs": {
+        "smallTable": {
+          "p50": 59.2,
+          "p95": 94.2,
+          "max": 100.4,
+          "samples": 23
+        },
+        "largeTable": {
+          "p50": 141.5,
+          "p95": 189.2,
+          "max": 229,
+          "samples": 23
+        },
+        "cached": {
+          "p50": 44.6,
+          "p95": 62.3,
+          "max": 89.9,
+          "samples": 23
+        }
+      },
+      "customerConnectionsPerOpen": 0.1,
+      "load": {
+        "viewers": 20,
+        "opens": 400,
+        "opensPerSecond": 82,
+        "openMs": {
+          "p50": 239.1,
+          "p95": 284.5,
+          "max": 337.1,
+          "samples": 400
+        }
+      }
+    }
+  ]
+}

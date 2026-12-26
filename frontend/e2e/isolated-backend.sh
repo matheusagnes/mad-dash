@@ -1,56 +1,23 @@
 #!/usr/bin/env bash
-# Boots the disposable backend behind playwright.isolated.config.ts: a fresh
-# SQLite database, its own storage, and the fictional organizations of
-# backend/tests/fixtures/operational-monitoring.php. Everything lives in one
-# git-ignored directory that is recreated on every start, and every setting that
-# could reach a real database, mailbox or cache is overridden here — so a
-# developer's backend/.env is never used for anything but its unrelated defaults.
+# The backend behind playwright.isolated.config.ts: an empty database with the fictional
+# organizations of the seeder `monitoring`, in a directory that is made again every time.
+# It runs from there, so the settings of whoever develops are never read.
 set -euo pipefail
 
 port="${1:-18773}"
-cd "$(dirname "$0")/../../backend"
-
-state="$PWD/storage/framework/testing/mad-dash-monitoring-$port"
+source="$(cd "$(dirname "$0")/../../backend-go" && pwd)"
+state="${TMPDIR:-/tmp}/mad-dash-monitoring-$port"
 rm -rf "$state"
-mkdir -p "$state"/storage/{app,logs,framework/{cache/data,sessions,views}}
+mkdir -p "$state/files"
+(cd "$source" && go build -o "$state/app" .)
 
-export APP_ENV=testing
-export APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
-export APP_CONFIG_CACHE="$state/config.php" # never read a cached production config
-export LARAVEL_STORAGE_PATH="$state/storage"
-export MD_SQLITE_ROOT=
-export DB_CONNECTION=sqlite
-export DB_URL=
-export DB_DATABASE="$state/app.sqlite"
-export CACHE_STORE=database
-export SESSION_DRIVER=database
-export QUEUE_CONNECTION=database
-export MAIL_MAILER=log
-export MD_EMBED_SECRET="$(php -r 'echo bin2hex(random_bytes(32));')"
-export MD_AUTH_PER_MINUTE=60
-export PHP_CLI_SERVER_WORKERS="${PHP_CLI_SERVER_WORKERS:-4}"
+cd "$state"
+export APP_BASE_PATH="$state" APP_ENV=testing SERVER_HOST=127.0.0.1 SERVER_PORT="$port"
+export APP_KEY="base64:$(openssl rand -base64 32)" MD_EMBED_SECRET="$(openssl rand -hex 32)"
+export DATABASE_URL="sqlite:$state/app.sqlite" MD_SQLITE_ROOT="$state/files"
+export CACHE_STORE=database QUEUE_CONNECTION=database MAIL_MAILER=log
+export MD_AUTH_PER_MINUTE=60 MD_BLOCK_PRIVATE_NETWORKS=false
 
-touch "$DB_DATABASE"
-php artisan migrate --force
-php tests/fixtures/operational-monitoring.php
-
-# --no-reload: otherwise `serve` drops the variables exported above.
-if [ -z "${MD_GO_FRONT:-}" ]; then
-  exec php artisan serve --no-reload --host=127.0.0.1 --port="$port"
-fi
-
-# The Go server in front, PHP behind it on the next hundred.
-php artisan serve --no-reload --host=127.0.0.1 --port="$((port + 100))" &
-# `serve` leaves the web server it started, and its workers, behind when it is stopped.
-stop() {
-  local servers workers
-  servers="$(pgrep -P "$(jobs -p | paste -sd, -)" || true)"
-  workers="$([ -z "$servers" ] || pgrep -P "$(paste -sd, - <<<"$servers")" || true)"
-  # shellcheck disable=SC2046,SC2086
-  kill $(jobs -p) $servers $workers 2>/dev/null || true
-  wait
-}
-trap stop EXIT
-trap 'exit 0' INT TERM
-../backend-go/front.sh "$port" "http://127.0.0.1:$((port + 100))" &
-wait $!
+./app migrate --force
+./app db:seed monitoring --force
+exec ./app serve

@@ -1,30 +1,22 @@
 #!/usr/bin/env bash
 #
-# dev.sh — boots the entire mad-dash dev environment with one command.
+# The whole development environment with one command:
 #
-#   ./dev.sh              studio at http://localhost:8300 (API proxied on :8301)
-#   APP_PORT=9000 ./dev.sh    override ports via env if needed
-#   MD_GO_FRONT=1 ./dev.sh    put the Go backend in front of PHP
+#   ./dev.sh                  the studio at http://localhost:8300, the API at :8301
+#   APP_PORT=9000 API_PORT=9001 ./dev.sh
 #
-# What it does, idempotently:
-#   1. installs backend/frontend deps when missing
-#   2. prepares backend/.env (APP_KEY + MD_EMBED_SECRET), migrates, seeds the demo
-#      (the seeder is in backend-go, so it needs Go 1.27)
-#   3. starts Laravel (API_PORT) + Vite (APP_PORT) and streams both logs
-#   4. Ctrl+C stops everything
+# It installs what is missing, makes backend-go/.env and its database the first time, puts
+# the demo content there, and starts the server, the worker, the scheduler and Vite. Ctrl+C
+# stops everything. It needs Go 1.27 and Node.js 22.
 #
-# Demo login: demo@mad-dash.dev / mad-dash-demo
+# Sign in with demo@mad-dash.dev / mad-dash-demo
 
 set -euo pipefail
 
-APP_PORT="${APP_PORT:-8300}"   # frontend (open this in the browser)
-API_PORT="${API_PORT:-8301}"   # Laravel API (frontend proxies /api here)
-PHP_PORT="$API_PORT"           # where PHP itself listens
-[ -z "${MD_GO_FRONT:-}" ] || PHP_PORT="$((API_PORT + 1))"
+APP_PORT="${APP_PORT:-8300}" # the studio, for the browser
+API_PORT="${API_PORT:-8301}" # the API, where the studio sends /api
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BACKEND="$ROOT/backend"
-FRONTEND="$ROOT/frontend"
 LOG_DIR="$ROOT/.dev-logs"
 mkdir -p "$LOG_DIR"
 
@@ -33,144 +25,68 @@ info() { printf '\033[36m▸\033[0m %s\n' "$*"; }
 ok()   { printf '\033[32m✓\033[0m %s\n' "$*"; }
 err()  { printf '\033[31m✗\033[0m %s\n' "$*" >&2; }
 
-require() {
-  command -v "$1" >/dev/null 2>&1 || { err "'$1' not found — install it first."; exit 1; }
-}
-require php
-require composer
-require npm
-require go
+for program in go npm openssl curl lsof; do
+  command -v "$program" >/dev/null 2>&1 || { err "'$program' not found: install it first."; exit 1; }
+done
 
-free_port() {
-  local port="$1"
-  local pids
-  pids="$(lsof -ti tcp:"$port" 2>/dev/null || true)"
+for port in "$API_PORT" "$APP_PORT"; do
+  pids="$(lsof -ti tcp:"$port" -sTCP:LISTEN 2>/dev/null || true)"
   if [ -n "$pids" ]; then
-    info "port $port is busy — stopping old process(es) $pids"
-    kill $pids 2>/dev/null || true
-    sleep 1
+    err "port $port is in use by the process(es) $(echo $pids). Stop them, or choose others: APP_PORT=9000 API_PORT=9001 ./dev.sh"
+    exit 1
   fi
-}
+done
 
-# ---------------------------------------------------------------- backend setup
 bold "mad-dash dev — studio :$APP_PORT · api :$API_PORT"
 
-cd "$BACKEND"
+# Links in emails and public links open in the studio, and agents (MCP) go to the API.
+export APP_URL="http://localhost:$APP_PORT" MD_STUDIO_URL="http://localhost:$APP_PORT" MD_MCP_URL="http://localhost:$API_PORT"
 
-if [ ! -d vendor ]; then
-  info "installing backend dependencies (composer install)…"
-  composer install --no-interaction --quiet
-  ok "composer dependencies installed"
-fi
-
-if [ ! -f .env ]; then
-  info "creating backend/.env…"
-  cp .env.example .env
-  php artisan key:generate --quiet
-  ok "backend/.env created"
-fi
-
-# The embed channel refuses to boot without its signing secret.
-if ! grep -q '^MD_EMBED_SECRET=.\+' .env; then
-  info "generating MD_EMBED_SECRET…"
-  printf 'MD_EMBED_SECRET=%s\n' "$(php -r 'echo bin2hex(random_bytes(32));')" >> .env
-  ok "embed secret generated"
-fi
-
-[ -f database/database.sqlite ] || touch database/database.sqlite
-
-info "running migrations…"
-php artisan migrate --force --no-interaction >/dev/null
-ok "database migrated"
-
-# Safe to run on every boot: what is already there stays as it is.
-info "seeding demo data…"
-"$ROOT/backend-go/app.sh" migrate --force >/dev/null # the tables only Go has
-"$ROOT/backend-go/app.sh" db:seed demo --force >/dev/null
+info "building the backend and preparing its database…"
+"$ROOT/backend-go/app.sh" migrate --force > "$LOG_DIR/backend.log"
+# What is already there stays as it is.
+"$ROOT/backend-go/app.sh" db:seed demo --force >> "$LOG_DIR/backend.log"
 ok "demo ready (demo@mad-dash.dev / mad-dash-demo)"
 
-# --------------------------------------------------------------- frontend setup
-cd "$FRONTEND"
-
-if [ ! -d node_modules ]; then
-  info "installing frontend dependencies (npm install)…"
-  npm install --silent
-  ok "npm dependencies installed"
+if [ ! -d "$ROOT/frontend/node_modules" ]; then
+  info "installing the dependencies of the frontend…"
+  (cd "$ROOT/frontend" && npm ci --silent)
+  ok "dependencies installed"
 fi
-
-# ---------------------------------------------------------------------- servers
-free_port "$API_PORT"
-free_port "$PHP_PORT"
-free_port "$APP_PORT"
 
 PIDS=()
 cleanup() {
+  trap - EXIT INT TERM
   printf '\n'
   info "shutting down…"
-  # ${PIDS[@]+…}: macOS ships bash 3.2, where expanding an empty array
-  # under `set -u` is an "unbound variable" error.
-  for pid in ${PIDS[@]+"${PIDS[@]}"}; do
-    kill "$pid" 2>/dev/null || true
-  done
-  # php artisan serve forks workers; sweep anything left on our ports.
-  lsof -ti tcp:"$API_PORT" 2>/dev/null | xargs kill 2>/dev/null || true
-  lsof -ti tcp:"$PHP_PORT" 2>/dev/null | xargs kill 2>/dev/null || true
-  lsof -ti tcp:"$APP_PORT" 2>/dev/null | xargs kill 2>/dev/null || true
+  kill "${PIDS[@]}" 2>/dev/null || true
+  wait "${PIDS[@]}" 2>/dev/null || true
   ok "stopped"
 }
-trap cleanup EXIT INT TERM
 
-info "starting Laravel API on :${API_PORT}..."
-# MD_STUDIO_URL is the base every shareable link is built from (public links,
-# invitation and subscription emails). The browser talks to the STUDIO origin,
-# not to this API port, so it has to be the Vite one — otherwise "copiar link"
-# hands the user a URL nothing serves. Agents (MCP) go straight to the API. Real
-# env vars win over .env (Dotenv is immutable), so this needs no file edit.
-export MD_STUDIO_URL="http://localhost:$APP_PORT" MD_MCP_URL="http://localhost:$API_PORT"
-(cd "$BACKEND" && \
-  exec php artisan serve --host=127.0.0.1 --port="$PHP_PORT") \
-  > "$LOG_DIR/backend.log" 2>&1 &
+# up waits for an address to answer, or says where the reason is.
+up() {
+  for _ in $(seq 1 60); do
+    curl -sf "$1" >/dev/null 2>&1 && { ok "$2 is up"; return; }
+    sleep 0.5
+  done
+  err "$2 did not come up: see $3"
+  exit 1
+}
+
+# The server, the worker and the scheduler are one process.
+SERVER_HOST=127.0.0.1 SERVER_PORT="$API_PORT" "$ROOT/backend-go/app.sh" mad-dash:start >> "$LOG_DIR/backend.log" 2>&1 &
 PIDS+=("$!")
+trap cleanup EXIT
+trap 'exit 0' INT TERM
+up "http://127.0.0.1:$API_PORT/api/v1/health" "the API" "$LOG_DIR/backend.log"
 
-if [ -n "${MD_GO_FRONT:-}" ]; then
-  info "starting the Go backend on :${API_PORT}, in front of PHP on :${PHP_PORT}..."
-  "$ROOT/backend-go/front.sh" "$API_PORT" "http://127.0.0.1:$PHP_PORT" \
-    > "$LOG_DIR/backend-go.log" 2>&1 &
-  PIDS+=("$!")
-fi
-
-for _ in $(seq 1 30); do
-  if curl -sf "http://127.0.0.1:$API_PORT/api/v1/health" >/dev/null 2>&1; then
-    break
-  fi
-  sleep 0.5
-done
-curl -sf "http://127.0.0.1:$API_PORT/api/v1/health" >/dev/null 2>&1 \
-  || { err "API did not come up — see $LOG_DIR/backend.log"; exit 1; }
-ok "API healthy"
-
-info "starting Vite on :${APP_PORT}..."
-# ONE ORIGIN, like production. Vite proxies /api to the port we just started,
-# so the studio, the embed iframe and the /p/{token} public page all talk to
-# their own origin. VITE_API_URL stays UNSET on purpose: pointing the SPA at a
-# cross-origin API breaks the public-link channel, whose router deliberately
-# has no CORS layer (see bootstrap/app.php), and the embed channel unless
-# MD_EMBED_ALLOWED_ORIGINS is configured.
-(cd "$FRONTEND" && MD_API_PROXY_TARGET="http://127.0.0.1:$API_PORT" \
-  exec npm run dev -- --port "$APP_PORT" --strictPort) \
-  > "$LOG_DIR/frontend.log" 2>&1 &
+# One origin, as in production: Vite sends /api to the server. Public links do not work with
+# another origin, so VITE_API_URL stays empty.
+(cd "$ROOT/frontend" && MD_API_PROXY_TARGET="http://127.0.0.1:$API_PORT" \
+  exec node node_modules/vite/bin/vite.js --port "$APP_PORT" --strictPort) > "$LOG_DIR/frontend.log" 2>&1 &
 PIDS+=("$!")
-
-# `localhost`, not 127.0.0.1 — Vite may bind the IPv6 loopback (::1) only.
-for _ in $(seq 1 30); do
-  if curl -sf "http://localhost:$APP_PORT" >/dev/null 2>&1; then
-    break
-  fi
-  sleep 0.5
-done
-curl -sf "http://localhost:$APP_PORT" >/dev/null 2>&1 \
-  || { err "frontend did not come up — see $LOG_DIR/frontend.log"; exit 1; }
-ok "frontend up"
+up "http://localhost:$APP_PORT" "the studio" "$LOG_DIR/frontend.log"
 
 printf '\n'
 bold  "  mad-dash is running"
@@ -180,5 +96,6 @@ printf '   login    demo@mad-dash.dev / mad-dash-demo\n'
 printf '   logs     %s/{backend,frontend}.log\n' "$LOG_DIR"
 printf '\n   Ctrl+C stops everything.\n\n'
 
-# Stream both logs until Ctrl+C.
-tail -f "$LOG_DIR/backend.log" "$LOG_DIR/frontend.log"
+tail -f "$LOG_DIR/backend.log" "$LOG_DIR/frontend.log" &
+PIDS+=("$!")
+wait "$!"
