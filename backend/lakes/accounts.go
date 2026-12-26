@@ -48,12 +48,12 @@ func arrived(ctx context.Context, source int64, name, account string, gone bool,
 	if err != nil {
 		return err
 	}
-	any := false
+	told := false
 	for i := range tables {
 		if !is(&tables[i]) {
 			continue
 		}
-		any = true
+		told = true
 		if err := note(ctx, &tables[i], account, gone); err != nil {
 			return err
 		}
@@ -64,7 +64,7 @@ func arrived(ctx context.Context, source int64, name, account string, gone bool,
 			}
 		}
 	}
-	if !any {
+	if !told {
 		return nil
 	}
 
