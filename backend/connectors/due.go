@@ -190,7 +190,7 @@ func tell(ctx context.Context, connection *models.ConnectorConnection) error {
 	if err != nil {
 		return err
 	}
-	brand, err := appearance.Mail(ctx, tenant.Organization(ctx))
+	brand, err := appearance.Mail(ctx, tenant.Organization(ctx), nil)
 	if err != nil {
 		return err
 	}
