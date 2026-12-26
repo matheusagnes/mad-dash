@@ -1,5 +1,6 @@
 // Package font has the letters of what the server draws. A browser takes them from the
-// computer of who reads, and a file has to bring its own: Inter, under the Open Font License.
+// computer of who reads, and a file has to bring its own: Manrope, as the screens of the
+// product, and Inter for the letters that it does not have. Both are under the Open Font License.
 package font
 
 import (
@@ -14,14 +15,16 @@ import (
 )
 
 // Family is the name of the one of the product.
-const Family = "Inter"
+const Family = "Manrope"
+
+const reserve = "Inter"
 
 // Files are the fonts, for the programs that read them from a directory.
 //
 //go:embed *.ttf
 var Files embed.FS
 
-// Font is what a text is written with: Inter, or the one of an organization.
+// Font is what a text is written with: the one of the product, or of an organization.
 type Font struct {
 	Family string
 	// Content is the file of one that is not in Files.
@@ -29,10 +32,14 @@ type Font struct {
 	regular, bold *face
 }
 
-// Inter is the one of the product.
-var Inter = sync.OnceValue(func() *Font {
-	load := func(name string) *face {
-		content, err := Files.ReadFile(name)
+// Ours is the one of the product.
+var Ours = sync.OnceValue(func() *Font { return bundled(Family) })
+
+var last = sync.OnceValue(func() *Font { return bundled(reserve) })
+
+func bundled(family string) *Font {
+	load := func(weight string) *face {
+		content, err := Files.ReadFile(family + "-" + weight + ".ttf")
 		if err != nil {
 			panic(err)
 		}
@@ -44,8 +51,8 @@ var Inter = sync.OnceValue(func() *Font {
 		return read
 	}
 
-	return &Font{Family: Family, regular: load("Inter-Regular.ttf"), bold: load("Inter-Bold.ttf")}
-})
+	return &Font{Family: family, regular: load("Regular"), bold: load("Bold")}
+}
 
 // Read opens the file of an organization, which has one weight. The family is the name that
 // Typst knows it by.
@@ -58,14 +65,11 @@ func Read(family string, content []byte) (*Font, error) {
 	return &Font{family, content, one, one}, nil
 }
 
-// CSS asks for it in a drawing. A name may begin with a number, or have one in it.
-func (f *Font) CSS() string {
-	if f.Content == nil {
-		return f.Family
-	}
+// Families are the names to ask for, each with the letters that the ones before it do not have.
+func (f *Font) Families() []string { return []string{f.Family, reserve} }
 
-	return "'" + f.Family + "', " + Family
-}
+// CSS asks for it in a drawing. A name may begin with a number, or have one in it.
+func (f *Font) CSS() string { return "'" + strings.Join(f.Families(), "', '") + "'" }
 
 // face knows the width of each letter, in units of the font.
 type face struct {
@@ -85,13 +89,20 @@ func open(content []byte) (*face, error) {
 	return &face{font: parsed, units: fixed.Int26_6(parsed.UnitsPerEm()) << 6, widths: map[rune]float64{}}, nil
 }
 
-// width is a part of the size of the font. A letter that it does not have takes the place
-// of the box that is drawn for it.
-func (f *face) width(letter rune) float64 {
+// width is a part of the size of the font. A letter that it does not have is of the next one,
+// and without a next one it takes the place of the box that is drawn for it.
+func (f *face) width(letter rune, next *face) float64 {
 	if known, ok := f.widths[letter]; ok {
 		return known
 	}
 	index, err := f.font.GlyphIndex(&f.buffer, letter)
+	if (err != nil || index == 0) && next != nil {
+		next.mu.Lock()
+		defer next.mu.Unlock()
+		f.widths[letter] = next.width(letter, nil)
+
+		return f.widths[letter]
+	}
 	if err != nil {
 		index = 0
 	}
@@ -106,15 +117,18 @@ func (f *face) width(letter rune) float64 {
 
 // Width measures a text of one line, for a size.
 func (f *Font) Width(text string, size float64, isBold bool) float64 {
-	letters := f.regular
+	letters, next := f.regular, last().regular
 	if isBold {
-		letters = f.bold
+		letters, next = f.bold, last().bold
+	}
+	if next == letters {
+		next = nil
 	}
 	letters.mu.Lock()
 	defer letters.mu.Unlock()
 	total := 0.0
 	for _, letter := range text {
-		total += letters.width(letter)
+		total += letters.width(letter, next)
 	}
 
 	return total * size

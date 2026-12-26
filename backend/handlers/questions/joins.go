@@ -208,7 +208,7 @@ func fieldsOf(definition *enginemodel.Definition, visible []enginemodel.Field) m
 	}
 	for _, field := range visible {
 		at := place{tableOf(definition, cmp.Or(field.Table, definition.Primary)), field.Column}
-		if field.Column != "" && fields[at] == "" {
+		if field.IsColumn() && fields[at] == "" {
 			fields[at] = field.Name
 		}
 	}

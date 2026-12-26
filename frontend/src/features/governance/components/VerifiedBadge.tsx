@@ -16,6 +16,7 @@
 import { BadgeCheck, Clock3, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useReach } from '@/features/organizations/queries';
 import { cn } from '@/lib/cn';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { useVerificationDetail } from '../queries';
@@ -63,7 +64,8 @@ export function VerifiedBadge({
   const { t } = useTranslation('governance');
   const formatDate = useDateFormat();
   const [open, setOpen] = useState(false);
-  const detail = useVerificationDetail(type, ulid, open);
+  const { isClosed } = useReach();
+  const detail = useVerificationDetail(type, ulid, open && !isClosed);
 
   if (!verification) return null;
 

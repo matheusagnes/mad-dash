@@ -33,6 +33,7 @@ const (
 	FileDownloaded     = "file.downloaded"
 	SubscriptionSent   = "subscription.sent"
 	AlertTriggered     = "alert.triggered"
+	AccountConnected   = "account.connected"
 	MemberAdded        = "member.added"
 	MemberRemoved      = "member.removed"
 	PostCreated        = "post.created"
@@ -50,7 +51,7 @@ const (
 // Events are the ones to choose from, in the order that people read them.
 var Events = []string{
 	DashboardCreated, DashboardPublished, DashboardViewed, DashboardDeleted, LinkOpened, LinkClosed,
-	FileReady, FileFailed, FileDownloaded, SubscriptionSent, AlertTriggered, MemberAdded, MemberRemoved,
+	FileReady, FileFailed, FileDownloaded, SubscriptionSent, AlertTriggered, AccountConnected, MemberAdded, MemberRemoved,
 	PostCreated, PostChanged, PostApproved, PostScheduled, PostPublished, PostFailed, PostDeleted,
 }
 
@@ -60,7 +61,8 @@ var resources = map[string]string{
 	LinkOpened: models.SharingResource, LinkClosed: models.SharingResource,
 	FileReady: models.FilesResource, FileFailed: models.FilesResource, FileDownloaded: models.FilesResource,
 	SubscriptionSent: models.DeliveriesResource, AlertTriggered: models.DeliveriesResource,
-	MemberAdded: models.OrganizationResource, MemberRemoved: models.OrganizationResource,
+	AccountConnected: models.SourcesResource,
+	MemberAdded:      models.OrganizationResource, MemberRemoved: models.OrganizationResource,
 	PostCreated: models.PostsResource, PostChanged: models.PostsResource, PostApproved: models.PostsResource, PostScheduled: models.PostsResource,
 	PostPublished: models.PostsResource, PostFailed: models.PostsResource, PostDeleted: models.PostsResource,
 }

@@ -34,6 +34,7 @@ vi.mock('@/features/solutions/SolutionPackagesPanel', () => ({
   SolutionPackagesPanel: () => <div>Solution packages panel</div>,
 }));
 vi.mock('@/features/api-keys/ApiKeysPanel', () => ({ ApiKeysPanel: () => 'API keys panel' }));
+vi.mock('@/features/slack/SlackPanel', () => ({ SlackPanel: () => <p>Slack panel</p> }));
 vi.mock('@/features/webhooks/WebhooksPanel', () => ({ WebhooksPanel: () => 'Webhooks panel' }));
 vi.mock('@/features/assistant/components/AssistantPanel', () => ({
   AssistantPanel: () => 'Assistant panel',
@@ -195,5 +196,23 @@ describe('addressable settings', () => {
     expect(await screen.findByText(/Groups panel/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Equipe' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Metadados' })).not.toBeInTheDocument();
+  });
+
+  it('has the referrals only where the installation has them', async () => {
+    const options = (referrals: boolean) =>
+      http.get('*/api/v1/auth/sso-config', () =>
+        HttpResponse.json({ data: { enabled: false, label: '', saml: [], referrals } }),
+      );
+    const admin = http.get('*/api/v1/auth/me', () =>
+      HttpResponse.json({ data: makeMembership('admin') }),
+    );
+    server.use(admin, options(false));
+    const { unmount } = renderWithProviders(<SettingsPage />, { route: '/settings/team' });
+    expect(await screen.findByRole('link', { name: 'Equipe' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Indicações' })).toBeNull();
+    unmount();
+    server.use(options(true));
+    renderWithProviders(<SettingsPage />, { route: '/settings/team' });
+    expect(await screen.findByRole('link', { name: 'Indicações' })).toBeInTheDocument();
   });
 });

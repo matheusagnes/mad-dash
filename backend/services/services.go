@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/console"
 
 	"app/engine/chart"
+	"app/engine/document"
 	"app/engine/lake"
 	"app/engine/llm"
 	"app/engine/network"
@@ -37,8 +38,10 @@ type Services struct {
 	// LDAP is the directory whose passwords work here.
 	LDAP *ldap.Client
 	// Guard decides which addresses the server may call, and Sender delivers messages.
-	Guard  *network.Guard
-	Sender *notify.Sender
+	Guard *network.Guard
+	// LiveData asks for quotes and the weather. It is nil when the installation does not want that.
+	LiveData *http.Client
+	Sender   *notify.Sender
 	// Accounts talks to the services whose accounts are read here.
 	Accounts *Accounts
 	// Models are asked with the key of a person or of an organization.
@@ -50,6 +53,8 @@ type Services struct {
 	KeyRequests *Tally
 	// Paper makes PDF files. It is nil where its program is not installed.
 	Paper *paper.Press
+	// Converter makes a PDF of a document of a word processor. It is nil where there is none.
+	Converter *document.Converter
 	// Lake is the engine of the copies of whole tables, or nil in an installation without it.
 	Lake *lake.Client
 	// Charts draws cards. It is nil where the compiled frontend is not beside the program.
@@ -98,7 +103,14 @@ func New(env *config.Env, app *laravel.App) Services {
 
 	address := func(name, usual string) string { return strings.TrimRight(env.String(name, usual), "/") }
 
+	// It only calls addresses that are written here, which are never of the internal network.
+	var ofLive *http.Client
+	if env.Bool("MD_LIVE_DATA", true) {
+		ofLive = network.Client(&network.Guard{BlockPrivate: true}, 10*time.Second)
+	}
+
 	return Services{
+		LiveData:   ofLive,
 		Settings:   read,
 		CacheStore: app.Config().Cache.Store,
 		Run:        app.Call,
@@ -120,6 +132,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		Metrics:     counts,
 		KeyRequests: &Tally{},
 		Paper:       press,
+		Converter:   document.NewConverter(read.Converter),
 		Lake:        ofLake,
 		Charts:      painter,
 	}

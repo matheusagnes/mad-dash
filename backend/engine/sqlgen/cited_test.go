@@ -9,7 +9,7 @@ import (
 	"app/engine/sqltext"
 )
 
-var everyDialect = []string{"pgsql", "mysql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake"}
+var everyDialect = sqlgen.Engines()
 
 // citations are SELECTs of a person that read models and chosen tables by a name.
 func citations(t *testing.T, prefix string) []question {

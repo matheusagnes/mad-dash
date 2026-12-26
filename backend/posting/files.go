@@ -66,7 +66,8 @@ func opens(ctx context.Context, file *models.PostFile) func() (io.ReadSeekCloser
 }
 
 // Keep takes a picture or a video in, by what it is and not by what its name says. What the person
-// who took it did not mean to send, as the place, stays out.
+// who took it did not mean to send, as the place, stays out: a picture is written again, and a video
+// loses what is written beside its sound and pictures.
 func Keep(ctx context.Context, name, origin string, customer *int64, from io.Reader) (*models.PostFile, error) {
 	settings := services.From(ctx).Settings.Posts
 	if err := os.MkdirAll(settings.Directory, 0o700); err != nil {

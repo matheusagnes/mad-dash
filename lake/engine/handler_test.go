@@ -25,6 +25,8 @@ func (d deaf) Each(context.Context, string, []any, int, func([]Column) error, fu
 	return false, context.Canceled
 }
 
+func (d deaf) without([]Hidden) asker { return d }
+
 func (d deaf) hidden(message string) string { return message }
 
 func TestAQueryThatDoesNotStopEndsTheEngine(t *testing.T) {

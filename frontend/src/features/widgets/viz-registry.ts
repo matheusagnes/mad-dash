@@ -26,6 +26,7 @@ import {
   Grid3x3,
   LayoutDashboard,
   List,
+  MapPin,
   MapPinned,
   Radar,
   Shapes,
@@ -163,6 +164,8 @@ export const VIZ_REGISTRY: readonly VizMeta[] = [
   meta('heatmap', Grid3x3, { min: 2, max: 2 }, { min: 1, max: 1 }),
   meta('calendar', Calendar, { min: 1, max: 1 }, { min: 1, max: 1 }, undefined, 'temporal'),
   meta('map_br', MapPinned, { min: 1, max: 1 }, { min: 1, max: 1 }),
+  // By a latitude and a longitude, or by a postal code, and the name of each point.
+  meta('map_points', MapPin, { min: 1, max: 4 }, { min: 0, max: 1 }),
   meta('radar', Radar, { min: 1, max: 2 }, { min: 1, max: null }),
   meta('treemap', LayoutDashboard, { min: 1, max: 4 }, { min: 1, max: 1 }),
   meta('sunburst', Sun, { min: 1, max: 4 }, { min: 1, max: 1 }),

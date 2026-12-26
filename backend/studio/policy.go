@@ -41,6 +41,7 @@ func policyOf(r *http.Request, name string) (string, error) {
 		"font-src 'self'",
 		"connect-src " + connections,
 		"worker-src 'self'",
+		"manifest-src 'self'",
 		"frame-src " + frames,
 		"base-uri 'none'",
 		"form-action 'self'",

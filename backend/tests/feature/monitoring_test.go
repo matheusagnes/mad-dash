@@ -123,3 +123,40 @@ func TestDiagnosticsNameOnlyWhatTheMemberSees(t *testing.T) {
 	change(t, client, "organizations", w.ana.Organization.ULID, db.Values{"row_security_enforced": true})
 	contains(t, shown(w.eva), `"code":"delivery_unverified","checkedAt":null`)
 }
+
+func TestTheHealthOfTheLakeIsPartOfIt(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	for _, person := range []tests.Person{ana, eva} {
+		if err := model.Update(client.Context(), &person.Membership, db.Values{"operational_monitoring": true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	source := connect(t, client, ana, func(s *models.DataSource) { s.Name = "Shop" })
+	connect(t, client, ana, func(s *models.DataSource) { s.Name, s.Engine = "Lake", models.LakeEngine })
+	now := date.Now(client.Context())
+	table := models.LakeTable{
+		OrganizationID: ana.Organization.ID, DataSourceID: source.ID, SourceTable: "orders", Name: "orders", Label: "Orders of the shop", Mode: models.LakeWhole,
+		PublishedAt: &now, NextAt: new(now.Add(time.Hour)),
+	}
+	if err := model.Create(client.Context(), &table); err != nil {
+		t.Fatal(err)
+	}
+	totals, details := func() string { return client.WithToken(eva.Token).Get(monitored).AssertOK().Body },
+		func() string { return client.WithToken(eva.Token).Get(diagnosed + "lake").AssertOK().Body }
+	contains(t, totals(), `"connections":{"total":1,`)
+	contains(t, totals(), `"lake":{"total":1,"needsReview":0,"running":0,"unverified":0}`)
+	contains(t, details(), `"code":"lake_ok"`)
+	if err := model.Update(client.Context(), &table, db.Values{"next_at": now.Add(-time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	contains(t, totals(), `"lake":{"total":1,"needsReview":1,"running":0,"unverified":0}`)
+	contains(t, details(), `"name":"Orders of the shop"`)
+	contains(t, details(), `"state":"attention","code":"lake_late"`)
+
+	// Whoever does not see the connection only has the total.
+	client.WithToken(ana.Token).PutJSON("/api/v1/datasources/"+source.ULID+"/access", map[string]any{"restricted": true, "grants": []any{}}).AssertOK()
+	contains(t, details(), `"data":[]`)
+	contains(t, totals(), `"needsReview":1`)
+}

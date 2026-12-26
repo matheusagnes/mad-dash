@@ -5,8 +5,8 @@
 // workbook has one sheet per widget.
 //
 // The copy also states the two limits the server enforces, because both are
-// invisible until they bite: files ride along with the EMAIL deliveries only
-// (Slack and webhooks get the numbers inline), and a file over the configured
+// invisible until they bite: files ride along with emails and with
+// the chats that take them (Slack and webhooks get the numbers inline), and a file over the configured
 // size cap is dropped in favour of a link, with the email saying so.
 import { useTranslation } from 'react-i18next';
 import { useMayDownload } from '@/features/downloads/api';
@@ -17,9 +17,15 @@ interface Props {
   value: AttachmentFormat[];
   onChange: (formats: AttachmentFormat[]) => void;
   idPrefix: string;
+  formats?: AttachmentFormat[];
 }
 
-export function AttachmentPicker({ value, onChange, idPrefix }: Props) {
+export function AttachmentPicker({
+  value,
+  onChange,
+  idPrefix,
+  formats = ATTACHMENT_FORMATS,
+}: Props) {
   const { t } = useTranslation('channels');
   const mayDownload = useMayDownload();
 
@@ -27,7 +33,7 @@ export function AttachmentPicker({ value, onChange, idPrefix }: Props) {
     // Kept in the canonical order so the payload does not depend on click order.
     onChange(
       checked
-        ? ATTACHMENT_FORMATS.filter((one) => one === format || value.includes(one))
+        ? formats.filter((one) => one === format || value.includes(one))
         : value.filter((one) => one !== format),
     );
   };
@@ -37,7 +43,7 @@ export function AttachmentPicker({ value, onChange, idPrefix }: Props) {
       <p className="text-xs font-medium">{t('attachments.label')}</p>
 
       <ul className="space-y-1">
-        {ATTACHMENT_FORMATS.map((format) => {
+        {formats.map((format) => {
           const id = `${idPrefix}-attachment-${format}`;
 
           return (

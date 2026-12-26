@@ -44,6 +44,9 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   the people of a customer have.
 - `overview/`: the customers side by side: which model has the numbers of each one, and what adds up in
   the total. What it cannot tell whose it is, it leaves out.
+- `dictionary/`: what the organization wrote in other languages, for who reads an embed.
+- `comments/`: what people write to each other about a dashboard, who reads each conversation, and the
+  emails to who was mentioned.
 - `content/`: what every kind of content has: lists, collections, stars, pins and badges.
 - `versions/`: each model and widget as it was every time it was saved. `semantic.Save` and
   `boards.SaveWidget` write them: nothing else changes the content of one.
@@ -59,7 +62,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `explainer/`: the assistant of visitors, who only read the dashboard that they see.
 - `aikeys/`: the keys of the language models, of people and organizations, and what the
   ones of an organization are spent on.
-- `exports/`: the files with all the rows of a table, or with a whole dashboard, made in the
+- `exports/`: the files with all the rows of a table, the documents that templates make of them, or with a whole dashboard, made in the
   queue for one person or one public link, and the closed reports: the ones that were kept as
   they were. `prints/`: a dashboard on pages, as its reader
   sees it.
@@ -78,6 +81,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `passwords/`: what a password may be, and the links to choose another.
 - `oidc/`: signing in at the provider of the whole installation. `ldap/`: checking a password in
   its directory. `captcha/`: asking whether a person filled in a form.
+- `hostlogins/`: letting in who an own system of the organization signs that somebody is.
 - `saml/`: checking what the provider of an organization signed.
 - `scim/`: the protocol of the identity providers. `directory/`: what one of them may do to
   the people of an organization, and the only way it changes them.
@@ -96,6 +100,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   again, with a history. `audit.Record` is what calls it for most events.
 - `openapi/`: the description of the public API, which `go test ./tests/openapi -update` writes
   from the handlers. A new route has its scope in `access/scopes.go`.
+- `phones/`: who may get a message on WhatsApp: who asked to stop, how many left today and what the
+  service tells. `engine/whatsapp` talks to it.
 - `mails/`, `resources/views/mails/`: the emails. `smtp/` delivers them.
 - `appearance/`: how what an organization shows looks: its brand, themes, logos and the pictures
   of the cards. `engine/look` makes all the colors from a few, and `engine/media` cleans files.
@@ -129,6 +135,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   - `llm/`: talks to language models. Its errors have its own words, because a provider may
     repeat the key.
   - `outline/`: the rows of a table in groups, with the total of each one.
+  - `document/`: fills files of Word and sheets of labels. The file comes from outside: what is not in a
+    list of parts is refused.
   - `chart/`: the charts of the studio as SVG, from the code of the frontend itself
     (`frontend/src/server`). `paper/`: PDF files, with Typst. `font/`: the letters of both.
   - `lake/`: reads a table in parts, hides what is personal and talks to the engine of `../lake`.
@@ -149,10 +157,11 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   a throwaway server: each run leaves a template database behind.
 - `MD_TEST_POSTGRES`, `MD_TEST_MYSQL`, `MD_TEST_MARIADB`, `MD_TEST_CLICKHOUSE` and
   `MD_TEST_SQLSERVER`, or `MD_TEST_ORACLE`, `MD_TEST_ORACLE23`, `MD_TEST_FIREBIRD25`,
-  `MD_TEST_FIREBIRD` and `MD_TEST_FIREBIRD5`, each `scheme://user:password@host:port/database`, make
+  `MD_TEST_FIREBIRD`, `MD_TEST_FIREBIRD5`, `MD_TEST_REDSHIFT`, `MD_TEST_TRINO`,
+  `MD_TEST_SPARK` and `MD_TEST_MONGODB`, each `scheme://user:password@host:port/database`, make
   `go test ./engine/transport ./engine/sqltext ./engine/sqlgen` try those databases too.
-  SQLite needs none. CI has all but SQL Server. BigQuery and Snowflake are servers inside the
-  test.
+  SQLite needs none. CI has all but SQL Server. BigQuery, Snowflake, Athena, Databricks and
+  MotherDuck are servers inside the test.
 - `./typst.sh DIRECTORY` brings Typst, and `npm run build:charts` in `../frontend` the code of
   the charts. Without them their tests are skipped. `MD_TEST_TYPST=DIRECTORY/typst` and
   `MD_TEST_CHARTS=1` make them fail instead, as in CI.

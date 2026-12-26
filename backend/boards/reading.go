@@ -34,6 +34,8 @@ type Reading struct {
 	Size  int
 	// Path are the clicks that lead from the card to the table, or to another chart.
 	Path []Step
+	// Ask is another question for the model of the card, before any click.
+	Ask *Ask
 	// Pivot is where the reader put the fields of a pivot, or nil for where the author did.
 	Pivot *pivot.Order
 }
@@ -47,7 +49,7 @@ type Sorted struct {
 func FirstPage() *Reading { return &Reading{Page: 1, Size: TableRows} }
 
 // ParseReading reads {sort?: {column, dir}, where?: [{column, op, value}], page?, size?,
-// path?: [{at, by? | records? | rest?}], pivot?: {rows, cols}}, as it came in JSON. Without
+// path?: [{at, by? | records? | rest?}], pivot?: {rows, cols}, ask?}, as it came in JSON. Without
 // anything it is the first page.
 func ParseReading(written map[string]any) (*Reading, error) {
 	refuse := func(message string) error {
@@ -96,6 +98,11 @@ func ParseReading(written map[string]any) (*Reading, error) {
 	var err error
 	if reading.Path, err = parsePath(written["path"]); err != nil {
 		return nil, err
+	}
+	if asked, sent := written["ask"]; sent {
+		if reading.Ask, err = parseAsk(asked); err != nil {
+			return nil, err
+		}
 	}
 	reading.Pivot, err = pivot.ParseOrder(written["pivot"])
 

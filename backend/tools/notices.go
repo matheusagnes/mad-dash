@@ -18,6 +18,8 @@ var (
 	enabled          = Argument{Name: "enabled", Type: boolean, Description: "Off keeps it and sends nothing."}
 	recipients       = Argument{Name: "recipients", Type: list, Description: "Addresses of email. This list REPLACES the stored one."}
 	attached         = Argument{Name: "attachments", Type: list, Description: `Files: "csv" and "xlsx" with the tables, "pdf" with the whole dashboard.`}
+	groups           = Argument{Name: "groups", Type: list, Description: "ulids from list_recipient_groups: whoever is in them when it is sent gets it by email. This list REPLACES the stored one."}
+	summary          = Argument{Name: "summary", Type: text, Description: "A text that opens the message, the same in every channel. {{name}} becomes a number: the names are in the `tokens` of the preview."}
 	channels         = Argument{Name: "channels", Type: list, Description: "ulids from list_notification_channels. This list REPLACES the stored one."}
 )
 
@@ -30,6 +32,13 @@ var notices = []Tool{{
 	Minimum: models.Editor,
 	run: func(c *call) (any, error) {
 		return c.whole("channels", request{handler: notifications.IndexChannels}, "ulid", "type", "name", "enabled", "summary", "lastError")
+	},
+}, {
+	Name:        "list_recipient_groups",
+	Description: "The groups of people that alerts and subscriptions can be sent to, with how many people each one has.",
+	Minimum:     models.Editor,
+	run: func(c *call) (any, error) {
+		return c.whole("groups", request{handler: notifications.IndexGroups}, "ulid", "name", "people")
 	},
 }, {
 	Name:        "list_alerts",
@@ -46,12 +55,12 @@ var notices = []Tool{{
 	Description: "What a widget has that an alert can wait for (`metrics`), or, with a whole condition, what it reads now and " +
 		"whether it would tell somebody. Saves and sends nothing. ALWAYS call it before create_alert.",
 	Minimum:   models.Editor,
-	Arguments: append([]Argument{drawing}, waitsFor(false)...),
+	Arguments: append(append([]Argument{drawing}, waitsFor(false)...), summary),
 	Counts:    true,
 	run: func(c *call) (any, error) {
 		found, err := c.send(c, request{
 			handler: notifications.PreviewAlert, limits: []web.Middleware{access.ThrottleRenders{}},
-			path: c.widgetPath(), body: c.only("metricPath", "operator", "threshold", "aggregation"),
+			path: c.widgetPath(), body: c.only("metricPath", "operator", "threshold", "aggregation", "summary"),
 		})
 
 		return found.Data, err
@@ -62,7 +71,7 @@ var notices = []Tool{{
 		"person, and what it sends leaves the organization: ask the person who should get it.",
 	Minimum:   models.Editor,
 	Exposes:   true,
-	Arguments: append(append([]Argument{drawing}, waitsFor(true)...), recipients, channels, cooldown),
+	Arguments: append(append([]Argument{drawing}, waitsFor(true)...), told...),
 	run: func(c *call) (any, error) {
 		return c.given("alert", request{handler: notifications.StoreAlert, path: c.widgetPath(), body: c.only(alertFields...)})
 	},
@@ -72,7 +81,7 @@ var notices = []Tool{{
 		"whoever made it.",
 	Minimum:   models.Editor,
 	Exposes:   true,
-	Arguments: append(append([]Argument{drawing, alertUlid}, waitsFor(false)...), recipients, channels, cooldown, enabled),
+	Arguments: append(append([]Argument{drawing, alertUlid}, waitsFor(false)...), append(told[:len(told):len(told)], enabled)...),
 	run: func(c *call) (any, error) {
 		return c.given("alert", request{handler: notifications.UpdateAlert, path: c.widgetPath(), body: c.only(append(alertFields, "enabled")...)})
 	},
@@ -96,6 +105,21 @@ var notices = []Tool{{
 		found, err := c.send(c, request{handler: notifications.IndexSubscriptions, path: c.boardPath()})
 
 		return map[string]any{"subscriptions": found.Data}, err
+	},
+}, {
+	Name: "preview_subscription_summary",
+	Description: "What the summary of a subscription would say now, and all the `tokens` that it may have, as this person sees the " +
+		"dashboard. Saves and sends nothing.",
+	Minimum:   models.Editor,
+	Arguments: []Argument{board, summary, boardFilters},
+	Counts:    true,
+	run: func(c *call) (any, error) {
+		found, err := c.send(c, request{
+			handler: notifications.PreviewSummary, limits: []web.Middleware{access.ThrottleRenders{}},
+			path: c.boardPath(), body: c.only("summary", "filters"),
+		})
+
+		return found.Data, err
 	},
 }, {
 	Name: "create_subscription",
@@ -133,10 +157,18 @@ var notices = []Tool{{
 }}
 
 var (
-	alertFields        = []string{"metricPath", "operator", "threshold", "aggregation", "recipients", "channels", "cooldownMinutes"}
-	subscriptionFields = []string{"scheduleKind", "hour", "weekday", "monthday", "timezone", "recipients", "channels", "attachments", "mode",
-		"filters", "charts", "onlyWithRows", "subject", "replyTo"}
+	alertFields = []string{"metricPath", "operator", "threshold", "aggregation", "recipients", "groups", "channels", "schedule",
+		"cooldownMinutes", "once", "attachments", "summary"}
+	subscriptionFields = []string{"scheduleKind", "hour", "weekday", "monthday", "timezone", "recipients", "groups", "channels", "attachments", "mode",
+		"filters", "charts", "onlyWithRows", "subject", "replyTo", "summary"}
 	cooldown = Argument{Name: "cooldownMinutes", Type: integer, Description: "How long it says nothing after telling. 60 by default."}
+	often    = Argument{Name: "schedule", Type: object, Description: `When the number is looked at. {"kind":"minutes","every":15} is the default, with 1, 2, 5, 10, 15, 20 or 30. ` +
+		`Also {"kind":"hourly"}, and daily, weekly or monthly with "hour", "weekday" (0 is Sunday) and "monthday", and {"kind":"cron","cron":"0 9 * * 1-5"}. ` +
+		`"timezone" is as America/Sao_Paulo: use the one that whoami says.`}
+	told = []Argument{recipients, groups, channels, often, cooldown,
+		{Name: "once", Type: boolean, Description: "Whether it turns itself off after it tells somebody."},
+		{Name: "attachments", Type: list, Description: `Files with the rows of the widget: "csv" and "xlsx".`}, summary}
+	boardFilters = Argument{Name: "filters", Type: object, Description: "The filters of the dashboard with other values, as a map of texts."}
 )
 
 func waitsFor(required bool) []Argument {
@@ -155,9 +187,9 @@ func sends(required bool) []Argument {
 		{Name: "weekday", Type: integer, Description: "0 is Sunday. For weekly."},
 		{Name: "monthday", Type: integer, Description: "1 to 31. For monthly."},
 		{Name: "timezone", Type: text, Description: "As America/Sao_Paulo. UTC when it is left out: use the one that whoami says."},
-		recipients, channels, attached,
+		recipients, groups, channels, attached, summary,
 		{Name: "mode", Type: text, Description: "digest has the numbers. insight tells what changed.", Enum: []string{"digest", "insight"}},
-		{Name: "filters", Type: object, Description: "The filters of the dashboard with other values, as a map of texts."},
+		boardFilters,
 		{Name: "charts", Type: boolean, Description: "Whether the email shows the charts as pictures."},
 		{Name: "onlyWithRows", Type: boolean, Description: "Whether nothing is sent when the dashboard has no rows."},
 		{Name: "subject", Type: text, Description: "Of the email."},

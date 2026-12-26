@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/connectors"
 	"app/models"
 	"app/outside"
 	"app/posting"
@@ -148,4 +149,27 @@ func visitor(r *web.Request) string {
 	}
 
 	return visit.Credential()
+}
+
+// ConnectLink lets in who has the address where somebody connects their accounts of other services.
+type ConnectLink struct{}
+
+func (ConnectLink) Handle(r *web.Request, next web.Next) *web.Response {
+	ctx, link, err := connectors.EnterLink(r.Context(), r.PathValue("token"))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return next(r.WithContext(connectors.WithLink(ctx, link)))
+}
+
+// ThrottleConnects is for who tries addresses, and for the services that are called for who has one.
+type ThrottleConnects struct{}
+
+func (ThrottleConnects) Handle(r *web.Request, next web.Next) *web.Response {
+	if services.From(r).Settings.Demo {
+		return closed()
+	}
+
+	return middleware.ThrottlePerMinute(30).WithBucket("md-connect").WithKey(r.IPNetwork()).Handle(r, next)
 }

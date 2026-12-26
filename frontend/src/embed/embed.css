@@ -4,6 +4,7 @@
 @import '../shared/export/pdf.css';
 @import '../shared/layout/link-card.css';
 @import '../shared/layout/picture-card.css';
+@import '../shared/layout/live-card.css';
 @import '../shared/layout/brand-logo.css';
 @import '../shared/reduced-motion.css';
 @import '../shared/forced-colors.css';
@@ -504,6 +505,29 @@ body {
   margin: 0;
   font-size: 11.5px;
   color: var(--muted);
+}
+
+.ecell-nodata {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  padding: 12px;
+  box-sizing: border-box;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: center;
+}
+.ecell-nodata img {
+  min-height: 0;
+  max-width: 100%;
+  max-height: 70%;
+  object-fit: contain;
+}
+.ecell-nodata p {
+  margin: 0;
 }
 
 /* ================= filter bar ================= */
@@ -1242,10 +1266,10 @@ body {
 .trend.tone-neg .trend-spark-area {
   fill: var(--neg);
 }
-.trend-accented .trend-spark-line {
+.trend.trend-accented .trend-spark-line {
   stroke: var(--blk-accent);
 }
-.trend-accented .trend-spark-area {
+.trend.trend-accented .trend-spark-area {
   fill: var(--blk-accent);
 }
 
@@ -2609,4 +2633,42 @@ body {
 }
 .block-goal-context .tone-neg {
   color: var(--neg);
+}
+
+/* ================= documents =================
+ * The texts are the page itself, and not notes between the cards. */
+
+.document .etext:not(.etext-callout) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+.document .etext-body,
+.document .etext-callout .callout-text {
+  font-size: 16px;
+  line-height: 1.65;
+}
+.document .etext-body > * + * {
+  margin-top: 12px;
+}
+.document .emd-h1 {
+  font-size: 28px;
+}
+.document .emd-h2 {
+  font-size: 22px;
+}
+.document .emd-h3 {
+  font-size: 18px;
+}
+.document .etext-heading .etext-body {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+.document .etext-heading::after {
+  content: none;
 }
