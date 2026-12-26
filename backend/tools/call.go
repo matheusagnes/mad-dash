@@ -17,7 +17,8 @@ import (
 // call is one use of a tool.
 type call struct {
 	*web.Request
-	sent arguments
+	sent    arguments
+	drawing jsontext.Value
 }
 
 func (c *call) text(name string) string {

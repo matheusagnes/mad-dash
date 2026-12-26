@@ -27,6 +27,7 @@ import (
 	"app/engine/failure"
 	"app/engine/ordered"
 	"app/models"
+	"app/prints"
 	"app/tenant"
 	"app/tools"
 )
@@ -140,17 +141,24 @@ func server(r *web.Request, allowed *may) *mcp.Server {
 	})
 	for i := range tools.All {
 		tool := &tools.All[i]
+		var about mcp.Meta
+		if tool.Draws {
+			about = mcp.Meta{"ui": map[string]any{"resourceUri": tools.ChartURI}}
+		}
 		s.AddTool(&mcp.Tool{
-			Name: tool.Name, Description: tool.Description, InputSchema: tool.Schema(),
+			Meta: about, Name: tool.Name, Description: tool.Description, InputSchema: tool.Schema(),
 			Annotations: &mcp.ToolAnnotations{
 				ReadOnlyHint: tool.Scope() == tools.ToRead, DestructiveHint: &tool.Destructive, OpenWorldHint: new(false),
 			},
 		}, func(_ context.Context, asked *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			result := use(r, allowed, tool, jsontext.Value(asked.Params.Arguments))
 
-			return &mcp.CallToolResult{
-				Content: []mcp.Content{&mcp.TextContent{Text: string(result.JSON)}}, IsError: result.Code != "",
-			}, nil
+			content := []mcp.Content{&mcp.TextContent{Text: string(result.JSON)}}
+			if picture := drawn(r, result.Drawing); picture != nil {
+				content = append(content, picture)
+			}
+
+			return &mcp.CallToolResult{Content: content, IsError: result.Code != ""}, nil
 		})
 	}
 	s.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
@@ -185,6 +193,15 @@ func server(r *web.Request, allowed *may) *mcp.Server {
 			}}, nil
 		})
 	}
+	s.AddResource(&mcp.Resource{
+		URI: tools.ChartURI, Name: "chart", Description: "Shows a card that a tool drew.", MIMEType: chartType,
+	}, func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+		return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{
+			URI: tools.ChartURI, MIMEType: chartType, Text: tools.ChartPage,
+			// The picture comes in the answer: the page has nothing to ask from anybody.
+			Meta: mcp.Meta{"ui": map[string]any{"csp": map[string]any{}, "prefersBorder": true}},
+		}}}, nil
+	})
 	s.AddPrompt(&mcp.Prompt{
 		Name: "build_dashboard", Description: "Build a whole dashboard from what it should answer, in plain words.",
 		Arguments: []*mcp.PromptArgument{
@@ -200,6 +217,26 @@ func server(r *web.Request, allowed *may) *mcp.Server {
 	})
 
 	return s
+}
+
+// chartType is how MCP Apps calls a page.
+const chartType = "text/html;profile=mcp-app"
+
+// drawn is the chart of a card as a picture for the person, or nil when it is not one. The
+// numbers are in the text, so the answer is good without it.
+func drawn(r *web.Request, written jsontext.Value) mcp.Content {
+	if written == nil {
+		return nil
+	}
+	picture, err := prints.Sent(r, written, r.User[models.User]().Locale)
+	if err != nil {
+		slog.WarnContext(r, "A card could not be drawn for an agent.", "error", err)
+	}
+	if len(picture) == 0 {
+		return nil
+	}
+
+	return &mcp.ImageContent{Data: picture, MIMEType: "image/png", Annotations: &mcp.Annotations{Audience: []mcp.Role{"user"}}}
 }
 
 // use runs a tool and writes down that it did.

@@ -53,6 +53,7 @@ var drawings = []Tool{{
 		"a refusal says which field is wrong, so you can fix the spec and try again. " +
 		"Whoever only reads asks a model with it, and cannot use kind=sql.",
 	Minimum:   models.Viewer,
+	Draws:     true,
 	Arguments: append([]Argument{kind, spec, values}, about...),
 	run: func(c *call) (any, error) {
 		return c.drawn(request{
@@ -85,8 +86,9 @@ var drawings = []Tool{{
 	},
 }, {
 	Name:        "render_widget",
-	Description: "Draw a saved widget. Use it to check the numbers after building.",
+	Description: "Draw a saved widget. Use it to check the numbers after building, and to show a chart to the person.",
 	Minimum:     models.Viewer,
+	Draws:       true,
 	Arguments: []Argument{drawing, values, {Name: "reading", Type: object, Description: "How to read a table, over all its rows: " +
 		`{"page": 1, "size": 100, "sort": {"column": "revenue", "dir": "desc"}, "where": [{"column": "state", "op": "=", "value": "SP"}]}.`}},
 	run: func(c *call) (any, error) {
@@ -123,6 +125,7 @@ func (c *call) drawn(asked request) (any, error) {
 	if err := json.Unmarshal(given.Data, &shown); err != nil {
 		return nil, err
 	}
+	c.drawing = shown.Block
 	block := string(shown.Block)
 	cut := len(block) > maxDrawing
 	if cut {

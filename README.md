@@ -189,8 +189,8 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   [Scope guarantees →](docs/embedding.md#the-embedded-assistant)
 - **MCP Gateway** — point **Claude Code** (or any MCP client) at your workspace and let
   it explore the database, validate widget specs, assemble a dashboard, publish it and
-  hand back a shareable link. Tokens are per-organization, carry a per-tool allowlist
-  (deletes off by default) and log every call. [Reference →](docs/mcp.md)
+  hand back a shareable link. People connect it from the browser and choose what it may do,
+  its charts show inside the conversation, and what it changes is in the audit trail. [Reference →](docs/mcp.md)
 
 ### Share
 

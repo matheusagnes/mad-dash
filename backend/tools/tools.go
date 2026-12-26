@@ -32,7 +32,9 @@ type Tool struct {
 	// Destructive is for what takes something away. Nobody gets it without asking.
 	Destructive bool
 	// Exposes is for what lets others see more, or changes what they see.
-	Exposes   bool
+	Exposes bool
+	// Draws is for the ones whose answer is a card.
+	Draws     bool
 	Arguments []Argument
 
 	run func(*call) (any, error)
@@ -138,6 +140,8 @@ type Result struct {
 	JSON jsontext.Value
 	// Code is the one of the error, or empty.
 	Code string
+	// Drawing is the whole block of a card that was drawn, for who can show it.
+	Drawing jsontext.Value
 }
 
 // Run needs a request that already knows the person and the organization.
@@ -157,7 +161,8 @@ func (t *Tool) Run(r *web.Request, arguments jsontext.Value) (result Result) {
 	if err != nil {
 		return Refuse(r, err)
 	}
-	answer, err := t.run(&call{r.WithContext(audit.ByAssistant(usage.WithoutViews(r.Context()))), read})
+	asked := &call{Request: r.WithContext(audit.ByAssistant(usage.WithoutViews(r.Context()))), sent: read}
+	answer, err := t.run(asked)
 	if err != nil {
 		if web.StatusOf(err) >= http.StatusInternalServerError {
 			slog.ErrorContext(r, "A tool failed.", "tool", t.Name, "error", err)
@@ -170,7 +175,7 @@ func (t *Tool) Run(r *web.Request, arguments jsontext.Value) (result Result) {
 		return Refuse(r, err)
 	}
 
-	return Result{JSON: body}
+	return Result{JSON: body, Drawing: asked.drawing}
 }
 
 // Refuse is the result of an error.

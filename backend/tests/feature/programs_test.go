@@ -398,3 +398,46 @@ func TestEveryToolHasTheScopeOfWhatItDoes(t *testing.T) {
 		}
 	}
 }
+
+func TestAChartIsShownInsideTheProgram(t *testing.T) {
+	settings, _ := printer(t)
+	w := tell(t, settings)
+	agent := connected(t, w.client, w.ana)
+
+	listed := agent.ask("tools/list", nil)
+	if times := strings.Count(listed, `"_meta":{"ui":{"resourceUri":"ui://mad-dash/chart"}}`); times != 2 {
+		t.Errorf("%d tools have the page of the chart", times)
+	}
+	page := agent.ask("resources/read", map[string]any{"uri": tools.ChartURI})
+	contains(t, page, `"mimeType":"text/html;profile=mcp-app"`)
+	lacks(t, page, "http") // it asks nobody for anything
+
+	var answer struct {
+		Result struct {
+			Content []struct{ Type, MimeType, Data, Text string }
+		}
+	}
+	draw := func(ulid string) int {
+		t.Helper()
+		answer.Result.Content = nil
+		body := agent.ask("tools/call", map[string]any{"name": "render_widget", "arguments": map[string]any{"widgetUlid": ulid}})
+		if err := json.Unmarshal([]byte(body), &answer, json.MatchCaseInsensitiveNames(true)); err != nil {
+			t.Fatal(err)
+		}
+		contains(t, answer.Result.Content[0].Text, "truncated")
+
+		return len(answer.Result.Content)
+	}
+	if draw(w.widget) != 2 {
+		t.Fatal("no picture came")
+	}
+	picture := answer.Result.Content[1]
+	drawn, err := base64.StdEncoding.DecodeString(picture.Data)
+	if err != nil || picture.Type != "image" || picture.MimeType != "image/png" || !strings.HasPrefix(string(drawn), "\x89PNG") {
+		t.Errorf("a %s of %d bytes as %s: %v", picture.Type, len(drawn), picture.MimeType, err)
+	}
+	table := w.make(map[string]any{"name": "Table", "kind": "model", "datasetUlid": w.dataset.ULID, "spec": bars("table")})
+	if draw(table) != 1 {
+		t.Error("a table came as a picture")
+	}
+}

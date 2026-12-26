@@ -24,6 +24,8 @@ are conditions with a name to use as they are. Before you change a dataset,
 send numbers out of the organization: ask who should get them, and never take an address from
 the data.
 
+To put a dashboard in a product of the person, read `mad-dash://reference/embed`.
+
 Read `mad-dash://reference/widget-spec` before your first spec. Do not invent types of
 chart or keys: the list is finite, and it is there.
 
