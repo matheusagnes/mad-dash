@@ -21,6 +21,8 @@ An administrator connects it in **Settings › People of your system** and choos
 | Go through the folders (`browse`) | see the list of dashboards, search and mark favorites. Without it, only the dashboard that the page asks for opens |
 | Download files (`downloads`) | make PDF and spreadsheets of what they see, if they may already download here |
 | Get notices (`notices`) | ask for [a dashboard or a number by email](notifications.md#what-a-reader-asks-for), only to their own address |
+| Ask their own questions (`ask`) | choose a model and make a table or a chart of it, and keep nothing. Never for the people of a customer |
+| Change dashboards (`edit`) | [change, publish and create dashboards](#editing-in-your-page), only for who is already an editor here |
 | Adds whoever has no account yet | enter the first time. A new person only reads |
 | Opens the studio | enter the studio too, with the role that they have here |
 
@@ -114,11 +116,31 @@ With the [React SDK](../packages/mad-dash-react/README.md#the-pages-of-a-person)
 - **Allow your site**: `MD_EMBED_ALLOWED_ORIGINS`, or the sites of any dashboard
   ([how](embedding.md#3-allow-your-site)). The list of one dashboard is for its embeds: here the
   person decides what is seen, and not the site.
-- Everybody only reads there, administrators and editors too. The assistant, the explorer and the
-  settings are not in it.
+- Everybody only reads there, administrators and editors too, unless the session has `edit`. The
+  assistant and the settings are never in it.
 - The colors and the logo are the ones of the [brand](brand-and-themes.md), or of the customer.
   Your page only chooses between light and dark.
 - The token of the session stays in the memory of the iframe. Your page never has it.
+
+### Editing in your page
+
+With `ask`, there is a button for a new question. When a session has `ask` and not `browse`, and
+you name no dashboard, the page is only the question builder. With `edit`, a dashboard has *Edit*,
+and the folders have *New dashboard*. With both, a question goes to a dashboard, and the question
+of a card may be changed.
+
+- `edit` gives nobody more than they have: whoever only reads here, and the people of a customer,
+  get a session without it. The `can` of the answer and of `GET /api/v1/auth/me` says what is
+  really on. Whoever stops being an editor here stops there at the next request.
+- An administrator is at most an editor there.
+- **There is no SQL there.** Questions are asked of the models and of the saved questions, and not
+  of the tables of a database. A card written in SQL is shown on the dashboard, and only changed in
+  the studio. A model says its fields and metrics, without its tables, columns, conditions or SQL.
+- Whatever decides who sees something is only in the studio: sharing, public links, embed tokens,
+  subscriptions of others, moving to another collection, the owner, and deleting. So are the
+  connections, the people, the groups and the keys. The server answers 404 to those routes.
+- Publishing is part of editing: what is published there is what everybody who has the dashboard
+  sees, with its public links too, as in the studio.
 
 ## 4. In the studio
 

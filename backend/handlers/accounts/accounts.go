@@ -246,8 +246,10 @@ func Me(r *web.Request) *web.Response {
 	organizations := make([]organization, len(memberships))
 	for i, m := range memberships {
 		ctx := r.Context()
+		var can []string
 		if user.Inside != nil {
-			m.Role, ctx = models.Viewer, tenant.WithCustomer(ctx, user.Inside.Customer)
+			can, m.Role = user.Inside.Given(&m), user.Inside.Role(&m)
+			ctx = tenant.WithCustomer(ctx, user.Inside.Customer)
 		}
 		refusal, err := access.Refusal(r, user, &m)
 		if err != nil {
@@ -265,8 +267,10 @@ func Me(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		if err := access.Lend(r, &m); err != nil {
-			return web.Fail(err)
+		if user.Inside == nil {
+			if err := access.Lend(r, &m); err != nil {
+				return web.Fail(err)
+			}
 		}
 		abilities := []models.Ability{}
 		for _, ability := range models.LentAbilities {
@@ -279,8 +283,8 @@ func Me(r *web.Request) *web.Response {
 			SecondFactorMissing: missing, RefusedBy: refusal, External: m.External, Customers: mine,
 		}
 		if user.Inside != nil {
-			organizations[i].Can = append([]string{}, user.Inside.Can...)
-			organizations[i].Downloads = downloads && slices.Contains(user.Inside.Can, models.CanDownload)
+			organizations[i].Can = can
+			organizations[i].Downloads = downloads && slices.Contains(can, models.CanDownload)
 		}
 	}
 

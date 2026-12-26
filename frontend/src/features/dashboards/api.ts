@@ -131,8 +131,12 @@ export const dashboardsApi = {
   get: (ulid: string, mode?: 'draft') =>
     api.get<Dashboard>(`/api/v1/dashboards/${ulid}${query({ mode })}`),
 
-  create: (payload: { name: string; description?: string; form?: 'document' }) =>
-    api.post<Dashboard>('/api/v1/dashboards', payload),
+  create: (payload: {
+    name: string;
+    description?: string;
+    form?: 'document';
+    collectionUlid?: string;
+  }) => api.post<Dashboard>('/api/v1/dashboards', payload),
 
   /** The numbers in the texts. */
   figures: (ulid: string, mode: 'draft' | undefined, asked: Record<string, string>) =>

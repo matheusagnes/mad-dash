@@ -265,7 +265,11 @@ func summaries(ctx context.Context, may *permissions.Permissions, datasets ...mo
 		if searched(m, scope, &dataset) != nil {
 			shown[i].SearchField = dataset.SearchField
 		}
-		if known, whole := semantic.Known(m, scope); !whole {
+		known, whole := semantic.Known(m, scope)
+		if tenant.InPage(ctx) {
+			known, whole = semantic.Names(known), false
+		}
+		if !whole {
 			shown[i].Withheld = true
 			if shown[i].Definition, err = json.Marshal(known); err != nil {
 				return nil, err

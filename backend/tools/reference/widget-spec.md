@@ -231,6 +231,9 @@ is for one column each.
 - **kpis, trend, gauge, progress, table**: `goals` too. `of` says which number of kpis or which
   column of a table it is for, and a table gets a column with how much of the goal each row is.
   A goal without a `label` is called "Goal": readers never see the name of its column.
+- **kpis**: `mix: {formula: "revenue / spend", cards: {spend: ulid}, label, format}` in `style` makes
+  one number with the ones of up to 10 other widgets, by the names given in `cards` and the metrics
+  of this one. It has no `goals`.
 - In a widget of a model without `steps`, `{set: ulid, label}` is a goal of the organization, from `list_goals`:
   each year, month or day of the query gets its own number. It is for the metric that the goal is
   of, and is left out when the query is not by one of those periods.

@@ -162,7 +162,12 @@ export function DashboardViewPage() {
       cell?.focus({ preventScroll: true });
     });
   };
-  const comments = useComments({ dashboard: ulid, items: doc.items, onGo: goTo });
+  const comments = useComments({
+    dashboard: ulid,
+    items: doc.items,
+    onGo: goTo,
+    enabled: inside === null,
+  });
 
   const { refreshing, refresh } = useDashboardRefresh(ulid);
   const hasCustomers = useHasCustomers();
@@ -401,16 +406,18 @@ export function DashboardViewPage() {
                 onChange={setReader}
               />
             )}
-            {canEdit && !demo && <DashboardTimelinesButton ulid={ulid} />}
+            {canEdit && !demo && inside === null && <DashboardTimelinesButton ulid={ulid} />}
             {comments.button}
             <ViewActions
               dashboardUlid={ulid}
               published={published}
               canEdit={canEdit}
-              canDistribute={!demo}
+              canDistribute={!demo && inside === null}
               canDownload={mayDownload}
               hasVersions={!external && inside === null}
-              template={hasCustomers ? (dashboard?.template ?? false) : undefined}
+              template={
+                hasCustomers && inside === null ? (dashboard?.template ?? false) : undefined
+              }
               onMakeTemplate={() =>
                 choose.mutate(true, {
                   onSuccess: () => void navigate(`/customers/templates/${ulid}`),
@@ -431,8 +438,12 @@ export function DashboardViewPage() {
               onTv={inside === null ? () => setTvOpen(true) : undefined}
               onCopyAddress={inside === null ? () => void copyAddress() : undefined}
               onNotices={mayAsk ? () => setNoticesOf({}) : undefined}
-              onTell={canEdit && published && !demo ? () => setTelling(true) : undefined}
-              onDuplicate={mayCreate ? () => setDuplicating(true) : undefined}
+              onTell={
+                canEdit && published && !demo && inside === null
+                  ? () => setTelling(true)
+                  : undefined
+              }
+              onDuplicate={mayCreate && inside === null ? () => setDuplicating(true) : undefined}
               onRefresh={() => void refresh()}
               refreshing={refreshing}
               pdfProgress={pdf.progress}
@@ -491,7 +502,7 @@ export function DashboardViewPage() {
         editMode={false}
         onExpand={expand}
         comments={comments.open}
-        onComment={presenting ? undefined : comments.show}
+        onComment={presenting || inside !== null ? undefined : comments.show}
       />
 
       {!presenting && comments.panel}

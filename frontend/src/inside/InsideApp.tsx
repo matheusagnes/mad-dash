@@ -32,6 +32,19 @@ const newRouter = (first: string) =>
         element: <InsideLayout />,
         children: [
           { path: '/dashboards/:ulid', element: <DashboardViewPage /> },
+          {
+            path: '/dashboards/:ulid/edit',
+            lazy: async () => ({
+              Component: (await import('@/features/dashboards/pages/DashboardEditPage'))
+                .DashboardEditPage,
+            }),
+          },
+          {
+            path: '/explore',
+            lazy: async () => ({
+              Component: (await import('@/features/explore/pages/ExplorePage')).ExplorePage,
+            }),
+          },
           { path: '*', element: <FoldersPage /> },
         ],
       },

@@ -89,6 +89,21 @@ func Customer(ctx context.Context) int64 {
 	return customer
 }
 
+type pageKey struct{}
+
+// WithPage is for a session in the page of another system. Nobody writes SQL there, nor is shown
+// any, nor changes who sees something, whatever they may do in the studio.
+func WithPage(ctx context.Context) context.Context {
+	return context.WithValue(ctx, pageKey{}, true)
+}
+
+// InPage tells whether the context is of WithPage.
+func InPage(ctx context.Context) bool {
+	is, _ := ctx.Value(pageKey{}).(bool)
+
+	return is
+}
+
 type databaseKey struct{}
 
 // WithDatabaseOf says which customer a connection is read for, where each one has its own

@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"go.laravel.com/db"
@@ -17,14 +18,35 @@ const (
 	CanDownload = "downloads"
 	// CanFollow lets the person have a dashboard sent to them, and be told of a number.
 	CanFollow = "notices"
+	// CanAsk makes questions of the models, and keeps nothing.
+	CanAsk = "ask"
+	// CanEdit changes dashboards and saves questions, for who may do it in the studio too.
+	CanEdit = "edit"
 )
 
-var HostAbilities = []string{CanBrowse, CanDownload, CanFollow}
+var HostAbilities = []string{CanBrowse, CanDownload, CanFollow, CanAsk, CanEdit}
 
 // Inside is what a session in the page of another system may do.
 type Inside struct {
 	Can      []string // of HostAbilities
 	Customer int64    // the only one that it shows, or 0 for somebody of the organization
+}
+
+// Given is what the session may do as this member. It never has more than the person: the people
+// of a customer only read, and whoever does not edit here does not edit there.
+func (i *Inside) Given(member *Membership) []string {
+	return slices.DeleteFunc(append([]string{}, i.Can...), func(one string) bool {
+		return one == CanAsk && member.External || one == CanEdit && (member.External || !member.Role.Includes(Editor))
+	})
+}
+
+// Role is the most that the member is in the session. Nobody administers from there.
+func (i *Inside) Role(member *Membership) Role {
+	if slices.Contains(i.Given(member), CanEdit) {
+		return Editor
+	}
+
+	return Viewer
 }
 
 // HostLogin is an own system of the organization, which signs who somebody is with a secret that

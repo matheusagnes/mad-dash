@@ -22,6 +22,8 @@ interface Options {
   draft?: boolean;
   items: readonly AnyLayoutItem[];
   onGo?: (about: string) => void;
+  /** The page of another system has no comments. */
+  enabled?: boolean;
 }
 
 interface Comments {
@@ -33,16 +35,22 @@ interface Comments {
 }
 
 /** The comments of a dashboard on its page: the button, the panel and the counts. */
-export function useComments({ dashboard, draft = false, items, onGo }: Options): Comments {
+export function useComments({
+  dashboard,
+  draft = false,
+  items,
+  onGo,
+  enabled = true,
+}: Options): Comments {
   const { t } = useTranslation('comments');
   const { external } = useOpenCustomer();
   const client = useQueryClient();
   const [search, setSearch] = useSearchParams();
-  const open = useOpenConversations(dashboard, draft).data;
+  const open = useOpenConversations(enabled ? dashboard : '', draft).data;
   const total = useMemo(() => Object.values(open ?? {}).reduce((sum, one) => sum + one, 0), [open]);
 
-  const comment = search.get(COMMENT) ?? undefined;
-  const about = search.get(ABOUT) ?? undefined;
+  const comment = (enabled && search.get(COMMENT)) || undefined;
+  const about = enabled ? (search.get(ABOUT) ?? undefined) : undefined;
   const place = useCallback(
     (next: Place | null) =>
       setSearch(
@@ -95,7 +103,7 @@ export function useComments({ dashboard, draft = false, items, onGo }: Options):
   return {
     open: open ?? {},
     show,
-    button: (
+    button: enabled && (
       <Button
         variant="outline"
         aria-label={total > 0 ? t('buttonCount', { count: total }) : t('button')}

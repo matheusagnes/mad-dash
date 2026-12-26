@@ -59,6 +59,39 @@ var ForPages = map[string][]string{
 		"v1.dashboards.notices.alerts.update",
 		"v1.dashboards.notices.alerts.destroy",
 	},
+	models.CanAsk: {
+		"v1.datasets.index",
+		"v1.datasets.show",
+		"v1.datasets.field-values",
+		"v1.questions.source",
+		"v1.questions.joins",
+		"v1.widgets.index",
+		"v1.widgets.show",
+		"v1.widgets.question",
+		"v1.widgets.preview",
+	},
+	models.CanEdit: {
+		"v1.dashboards.store",
+		"v1.dashboards.update",
+		"v1.dashboards.publish",
+		"v1.dashboards.versions.show",
+		"v1.datasets.index",
+		"v1.datasets.show",
+		"v1.datasets.field-values",
+		"v1.widgets.index",
+		"v1.widgets.show",
+		"v1.widgets.store",
+		"v1.widgets.update",
+	},
+}
+
+// asReaders are the routes where an editor may name the tables of a database, or write SQL. In a
+// page they ask as whoever only reads: the models, and what was saved.
+var asReaders = []string{"v1.questions.source", "v1.questions.joins", "v1.widgets.preview"}
+
+func opensTo(can []string, name string) bool {
+	return slices.Contains(ForPages[""], name) ||
+		slices.ContainsFunc(can, func(one string) bool { return slices.Contains(ForPages[one], name) })
 }
 
 // User is who sent the request. A session in the page of another system is nobody in the routes
@@ -68,18 +101,31 @@ func User(r *web.Request) (*models.User, error) {
 	if err != nil || user == nil || user.Inside == nil {
 		return user, err
 	}
-	name := r.Route().Name
-	if slices.Contains(ForPages[""], name) ||
-		slices.ContainsFunc(user.Inside.Can, func(one string) bool { return slices.Contains(ForPages[one], name) }) {
-		return user, nil
+	if !opensTo(user.Inside.Can, r.Route().Name) {
+		return nil, api.NotFound()
 	}
 
-	return nil, api.NotFound()
+	return user, nil
+}
+
+// inPage is the member as the session has them in this route.
+func inPage(r *web.Request, user *models.User, member *models.Membership) (*models.Membership, error) {
+	name := r.Route().Name
+	if !opensTo(user.Inside.Given(member), name) {
+		return nil, api.NotFound()
+	}
+	as := *member
+	as.Role = user.Inside.Role(member)
+	if slices.Contains(asReaders, name) {
+		as.Role = models.Viewer
+	}
+
+	return &as, nil
 }
 
 // inside leaves the one customer that the session is of, in every route and whatever the request says.
 func inside(r *web.Request, ctx context.Context) (context.Context, error) {
-	ctx = audit.From(ctx, models.EmbedChannel, r.IP())
+	ctx = tenant.WithPage(audit.From(ctx, models.EmbedChannel, r.IP()))
 	if tenant.External(ctx) && !slices.Contains(ForCustomers, r.Route().Name) {
 		return nil, api.NotFound()
 	}

@@ -67,6 +67,7 @@ export function useDashboardList(
   collection = '',
   governance: { favorite?: boolean; verified?: boolean } = {},
   form?: 'dashboard' | 'document',
+  enabled = true,
 ) {
   const key = [governance.favorite ? 'fav' : '', governance.verified ? 'ver' : '', form ?? '']
     .filter(Boolean)
@@ -84,6 +85,7 @@ export function useDashboardList(
         perPage: 100,
       }),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
@@ -91,6 +93,7 @@ export function useDashboard(ulid: string, mode?: 'draft') {
   return useQuery({
     queryKey: mode === 'draft' ? dashboardKeys.draft(ulid) : dashboardKeys.one(ulid),
     queryFn: () => dashboardsApi.get(ulid, mode),
+    enabled: ulid !== '',
   });
 }
 
@@ -128,7 +131,7 @@ export function useNumbersOf(widget: string, dash: string, asked: Record<string,
 export function useCreateDashboard() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: { name: string; description?: string; form?: 'document' }) =>
+    mutationFn: (payload: Parameters<typeof dashboardsApi.create>[0]) =>
       dashboardsApi.create(payload),
     onSuccess: (dashboard) => {
       queryClient.setQueryData<Dashboard>(dashboardKeys.one(dashboard.ulid), dashboard);
