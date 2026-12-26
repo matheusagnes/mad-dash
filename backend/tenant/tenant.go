@@ -166,6 +166,9 @@ func Owner(ctx context.Context, data input.Data, from *int64) (*int64, error) {
 	if !data.Has("ownerUlid") {
 		return from, nil
 	}
+	if InPage(ctx) {
+		return nil, api.Fail(http.StatusForbidden, api.AuthForbidden, "This is only changed in the studio.")
+	}
 	ulid := data.String("ownerUlid")
 	if ulid == "" {
 		return nil, nil

@@ -5628,7 +5628,8 @@
     "not_found": "Recurso não encontrado.",
     "notification": {
       "channel_invalid": "A configuração deste canal não funciona. Revise o campo indicado.",
-      "no_destination": "Escolha ao menos um destinatário ou um canal."
+      "no_destination": "Escolha ao menos um destinatário ou um canal.",
+      "service_failed": "O serviço não respondeu como devia. Tente de novo e confira o token e a conta do canal."
     },
     "invitation": {
       "invalid": "Este link de convite não é mais válido.",
