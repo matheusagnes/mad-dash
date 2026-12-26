@@ -202,7 +202,7 @@ func TestTheCardsOfOneDashboardGoWithIt(t *testing.T) {
 	}}).AssertOK()
 	row := func(ulid string) models.Widget {
 		t.Helper()
-		found, err := tenant.Unscoped[models.Widget]("a test").WithTrashed().WhereEq("ulid", ulid).First(c.Context())
+		found, err := tenant.UnscopedWithTrash[models.Widget]("a test").WhereEq("ulid", ulid).First(c.Context())
 		if err != nil {
 			t.Fatal(err)
 		}
