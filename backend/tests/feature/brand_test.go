@@ -13,7 +13,7 @@ import (
 
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mail"
-	"go.laravel.com/mail/mailtest"
+	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
