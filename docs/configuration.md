@@ -363,7 +363,7 @@ Dashboard digests, threshold alerts and their destinations. Full reference:
 | `MD_MAIL_ATTACHMENT_ROWS` | `5000` | rows per table inside an attachment (the message body stays at `MD_MAIL_MAX_ROWS`). It slices an **already rendered** table, so the real ceiling is `MD_RENDER_ROWS` — raise that one too if you want deeper files |
 
 Delivery is **outbound HTTP + SMTP from the worker process**. If your egress is
-firewalled, allow `hooks.slack.com` for Slack channels, `api.telegram.org` for Telegram ones and whatever hosts your webhook
+firewalled, allow `hooks.slack.com` for Slack channels, `api.telegram.org` for Telegram ones, `discord.com` for Discord ones and whatever hosts your webhook
 channels point at. Channel configuration (recipient lists, incoming-webhook URLs,
 signing secrets) is encrypted at rest with `APP_KEY` — the same key that protects data
 source credentials, so the same backup rule applies.

@@ -374,7 +374,7 @@
         "hint": "Une connexion est un accès en lecture à votre base. Elle est stockée chiffrée et ne sert jamais à écrire — ici, mad-dash ne fait qu’interroger."
       },
       "channels": {
-        "hint": "Un canal est l’endroit où partent les alertes et les condensés programmés : une adresse e-mail, une discussion Slack ou Telegram, ou votre propre webhook. Sans canal, les avis restent dans mad-dash."
+        "hint": "Un canal est l’endroit où partent les alertes et les condensés programmés : une adresse e-mail, une discussion Slack, Telegram ou Discord, ou votre propre webhook. Sans canal, les avis restent dans mad-dash."
       },
       "timelines": {
         "hint": "Une chronologie marque les dates importantes sur les graphiques temporels : une chute apparaît à côté du déploiement qui l’a causée."
@@ -1234,7 +1234,7 @@
     "subscriptions": {
       "button": "Envois programmés",
       "title": "Envois programmés",
-      "description": "Envoyez ce tableau de bord par e-mail, Slack, Telegram ou webhook selon un calendrier.",
+      "description": "Envoyez ce tableau de bord par e-mail, dans une discussion ou à un webhook selon un calendrier.",
       "empty": "Aucun envoi programmé.",
       "new": "Nouvel envoi programmé",
       "editTitle": "Modifier l’envoi programmé",
@@ -1252,7 +1252,7 @@
       "sendNow": "Envoyer maintenant",
       "sendNowNamed": "Envoyer maintenant l’envoi programmé {{schedule}}",
       "charts": "Afficher les graphiques dans le message",
-      "chartsHint": "Dans les e-mails, sur Slack et sur Telegram. Ce qui n’est pas un graphique est envoyé en tableau. Pour Slack, chaque image reste 1 jour à une adresse secrète de ce serveur.",
+      "chartsHint": "Dans les e-mails et les discussions. Ce qui n’est pas un graphique est envoyé en tableau. Pour Slack, chaque image reste 1 jour à une adresse secrète de ce serveur.",
       "onlyWithRows": "Ne pas envoyer s’il est vide",
       "onlyWithRowsHint": "Quand aucune carte n’a de ligne, rien n’est envoyé et la raison est notée ici.",
       "subject": "Objet de l’e-mail",
@@ -1507,10 +1507,10 @@
   },
   "channels": {
     "title": "Notifications",
-    "subtitle": "Où partent les envois programmés et les alertes : e-mail, Slack, Telegram ou un webhook à vous.",
+    "subtitle": "Où partent les envois programmés et les alertes : e-mail, Slack, Telegram, Discord ou un webhook à vous.",
     "empty": {
       "title": "Aucun canal pour l’instant",
-      "description": "Créez-en un pour envoyer les alertes à Slack, à Telegram, par e-mail ou à un de vos systèmes."
+      "description": "Créez-en un pour envoyer les alertes à Slack, à Telegram, à Discord, par e-mail ou à un de vos systèmes."
     },
     "loadFailed": "Impossible de charger les canaux.",
     "saveFailed": "Impossible d’enregistrer le canal.",
@@ -1532,12 +1532,14 @@
       "email": "E-mail",
       "slack": "Slack",
       "telegram": "Telegram",
+      "discord": "Discord",
       "webhook": "Webhook"
     },
     "typeHint": {
       "email": "Une liste d’adresses réutilisable. Reçoit le résumé en tableau et les pièces jointes.",
       "slack": "Une URL de webhook entrant Slack. Le message contient les chiffres principaux et un lien.",
       "telegram": "Un bot à vous écrit dans la discussion. Le message contient les nombres, les graphiques et les fichiers.",
+      "discord": "Un webhook d’un salon Discord. Le message contient les nombres, les graphiques et les fichiers.",
       "webhook": "Votre propre point de terminaison. Reçoit du JSON signé en HMAC-SHA256 dans l’en-tête X-MadDash-Signature."
     },
     "chat": {
@@ -1552,6 +1554,13 @@
           "label": "Discussion",
           "hint": "Ajoutez le bot au groupe ou au canal. Utilisez le numéro de la discussion, qui commence par - dans les groupes, ou le @nom d’un canal public.",
           "wrong": "Une discussion est un numéro, comme -1001234567890, ou le @nom d’un canal public."
+        }
+      },
+      "discord": {
+        "url": {
+          "label": "URL du webhook",
+          "hint": "Sur Discord, ouvrez Modifier le salon › Intégrations › Webhooks, créez-en un et copiez son URL.",
+          "wrong": "L’URL d’un webhook Discord commence par https://discord.com/api/webhooks/."
         }
       }
     },
@@ -1577,7 +1586,7 @@
       "label": "Canaux",
       "none": "Aucun canal configuré. Créez-en un dans Paramètres › Canaux d’envoi.",
       "loadFailed": "Impossible de charger les canaux.",
-      "delivery": "L’e-mail et Telegram reçoivent les graphiques et les pièces jointes. Slack et les webhooks reçoivent les nombres principaux et un lien.",
+      "delivery": "L’e-mail, Telegram et Discord reçoivent les graphiques et les pièces jointes. Slack et les webhooks reçoivent les nombres principaux et un lien.",
       "count_one": "{{count}} canal",
       "count_other": "{{count}} canaux",
       "disabled": "Désactivé"
@@ -1587,7 +1596,7 @@
       "pdf": "PDF — le tableau de bord entier, comme à l’écran",
       "csv": "CSV — un fichier par analyse",
       "xlsx": "XLSX — un classeur avec une feuille par analyse",
-      "hint": "Créés sur le serveur et envoyés par e-mail et Telegram. Au-delà de la taille limite, le message arrive avec le lien du tableau de bord à la place du fichier.",
+      "hint": "Créés sur le serveur et envoyés par e-mail, Telegram et Discord. Au-delà de la taille limite, le message arrive avec le lien du tableau de bord à la place du fichier.",
       "denied": "Vous n’avez pas le droit de télécharger les résultats : le message part sans fichiers."
     },
     "mail": {

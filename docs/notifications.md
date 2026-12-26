@@ -70,6 +70,7 @@ their part of [deliveries](access-groups.md#parts-of-the-administration).
 | `email` | a recipient list (max `MD_MAIL_MAX_RECIPIENTS`) | the same HTML email a plain subscription sends, plus attachments |
 | `slack` | an incoming-webhook URL (`https://hooks.slack.com/services/…`) | a Block Kit message |
 | `telegram` | the token of a bot and the chat where it writes | a formatted message, the charts and the attachments |
+| `discord` | the URL of a webhook of the channel (`https://discord.com/api/webhooks/…`) | the same |
 | `webhook` | a target URL + a signing secret | a signed JSON POST |
 
 Three rules worth knowing before you configure one:
@@ -114,6 +115,12 @@ next try waits for it, unless it is too long for a delivery.
 
 The server has to reach `api.telegram.org`. Nothing that people write in the chat is read.
 
+### Discord
+
+On Discord, open **Edit Channel → Integrations → Webhooks**, create one and paste its URL. The text,
+the charts and the attachments go as in Telegram. A message never calls anybody: `@everyone` in a
+name or in a summary is only text. The server has to reach `discord.com`.
+
 ---
 
 ## Emails of the organization
@@ -150,7 +157,7 @@ daily, weekly or monthly at an hour, in an IANA timezone. `hour` is only needed 
 
 - **email recipients** typed inline — unchanged from before channels existed, and still
   the fastest path; and/or
-- **channels** — any mix of email/Slack/Telegram/webhook.
+- **channels** — any mix of email/Slack/Telegram/Discord/webhook.
 
 At least one destination is required (`notification.no_destination` otherwise). The
 message has one part per widget, up to `MD_MAIL_MAX_WIDGETS`: the [picture of a
@@ -399,7 +406,7 @@ the render limit `MD_RENDER_ROWS`) rather than the twenty rows an email body car
 so Excel sums and filters them directly. CSV is UTF-8 with a BOM and CRLF endings, so
 Excel stops mangling accents.
 
-**Attachments travel by email and Telegram.** Slack and webhook deliveries get the data inline —
+**Attachments travel by email, Telegram and Discord.** Slack and webhook deliveries get the data inline —
 posting a spreadsheet into a chat message is not a thing incoming webhooks do, and a
 webhook receiver would rather have JSON.
 

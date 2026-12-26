@@ -1,6 +1,7 @@
 package notify_test
 
 import (
+	"encoding/json/v2"
 	"io"
 	"mime"
 	"net/http"
@@ -207,5 +208,81 @@ func TestALongMessageIsCutByItsLines(t *testing.T) {
 	text := server.requests[0].fields["text"]
 	if len([]rune(text)) > 4096 || strings.Count(text, "<b>") != strings.Count(text, "</b>") || strings.HasSuffix(text, "&am") {
 		t.Errorf("%d letters: %s", len([]rune(text)), text)
+	}
+}
+
+const discordWebhook = "https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz_0123456789-ABCDEFGH"
+
+func discord() notify.Channel {
+	return notify.Channel{ULID: "01d", Name: "Ops", Type: notify.Discord, Enabled: true, Config: notify.Config{URL: discordWebhook}}
+}
+
+func TestDiscordGetsTheTextThePicturesAndTheFiles(t *testing.T) {
+	sender, server := pretend(t, func(asked, int) (int, string) { return 200, `{"id":"1"}` })
+	m := withFiles(t)
+	m.Summary = "@everyone **now** [go](https://evil.example)"
+	if result := sender.Send(tests.New(t, nil).Context(), discord(), m); !result.OK || result.Error != nil {
+		t.Fatalf("got %+v", result)
+	}
+	if len(server.requests) != 3 {
+		t.Fatalf("asked %d times", len(server.requests))
+	}
+	var message struct {
+		Embeds []struct {
+			Description string `json:"description"`
+		} `json:"embeds"`
+		Mentions struct {
+			Parse []string `json:"parse"`
+		} `json:"allowed_mentions"`
+	}
+	if err := json.Unmarshal([]byte(server.requests[0].fields["payload_json"]), &message); err != nil || len(message.Embeds) != 1 || message.Mentions.Parse == nil || len(message.Mentions.Parse) != 0 {
+		t.Fatalf("sent %s", server.requests[0].fields["payload_json"])
+	}
+	text := message.Embeds[0].Description
+	for _, want := range []string{"](https://bi.example.com/widgets/01w)", `\@everyone \*\*now\*\* \[go\]\(https\://evil.example\)`, "31.5"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no %q in %s", want, text)
+		}
+	}
+	if server.requests[1].files["files[0]"] == "" || server.requests[2].files["files[0]"] != "sales.csv" || server.requests[2].files["files[1]"] != "sales.xlsx" {
+		t.Errorf("sent %v and %v", server.requests[1].files, server.requests[2].files)
+	}
+}
+
+func TestWhatDiscordSaysIsWrong(t *testing.T) {
+	ctx := tests.New(t, nil).Context()
+	sender, _ := pretend(t, func(asked, int) (int, string) { return 404, `{"message":"Unknown Webhook","code":10015}` })
+	if result := sender.Send(ctx, discord(), alert(t)); result.OK || *result.Error != "HTTP 404: Unknown Webhook" || result.Attempts != 1 {
+		t.Errorf("got %+v", result)
+	}
+	sender, _ = pretend(t, func(_ asked, count int) (int, string) {
+		if count == 1 {
+			return 429, `{"message":"You are being rate limited.","retry_after":0.01}`
+		}
+
+		return 200, "{}"
+	})
+	if result := sender.Send(ctx, discord(), alert(t)); !result.OK || result.Attempts != 2 {
+		t.Errorf("got %+v", result)
+	}
+}
+
+func TestTheAddressOfADiscordChannel(t *testing.T) {
+	ctx := tests.New(t, nil).Context()
+	configure := func(address string, stored notify.Config) error {
+		_, _, err := notify.Configure(ctx, &network.Guard{}, settings, notify.Discord, notify.Changes{URL: &address}, stored)
+
+		return err
+	}
+	if err := configure(discordWebhook, notify.Config{}); err != nil {
+		t.Error(err)
+	}
+	if err := configure("", notify.Config{URL: discordWebhook}); err != nil {
+		t.Error(err)
+	}
+	for _, wrong := range []string{"", "http" + discordWebhook[5:], "https://discord.com.evil.example" + discordWebhook[19:], discordWebhook + "/../x", discordWebhook + "?a=b", "https://x@discord.com" + discordWebhook[19:]} {
+		if err := configure(wrong, notify.Config{}); err == nil {
+			t.Errorf("%q is taken", wrong)
+		}
 	}
 }

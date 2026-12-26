@@ -70,7 +70,7 @@ describe('ChannelsPanel', () => {
     // anyone would want one, and offer the one action that fixes it.
     expect(
       screen.getByText(
-        /Crie um para mandar alertas ao Slack, ao Telegram, por e-mail ou para um sistema seu\./,
+        /Crie um para mandar alertas ao Slack, ao Telegram, ao Discord, por e-mail ou para um sistema seu\./,
       ),
     ).toBeInTheDocument();
     expect(screen.getByText(/Um canal é para onde vão os alertas/)).toBeInTheDocument();

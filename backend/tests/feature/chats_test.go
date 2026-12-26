@@ -135,3 +135,24 @@ func TestAReportGoesToATelegramChat(t *testing.T) {
 	w.shows(url, `"status":"partial"`)
 	contains(t, owner.Get(channels).AssertOK().Body, "file is too big")
 }
+
+func TestAnAlertGoesToADiscordChannel(t *testing.T) {
+	w := tell(t, nil)
+	service := w.chat(`{}`)
+	const address = "https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz_0123456789-ABCDEFGH"
+	owner := w.client.WithToken(w.ana.Token)
+	made := owner.PostJSON(channels, map[string]any{"type": "discord", "name": "Board", "config": map[string]any{"url": address}}).AssertStatus(http.StatusCreated).Body
+	contains(t, made, `"summary":"discord.com"`)
+	if strings.Contains(made, "abcdefgh") {
+		t.Error("the address is shown")
+	}
+	w.client.WithToken(w.eva.Token).PostJSON(widgets+"/"+w.widget+"/alerts", map[string]any{
+		"metricPath": "value", "operator": "gt", "threshold": 1, "aggregation": "sum", "channels": []string{ulidOf(t, made)},
+	}).AssertStatus(http.StatusCreated)
+	w.client.Travel(time.Hour)
+	w.run()
+	if len(service.requests) == 0 || service.requests[0].host != "discord.com" {
+		t.Fatalf("Discord was asked for %+v", service.requests)
+	}
+	contains(t, service.requests[0].fields["payload_json"], `"allowed_mentions":{"parse":[]}`)
+}

@@ -163,6 +163,8 @@ func (s *Sender) attempt(ctx context.Context, channel Channel, m Message) func()
 		}
 	case Telegram:
 		return s.telegram(ctx, channel, w, m)
+	case Discord:
+		return s.discord(ctx, channel, w, m)
 	case Webhook:
 		id := strings.ToLower(rand.Text())
 

@@ -69,7 +69,7 @@ function seed(channel: NotificationChannel | null): FormState {
     url: '',
     secret: '',
     rotateSecret: false,
-    chat: { token: '', chat: channel?.chat ?? '' },
+    chat: { token: '', chat: channel?.chat ?? '', url: '' },
     enabled: channel?.enabled ?? true,
   };
 }

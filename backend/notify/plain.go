@@ -82,9 +82,10 @@ func (w writer) plain(m Message, in markup, most int) string {
 	var text strings.Builder
 	size := 0
 	for _, one := range lines {
-		if size += units(one) + 1; size > most {
-			break
+		if size+units(one)+1 > most {
+			continue
 		}
+		size += units(one) + 1
 		text.WriteString(one + "\n")
 	}
 
