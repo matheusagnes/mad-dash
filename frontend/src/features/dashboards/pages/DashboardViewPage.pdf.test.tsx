@@ -28,6 +28,12 @@ vi.mock('@/pdf/export', () => ({
   formatGeneratedAt: () => '17 de ago. de 2026 14:32 GMT-3',
 }));
 
+const askDownload = vi.fn();
+vi.mock('@/features/downloads/api', async (original) => ({
+  ...(await original<typeof import('@/features/downloads/api')>()),
+  askDownload: (...args: unknown[]) => askDownload(...args),
+}));
+
 const toasts = { success: vi.fn(), info: vi.fn(), error: vi.fn(), warning: vi.fn() };
 vi.mock('@/shared/ui/sonner', () => ({
   toast: {
@@ -138,6 +144,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   exportDashboardPdf.mockReset();
+  askDownload.mockReset().mockResolvedValue(undefined);
   for (const spy of Object.values(toasts)) spy.mockReset();
 });
 

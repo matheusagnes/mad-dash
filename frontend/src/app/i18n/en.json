@@ -1411,7 +1411,8 @@
       "label": "Attachments",
       "csv": "CSV — one file per widget",
       "xlsx": "XLSX — one workbook with a sheet per widget",
-      "hint": "Generated server-side and attached to the email deliveries only. Anything over the size limit is replaced by a link to the dashboard, and the email says so."
+      "hint": "Generated server-side and attached to the email deliveries only. Anything over the size limit is replaced by a link to the dashboard, and the email says so.",
+      "denied": "You may not download results, so the message goes without files."
     }
   },
   "common": {
@@ -1561,7 +1562,10 @@
         "validationFailed": "Check that the name is unique and all participants still belong to the organization.",
         "manage": "Manage groups",
         "resourceHint": "Access applies to selected people or members of selected groups. Each person’s role still limits what they can do.",
-        "hidesColumns": "This group hides columns from whoever is in it. Change the data access rules before you delete it."
+        "hidesColumns": "This group hides columns from whoever is in it. Change the data access rules before you delete it.",
+        "downloads": "May download results",
+        "downloadsHint": "When off, nobody in this group downloads a spreadsheet, CSV, image or PDF, even if another group allows it. The numbers stay on the screen. It does not apply to administrators.",
+        "noDownloads": "no downloads"
       },
       "levels": {
         "view": "View",
@@ -2309,7 +2313,8 @@
       "metadata": "Metadata",
       "data-access": "Data access",
       "account": "My account",
-      "security": "Security"
+      "security": "Security",
+      "audit": "Audit"
     },
     "dataAccess": {
       "description": "Decide which rows and columns each person sees, and check what depends on each connection before you change it.",
@@ -3956,7 +3961,10 @@
         "title": "Revoke the public link?",
         "description": "The current address stops working immediately. Creating a new link afterwards produces a different address."
       },
-      "error": "Could not update the public link."
+      "error": "Could not update the public link.",
+      "downloads": "Visitors may download",
+      "downloadsHint": "Shows the PDF button on the page. When off, the page is only for reading.",
+      "downloadsDenied": "You may not download results, so you cannot let others do it either."
     },
     "embedModal": {
       "title": "Embed dashboard",
@@ -3992,7 +4000,10 @@
       "expires": "expires {{date}}",
       "revoke": "Revoke token {{jti}}",
       "revoked": "Token revoked.",
-      "error": "Could not mint the token."
+      "error": "Could not mint the token.",
+      "downloads": "Viewers may download",
+      "downloadsHint": "Spreadsheet and CSV of what is on the screen. When off, the buttons are gone and the API refuses.",
+      "noDownloads": "no downloads"
     },
     "drill": {
       "trail": "Drill-down trail",
@@ -4181,6 +4192,9 @@
       "sql": "Queries written in SQL do not work with the data access rules. Use a model, or talk to an administrator.",
       "hiddenParts": "Part of this is hidden from you. Only someone who sees all of it can save or export it.",
       "administrators": "While the data access rules are on, only an administrator can change this."
+    },
+    "download": {
+      "forbidden": "Downloading results is turned off for you. Talk to whoever manages the organization."
     }
   },
   "assistant": {
@@ -5578,5 +5592,115 @@
     "cancelNamed": "Cancel {{name}}",
     "deleteNamed": "Delete {{name}}",
     "failed": "The file could not be made. Try again."
+  },
+  "audit": {
+    "title": "Audit trail",
+    "hint": "Who signed in, saw, downloaded, published and changed access. Nobody edits or deletes a line.",
+    "kept_one": "Lines are kept for {{count}} day.",
+    "kept_other": "Lines are kept for {{count}} days.",
+    "save": {
+      "csv": "Download CSV",
+      "json": "Download JSON"
+    },
+    "fileFailed": "The trail could not be downloaded. Try again.",
+    "person": "Person",
+    "anyone": "Anyone",
+    "action": "Action",
+    "anything": "Any action",
+    "from": "From",
+    "to": "To",
+    "empty": "Nothing happened yet.",
+    "nothingFound": "Nothing matches these filters.",
+    "clear": "Clear filters",
+    "visitor": "Visitor",
+    "yes": "yes",
+    "no": "no",
+    "channels": {
+      "studio": "in the studio",
+      "api": "with an API key",
+      "mcp": "by an agent",
+      "assistant": "by the assistant",
+      "embed": "in another site",
+      "public": "through the public link",
+      "scim": "by the company directory",
+      "server": "on the server"
+    },
+    "actions": {
+      "signed_in": "Signed in",
+      "viewed": "Saw",
+      "downloaded": "Downloaded",
+      "sent": "Delivery sent",
+      "published": "Published",
+      "link_opened": "Created the public link",
+      "link_changed": "Changed the public link",
+      "link_closed": "Revoked the public link",
+      "sharing_changed": "Changed the sharing",
+      "embed_token_issued": "Created an embed token",
+      "embed_token_revoked": "Revoked an embed token",
+      "member_invited": "Invited",
+      "invitation_cancelled": "Cancelled the invitation",
+      "member_added": "Joined the organization",
+      "member_role_changed": "Changed the role",
+      "member_removed": "Removed from the organization",
+      "member_attributes_changed": "Changed the attributes",
+      "member_monitoring_changed": "Changed access to monitoring",
+      "sessions_ended": "Ended sessions",
+      "second_factor_reset": "Reset the second factor",
+      "group_created": "Created the group",
+      "group_changed": "Changed the group",
+      "group_deleted": "Deleted the group",
+      "access_changed": "Changed who has access",
+      "data_rules_changed": "Changed the data rules",
+      "data_protection_changed": "Changed the data protection",
+      "sign_in_rules_changed": "Changed the sign-in rules",
+      "sign_on_changed": "Changed the SSO",
+      "key_created": "Created a key",
+      "key_changed": "Changed a key",
+      "key_revoked": "Revoked a key"
+    },
+    "subjects": {
+      "dashboard": "dashboard",
+      "widget": "card",
+      "dataset": "model",
+      "data_source": "connection",
+      "collection": "collection",
+      "audit": "audit trail"
+    },
+    "details": {
+      "role": "role",
+      "from": "before",
+      "format": "format",
+      "formats": "formats",
+      "rows": "rows",
+      "members": "people",
+      "downloads": "may download",
+      "ai": "assistant",
+      "version": "version",
+      "method": "how",
+      "type": "type",
+      "by": "origin",
+      "rules": "rules",
+      "mode": "mode",
+      "enabled": "on",
+      "restricted": "restricted",
+      "dashboard": "dashboard",
+      "attributes": "attributes",
+      "sessions": "sessions",
+      "recipients": "recipients",
+      "accepted": "sent"
+    },
+    "values": {
+      "viewer": "viewer",
+      "editor": "editor",
+      "admin": "administrator",
+      "owner": "owner",
+      "password": "password",
+      "passkey": "passkey",
+      "invitation": "invitation",
+      "ai": "AI model",
+      "api": "API",
+      "mcp": "agent",
+      "scim": "company directory"
+    }
   }
 }

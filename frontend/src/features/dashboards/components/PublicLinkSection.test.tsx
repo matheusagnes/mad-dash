@@ -127,7 +127,41 @@ describe('PublicLinkSection', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Criar link público' }));
 
-    await waitFor(() => expect(created).toEqual({ ai: true }));
+    await waitFor(() => expect(created).toEqual({ ai: true, downloads: true }));
+  });
+
+  it('lets visitors download, and turns it off without another URL', async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.get('*/api/v1/dashboards/:ulid/public-link', () =>
+        HttpResponse.json({ data: { ...link, downloads: true } }),
+      ),
+      http.post('*/api/v1/dashboards/:ulid/public-link', async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ data: { ...link, downloads: false } });
+      }),
+    );
+    renderWithProviders(<PublicLinkSection dashboardUlid={DASH_ULID} published />);
+    const downloads = await screen.findByRole('switch', { name: 'Visitantes podem baixar' });
+    expect(downloads).toBeChecked();
+    await userEvent.click(downloads);
+    await waitFor(() => expect(downloads).not.toBeChecked());
+    expect(bodies).toEqual([{ downloads: false }]);
+  });
+
+  it('does not let somebody share a download that they do not have', async () => {
+    server.use(
+      noLink(),
+      http.get('*/api/v1/auth/me', () =>
+        HttpResponse.json({
+          data: { user: {}, organizations: [{ role: 'editor', current: true, downloads: false }] },
+        }),
+      ),
+    );
+    renderWithProviders(<PublicLinkSection dashboardUlid={DASH_ULID} published />);
+    const downloads = await screen.findByRole('switch', { name: 'Visitantes podem baixar' });
+    await waitFor(() => expect(downloads).toBeDisabled());
+    expect(downloads).not.toBeChecked();
   });
 
   it('blocks creation until the dashboard is published', async () => {

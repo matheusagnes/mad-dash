@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FileSpreadsheet, RefreshCw } from 'lucide-react';
 import { useSessionStore } from '@/features/auth/session-store';
+import { useMayDownload } from '@/features/downloads/api';
 import { ExportModal } from '@/features/exports/components/ExportModal';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { useReadableWidget } from '@/features/dashboards/lib/reader';
@@ -44,6 +45,7 @@ function AnalysisReader({ widget }: { widget: Widget }) {
   const [params, setParams] = useState<Record<string, string>>({});
   const [isExporting, setExporting] = useState(false);
   const demo = useSessionStore((s) => s.user?.demo);
+  const mayDownload = useMayDownload();
   const { query, table, retry } = useReadableWidget({
     widget: widget.ulid,
     params,
@@ -69,7 +71,7 @@ function AnalysisReader({ widget }: { widget: Widget }) {
             <RefreshCw aria-hidden className="h-4 w-4" />
             {t('reader.refresh')}
           </Button>
-          {query.data?.meta.table && !demo && (
+          {query.data?.meta.table && !demo && mayDownload && (
             <Button variant="outline" onClick={() => setExporting(true)}>
               <FileSpreadsheet aria-hidden className="h-4 w-4" />
               {t('exports:open')}

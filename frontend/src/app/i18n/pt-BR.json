@@ -1411,7 +1411,8 @@
       "label": "Anexos",
       "csv": "CSV — um arquivo por widget",
       "xlsx": "XLSX — uma planilha com uma aba por widget",
-      "hint": "Gerados no servidor e anexados só aos envios por e-mail. Se passarem do limite de tamanho, o e-mail chega com o link do dashboard no lugar do arquivo."
+      "hint": "Gerados no servidor e anexados só aos envios por e-mail. Se passarem do limite de tamanho, o e-mail chega com o link do dashboard no lugar do arquivo.",
+      "denied": "Você não pode baixar resultados, então a mensagem vai sem arquivos."
     }
   },
   "common": {
@@ -1561,7 +1562,10 @@
         "validationFailed": "Confira se o nome é único e se todos os participantes ainda pertencem à organização.",
         "manage": "Administrar grupos",
         "resourceHint": "O acesso vale para pessoas selecionadas ou participantes dos grupos selecionados. O papel de cada pessoa continua limitando o que ela pode fazer.",
-        "hidesColumns": "Este grupo esconde colunas de quem está nele. Mude as regras de acesso aos dados antes de excluir."
+        "hidesColumns": "Este grupo esconde colunas de quem está nele. Mude as regras de acesso aos dados antes de excluir.",
+        "downloads": "Pode baixar resultados",
+        "downloadsHint": "Desligado, ninguém deste grupo baixa planilha, CSV, imagem ou PDF, mesmo que outro grupo deixe. Os números continuam na tela. Não vale para administradores.",
+        "noDownloads": "não baixa resultados"
       },
       "levels": {
         "view": "Visualizar",
@@ -2309,7 +2313,8 @@
       "metadata": "Metadados",
       "data-access": "Acesso aos dados",
       "account": "Minha conta",
-      "security": "Segurança"
+      "security": "Segurança",
+      "audit": "Auditoria"
     },
     "dataAccess": {
       "description": "Decida quais linhas e colunas cada pessoa vê, e confira o que depende de cada conexão antes de mudar.",
@@ -3956,7 +3961,10 @@
         "title": "Revogar o link público?",
         "description": "O endereço atual para de funcionar imediatamente. Criar um novo link depois gera um endereço diferente."
       },
-      "error": "Não foi possível atualizar o link público."
+      "error": "Não foi possível atualizar o link público.",
+      "downloads": "Visitantes podem baixar",
+      "downloadsHint": "Mostra o botão de PDF na página. Desligado, a página é só para ver.",
+      "downloadsDenied": "Você não pode baixar resultados, então também não pode liberar para outros."
     },
     "embedModal": {
       "title": "Incorporar dashboard",
@@ -3992,7 +4000,10 @@
       "expires": "expira {{date}}",
       "revoke": "Revogar token {{jti}}",
       "revoked": "Token revogado.",
-      "error": "Não foi possível gerar o token."
+      "error": "Não foi possível gerar o token.",
+      "downloads": "Quem vê pode baixar",
+      "downloadsHint": "Planilha e CSV do que está na tela. Desligado, os botões somem e a API recusa.",
+      "noDownloads": "sem baixar"
     },
     "drill": {
       "trail": "Trilha de drill-down",
@@ -4181,6 +4192,9 @@
       "sql": "Consultas escritas em SQL não funcionam com as regras de acesso aos dados. Use um modelo ou fale com quem administra.",
       "hiddenParts": "Parte disto está escondida de você. Só quem vê tudo pode salvar ou exportar.",
       "administrators": "Com as regras de acesso ligadas, só quem administra a organização pode mudar isto."
+    },
+    "download": {
+      "forbidden": "Baixar resultados está desligado para você. Fale com quem administra a organização."
     }
   },
   "assistant": {
@@ -5578,5 +5592,115 @@
     "cancelNamed": "Cancelar {{name}}",
     "deleteNamed": "Excluir {{name}}",
     "failed": "O arquivo não pôde ser feito. Tente de novo."
+  },
+  "audit": {
+    "title": "Trilha de auditoria",
+    "hint": "Quem entrou, viu, baixou, publicou e mudou o acesso. Ninguém edita nem apaga uma linha.",
+    "kept_one": "As linhas ficam guardadas por {{count}} dia.",
+    "kept_other": "As linhas ficam guardadas por {{count}} dias.",
+    "save": {
+      "csv": "Baixar CSV",
+      "json": "Baixar JSON"
+    },
+    "fileFailed": "Não foi possível baixar a trilha. Tente de novo.",
+    "person": "Pessoa",
+    "anyone": "Qualquer pessoa",
+    "action": "Ação",
+    "anything": "Qualquer ação",
+    "from": "De",
+    "to": "Até",
+    "empty": "Nada aconteceu ainda.",
+    "nothingFound": "Nada com estes filtros.",
+    "clear": "Limpar filtros",
+    "visitor": "Visitante",
+    "yes": "sim",
+    "no": "não",
+    "channels": {
+      "studio": "no estúdio",
+      "api": "por chave de API",
+      "mcp": "por um agente",
+      "assistant": "pelo assistente",
+      "embed": "em outro site",
+      "public": "pelo link público",
+      "scim": "pelo diretório da empresa",
+      "server": "no servidor"
+    },
+    "actions": {
+      "signed_in": "Entrou",
+      "viewed": "Viu",
+      "downloaded": "Baixou",
+      "sent": "Entrega enviada",
+      "published": "Publicou",
+      "link_opened": "Criou o link público",
+      "link_changed": "Mudou o link público",
+      "link_closed": "Revogou o link público",
+      "sharing_changed": "Mudou o compartilhamento",
+      "embed_token_issued": "Criou um token de embed",
+      "embed_token_revoked": "Revogou um token de embed",
+      "member_invited": "Convidou",
+      "invitation_cancelled": "Cancelou o convite",
+      "member_added": "Entrou na organização",
+      "member_role_changed": "Mudou o papel",
+      "member_removed": "Removeu da organização",
+      "member_attributes_changed": "Mudou os atributos",
+      "member_monitoring_changed": "Mudou o acesso ao monitoramento",
+      "sessions_ended": "Encerrou sessões",
+      "second_factor_reset": "Zerou a segunda etapa",
+      "group_created": "Criou o grupo",
+      "group_changed": "Mudou o grupo",
+      "group_deleted": "Excluiu o grupo",
+      "access_changed": "Mudou quem tem acesso",
+      "data_rules_changed": "Mudou as regras de dados",
+      "data_protection_changed": "Mudou a proteção dos dados",
+      "sign_in_rules_changed": "Mudou as regras de entrada",
+      "sign_on_changed": "Mudou o SSO",
+      "key_created": "Criou uma chave",
+      "key_changed": "Mudou uma chave",
+      "key_revoked": "Revogou uma chave"
+    },
+    "subjects": {
+      "dashboard": "dashboard",
+      "widget": "card",
+      "dataset": "modelo",
+      "data_source": "conexão",
+      "collection": "coleção",
+      "audit": "trilha de auditoria"
+    },
+    "details": {
+      "role": "papel",
+      "from": "antes",
+      "format": "formato",
+      "formats": "formatos",
+      "rows": "linhas",
+      "members": "pessoas",
+      "downloads": "pode baixar",
+      "ai": "assistente",
+      "version": "versão",
+      "method": "como",
+      "type": "tipo",
+      "by": "origem",
+      "rules": "regras",
+      "mode": "modo",
+      "enabled": "ligado",
+      "restricted": "restrito",
+      "dashboard": "dashboard",
+      "attributes": "atributos",
+      "sessions": "sessões",
+      "recipients": "destinatários",
+      "accepted": "enviadas"
+    },
+    "values": {
+      "viewer": "leitor",
+      "editor": "editor",
+      "admin": "administrador",
+      "owner": "dono",
+      "password": "senha",
+      "passkey": "chave de acesso",
+      "invitation": "convite",
+      "ai": "modelo de IA",
+      "api": "API",
+      "mcp": "agente",
+      "scim": "diretório da empresa"
+    }
   }
 }

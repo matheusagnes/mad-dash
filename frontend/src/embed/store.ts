@@ -64,6 +64,8 @@ interface EmbedState {
   summarize(widgetUlid: string, column: string): Promise<ColumnSummary>;
   /** The table with as many rows as a file made here may have. */
   wholeBlock(widgetUlid: string): Promise<Block | undefined>;
+  /** Rejects when the server does not let a file be made. */
+  askDownload(format: 'csv' | 'xlsx' | 'pdf', widgetUlid?: string): Promise<void>;
   applyFilter(key: string, value: string): void;
   clearFilters(): void;
   openFullscreen(widgetUlid: string): void;
@@ -275,6 +277,10 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
       const asked = askFor(widgetUlid);
       if (!api || !asked) throw new Error('There is no table to sum up');
       return api.summarize(widgetUlid, column, asked.params, asked.filters, asked.reading ?? {});
+    },
+
+    async askDownload(format, widgetUlid) {
+      await api?.download(format, widgetUlid);
     },
 
     async wholeBlock(widgetUlid) {

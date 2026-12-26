@@ -45,11 +45,13 @@ export interface AccessGroup {
   ulid: string;
   name: string;
   description: string | null;
+  downloads?: boolean;
   members: AccessMember[];
 }
 
 export interface GroupPayload {
   name: string;
   description: string | null;
+  downloads: boolean;
   userIds: string[];
 }

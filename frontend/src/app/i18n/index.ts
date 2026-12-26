@@ -55,6 +55,7 @@ void i18n
       'dash',
       // Files with all the rows of a table, made in the background.
       'exports',
+      'audit',
       'embed',
       'errors',
       'assistant',

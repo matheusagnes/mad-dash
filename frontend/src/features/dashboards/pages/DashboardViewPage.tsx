@@ -33,6 +33,8 @@ import { ShareModal } from '../components/ShareModal';
 import { FavoriteStar } from '@/features/governance/components/FavoriteStar';
 import { VerifiedBadge } from '@/features/governance/components/VerifiedBadge';
 import { DashboardTimelinesButton } from '@/features/timelines/components/DashboardTimelinesButton';
+import { ApiError, errorKey } from '@/lib/http';
+import { askDownload, download, useMayDownload } from '@/features/downloads/api';
 import { ViewActions } from '../components/ViewActions';
 import { TabBar } from '../components/TabBar';
 import { useEditorStore } from '../editor-store';
@@ -55,6 +57,7 @@ import type { LayoutItem, WidgetRenderResult } from '../types';
 
 export function DashboardViewPage() {
   const { role } = useCurrentRole();
+  const mayDownload = useMayDownload();
   const demo = useSessionStore((state) => state.user?.demo);
   const { ulid = '' } = useParams();
   const { t, i18n } = useTranslation('dash');
@@ -204,7 +207,11 @@ export function DashboardViewPage() {
       toast.info(t('exportEmpty'));
       return;
     }
-    downloadXlsx(`${xlsxSheetName(dashboard.name)}.xlsx`, sheets);
+    await download(
+      { format: 'xlsx', dashboard: ulid },
+      () => downloadXlsx(`${xlsxSheetName(dashboard.name)}.xlsx`, sheets),
+      t('exportFailed'),
+    );
   };
 
   /**
@@ -262,6 +269,7 @@ export function DashboardViewPage() {
     setPdfProgress({ done: 0, total: sections.reduce((n, s) => n + s.widgets.length, 0) });
 
     try {
+      await askDownload({ format: 'pdf', dashboard: ulid });
       // Lazy on purpose: the PDF writer is only downloaded when someone asks
       // for a PDF (see src/pdf/export.ts).
       const pdf = await import('@/pdf/export');
@@ -306,7 +314,12 @@ export function DashboardViewPage() {
     } catch (error) {
       if (error instanceof Error && error.name === 'PdfExportCancelled')
         toast.info(t('pdf.cancelled'));
-      else toast.error(t('pdf.failed'));
+      else
+        toast.error(
+          error instanceof ApiError
+            ? t(`errors:${errorKey(error)}`, { defaultValue: t('pdf.failed') })
+            : t('pdf.failed'),
+        );
     } finally {
       pdfAbort.current = null;
       setPdfProgress(null);
@@ -375,6 +388,7 @@ export function DashboardViewPage() {
               published={published}
               canEdit={canEdit}
               canDistribute={!demo}
+              canDownload={mayDownload}
               onShare={() => setShareOpen(true)}
               onSubscribe={() => setSubscriptionsOpen(true)}
               onEmbed={() => setEmbedOpen(true)}

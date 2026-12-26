@@ -1,12 +1,14 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { embedI18n } from '../i18n';
-import { useEmbedStore, type CellState } from '../store';
+import { EmbedApi, EmbedApiError } from '../api';
+import { bindApi, useEmbedStore, type CellState } from '../store';
 import { PublicFullscreen } from '@/public-page/components/PublicFullscreen';
 import { usePublicStore } from '@/public-page/store';
 import { publicI18n } from '@/public-page/i18n';
+import type { EmbedDashboard } from '../types';
 import { EmbedFullscreen } from './EmbedFullscreen';
 
 const files = vi.hoisted(() => ({ csv: vi.fn(), xlsx: vi.fn() }));
@@ -132,3 +134,41 @@ for (const channel of ['embed', 'public'] as const) {
     });
   });
 }
+
+describe('files of an embed', () => {
+  const api = new EmbedApi('https://api.test/api/embed/v1', () => 'token');
+  const ask = vi.spyOn(api, 'download');
+  const mount = async (downloads: boolean) => {
+    await embedI18n.changeLanguage('en');
+    bindApi(api);
+    useEmbedStore.setState({
+      cells: { w1: ready },
+      dashboard: { name: 'Board', downloads } as EmbedDashboard,
+    });
+    render(
+      <I18nextProvider i18n={embedI18n}>
+        <EmbedFullscreen widgetUlid="w1" />
+      </I18nextProvider>,
+    );
+  };
+  afterEach(() => {
+    bindApi(null);
+    useEmbedStore.setState({ dashboard: null });
+  });
+
+  it('are not made when the server refuses', async () => {
+    ask.mockRejectedValueOnce(new EmbedApiError(403, 'download.forbidden', 'No.'));
+    await mount(true);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Downloads' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Export CSV' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(ask).toHaveBeenCalledWith('csv', 'w1');
+    expect(files.csv).not.toHaveBeenCalled();
+  });
+
+  it('have no button when the token has them off', async () => {
+    await mount(false);
+    expect(screen.queryByRole('button', { name: 'Downloads' })).not.toBeInTheDocument();
+  });
+});
