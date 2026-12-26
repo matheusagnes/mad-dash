@@ -203,36 +203,48 @@ func TestAnAlertIsSentOnceUntilItRested(t *testing.T) {
 }
 
 func TestNothingIsSentWithoutTheAccessOfWhoSavedIt(t *testing.T) {
-	for name, lose := range map[string]func(w *told){
-		"deactivated": func(w *told) {
+	const ana, eva = "ana@example.com", "eva@example.com"
+	for name, lost := range map[string]struct {
+		how  func(w *told)
+		warn string // who may do something about it
+	}{
+		"deactivated": {func(w *told) {
 			w.client.WithToken(w.ana.Token).Delete("/api/v1/organizations/members/" + w.eva.User.ULID).AssertNoContent()
-		},
-		"account closed": func(w *told) {
+		}, ana},
+		"account closed": {func(w *told) {
 			if err := model.Update(w.client.Context(), &w.eva.User, db.Values{"deactivated_at": time.Now()}); err != nil {
 				w.t.Fatal(err)
 			}
-		},
-		"viewer now": func(w *told) {
+		}, ana},
+		"viewer now": {func(w *told) {
 			w.client.WithToken(w.ana.Token).PatchJSON("/api/v1/organizations/members/"+w.eva.User.ULID, map[string]any{"role": "viewer"}).AssertOK()
-		},
-		"source restricted": func(w *told) {
+		}, eva},
+		"source restricted": {func(w *told) {
 			w.client.WithToken(w.ana.Token).PutJSON("/api/v1/datasources/"+w.source.ULID+"/access", map[string]any{"restricted": true}).AssertOK()
-		},
-		"rows protected": func(w *told) {
+		}, eva},
+		"rows protected": {func(w *told) {
 			if err := model.Update(w.client.Context(), &w.source, db.Values{"row_security_enabled": true}); err != nil {
 				w.t.Fatal(err)
 			}
-		},
+		}, eva},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w := tell(t, nil)
 			w.alert(nil)
 			w.subscription(nil)
-			lose(w)
+			lost.how(w)
 			w.client.Travel(time.Hour)
 			w.run()
-			w.expect(0, 0)
+			w.client.Travel(time.Hour)
+			w.run()
+			w.expect(2, 0) // that each one stopped, once
+			for i, about := range []string{"Revenue", "Sales"} {
+				email := w.sent.Emails()[i]
+				if !email.HasTo(lost.warn) || email.Subject != "Not sent any more: "+about || strings.Contains(email.HTML, "35") {
+					t.Errorf("%v %q", email.To, email.Subject)
+				}
+			}
 			alert, err := model.Query[models.WidgetAlert]().First(w.client.Context())
 			if err != nil {
 				t.Fatal(err)
@@ -401,7 +413,7 @@ func TestADigestIsWhatWasPublishedInTheLanguageOfTheOrganization(t *testing.T) {
 	if strings.Contains(email.HTML, "Draft") || len(email.Attachments) != 2 {
 		t.Errorf("%d files\n%s", len(email.Attachments), email.HTML)
 	}
-	w.shows(url, `"status":"accepted"`, `"renderedWidgets":1,"unavailableWidgets":0,"omittedWidgets":0,"attachmentWarnings":0,"version":1`)
+	w.shows(url, `"status":"accepted"`, `"renderedWidgets":1,"unavailableWidgets":0,"omittedWidgets":0,"attachmentWarnings":0,"pdfFailed":false,"version":1`)
 }
 
 func TestADigestSaysWhatIsMissing(t *testing.T) {

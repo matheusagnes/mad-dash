@@ -185,7 +185,7 @@ type Drawing struct {
 
 // Answer is what an alert or a report may trust of it.
 func (d *Drawing) Answer() insight.Answer {
-	return insight.Answer{Block: d.Block, Truncated: d.Meta.Truncated, CellsCut: slices.Contains(d.Meta.Warnings, cellsCut)}
+	return insight.Answer{Block: d.Block, Rows: d.Meta.RowCount, Truncated: d.Meta.Truncated, CellsCut: slices.Contains(d.Meta.Warnings, cellsCut)}
 }
 
 type Meta struct {
@@ -238,7 +238,7 @@ func Find(ctx context.Context, may *permissions.Permissions, request *Request, u
 	card, err := document.Card(ctx, ulid)
 	if card != nil {
 		if !card.Seen(may) {
-			return nil, api.Fail(http.StatusForbidden, api.AuthForbidden, "You do not have access to this content.")
+			return nil, NotSeen()
 		}
 	}
 

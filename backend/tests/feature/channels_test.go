@@ -544,6 +544,7 @@ var writes = strings.Fields(`
 
 	PATCH /api/v1/widgets/{widget}/alerts/{alert} PATCH /api/v1/dashboards/{dashboard}/subscriptions/{subscription}
 	POST /api/v1/widgets/{widget}/alerts POST /api/v1/dashboards/{dashboard}/subscriptions POST /api/v1/widgets/{ulid}/exports
+	POST /api/v1/dashboards/{ulid}/exports POST /api/v1/dashboards/{dashboard}/subscriptions/{subscription}/send
 	POST /api/v1/ai/chat PUT /api/v1/dashboards/{ulid}/chosen-filters`)
 
 type inquiry struct {
@@ -984,12 +985,12 @@ func (m *market) files(t *testing.T) {
 
 // TestNoPDFGivesWhatARuleHides reads what the program that draws the pages was given.
 func TestNoPDFGivesWhatARuleHides(t *testing.T) {
-	program, seen := watched(t)
-	m := openMarket(t, map[string]string{"MD_TYPST_PATH": program})
-	pages := func(person *tests.Person, name string) (file string, tells bool) {
+	settings, seen := printer(t)
+	m := openMarket(t, settings)
+	pages := func(person *tests.Person, name, address string, body map[string]any) (file string, tells bool) {
 		t.Helper()
-		answer := m.send(person, http.MethodPost, "/api/v1/widgets/"+m.cards[name]+"/exports", map[string]any{"format": "pdf"})
-		m.check(t, "asking for a PDF of "+name, person, answer.Body)
+		answer := m.send(person, http.MethodPost, address, body)
+		m.check(t, "asking for "+name, person, answer.Body)
 		if answer.Status != http.StatusAccepted {
 			return "", false
 		}
@@ -1000,21 +1001,47 @@ func TestNoPDFGivesWhatARuleHides(t *testing.T) {
 
 		return file, m.check(t, "the PDF of "+name, person, seen())
 	}
+	pdf, inPortuguese := map[string]any{"format": "pdf"}, map[string]any{"locale": "pt-BR"}
 	for _, person := range m.people() {
-		for name := range m.cards {
-			file, tells := pages(person, name)
+		for name, card := range m.cards {
+			file, tells := pages(person, name, "/api/v1/widgets/"+card+"/exports", pdf)
 			if person == &m.ana && !strings.HasPrefix(name, "split") && !tells || name == "open" && file == "" {
 				t.Errorf("the PDF of %s says nothing to %s", name, person.User.Name)
 			}
 		}
+		file, tells := pages(person, "the dashboard", m.board+"/exports", inPortuguese)
+		if file == "" || person == &m.ana && !tells {
+			t.Errorf("the dashboard says nothing to %s", person.User.Name)
+		}
 	}
 
+	// The one of an email is drawn as whoever subscribed. A card made of SQL would stop it.
+	owner := m.client.WithToken(m.ana.Token)
+	owner.PatchJSON(m.board, map[string]any{"layout": showing(m.cards["open"], m.cards["persons"], m.cards["closed"])}).AssertOK()
+	owner.PostJSON(m.board+"/publish", nil).AssertOK()
+	mailtest.New(m.client)
+	before := seen()
+	subscription := ulidOf(t, m.send(&m.eva, http.MethodPost, m.board+"/subscriptions", map[string]any{
+		"scheduleKind": "daily", "hour": 11, "attachments": []string{"pdf"}, "recipients": []string{"board@example.com"},
+	}).AssertStatus(http.StatusCreated).Body)
+	m.send(&m.eva, http.MethodPost, m.board+"/subscriptions/"+subscription+"/send", nil).AssertStatus(http.StatusAccepted)
+	if seen() == before {
+		t.Error("the email has no PDF")
+	}
+	m.check(t, "the PDF of an email", &m.eva, seen())
+
 	// A file is of what its owner could read when it was made.
-	file, _ := pages(&m.eva, "open")
+	card, _ := pages(&m.eva, "the card", "/api/v1/widgets/"+m.cards["open"]+"/exports", pdf)
+	board, _ := pages(&m.eva, "the dashboard", m.board+"/exports", inPortuguese)
+	if card == "" || board == "" {
+		t.Fatalf("Eva has no file of the card (%q) or of the dashboard (%q)", card, board)
+	}
 	if _, err := db.Table("data_source_row_grants").WhereEq("user_id", m.eva.User.ID).Delete(m.client.Context()); err != nil {
 		t.Fatal(err)
 	}
-	refused(t, m.send(&m.eva, http.MethodGet, file, nil), http.StatusForbidden, "export.outdated")
+	for _, file := range []string{card, board} {
+		refused(t, m.send(&m.eva, http.MethodGet, file, nil), http.StatusForbidden, "export.outdated")
+	}
 }
 
 // outside is for visitors, who are nobody that a rule could be about.

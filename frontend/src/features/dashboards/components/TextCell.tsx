@@ -22,10 +22,11 @@ import { Callout } from '@/shared/blocks/Callout';
 import type { Fill } from '@/shared/filters/filters';
 import { LinkCard } from '@/shared/layout/LinkCard';
 import { PictureCard } from '@/shared/layout/PictureCard';
+import { Markdown } from '@/shared/notes/Markdown';
 import { Button } from '@/shared/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { MAX_TEXT_LENGTH, TEXT_TONES } from '../lib/layout';
-import { renderMarkdown } from '../lib/markdown';
+import { markdownClasses } from '../lib/markdown-classes';
 import type { DashboardFilterDef, TextItem, TextTone } from '../types';
 
 interface Props {
@@ -100,7 +101,11 @@ export function TextCell({
   }, [isEditing]);
 
   const empty = item.text.trim() === '';
-  const emptyHint = <p className="text-sm italic text-muted-foreground">{t('text.emptyHint')}</p>;
+  const body = empty ? (
+    <p className="text-sm italic text-muted-foreground">{t('text.emptyHint')}</p>
+  ) : (
+    <Markdown text={item.text} fill={fill} classes={markdownClasses} />
+  );
 
   const prose = (
     <div
@@ -111,7 +116,7 @@ export function TextCell({
       )}
       data-testid="text-card-body"
     >
-      {empty ? emptyHint : renderMarkdown(item.text, fill)}
+      {body}
       {item.variant === 'heading' && (
         <span className="h-px min-w-4 flex-1 bg-border" aria-hidden="true" />
       )}
@@ -128,9 +133,7 @@ export function TextCell({
           text: '',
         }}
       >
-        <div className="space-y-1.5 break-words">
-          {empty ? emptyHint : renderMarkdown(item.text, fill)}
-        </div>
+        <div className="space-y-1.5 break-words">{body}</div>
       </Callout>
     </div>
   );
@@ -177,7 +180,9 @@ export function TextCell({
             className="min-h-0 overflow-auto rounded-md border border-dashed border-border p-2"
             aria-label={t('text.previewLabel')}
           >
-            <div className="space-y-2 break-words text-sm">{renderMarkdown(value, fill)}</div>
+            <div className="space-y-2 break-words text-sm">
+              <Markdown text={value} fill={fill} classes={markdownClasses} />
+            </div>
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">

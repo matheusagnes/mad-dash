@@ -54,6 +54,15 @@ if [ ! -d "$ROOT/frontend/node_modules" ]; then
   ok "dependencies installed"
 fi
 
+# What makes the PDF files. Everything else works without it.
+export MD_TYPST_PATH="${MD_TYPST_PATH:-$(command -v typst || echo "$ROOT/backend/.typst/typst")}"
+export MD_CHARTS_PATH="$ROOT/frontend/dist/server/charts.js"
+if [ ! -x "$MD_TYPST_PATH" ]; then
+  info "bringing Typst, which makes the PDF files…"
+  "$ROOT/backend/typst.sh" "$ROOT/backend/.typst" || err "there will be no PDF files"
+fi
+(cd "$ROOT/frontend" && npm run --silent build:charts) > "$LOG_DIR/charts.log" 2>&1 || err "there will be no dashboards in PDF: see $LOG_DIR/charts.log"
+
 PIDS=()
 cleanup() {
   trap - EXIT INT TERM

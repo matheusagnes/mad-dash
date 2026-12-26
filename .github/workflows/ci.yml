@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+# A draft has the tests of the frontend, and of the backend with SQLite and without the race
+# detector: enough to work on it. The others run when it is ready, and only then can it be merged.
 
 # A new commit of a pull request ends the run of the one before. Each commit of main has its own.
 concurrency:
@@ -25,11 +29,13 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # Both halves take several minutes, so they run side by side.
+  # Each part takes several minutes, so they run side by side: the packages one by one, and the
+  # tests through HTTP with each of the two databases that mad-dash may keep its own data in.
   backend:
     strategy:
       fail-fast: false
-      matrix: { database: [sqlite, postgres] }
+      matrix:
+        part: ${{ fromJSON(github.event.pull_request.draft && '["units", "sqlite"]' || '["units", "sqlite", "postgres"]') }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -63,18 +69,16 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
       - name: Formatting and tidy modules
-        if: matrix.database == 'sqlite'
+        if: matrix.part == 'units'
         run: |
           test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
           go mod tidy -diff
       - run: go vet ./...
-        if: matrix.database == 'sqlite'
+        if: matrix.part == 'units'
       # The tests of the charts and of the PDF files run with what goes in the image.
       - uses: actions/setup-node@v4
-        if: matrix.database == 'sqlite'
         with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - name: What the server draws with
-        if: matrix.database == 'sqlite'
         run: |
           ./typst.sh "$RUNNER_TEMP/typst"
           echo "MD_TEST_TYPST=$RUNNER_TEMP/typst/typst" >> "$GITHUB_ENV"
@@ -82,21 +86,23 @@ jobs:
           cd ../frontend && npm ci && npm run build:charts
       # The recorded answers of PHP go one request at a time and are thousands, so the race
       # detector would only make them slow.
-      - run: go test -race $(go list ./... | grep -v /tests/contract)
-        if: matrix.database == 'sqlite'
+      - run: go list ./... | grep -vE '/tests/(contract|feature)$' | xargs go test ${{ !github.event.pull_request.draft && '-race' || '' }}
+        if: matrix.part == 'units'
       - run: go test ./tests/contract
-        if: matrix.database == 'sqlite'
+        if: matrix.part == 'units'
+      - run: go test -timeout 20m ${{ !github.event.pull_request.draft && '-race' || '' }} ./tests/feature
+        if: matrix.part == 'sqlite'
       - name: How long charts and pages take
-        if: matrix.database == 'sqlite'
+        if: matrix.part == 'units' && github.event_name == 'push'
         run: go test -run '^$' -bench . -benchtime 3x ./engine/chart ./engine/paper
       # Each test has a database of its own, which nobody needs after a power cut.
       - name: Let PostgreSQL not wait for the disk
-        if: matrix.database == 'postgres'
+        if: matrix.part == 'postgres'
         run: |
           docker exec ${{ job.services.postgres.id }} psql -U postgres -c "ALTER SYSTEM SET fsync = off" \
             -c "ALTER SYSTEM SET full_page_writes = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "SELECT pg_reload_conf()"
       - run: go test -timeout 20m ./tests/... ./engine/transport ./engine/sqltext ./engine/sqlgen
-        if: matrix.database == 'postgres'
+        if: matrix.part == 'postgres'
         env:
           MD_TEST_POSTGRES: postgres://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable
 
@@ -104,6 +110,7 @@ jobs:
   # dev server on :7410 (booted by the webServer of playwright.config, which also gives the
   # /api proxy — `vite preview` has none).
   e2e:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -151,6 +158,7 @@ jobs:
 
   # The image that people install, with the files that they install it with.
   image:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     env:
       MD_IMAGE: mad-dash:ci
@@ -178,6 +186,7 @@ jobs:
           helm template mad-dash deploy/helm/mad-dash --set secrets.appKey=base64:x --set secrets.databaseUrl=postgres://db/x > /dev/null
 
   integration-sdk:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -192,6 +201,7 @@ jobs:
 
   # The example for who has a system in Laravel, copied into a new application as its guide says.
   example-laravel:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

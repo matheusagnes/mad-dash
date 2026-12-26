@@ -370,6 +370,7 @@ func TestAGroupKeepsResultsFromLeaving(t *testing.T) {
 	refused(t, eva.Get(address), http.StatusForbidden, code)
 	refused(t, eva.PostJSON(widgets+"/"+c.card+"/exports", csv), http.StatusForbidden, code)
 	refused(t, eva.PostJSON(widgets+"/"+c.card+"/exports", map[string]any{"format": "pdf"}), http.StatusForbidden, code)
+	refused(t, eva.PostJSON(c.board+"/exports", nil), http.StatusForbidden, code)
 	for _, sent := range []map[string]any{{"widget": c.card}, {"dashboard": board}, {"dashboard": board, "widget": c.widget}} {
 		sent["format"] = "png"
 		refused(t, eva.PostJSON("/api/v1/downloads", sent), http.StatusForbidden, code)
@@ -385,7 +386,7 @@ func TestAGroupKeepsResultsFromLeaving(t *testing.T) {
 	contains(t, eva.PostJSON(c.board+"/public-link", nil).AssertStatus(http.StatusCreated).Body, `"downloads":false`)
 
 	// Whoever decides it is above it.
-	c.client.WithToken(c.ana.Token).PostJSON("/api/v1/downloads", map[string]any{"dashboard": board, "format": "pdf"}).AssertStatus(http.StatusNoContent)
+	c.client.WithToken(c.ana.Token).PostJSON("/api/v1/downloads", map[string]any{"dashboard": board, "format": "xlsx"}).AssertStatus(http.StatusNoContent)
 	contains(t, c.client.WithToken(c.ana.Token).Get("/api/v1/auth/me").AssertOK().Body, `"downloads":true`)
 
 	// The message still goes, without the files.
@@ -416,7 +417,7 @@ func TestAVisitorDownloadsOnlyWhereItIsOn(t *testing.T) {
 	try := func(visitor *laraveltest.Client, page, address string, on bool) {
 		t.Helper()
 		contains(t, visitor.Get(page).AssertOK().Body, fmt.Sprintf(`"downloads":%t`, on))
-		for _, sent := range []map[string]any{{"format": "pdf"}, {"format": "csv", "widget": widget}} {
+		for _, sent := range []map[string]any{{"format": "xlsx"}, {"format": "csv", "widget": widget}} {
 			answer := visitor.PostJSON(address, sent)
 			if on {
 				answer.AssertStatus(http.StatusNoContent)
@@ -436,6 +437,12 @@ func TestAVisitorDownloadsOnlyWhereItIsOn(t *testing.T) {
 		contains(t, body, fmt.Sprintf(`"downloads":%t`, on))
 		link := policy{t, owner, ""}.field(body, "token")
 		try(client, "/api/public/v1/dashboards/"+url.PathEscape(link), "/api/public/v1/dashboards/"+link+"/downloads", on)
+		pdf := client.PostJSON("/api/public/v1/dashboards/"+link+"/exports", nil)
+		if on {
+			refused(t, pdf, http.StatusUnprocessableEntity, "export.no_pdf") // Typst is not in this test
+		} else {
+			refused(t, pdf, http.StatusForbidden, "download.forbidden")
+		}
 	}
 	got := lines(t, client, ana, "action=downloaded")
 	if len(got) != 4 {

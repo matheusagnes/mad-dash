@@ -7,7 +7,7 @@ in a public link and for an agent. The browser only paints them. The keys that a
 script writes are in [`widget-spec.md`](../backend/tools/reference/widget-spec.md), which is also
 the MCP resource.
 
-Emails and chat messages have numbers and not charts, so the colors do not reach them.
+The charts of emails and of Slack messages are drawn with these colors too, always on white.
 
 The files with the rows of a table have the column of the goal and the numbers as they are written on
 the screen, and no colors: a file is for working with the numbers.

@@ -164,7 +164,7 @@ describe('filters that are applied with a button', () => {
 
 describe('what a filter says in a text', () => {
   it('writes the current value, and leaves alone what is no filter', () => {
-    const fill = fillWith(defs, { uf: 'SP', open: '0', by: 'week' }, i18n, null);
+    const fill = fillWith(defs, { uf: 'SP', open: '0', by: 'week' }, i18n, '2026-12-26');
     expect(fill('Vendas de {{uf}} e {{ city }}: {{open}}, {{by}}, {{other}}')).toBe(
       'Vendas de SP e Todos: Não, Semana, {{other}}',
     );

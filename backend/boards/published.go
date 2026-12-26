@@ -3,8 +3,10 @@ package boards
 import (
 	"fmt"
 	"maps"
+	"net/http"
 	"slices"
 
+	"app/api"
 	"app/engine/dashboard"
 	"app/engine/model"
 	"app/models"
@@ -130,6 +132,12 @@ func (d *Document) TextParams() (map[string][]string, error) {
 	})
 
 	return names, err
+}
+
+// NotSeen is what a member hears of a card that is on a dashboard of theirs and that they may
+// not see.
+func NotSeen() error {
+	return api.Fail(http.StatusForbidden, api.AuthForbidden, "You do not have access to this content.")
 }
 
 func (d *Document) eachCard(see func(ulid string, card *Card)) error {
