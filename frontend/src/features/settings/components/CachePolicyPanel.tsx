@@ -16,6 +16,7 @@ import { toast } from '@/shared/ui/sonner';
 import { useOrganizationCachePolicy, useUpdateOrganizationCachePolicy } from '../queries';
 import type { CachePolicyPayload } from '../types';
 import { CachePolicyForm, EffectiveBadge } from './CachePolicyForm';
+import { ClearCacheButton } from './ClearCacheButton';
 
 export function CachePolicyPanel() {
   const { t } = useTranslation('cache');
@@ -61,6 +62,8 @@ export function CachePolicyPanel() {
             <p className="text-xs text-muted-foreground">{t('organization.adminOnly')}</p>
           </>
         )}
+
+        {isAdmin && <ClearCacheButton of="organization" />}
 
         <ul className="flex list-disc flex-col gap-1 pl-4 text-xs text-muted-foreground">
           <li>{t('organization.notes.precedence')}</li>

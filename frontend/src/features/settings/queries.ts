@@ -142,3 +142,12 @@ export function useWarmDashboard(ulid: string) {
  * someone mid-review. Applying invalidates the model list, which is the one
  * thing on screen that the import actually changed.
  */
+
+/** Every number on the screen is asked again, because any of them may have been kept. */
+export function useClearCache(of: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => cacheApi.clear(of),
+    onSuccess: () => queryClient.invalidateQueries(),
+  });
+}

@@ -21,6 +21,19 @@ export interface SearchHit {
   description: string | null;
   /** Per-group metadata bag (kind, engine, dataset name, …). */
   extra: Record<string, unknown>;
+  /** Only when it was asked with filters. */
+  updatedAt?: string;
+}
+
+export interface SearchFilters {
+  q: string;
+  /** The term is in the SQL, and not in the name. For who edits. */
+  in: '' | 'sql';
+  type: SearchGroup | '';
+  author: string;
+  from: string;
+  to: string;
+  verified: boolean;
 }
 
 export type SearchResults = Record<SearchGroup, SearchHit[]>;

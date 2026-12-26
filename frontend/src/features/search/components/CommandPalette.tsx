@@ -11,17 +11,7 @@
  * The query state lives in {@link PaletteBody}, which Radix unmounts with the
  * dialog — closing the palette therefore resets it without a reset effect.
  */
-import {
-  BadgeCheck,
-  Boxes,
-  Cable,
-  ChartColumn,
-  Compass,
-  Database,
-  Folder,
-  LayoutDashboard,
-  Search,
-} from 'lucide-react';
+import { BadgeCheck, Compass, Database, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCurrentRole } from '@/features/organizations/queries';
@@ -39,55 +29,9 @@ import {
   CommandList,
 } from '@/shared/ui/command';
 import { Dialog, DialogContent, DialogTitle } from '@/shared/ui/dialog';
+import { GROUP_ICONS, hrefFor, subtitleFor } from '../hits';
 import { useGlobalSearch } from '../queries';
-import { SEARCH_GROUPS, SEARCH_MIN_LENGTH, type SearchGroup, type SearchHit } from '../types';
-
-const GROUP_ICONS: Record<SearchGroup, typeof Search> = {
-  dashboards: LayoutDashboard,
-  widgets: ChartColumn,
-  datasets: Boxes,
-  datasources: Cable,
-  collections: Folder,
-};
-
-/**
- * Where Enter takes each kind of hit: the surface a user actually wants after
- * searching for it. Collections have no page of their own, so they open the
- * dashboards list already narrowed to that folder.
- */
-function hrefFor(group: SearchGroup, hit: SearchHit, canEdit: boolean): string {
-  switch (group) {
-    case 'dashboards':
-      return `/dashboards/${hit.ulid}`;
-    case 'widgets':
-      return `/widgets/${hit.ulid}${canEdit ? '/edit' : ''}`;
-    case 'datasets':
-      return `/models/${hit.ulid}`;
-    case 'datasources':
-      return `/connections/${hit.ulid}`;
-    case 'collections':
-      return `/dashboards?collection=${hit.ulid}`;
-  }
-}
-
-/** Secondary line: the description, or the group's own metadata when absent. */
-function subtitleFor(group: SearchGroup, hit: SearchHit): string {
-  if (hit.description) return hit.description;
-
-  const extra = hit.extra ?? {};
-  const pick = (key: string) => (typeof extra[key] === 'string' ? (extra[key] as string) : '');
-
-  switch (group) {
-    case 'widgets':
-      return [pick('kind'), pick('dataset')].filter(Boolean).join(' · ');
-    case 'datasets':
-      return pick('dataSource');
-    case 'datasources':
-      return [pick('engine'), pick('status')].filter(Boolean).join(' · ');
-    default:
-      return '';
-  }
-}
+import { SEARCH_GROUPS, SEARCH_MIN_LENGTH } from '../types';
 
 /**
  * Destinations that are not objects. They are matched locally (there is
@@ -314,6 +258,15 @@ function PaletteBody({ onNavigate }: { onNavigate: (href: string) => void }) {
             );
           })}
       </CommandList>
+      {/* Not one of the items: they would hide that nothing was found. */}
+      <button
+        type="button"
+        className="flex w-full items-center gap-2 border-t border-border px-4 py-3 text-left text-sm text-muted-foreground hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+        onClick={() => onNavigate(`/search?q=${encodeURIComponent(input.trim())}`)}
+      >
+        <SlidersHorizontal aria-hidden className="h-4 w-4 shrink-0" />
+        {t('palette.withFilters')}
+      </button>
     </Command>
   );
 }

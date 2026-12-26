@@ -41,6 +41,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { toast } from '@/shared/ui/sonner';
 import { ConnectionForm } from '../components/ConnectionForm';
 import { ReplaceConnectionDialog } from '../components/ReplaceConnectionDialog';
+import { SchemaDiagram } from '../components/SchemaDiagram';
 import { SchemaTree } from '../components/SchemaTree';
 import { TestConnectionPanel } from '../components/TestConnectionPanel';
 import { useDatasource, useDeleteDatasource } from '../queries';
@@ -175,7 +176,18 @@ function DatasourceDetail({
             </Badge>
             <p className="w-full text-sm text-muted-foreground">{t('form.viewerDescription')}</p>
           </div>
-          <SchemaTree ulid={detail.data.ulid} name={detail.data.name} allowInsights={false} />
+          <Tabs defaultValue="schema">
+            <TabsList>
+              <TabsTrigger value="schema">{t('tabs.schema')}</TabsTrigger>
+              <TabsTrigger value="diagram">{t('tabs.diagram')}</TabsTrigger>
+            </TabsList>
+            <TabsContent value="schema" className="mt-4">
+              <SchemaTree ulid={detail.data.ulid} name={detail.data.name} allowInsights={false} />
+            </TabsContent>
+            <TabsContent value="diagram" className="mt-4">
+              <SchemaDiagram ulid={detail.data.ulid} />
+            </TabsContent>
+          </Tabs>
           <LineagePanel node={`datasource:${detail.data.ulid}`} />
         </>
       )}
@@ -185,6 +197,7 @@ function DatasourceDetail({
           <TabsList>
             <TabsTrigger value="connection">{t('tabs.connection')}</TabsTrigger>
             <TabsTrigger value="schema">{t('tabs.schema')}</TabsTrigger>
+            <TabsTrigger value="diagram">{t('tabs.diagram')}</TabsTrigger>
           </TabsList>
           <TabsContent value="connection" className="mt-4 flex flex-col gap-6">
             <ConnectionForm key={detail.data.ulid} dataSource={detail.data} />
@@ -201,6 +214,9 @@ function DatasourceDetail({
           </TabsContent>
           <TabsContent value="schema" className="mt-4">
             <SchemaTree ulid={detail.data.ulid} name={detail.data.name} />
+          </TabsContent>
+          <TabsContent value="diagram" className="mt-4">
+            <SchemaDiagram ulid={detail.data.ulid} />
           </TabsContent>
         </Tabs>
       )}

@@ -829,7 +829,9 @@
       "inheritHelp": "Use the policy from the level above. Nothing is decided here.",
       "offHelp": "Every visit runs the query against the database. Always current numbers, always the slower answer.",
       "ttlHelp": "The first visit runs the query and stores the result. The next ones read the stored answer until it expires — whoever arrives after that pays for the query again.",
-      "scheduledHelp": "The stored answer is served until the scheduled warm-up replaces it. The only mode where nobody waits for a cold query."
+      "scheduledHelp": "The stored answer is served until the scheduled warm-up replaces it. The only mode where nobody waits for a cold query.",
+      "adaptive": "As long as it costs",
+      "adaptiveHelp": "A question that takes long is kept for longer, and a quick one is always asked again."
     },
     "ttl": {
       "label": "Lifetime (seconds)",
@@ -875,7 +877,8 @@
     "summary": {
       "off": "no caching",
       "ttl": "keep for {{seconds}}s",
-      "scheduled": "scheduled (periodic warm-up)"
+      "scheduled": "scheduled (periodic warm-up)",
+      "adaptive": "kept for {{times}} times what it took"
     },
     "save": "Save",
     "saving": "Saving…",
@@ -922,6 +925,15 @@
       "renders": "{{hits}} from cache · {{misses}} executed",
       "hitRate": "{{percent}}% cached",
       "avgRender": "{{ms}} ms/cell"
+    },
+    "times": {
+      "label": "How many times what it took",
+      "help": "With this number, a question of 10 seconds is kept for {{minutes}} minutes."
+    },
+    "clear": {
+      "button": "Clear now",
+      "help": "The next person to open each number waits for the database, and sees it as it is now.",
+      "done": "The kept answers were cleared."
     }
   },
   "datasets": {
@@ -1583,7 +1595,8 @@
         "datasets": "Models",
         "datasources": "Connections",
         "collections": "Collections"
-      }
+      },
+      "withFilters": "Search with filters"
     },
     "settings": {
       "title": "Settings",
@@ -1915,7 +1928,8 @@
     },
     "tabs": {
       "connection": "Connection",
-      "schema": "Schema"
+      "schema": "Schema",
+      "diagram": "Diagram"
     },
     "form": {
       "createTitle": "New connection",
@@ -2055,6 +2069,17 @@
         "unprotected": "This connection has rules about rows and the other one has none, so people would read more than they may. Protect the other one first.",
         "review_stale": "Something changed since you checked. Check again."
       }
+    },
+    "diagram": {
+      "title": "Diagram of the tables",
+      "help": "The relationships that the database itself declares. Choose a table to see its lines.",
+      "around": "Around the table",
+      "all": "All the tables with relationships",
+      "pointsTo": "points to {{table}}.{{column}}",
+      "more_one": "and {{count}} more column",
+      "more_other": "and {{count}} more columns",
+      "empty": "No relationships",
+      "emptyHelp": "This database declares no foreign keys. The models may still join its tables."
     }
   },
   "settings": {
@@ -2319,7 +2344,27 @@
         "empty": "No identified views in this period.",
         "unknown": "Removed user"
       },
-      "footnote": "Days are grouped in UTC. Public-link and embedded reads are anonymous and do not count as active users."
+      "footnote": "Days are grouped in UTC. Public-link and embedded reads are anonymous and do not count as active users.",
+      "file": "Save as CSV",
+      "filters": {
+        "dashboard": "Dashboard",
+        "user": "Person",
+        "channel": "Channel",
+        "all": "All"
+      },
+      "widgets": {
+        "title": "Cards drawn the most",
+        "empty": "No card was drawn in this period.",
+        "unknown": "Removed card",
+        "count_one": "{{count}} time",
+        "count_other": "{{count}} times"
+      },
+      "quiet": {
+        "title": "Who opened nothing",
+        "none": "Every member opened something in this period.",
+        "some_one": "{{count}} member opened nothing in this period.",
+        "some_other": "{{count}} members opened nothing in this period."
+      }
     },
     "mcp": {
       "title": "MCP — external agents",
@@ -5557,7 +5602,9 @@
         "delivery_quiet": "The last evaluation finished without requiring delivery. This is not a current scheduler health check.",
         "delivery_unverified": "There is no valid result visible to you. The task may not have run, or data permissions may prevent showing its result.",
         "alert_overdue": "Evaluation is more than 30 minutes overdue, allowing for the configured alert cooldown. Review the scheduler and queue; the delay does not identify which process stopped.",
-        "report_overdue": "More than 30 minutes have passed since the scheduled time without a corresponding send record. Review the scheduler, queue and task configuration before retrying."
+        "report_overdue": "More than 30 minutes have passed since the scheduled time without a corresponding send record. Review the scheduler, queue and task configuration before retrying.",
+        "delivery_paused": "It is paused, so nothing is sent.",
+        "delivery_ownerless": "Its owner left, so nothing is sent. Take it over to turn it on again."
       }
     },
     "runtime": {
@@ -5591,7 +5638,15 @@
         "disabled": "Metrics are unavailable on this installation. Ask the operator to enable MD_METRICS_ENABLED in the application, scheduler and workers.",
         "unauthorized": "Access denied. Check the metrics key or authorization for your network address and try again.",
         "failed": "Unable to check processes. Check your connection and try again. Previous results and the key have been removed."
-      }
+      },
+      "tasks": "What the scheduler does",
+      "taskFailed": "Failed the last time",
+      "taskLast": "Last: {{date}} ({{ms}} ms)",
+      "taskNever": "Not seen yet",
+      "taskNext": "next: {{date}}",
+      "failedJobs": "Work that failed for good",
+      "noFailedJobs": "None.",
+      "failedJobsHelp": "The last ones. The reason of each one is in the log of the server."
     },
     "recovery": {
       "title": "Backup and recovery",
@@ -5626,6 +5681,219 @@
         "failed": "Review the private rehearsal report, address the cause and repeat verification before relying on this recovery."
       },
       "limits": "This screen reads a report published by the operator. It does not check whether the copy still exists, monitor remote storage, or replace backups of external customer databases. A recent copy and a tested restore are different evidence."
+    },
+    "center": {
+      "title": "Operation center",
+      "adminOnly": "Only administrators see this.",
+      "noSubject": "Erased",
+      "deleted": "(in the trash)"
+    },
+    "content": {
+      "title": "Content that needs a hand",
+      "card": "What fails, is broken, is not used or is repeated, and every alert and report.",
+      "subtitle": "Everything in the organization, whoever made it. What you move to the trash can be brought back.",
+      "views": {
+        "failing": "Failing",
+        "broken": "Broken",
+        "unused": "Not used",
+        "duplicated": "Repeated",
+        "deliveries": "Alerts and reports"
+      },
+      "help": {
+        "failing": "Cards whose last question to the database went wrong, in the last {{days}} days. They leave this list when they work again.",
+        "broken": "What names a table, a column, a model or a connection that is not there any more.",
+        "unused": "Nobody opened it in the last {{days}} days, and nothing else uses it.",
+        "duplicated": "The ones of each group ask the same thing in the same way. Keep one.",
+        "deliveries": "All of them, also the ones that other people made. Each one is sent with the access of its owner."
+      },
+      "empty": {
+        "failing": "Nothing is failing.",
+        "broken": "Nothing is broken.",
+        "unused": "Everything was used.",
+        "duplicated": "Nothing is repeated."
+      },
+      "reasons": {
+        "missing_model": "Its model was deleted",
+        "missing_connection": "Its connection was deleted",
+        "missing_fields": "Fields that the model no longer has:",
+        "missing_tables": "Tables that no longer exist:",
+        "missing_columns": "Columns that no longer exist:"
+      },
+      "failures_one": "{{count}} failure",
+      "failures_other": "{{count}} failures",
+      "people_one": "{{count}} person affected",
+      "people_other": "{{count}} people affected",
+      "lastFailure": "last on {{at}}",
+      "lastSeen": "Last seen on {{at}}",
+      "neverSeen": "Never opened",
+      "createdAt": "Made on {{at}}",
+      "countedSince": "Use has been counted since {{at}}.",
+      "notCounted": "The use is not being counted, so nobody can say what is not used.",
+      "choose": "Choose {{name}}",
+      "chosen_one": "{{count}} chosen",
+      "chosen_other": "{{count}} chosen",
+      "trash": "Move to the trash",
+      "trashTitle_one": "Move {{count}} item to the trash?",
+      "trashTitle_other": "Move {{count}} items to the trash?",
+      "trashHelp": "Whoever opens them will not find them any more. You can bring them back from the trash.",
+      "first": "Showing the first {{shown}} of {{total}}."
+    },
+    "deliveries": {
+      "kind": "Kind",
+      "kinds": {
+        "all": "Alerts and reports",
+        "alert": "Alert",
+        "report": "Report"
+      },
+      "show": "Show",
+      "shows": {
+        "all": "All",
+        "attention": "Need attention",
+        "ownerless": "Without an owner",
+        "paused": "Paused"
+      },
+      "search": "Search by name",
+      "empty": "No alert or report here.",
+      "paused": "Paused",
+      "ownerless": "Without an owner",
+      "owner": "Owner: {{name}}",
+      "recipients_one": "{{count}} destination",
+      "recipients_other": "{{count}} destinations",
+      "lastSent": "last sent on {{at}}",
+      "neverSent": "never sent",
+      "pause": "Pause",
+      "pauseNamed": "Pause the one of {{name}}",
+      "resume": "Turn on",
+      "resumeNamed": "Turn on the one of {{name}}",
+      "own": "Take over",
+      "ownNamed": "Take over the one of {{name}}",
+      "ownTitle": "Become the owner of the one of {{name}}?",
+      "ownHelp": "From now on it is sent with your access: whoever gets it sees the numbers that you may see.",
+      "deleteNamed": "Delete the one of {{name}}",
+      "deleteTitle": "Delete the one of {{name}}?",
+      "deleteHelp": "Nobody gets it any more. You can bring it back from the trash."
+    },
+    "work": {
+      "title": "Background work",
+      "card": "What was done with nobody waiting, how it went, and what comes next.",
+      "subtitle": "Alerts, reports, files, copies and warm-ups of this organization.",
+      "next": "What comes next",
+      "nextEmpty": "Nothing has a time to be done.",
+      "done": "What was done",
+      "empty": "Nothing was done yet.",
+      "last": "Last time: {{at}}",
+      "never": "Not done yet",
+      "showAll": "Show all {{count}}",
+      "showLess": "Show fewer",
+      "task": "Work",
+      "status": "Result",
+      "all": "All",
+      "tasks": {
+        "alerts": "Alert",
+        "reports": "Report",
+        "files": "File",
+        "copies": "Copy of a model",
+        "rollups": "Prepared summary",
+        "warming": "Warm-up",
+        "tables": "Reading the tables"
+      },
+      "statuses": {
+        "done": "Done",
+        "quiet": "Nothing to tell",
+        "failed": "Failed"
+      },
+      "fileOfAPerson": "A file that somebody asked for",
+      "kept": "Kept for a few days, and then erased."
+    },
+    "security": {
+      "title": "Security center",
+      "card": "What is open, and which protections nobody turned on.",
+      "subtitle": "What is worth a look, beginning with what is open now.",
+      "allGood": "Every check is fine.",
+      "review": "Review",
+      "count_one": "{{count}} to review",
+      "count_other": "{{count}} to review",
+      "more_one": "and {{count}} more",
+      "more_other": "and {{count}} more",
+      "risks": {
+        "open": "To review",
+        "off": "Not turned on",
+        "guarded": "Fine"
+      },
+      "checks": {
+        "admins_without_second_factor": {
+          "title": "Administrators with a second step to sign in",
+          "help": "Whoever finds out the password of one of them may do everything."
+        },
+        "idle_members": {
+          "title": "Members who still come in",
+          "help": "They have not signed in for a long time. Remove who no longer needs it."
+        },
+        "second_owner": {
+          "title": "More than one owner",
+          "help": "If the only owner loses the account, nobody can take their place."
+        },
+        "links_without_password": {
+          "title": "Public links with a password",
+          "help": "Anybody who has the address sees the dashboard."
+        },
+        "links_without_end": {
+          "title": "Public links that end",
+          "help": "These stay open until somebody closes them."
+        },
+        "links_without_visits": {
+          "title": "Public links in use",
+          "help": "Nobody opened them for a long time. Close the ones that are not needed."
+        },
+        "reports_to_strangers": {
+          "title": "Alerts and reports only for members",
+          "help": "They go to email addresses that are of nobody here."
+        },
+        "keys_without_limits": {
+          "title": "API keys that may do only what they need",
+          "help": "These may do everything that their role may."
+        },
+        "keys_without_end": {
+          "title": "API keys that end",
+          "help": "A key that leaks is good forever if it has no end."
+        },
+        "keys_not_used": {
+          "title": "API keys in use",
+          "help": "Nobody used them for a long time. Delete them."
+        },
+        "writable_connections": {
+          "title": "Connections that only read",
+          "help": "These may write in the database. Use an account that only reads."
+        },
+        "connections_not_encrypted": {
+          "title": "Connections with encryption",
+          "help": "What goes between here and the database can be read on the way."
+        },
+        "second_factor_required": {
+          "title": "Everybody needs a second step to sign in",
+          "help": "Turn it on in the rules for signing in, below."
+        },
+        "allowed_networks": {
+          "title": "Only from known networks",
+          "help": "Say in the rules below from which addresses people may come in."
+        },
+        "passwords_refused": {
+          "title": "Only through your sign-in provider",
+          "help": "There is a provider, and passwords still work beside it."
+        },
+        "private_networks_blocked": {
+          "title": "Connections cannot reach the network of the server",
+          "help": "Who runs the server turns it on with MD_BLOCK_PRIVATE_NETWORKS, when the databases are outside."
+        },
+        "registration_closed": {
+          "title": "Nobody signs up alone",
+          "help": "Anybody who reaches the address may make an account. Who runs the server closes it."
+        },
+        "encrypted_address": {
+          "title": "The address uses HTTPS",
+          "help": "Passwords and numbers can be read on the way. Who runs the server puts it behind HTTPS."
+        }
+      }
     }
   },
   "account": {
@@ -6467,5 +6735,26 @@
     "proposed_other": "{{count}} files in the branch {{branch}}",
     "cliTitle": "From the command line",
     "cliHint": "For a pipeline, or for an agent that works with the files. It uses an API key of an administrator."
+  },
+  "search": {
+    "title": "Search",
+    "term": "Words of the name or the description",
+    "termInSQL": "Words of the SQL",
+    "type": "Kind",
+    "all": "All",
+    "author": "Made by",
+    "anybody": "Anybody",
+    "from": "Changed from",
+    "to": "Changed until",
+    "verified": "Only verified",
+    "inSQL": "Look in the SQL",
+    "clear": "Clear",
+    "start": "Write something, or choose a filter.",
+    "startInSQL": "Write a word of the SQL, like the name of a table.",
+    "nothing": "Nothing found.",
+    "total_one": "{{count}} result",
+    "total_other": "{{count}} results",
+    "changed": "changed on {{at}}",
+    "first": "Only the first ones of this kind. Write more to narrow it."
   }
 }

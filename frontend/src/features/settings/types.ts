@@ -53,7 +53,7 @@ export interface OrganizationPayload {
  * is what the inherited-from badge renders: inheritance you cannot see is a
  * support ticket generator.
  */
-export const CACHE_MODES = ['off', 'ttl', 'scheduled'] as const;
+export const CACHE_MODES = ['off', 'ttl', 'adaptive', 'scheduled'] as const;
 export type CacheMode = (typeof CACHE_MODES)[number];
 
 export const CACHE_SOURCES = [
@@ -81,6 +81,8 @@ export interface CacheSchedule {
 export interface CachePolicy {
   mode: CacheMode;
   ttlS: number;
+  /** Only of `adaptive`: an answer is kept for as many times what it took. */
+  times?: number;
   schedule: CacheSchedule | null;
   source: CacheSource;
 }
@@ -98,6 +100,7 @@ export interface CachePolicyPayload {
   policy: {
     mode: CacheMode;
     ttlS?: number;
+    times?: number;
     schedule?: CacheSchedule | null;
   } | null;
 }

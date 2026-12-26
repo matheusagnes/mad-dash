@@ -1,5 +1,5 @@
 import { api } from '@/lib/http';
-import { SEARCH_GROUPS, type SearchResults } from './types';
+import { SEARCH_GROUPS, type SearchFilters, type SearchResults } from './types';
 
 /** Every group present and empty — the shape the UI renders against. */
 export function emptySearchResults(): SearchResults {
@@ -16,5 +16,21 @@ export const searchApi = {
 
     // Defensive merge: a group the server omits stays an empty list.
     return { ...emptySearchResults(), ...results };
+  },
+
+  /** Up to a hundred of each kind. */
+  filtered: async (filters: SearchFilters): Promise<SearchResults> => {
+    const asked = new URLSearchParams({ limit: '100' });
+    if (filters.q) asked.set('q', filters.q);
+    if (filters.in) asked.set('in', filters.in);
+    if (filters.type) asked.set('types', filters.type);
+    if (filters.author) asked.set('author', filters.author);
+    if (filters.from) asked.set('from', filters.from);
+    if (filters.to) asked.set('to', filters.to);
+    if (filters.verified) asked.set('verified', '1');
+    return {
+      ...emptySearchResults(),
+      ...(await api.get<Partial<SearchResults>>(`/api/v1/search?${asked}`)),
+    };
   },
 };

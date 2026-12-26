@@ -293,7 +293,7 @@ func (c *checks) rules() {
 	organization, settings := tenant.Organization(c.ctx), &services.From(c.ctx).Settings
 	c.turned("second_factor_required", organization.RequiresSecondFactor)
 	c.turned("allowed_networks", organization.AllowedIPs != nil && len(organization.AllowedIPs.V) > 0)
-	signOn, err := model.Query[models.SSOConnection]().WhereEq("organization_id", organization.ID).WhereEq("enabled", true).Exists(c.ctx)
+	signOn, err := model.Query[models.SsoConnection]().WhereEq("organization_id", organization.ID).WhereEq("enabled", true).Exists(c.ctx)
 	if err != nil {
 		c.err = err
 
