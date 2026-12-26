@@ -22,48 +22,51 @@ func refuse(format string, args ...any) error {
 	return &Refused{fmt.Sprintf(format, args...)}
 }
 
-// tables has the columns of each published table. All the names are folded.
-type tables map[string][]string
+// tables are the published ones, by their folded names.
+type tables map[string]*table
+
+type table struct {
+	name    string
+	columns []string
+}
+
+// database is a connection or a transaction.
+type database interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
 
 // check reads a statement as DuckDB itself understood it, and refuses everything that is not
 // in the lists of names.go. The locks of the reader are not enough without it: inside the
 // folder that it may read, DuckDB can also write a file, attach a database, read the tables
-// of the catalog and go back to a version with rows that were deleted.
-func check(ctx context.Context, conn *sql.Conn, statement string, published tables) error {
+// of the catalog and go back to a version with rows that were deleted. It gives the published
+// tables that the statement reads.
+func check(ctx context.Context, db database, statement string, published tables) (tables, error) {
 	var tree string
-	if err := conn.QueryRowContext(ctx, "SELECT json_serialize_sql($1::VARCHAR)::VARCHAR", statement).Scan(&tree); err != nil {
-		return err
+	if err := db.QueryRowContext(ctx, "SELECT json_serialize_sql($1::VARCHAR)::VARCHAR", statement).Scan(&tree); err != nil {
+		return nil, err
 	}
-
-	return checkTree(tree, published)
-}
-
-func checkTree(tree string, published tables) error {
 	decoder := json.NewDecoder(strings.NewReader(tree))
 	decoder.UseNumber()
 	var root map[string]any
 	if err := decoder.Decode(&root); err != nil {
-		return err
+		return nil, err
 	}
 	if root["error"] != false {
-		return refuse("Only a query that reads is allowed: %v", root["error_message"])
+		return nil, refuse("Only a query that reads is allowed: %v", root["error_message"])
 	}
 	if statements, _ := root["statements"].([]any); len(statements) != 1 {
-		return refuse("Write one statement.")
+		return nil, refuse("Write one statement.")
 	}
-	g := guard{published: published}
-	if err := g.walk(root, nil); err != nil {
-		return err
-	}
+	g := guard{published: published, read: tables{}}
 
-	return g.checkFileColumns()
+	return g.read, g.walk(root, nil)
 }
 
 type guard struct {
 	published tables
-	read      []string
-	// Columns that DuckDB adds to every file that it reads.
-	fileColumns []string
+	read      tables
 }
 
 // walk goes through every value, so nothing is left out because of where it is. ctes are the
@@ -106,8 +109,6 @@ func (g *guard) node(node map[string]any, ctes []string) error {
 	switch kind {
 	case "BASE_TABLE":
 		err = g.table(node, ctes)
-	case "COLUMN_REF":
-		g.column(node)
 	case "TYPE":
 		err = named(node, "type_name", types, "The type")
 	case "TABLE_FUNCTION":
@@ -165,38 +166,17 @@ func (g *guard) table(node map[string]any, ctes []string) error {
 	if node["at_clause"] != nil {
 		return refuse("A query reads the current version of a table.")
 	}
-	if catalog == "" && schema == "" && slices.Contains(ctes, name) {
+	// Only a name alone is the view that the reader makes of a table.
+	if catalog != "" || schema != "" {
+		return refuse("Write %q alone, without what comes before it.", name)
+	}
+	if slices.Contains(ctes, name) {
 		return nil
 	}
-	isOurs := (catalog == "" || catalog == Catalog) && (schema == "" || schema == "main") ||
-		catalog == "" && schema == Catalog
-	if _, ok := g.published[name]; !ok || !isOurs {
+	if g.published[name] == nil {
 		return refuse("There is no published table %q.", name)
 	}
-	g.read = append(g.read, name)
-
-	return nil
-}
-
-func (g *guard) column(node map[string]any) {
-	path, _ := node["column_names"].([]any)
-	for _, part := range path {
-		if name, _ := part.(string); fileColumns[fold(name)] {
-			g.fileColumns = append(g.fileColumns, fold(name))
-		}
-	}
-}
-
-// checkFileColumns refuses the name of the file that a row is in, which shows how the folders
-// of the server are. A table may have a column with that name, and then it is the one read.
-func (g *guard) checkFileColumns() error {
-	for _, column := range g.fileColumns {
-		for _, table := range g.read {
-			if !slices.Contains(g.published[table], column) {
-				return refuse("The table %q has no column %q.", table, column)
-			}
-		}
-	}
+	g.read[name] = g.published[name]
 
 	return nil
 }

@@ -44,9 +44,6 @@ var fields = set(`
 // tableFunctions make rows out of their arguments, and read nothing.
 var tableFunctions = set(`generate_series range unnest`)
 
-// fileColumns say in which file a row is.
-var fileColumns = set(`file_index file_row_number filename`)
-
 var types = set(`
 	bigint bit blob bool boolean bpchar bytea char date datetime dec decimal double float float4
 	float8 hugeint int int1 int2 int4 int8 int16 int32 int64 int128 integer integral interval json

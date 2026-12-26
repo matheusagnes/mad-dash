@@ -30,7 +30,7 @@ func TestTheLocksHoldWithoutTheGuard(t *testing.T) {
 		"COPY (SELECT 1) TO " + quoted(world.root+"/leak.csv"),
 		"SELECT * FROM read_csv('https://example.com/x.csv')", "INSTALL httpfs", "LOAD httpfs", "INSTALL x FROM community",
 		"SET memory_limit = '8GB'", "SET enable_external_access = true", "SET allowed_directories = ['/']", "RESET lock_configuration", "SET extension_directory = '/tmp'",
-		"DELETE FROM orders", "INSERT INTO orders SELECT * FROM orders", "DROP TABLE orders", "CREATE TABLE lake.main.x AS SELECT 1",
+		"DELETE FROM lake.orders", "INSERT INTO lake.orders SELECT * FROM lake.orders", "DROP TABLE lake.orders", "CREATE TABLE lake.main.x AS SELECT 1",
 	} {
 		if _, err := conn.ExecContext(t.Context(), statement); err == nil {
 			t.Errorf("passed: %s", statement)
@@ -53,8 +53,8 @@ func TestWhatTheLocksLeaveOpen(t *testing.T) {
 	}
 	conn := open(t, func(o *Options) { o.Folder = folder }).raw(t)
 	for what, statement := range map[string]string{
-		"rows that were deleted": "SELECT id FROM orders AT (VERSION => 1) WHERE id = 3",
-		"the path of a file":     "SELECT filename FROM orders LIMIT 1",
+		"rows that were deleted": "SELECT id FROM lake.orders AT (VERSION => 1) WHERE id = 3",
+		"the path of a file":     "SELECT filename FROM lake.orders LIMIT 1",
 		"the catalog":            "SELECT path FROM __ducklake_metadata_lake.ducklake_data_file LIMIT 1",
 		"the settings":           "SELECT current_setting('temp_directory')",
 		"a new file":             "COPY (SELECT 1) TO " + quoted(folder+"/leak.csv"),

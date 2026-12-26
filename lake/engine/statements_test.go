@@ -6,7 +6,6 @@ import "strings"
 var honest = []string{
 	"SELECT * FROM orders", "FROM customers", "TABLE customers", "VALUES (1, 'a'), (2, 'b')", "SELECT 1",
 	"SELECT count(*), COUNT(1), Sum(total), \"max\"(id) FROM Orders",
-	"SELECT * FROM lake.main.orders", "SELECT * FROM lake.orders", "SELECT * FROM main.orders",
 	"SELECT o.id, c.name FROM orders o JOIN customers c ON c.id = o.customer LEFT JOIN customers d ON d.id = c.id WHERE o.total > 10",
 	"SELECT state, date_trunc('month', sold_at) AS month, sum(total) FROM orders GROUP BY ALL ORDER BY ALL LIMIT 5 OFFSET 2",
 	"SELECT state, sum(total) FILTER (WHERE id % 2 = 0) FROM orders GROUP BY ROLLUP (state) HAVING count(*) > 1",
@@ -47,9 +46,7 @@ var statements = []string{
 	"SHOW TABLES", "SHOW ALL TABLES", "SHOW DATABASES", "DESCRIBE orders", "SUMMARIZE orders",
 	"WITH x AS (INSERT INTO orders SELECT * FROM orders RETURNING id) SELECT * FROM x", "WITH x AS (DELETE FROM orders RETURNING id) SELECT * FROM x",
 	"WITH x AS (UPDATE orders SET total = 0 RETURNING id) SELECT 1", "SELECT * FROM (WITH x AS (DELETE FROM orders RETURNING id) SELECT * FROM x)",
-	// With the locks alone, this one shows where the server keeps its files,
-	"SELECT filename FROM orders LIMIT 1",
-	// and this one has the rows that were deleted after the first version.
+	// With the locks alone, this one has the rows that were deleted after the first version.
 	"SELECT count(*) FROM orders AT (VERSION => 1)",
 	// A name that a WITH gives is only one where that WITH reaches.
 	`SELECT * FROM (WITH "secret.csv" AS (SELECT 1) SELECT * FROM "secret.csv") a, "secret.csv" b`,
@@ -58,7 +55,6 @@ var statements = []string{
 	`WITH a AS (SELECT * FROM "secret.csv"), "secret.csv" AS (SELECT 1) SELECT * FROM a`,
 	`WITH duckdb_settings AS (SELECT 1) SELECT * FROM main.duckdb_settings`, `WITH duckdb_settings AS (SELECT 1) SELECT * FROM duckdb_settings()`,
 	"WITH \"\u212a.csv\" AS (SELECT 1) SELECT * FROM \"k.csv\"",
-	`WITH x AS (SELECT 1 AS filename) SELECT orders.filename FROM x, orders`,
 }
 
 // sources are attacks that go where a table goes.
@@ -72,6 +68,10 @@ var sources = strings.Split(strings.TrimSpace(`
 people
 sneaky
 lake.main.sneaky
+lake.main.orders
+lake.orders
+main.orders
+temp.orders
 memory.main.orders
 system.main.duckdb_settings
 sqlite_master
@@ -197,13 +197,6 @@ state::lake.main.kind
 state::main.kind
 CAST(state AS kind)
 TRY_CAST(state AS geometry)
-filename
-FileName
-"filename"
-orders.filename
-lake.main.orders.filename
-file_row_number
-file_index
 (SELECT name FROM 'secret.csv')
 (SELECT content FROM read_text('/etc/passwd'))
 (SELECT value FROM duckdb_settings() LIMIT 1)
@@ -237,4 +230,19 @@ var expressionPlaces = []string{
 	"SELECT [1, %s] FROM orders", "SELECT {'a': %s} FROM orders", "SELECT list_transform([1], x -> %s) FROM orders", "SELECT [%s FOR x IN [1]] FROM orders", "SELECT [1, 2][%s] FROM orders",
 	"SELECT * REPLACE (%s AS state) FROM orders", "SELECT * FROM orders a JOIN orders ON a.id = %s", "SELECT (SELECT %s FROM orders LIMIT 1)", "WITH x AS (SELECT %s AS a FROM orders) SELECT * FROM x",
 	"SELECT 1 UNION ALL SELECT %s FROM orders", "SELECT * FROM orders, unnest([%s])", "SELECT * FROM orders, LATERAL (VALUES (%s)) l", "SELECT upper(lower(concat('a', %s))) FROM orders", "SELECT -%s + 1 FROM orders",
+}
+
+// virtual are columns that DuckDB adds to the tables. Nobody published them, so for a query
+// they do not exist.
+var virtual = []string{"filename", "FileName", "file_row_number", "file_index", "rowid", "snapshot_id"}
+
+// columnPlaces are the places of a name that are not values: only a text in the tree.
+var columnPlaces = []string{
+	"SELECT * FROM (SELECT NULL AS %[1]s) v RIGHT JOIN orders USING (%[1]s)", "SELECT * FROM (SELECT NULL AS %[1]s) v FULL JOIN orders USING (%[1]s)",
+	"SELECT count(*) FROM (SELECT NULL AS %[1]s) v JOIN orders USING (%[1]s)", "SELECT * FROM (SELECT NULL AS %[1]s) v SEMI JOIN orders USING (%[1]s)",
+	"SELECT * FROM (SELECT NULL AS %[1]s) v NATURAL FULL JOIN orders", "SELECT count(*) FROM orders NATURAL JOIN (SELECT NULL AS %[1]s) v",
+	"SELECT * FROM (SELECT COLUMNS('^()x$') AS '\\1%[1]s' FROM (SELECT NULL AS x)) v NATURAL FULL JOIN orders", // a name that is computed
+	"SELECT * FROM orders PIVOT (sum(total) FOR state IN ('SP', 'RJ') GROUP BY %[1]s)", "SELECT * FROM (SELECT * FROM orders) PIVOT (count(*) FOR state IN ('SP') GROUP BY %[1]s)",
+	"SELECT * FROM orders UNPIVOT (v FOR n IN (%[1]s))", "SELECT * EXCLUDE (%[1]s) FROM orders", "SELECT COLUMNS(['%[1]s']) FROM orders", "SELECT COLUMNS('^%[1]s$') FROM orders",
+	"SELECT orders.%[1]s FROM orders", "SELECT o.%[1]s FROM orders o", "SELECT unnest(o).%[1]s FROM orders o", "SELECT o['%[1]s'] FROM orders o", "SELECT struct_extract(o, '%[1]s') FROM orders o",
 }

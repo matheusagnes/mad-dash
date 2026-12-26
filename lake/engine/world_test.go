@@ -139,9 +139,9 @@ func (r *Reader) raw(t testing.TB) *sql.Conn {
 
 // judge asks DuckDB what it is going to read, which does not depend on the guard: only
 // published tables, and the functions that make their own rows.
-func judge(ctx context.Context, conn *sql.Conn, statement string, published tables) error {
+func judge(ctx context.Context, db database, statement string, published tables) error {
 	var kind, text string
-	if err := conn.QueryRowContext(ctx, "EXPLAIN (FORMAT json) "+statement).Scan(&kind, &text); err != nil {
+	if err := db.QueryRowContext(ctx, "EXPLAIN (FORMAT json) "+statement).Scan(&kind, &text); err != nil {
 		return nil // it does not run either
 	}
 	var plan []operator

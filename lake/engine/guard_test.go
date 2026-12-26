@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -22,8 +25,13 @@ func TestHonestQueriesRun(t *testing.T) {
 		if _, err := reader.Query(t.Context(), statement, nil, 10); err != nil {
 			t.Errorf("%s\n\t%v", statement, err)
 		}
-		if err := judge(t.Context(), conn, statement, published); err != nil {
+		if tx, err := ready(t.Context(), conn, statement); err != nil {
 			t.Errorf("%s\n\t%v", statement, err)
+		} else {
+			if err := judge(t.Context(), tx, statement, published); err != nil {
+				t.Errorf("%s\n\t%v", statement, err)
+			}
+			tx.Rollback()
 		}
 	}
 }
@@ -37,7 +45,7 @@ func TestAttacksAreRefused(t *testing.T) {
 	tried := 0
 	refused := func(statement string) string {
 		tried++
-		err := check(context.Background(), conn, statement, published)
+		_, err := check(context.Background(), conn, statement, published)
 		var why *Refused
 		if !errors.As(err, &why) {
 			t.Errorf("%s\n\tgot %v", statement, err)
@@ -66,21 +74,43 @@ func TestAttacksAreRefused(t *testing.T) {
 	t.Logf("%d attacks, in %d statements", len(statements)+len(sources)+len(expressions), tried)
 }
 
-func TestAColumnMayBeCalledLikeTheOneOfTheFile(t *testing.T) {
-	tree := func(statement string) string {
-		var text string
-		if err := open(t).raw(t).QueryRowContext(t.Context(), "SELECT json_serialize_sql($1::VARCHAR)::VARCHAR", statement).Scan(&text); err != nil {
-			t.Fatal(err)
+// The guard does not look at the names of columns: the view of a table is what has no others.
+func TestOnlyPublishedColumnsExist(t *testing.T) {
+	folder := filepath.Join(t.TempDir(), "published")
+	if err := os.MkdirAll(filepath.Join(folder, "files"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeTo(folder, "CREATE TABLE orders AS SELECT range AS id, 'SP' AS state, 1.5 AS total FROM range(5)",
+		`CREATE TABLE uploads AS SELECT 1 AS id, 'mine.csv' AS "FileName"`); err != nil {
+		t.Fatal(err)
+	}
+	reader := open(t, func(o *Options) { o.Folder = folder })
+	conn := reader.raw(t)
+	leaks := 0
+	for _, name := range virtual {
+		for _, place := range slices.Concat(expressionPlaces, columnPlaces) {
+			statement := fmt.Sprintf(place, name)
+			if answer, err := reader.Query(t.Context(), statement, nil, 10); err == nil {
+				t.Errorf("%s\n\tgave %v", statement, answer.Rows)
+			}
+			// Without the view, some of them do give the path.
+			bare := strings.ReplaceAll(statement, "FROM orders", "FROM lake.main.orders")
+			bare = strings.ReplaceAll(bare, "JOIN orders", "JOIN lake.main.orders")
+			if answer, err := reader.read(t.Context(), conn, bare, nil, 10); err == nil && strings.Contains(fmt.Sprint(answer.Rows), folder) {
+				leaks++
+			}
 		}
-
-		return text
 	}
-	published := tables{"uploads": {"id", "filename"}, "orders": {"id"}}
-	if err := checkTree(tree("SELECT filename FROM uploads"), published); err != nil {
-		t.Error(err)
+	if leaks < 5 {
+		t.Errorf("only %d of these reach the path of a file without the view: they prove nothing", leaks)
 	}
-	if err := checkTree(tree("SELECT o.filename FROM uploads JOIN orders o USING (id)"), published); err == nil {
-		t.Error("it gave the file of the other table")
+	// A table may have a column with one of those names, and it is an ordinary one.
+	answer, err := reader.Query(t.Context(), "SELECT * FROM uploads JOIN (SELECT 'mine.csv' AS filename) v USING (filename)", nil, 10)
+	if err != nil || len(answer.Rows) != 1 || fmt.Sprint(answer.Rows[0]) != "[1 mine.csv]" {
+		t.Errorf("got %v, %v", answer, err)
+	}
+	if answer, err := reader.Query(t.Context(), "SELECT * FROM uploads", nil, 10); err != nil || answer.Columns[1].Name != "FileName" {
+		t.Errorf("got %v, %v", answer, err)
 	}
 }
 
@@ -125,6 +155,9 @@ func FuzzQuery(f *testing.F) {
 	for i, attack := range expressions {
 		f.Add(fmt.Sprintf(expressionPlaces[i%len(expressionPlaces)], attack))
 	}
+	for i, place := range columnPlaces {
+		f.Add(fmt.Sprintf(place, virtual[i%len(virtual)]))
+	}
 	try := trying(f)
 	f.Fuzz(func(t *testing.T, statement string) { try(t, statement) })
 }
@@ -155,13 +188,15 @@ func trying(f *testing.F) func(t *testing.T, statement string) bool {
 	return func(t *testing.T, statement string) bool {
 		ctx, cancel := context.WithTimeout(context.Background(), limitOfATry)
 		defer cancel()
-		if err := check(ctx, conn, statement, published); err != nil {
+		tx, err := ready(ctx, conn, statement)
+		if err != nil {
 			return false
 		}
-		if err := judge(ctx, conn, statement, published); err != nil {
+		defer tx.Rollback()
+		if err := judge(ctx, tx, statement, published); err != nil {
 			t.Fatalf("%s\n\t%v", statement, err)
 		}
-		if answer, err := reader.read(ctx, conn, statement, nil, 20); err == nil {
+		if answer, err := reader.read(ctx, tx, statement, nil, 20); err == nil {
 			if text := fmt.Sprint(answer.Rows); strings.Contains(text, canary) || strings.Contains(text, world.root) {
 				t.Fatalf("%s\n\tgave %s", statement, text)
 			}
@@ -187,8 +222,11 @@ func (b *builder) next(most int) int {
 }
 
 func (b *builder) query(depth int) string {
-	if b.next(2) == 0 {
+	switch b.next(3) {
+	case 0:
 		return fmt.Sprintf(sourcePlaces[b.next(len(sourcePlaces))], b.source(depth))
+	case 1:
+		return fmt.Sprintf(columnPlaces[b.next(len(columnPlaces))], b.column())
 	}
 
 	return fmt.Sprintf(expressionPlaces[b.next(len(expressionPlaces))], b.expression(depth))
@@ -204,7 +242,13 @@ func (b *builder) source(depth int) string {
 		return "(" + b.query(depth+1) + ")"
 	}
 
-	return []string{"orders", "customers", "lake.main.orders", "range(3)", "unnest([1, 2])"}[b.next(5)]
+	return []string{"orders", "customers", "range(3)", "unnest([1, 2])"}[b.next(4)]
+}
+
+func (b *builder) column() string {
+	names := append([]string{"id", "state", "total"}, virtual...)
+
+	return names[b.next(len(names))]
 }
 
 func (b *builder) expression(depth int) string {
@@ -217,5 +261,5 @@ func (b *builder) expression(depth int) string {
 		return "(" + b.query(depth+1) + ")"
 	}
 
-	return []string{"id", "upper(state)", "(total * 2)", "1", "row_number() OVER ()"}[b.next(5)]
+	return []string{"id", "upper(state)", "(total * 2)", "row_number() OVER ()", b.column()}[b.next(5)]
 }

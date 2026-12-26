@@ -34,11 +34,17 @@ No layer is enough alone. The tests try each one without the others.
 3. **The guard** (`engine/guard.go`). DuckDB reads the statement and gives its tree. The guard
    walks all of it and accepts only what is in `engine/names.go`: clauses, published tables,
    types, and functions that compute a value. Whatever it does not know is refused.
-4. **The container**: no network, no root, and a disk that it cannot write.
+4. **Views**. The statement runs in a transaction where the name of each table that it reads is
+   a view with only the published columns. DuckDB adds other columns to a table (`filename`,
+   `file_row_number`, `file_index`, `rowid`, `snapshot_id`), and the first is the path on the
+   server. They are not in a view, whatever a new version adds.
+5. **The container**: no network, no root, and a disk that it cannot write.
 
 The guard is needed because inside the allowed folder the locks still let a query write a file,
-attach a database, read the tables of the catalog, see the path of a file in the column
-`filename`, and go back to a version of a table with the rows that were deleted since.
+attach a database, read the tables of the catalog, and go back to a version of a table with the
+rows that were deleted since. The views are needed because a list of forbidden names is not
+enough: `USING`, `NATURAL JOIN` and the `GROUP BY` of a `PIVOT` reach a column without
+mentioning it as one, and a `NATURAL JOIN` can even compute its name.
 
 ## Another version of DuckDB
 

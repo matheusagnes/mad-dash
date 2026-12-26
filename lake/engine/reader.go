@@ -112,7 +112,6 @@ func (r *Reader) lock(ctx context.Context, o Options) error {
 		// The list of folders cannot change after the access is closed.
 		"SET allowed_directories = ["+quoted(o.Folder+"/")+"]",
 		"SET enable_external_access = false",
-		"USE "+Catalog,
 	); err != nil {
 		return err
 	}
@@ -122,9 +121,6 @@ func (r *Reader) lock(ctx context.Context, o Options) error {
 			return err
 		}
 		r.add(conn)
-		if err := run(conn, "USE "+Catalog); err != nil {
-			return err
-		}
 	}
 
 	return run(first, "SET lock_configuration = true")
@@ -156,19 +152,60 @@ func (r *Reader) Query(ctx context.Context, statement string, params []any, limi
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-	published, err := publishedTables(ctx, conn)
+	tx, err := ready(ctx, conn, statement)
 	if err != nil {
 		return nil, err
 	}
-	if err := check(ctx, conn, statement, published); err != nil {
+	defer tx.Rollback()
+
+	return r.read(ctx, tx, statement, params, limit)
+}
+
+// ready checks a statement, and begins a transaction where each table that it reads is a view
+// with only the columns that were published. DuckDB adds others to a table, like the path of
+// the file of each row, and gives them to whoever writes their names, to a USING, to a NATURAL
+// JOIN and to a PIVOT. A view has none of them. Undoing the transaction undoes the views.
+func ready(ctx context.Context, conn *sql.Conn, statement string) (*sql.Tx, error) {
+	// With a context that ends, database/sql would undo it by itself, maybe after somebody else
+	// has the connection.
+	tx, err := conn.BeginTx(context.WithoutCancel(ctx), nil)
+	if err != nil {
+		return nil, err
+	}
+	if err := show(ctx, tx, statement); err != nil {
+		tx.Rollback()
+
 		return nil, err
 	}
 
-	return r.read(ctx, conn, statement, params, limit)
+	return tx, nil
 }
 
-func (r *Reader) read(ctx context.Context, conn *sql.Conn, statement string, params []any, limit int) (*Answer, error) {
-	rows, err := conn.QueryContext(ctx, statement, params...)
+func show(ctx context.Context, tx *sql.Tx, statement string) error {
+	published, err := publishedTables(ctx, tx)
+	if err != nil {
+		return err
+	}
+	read, err := check(ctx, tx, statement, published)
+	if err != nil {
+		return err
+	}
+	for _, one := range read {
+		columns := make([]string, len(one.columns))
+		for i, name := range one.columns {
+			columns[i] = identifier(name)
+		}
+		if _, err := tx.ExecContext(ctx, "CREATE TEMP VIEW "+identifier(one.name)+" AS SELECT "+strings.Join(columns, ", ")+
+			" FROM "+Catalog+".main."+identifier(one.name)); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (r *Reader) read(ctx context.Context, db database, statement string, params []any, limit int) (*Answer, error) {
+	rows, err := db.QueryContext(ctx, statement, params...)
 	if err != nil {
 		return nil, err
 	}
@@ -213,21 +250,26 @@ func (r *Reader) read(ctx context.Context, conn *sql.Conn, statement string, par
 
 // publishedTables is read for each query, because a publication does not restart the reader.
 // The views of a catalog are left out: they could read anything.
-func publishedTables(ctx context.Context, conn *sql.Conn) (tables, error) {
-	rows, err := conn.QueryContext(ctx, `SELECT c.table_name, c.column_name FROM duckdb_columns() c
+func publishedTables(ctx context.Context, db database) (tables, error) {
+	rows, err := db.QueryContext(ctx, `SELECT c.table_name, c.column_name FROM duckdb_columns() c
 		JOIN duckdb_tables() t USING (database_name, schema_name, table_name)
-		WHERE database_name = $1 AND schema_name = 'main'`, Catalog)
+		WHERE database_name = $1 AND schema_name = 'main' ORDER BY c.column_index`, Catalog)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	published := tables{}
 	for rows.Next() {
-		var table, column string
-		if err := rows.Scan(&table, &column); err != nil {
+		var name, column string
+		if err := rows.Scan(&name, &column); err != nil {
 			return nil, err
 		}
-		published[fold(table)] = append(published[fold(table)], fold(column))
+		one := published[fold(name)]
+		if one == nil {
+			one = &table{name: name}
+			published[fold(name)] = one
+		}
+		one.columns = append(one.columns, column)
 	}
 
 	return published, rows.Err()
@@ -237,6 +279,8 @@ func publishedTables(ctx context.Context, conn *sql.Conn) (tables, error) {
 func (r *Reader) hidden(message string) string {
 	return strings.ReplaceAll(message, r.folder, "")
 }
+
+func identifier(name string) string { return `"` + strings.ReplaceAll(name, `"`, `""`) + `"` }
 
 func quoted(text string) string {
 	return "'" + strings.ReplaceAll(text, "'", "''") + "'"
