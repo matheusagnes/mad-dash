@@ -28,10 +28,11 @@ for try in $(seq 60); do
   sleep 1
 done
 
+failed=
 for tests in ${1:-engine.test keeper.test}; do
   docker run --rm --network "$name" --read-only --cap-drop ALL --security-opt no-new-privileges \
     --memory 3g --cpus 2 --tmpfs /tmp:mode=1777,size=2g -v "$folder/ca.pem:/ca.pem:ro" \
     -e MD_LAKE_S3_BUCKET=lakes -e MD_LAKE_S3_PREFIX=tests -e MD_LAKE_S3_ENDPOINT=https://store:8333 -e MD_LAKE_S3_CA=/ca.pem \
-    -e MD_LAKE_S3_KEY_ID=lake-key -e MD_LAKE_S3_SECRET="$secret" -e MD_LAKE_S3_OWNER=tests mad-lake:test "$tests" -test.v ||
-    { docker logs "$name" 2>&1 | tail -80; exit 1; }
+    -e MD_LAKE_S3_KEY_ID=lake-key -e MD_LAKE_S3_SECRET="$secret" -e MD_LAKE_S3_OWNER=tests mad-lake:test "$tests" -test.v || failed="$failed $tests"
 done
+[ -z "$failed" ] || { docker logs "$name" 2>&1 | tail -80; echo "failed:$failed"; exit 1; }
