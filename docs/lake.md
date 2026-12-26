@@ -107,6 +107,9 @@ they ask the data source of the lake: for them the table does not exist. A data 
 [rules for its rows](studio-row-security.md) cannot be copied, because a copy has every row, and the
 copies from before it had them are only for administrators.
 
+Nothing else closes for them. The models as files, a solution package, the versions of a dashboard and how
+a delivery went leave out, or refuse, only what reads the tables of others.
+
 ### Customers
 
 What was copied from a connection of a [customer](customers.md) stays with that customer, although the lake is one

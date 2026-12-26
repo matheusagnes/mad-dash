@@ -74,6 +74,20 @@ func ofLake(ctx context.Context, source *models.DataSource) ([]string, error) {
 	return others(ctx)
 }
 
+// LakeOfOthers is the lake, when it has tables that are not for the member, and nil otherwise.
+func LakeOfOthers(ctx context.Context) (*models.DataSource, error) {
+	hidden, err := others(ctx)
+	if err != nil || len(hidden) == 0 {
+		return nil, err
+	}
+	lake, err := tenant.Query[models.DataSource](ctx).WhereEq("engine", models.LakeEngine).First(ctx)
+	if db.IsNotFound(err) {
+		return nil, nil
+	}
+
+	return &lake, err
+}
+
 // lakeRows opens the tables of the lake that are for the member.
 func lakeRows(ctx context.Context, hidden []string) ([]sqlgen.TableRows, error) {
 	names, err := tenant.Query[models.LakeTable](ctx).OrderBy("name").Pluck[string](ctx, "name")

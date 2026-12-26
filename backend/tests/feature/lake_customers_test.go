@@ -181,3 +181,43 @@ func TestThePeopleOfACustomerSeeTheCardAndNotTheLake(t *testing.T) {
 	}
 	refused(t, pia.Get("/api/v1/lake"), http.StatusNotFound, "resource.not_found")
 }
+
+// TestWhatOthersHaveInTheLakeClosesNothingElse is the everyday of who works for some customers: the
+// lake has a table of another one, and what they do has nothing to do with it.
+func TestWhatOthersHaveInTheLakeClosesNothingElse(t *testing.T) {
+	s := openShoreline(t)
+	bob, zulu := s.as(s.bob), s.zulu
+	packing := func(board string) string {
+		return "/api/v1/solution-packages/export?dashboard=" + strings.TrimPrefix(board, dashboards+"/")
+	}
+
+	files := unpacked(t, bob.Get(code+"archive").AssertOK())
+	contains(t, files, "zulu sales")
+	contains(t, files, "name: places")
+	s.silentAbout("the files of the models", files, "kilo")
+	contains(t, unpacked(t, s.as(s.eva).Get(code+"archive").AssertOK()), "kilosales")
+
+	contains(t, bob.Get(packing(zulu.board)).AssertOK().Body, "zulu card")
+	bob.Get(packing(s.board("Common", "", s.common))).AssertOK()
+	mixed := s.board("Mixed", "", s.common, s.kilo)
+	answer := bob.Get(packing(mixed))
+	refused(t, answer, http.StatusForbidden, "auth.forbidden")
+	s.silentAbout("a package that is refused", answer.Body, "kilosales", "kiloport")
+	contains(t, s.as(s.eva).Get(packing(mixed)).AssertOK().Body, "kilosales")
+
+	// A version says what its cards ask, unless it has something of the lake.
+	contains(t, bob.Get(zulu.board+"/versions/1").AssertOK().Body, `"spec":{`)
+	lacks(t, bob.Get(mixed+"/versions/1").AssertOK().Body, `"spec":{`)
+	contains(t, s.as(s.eva).Get(mixed+"/versions/1").AssertOK().Body, `"spec":{`)
+
+	// How the subscription of somebody else went is told, unless it may be about the other table.
+	daily := map[string]any{"scheduleKind": "daily", "hour": 11, "recipients": []string{"board@example.com"}}
+	for board, told := range map[string]bool{zulu.board: true, s.board("Lake of Zulu", zulu.collection, s.common): false} {
+		sent := s.made(board+"/subscriptions", daily)
+		s.owner.PostJSON(board+"/subscriptions/"+sent+"/send", nil).AssertStatus(http.StatusAccepted)
+		body := bob.Get(board + "/subscriptions").AssertOK().Body
+		if strings.Contains(body, `"delivery":null`) == told {
+			t.Errorf("Bob should hear how it went (%v), and got %s", told, body)
+		}
+	}
+}

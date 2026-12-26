@@ -103,8 +103,18 @@ func MayUseCopies(ctx context.Context) (bool, error) {
 	return err == nil && !enforced, err
 }
 
+// Ruled tells whether the member is somebody that the rules of the organization could be about.
+func Ruled(ctx context.Context) (bool, error) {
+	if tenant.Role(ctx).Includes(models.Admin) {
+		return false, nil
+	}
+
+	return Enforced(ctx)
+}
+
 // Limited tells whether something may be hidden from the member: they are somebody that rules
-// could be about, in an organization that has them, or the lake has tables for others.
+// could be about, in an organization that has them, or the lake has tables for others. It is where
+// to begin, and never a reason to close what does not read them.
 func Limited(ctx context.Context) (bool, error) {
 	if tenant.Role(ctx).Includes(models.Admin) {
 		hidden, err := others(ctx)
@@ -127,10 +137,10 @@ func Guarded(ctx context.Context) (bool, error) {
 	return len(hidden) > 0, err
 }
 
-// MustNotBeLimited refuses to whoever is, for what shows the models as they are written.
-func MustNotBeLimited(ctx context.Context) error {
-	limited, err := Limited(ctx)
-	if err == nil && limited {
+// MustNotBeRuled refuses to whoever is, for what shows the models as they are written.
+func MustNotBeRuled(ctx context.Context) error {
+	ruled, err := Ruled(ctx)
+	if err == nil && ruled {
 		err = Refused("row_scope_hidden_parts")
 	}
 

@@ -231,6 +231,9 @@ func allowAlert(ctx context.Context, alert *models.WidgetAlert) (*permit, *board
 	} else if closed {
 		return nil, nil, nil, errDenied
 	}
+	if err := stillOf(ctx, w.CollectionID, parts, alert.Customers.V); err != nil {
+		return nil, nil, nil, err
+	}
 	customer, err := customers.Of(ctx, w.CollectionID)
 	if err != nil {
 		return nil, nil, nil, err
@@ -281,7 +284,7 @@ type Shown struct {
 }
 
 // ShowAlert is for an alert of the current member's organization.
-func ShowAlert(ctx context.Context, enforced bool, alert *models.WidgetAlert) Shown {
+func ShowAlert(ctx context.Context, closed bool, alert *models.WidgetAlert) Shown {
 	key := func() string {
 		owner, _, _, err := allowAlert(ctx, alert)
 		if err != nil {
@@ -291,7 +294,7 @@ func ShowAlert(ctx context.Context, enforced bool, alert *models.WidgetAlert) Sh
 		return owner.key
 	}
 
-	return show(ctx, enforced, alert.RunAsUserID, alert.LastEvaluation, alert.LastValueScopeHash, key)
+	return show(ctx, closed, alert.RunAsUserID, alert.LastEvaluation, alert.LastValueScopeHash, key)
 }
 
 func hidden(ctx context.Context, err error) string {
@@ -302,12 +305,12 @@ func hidden(ctx context.Context, err error) string {
 	return ""
 }
 
-func show(ctx context.Context, enforced bool, owner *int64, state *db.JSON[models.DeliveryState], reading *string, key func() string) Shown {
+func show(ctx context.Context, closed bool, owner *int64, state *db.JSON[models.DeliveryState], reading *string, key func() string) Shown {
 	shown := Shown{Reading: true}
 	if state != nil {
 		shown.State = &state.V.DeliveryOutcome
 	}
-	if !enforced {
+	if !closed {
 		return shown
 	}
 	if owner == nil || *owner != tenant.UserID(ctx) || state == nil && reading == nil {
