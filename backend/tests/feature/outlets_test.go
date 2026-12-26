@@ -25,8 +25,8 @@ import (
 	"app/tests"
 )
 
-// dataset is one of BigQuery, on this machine.
-type dataset struct {
+// warehouse is a dataset of BigQuery, on this machine.
+type warehouse struct {
 	*httptest.Server
 	lock   sync.Mutex
 	mark   string // of the table that is there
@@ -36,7 +36,7 @@ type dataset struct {
 	status int
 }
 
-func (d *dataset) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (d *warehouse) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	d.lock.Lock()
 	defer d.lock.Unlock()
 	body, _ := io.ReadAll(r.Body)
@@ -72,7 +72,7 @@ func (d *dataset) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (d *dataset) has(t *testing.T, loads int, wants ...string) {
+func (d *warehouse) has(t *testing.T, loads int, wants ...string) {
 	t.Helper()
 	d.lock.Lock()
 	defer d.lock.Unlock()
@@ -87,14 +87,14 @@ func (d *dataset) has(t *testing.T, loads int, wants ...string) {
 // outlets is told with a table of the sales, and a connection of Eva to BigQuery.
 type outlets struct {
 	*told
-	to         *dataset
+	to         *warehouse
 	card       string
 	connection string
 }
 
 func pouring(t *testing.T) *outlets {
 	t.Helper()
-	w := &outlets{told: tell(t, map[string]string{"MD_CONNECTORS_PRIVATE_NETWORKS": "true"}), to: &dataset{}}
+	w := &outlets{told: tell(t, map[string]string{"MD_CONNECTORS_PRIVATE_NETWORKS": "true"}), to: &warehouse{}}
 	w.to.Server = httptest.NewServer(w.to)
 	t.Cleanup(w.to.Close)
 	in := services.From(w.client.Context()).Accounts

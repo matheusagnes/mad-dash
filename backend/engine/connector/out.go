@@ -52,8 +52,8 @@ type Shape struct{ seen []kinds }
 type kinds struct{ integers, numbers, days, moments, texts bool }
 
 var (
-	dayText    = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
-	momentText = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$`)
+	oneDay    = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+	oneMoment = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$`)
 )
 
 func (s *Shape) See(row []any) {
@@ -80,7 +80,7 @@ func (s *Shape) See(row []any) {
 }
 
 func dateAlone(text string) (time.Time, bool) {
-	if !dayText.MatchString(text) {
+	if !oneDay.MatchString(text) {
 		return time.Time{}, false
 	}
 	at, err := time.Parse(time.DateOnly, text)
@@ -93,7 +93,7 @@ func clockOf(text string) (time.Time, bool) {
 	if at, ok := dateAlone(text); ok {
 		return at, true
 	}
-	if !momentText.MatchString(text) {
+	if !oneMoment.MatchString(text) {
 		return time.Time{}, false
 	}
 	text = strings.Replace(text, "T", " ", 1)
@@ -122,8 +122,8 @@ func (s *Shape) Columns(titles []string, was map[string]Type) []Column {
 	return columns
 }
 
-// Types are what Columns wants to know the next time.
-func Types(columns []Column) map[string]Type {
+// TypesOf is what Columns wants to know the next time.
+func TypesOf(columns []Column) map[string]Type {
 	types := map[string]Type{}
 	for _, column := range columns {
 		types[column.Name] = column.Type

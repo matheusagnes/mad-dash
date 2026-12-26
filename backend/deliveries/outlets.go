@@ -203,7 +203,7 @@ func pour(ctx context.Context, t *try[models.WidgetOutlet], o *models.WidgetOutl
 	}
 	t.state.Status = "accepted"
 
-	return db.Values{"last_run_at": date.Now(ctx), "last_sent_at": date.Now(ctx), "sent_rows": rows.count, "types": db.NewJSON(connector.Types(columns))}, nil
+	return db.Values{"last_run_at": date.Now(ctx), "last_sent_at": date.Now(ctx), "sent_rows": rows.count, "types": db.NewJSON(connector.TypesOf(columns))}, nil
 }
 
 // allowOutlet gives what an outlet sends and through what, if whoever saved it may still do both.

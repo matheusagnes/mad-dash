@@ -60,7 +60,7 @@ func TestWhatTheColumnsOfSomeRowsAre(t *testing.T) {
 	for what, rows := range map[string][][]any{
 		"no rows": nil, "empty": {{nil, nil, nil, nil, nil, nil, nil, nil}}, "whole": {{"2026-12-26", "2026-12-26", int64(1), int64(1), "a", "b", nil, nil}},
 	} {
-		if got, want := types(given(titles, Types(first), nil, rows...).Columns), types(first); !slices.Equal(got, want) {
+		if got, want := types(given(titles, TypesOf(first), nil, rows...).Columns), types(first); !slices.Equal(got, want) {
 			t.Errorf("%s: got %q, want %q", what, got, want)
 		}
 	}
