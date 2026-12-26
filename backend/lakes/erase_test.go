@@ -1,0 +1,182 @@
+package lakes_test
+
+import (
+	"encoding/json/v2"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"go.laravel.com/model"
+
+	"app/engine/lake"
+	"app/lakes"
+	"app/models"
+)
+
+const erasures = "/api/v1/lake/erasures"
+
+func (s *shop) where(values ...string) lakes.Trace {
+	s.t.Helper()
+
+	return data[lakes.Trace](s.t, s.as(s.ana).PostJSON("/api/v1/lake/people/search", map[string]any{"values": values}).AssertOK())
+}
+
+func (s *shop) erase(table models.LakeTableSummary, column string, values ...string) {
+	s.t.Helper()
+	s.as(s.ana).PostJSON(erasures, map[string]any{
+		"values": values, "places": []any{map[string]any{"tableUlid": table.ULID, "column": column}},
+	}).AssertStatus(http.StatusAccepted)
+}
+
+func (s *shop) erasure() models.LakeErasureSummary {
+	s.t.Helper()
+	found := data[[]models.LakeErasureSummary](s.t, s.as(s.ana).Get(erasures).AssertOK())
+	if len(found) == 0 {
+		s.t.Fatal("nobody was erased")
+	}
+
+	return found[0]
+}
+
+func TestAPersonIsErasedAndDoesNotComeBack(t *testing.T) {
+	s := open(t, nil)
+	table := s.show(s.make(nil))
+
+	// The table has a code in the place of the document, and it is found with its dots or without them.
+	found := s.where("52998224725")
+	if len(found.Places) != 1 || found.Places[0].Column != "cpf" || found.Places[0].Rows != 1 || !found.Places[0].Sure || found.Places[0].Table != "Orders" {
+		t.Fatalf("she is in %+v", found)
+	}
+	// A masked email is the one of many people, so nobody is found by it. A name is only maybe hers.
+	if found := s.where("ana@example.com", "ana"); len(found.Places) != 1 || found.Places[0].Column != "customer" || found.Places[0].Sure {
+		t.Errorf("she is in %+v", found)
+	}
+	s.has("customer", "<nil> Ana Bia")
+
+	s.erase(table, "cpf", "529.982.247-25")
+	if done := s.erasure(); done.Status != models.LakeErased || done.Columns[0].Rows != 1 || *done.By != s.ana.User.Name || done.FinishedAt == nil {
+		t.Fatalf("%+v", done)
+	}
+	s.has("customer", "<nil> Bia")
+	if rows := *s.show(table).Rows; rows != 2 {
+		t.Errorf("the table has %d rows", rows)
+	}
+	if kept, err := model.Query[models.LakeErasure]().First(s.client.Context()); err != nil || kept.Sealed != nil || strings.Contains(fmt.Sprint(kept.Signs), "529") {
+		t.Errorf("who it was is still written: %+v (%v)", kept, err)
+	}
+
+	// Her row is still in the database of the customer, and changes.
+	s.exec(s.source, `UPDATE orders SET customer = 'Ana again', updated_at = '2026-01-09 10:00:00' WHERE id = 1;
+		INSERT INTO orders (id, customer, cpf, updated_at) VALUES (9, 'Ana once more', '529.982.247-25', '2026-01-09 11:00:00'), (10, 'Caio', '111.111.111-11', '2026-01-09 11:00:00')`)
+	s.copy(table, nil)
+	s.has("customer", "<nil> Bia Caio")
+	s.copy(table, map[string]any{"whole": true})
+	s.has("customer", "<nil> Bia Caio")
+	s.client.Travel(8 * 24 * time.Hour)
+	s.copy(table, nil)
+	for range 5 {
+		s.wake()
+	}
+	s.is(table, "published")
+	s.has("customer", "<nil> Bia Caio")
+
+	// Not even with the table chosen again.
+	s.as(s.ana).Delete(tables + "/" + table.ULID).AssertNoContent()
+	s.show(s.make(nil))
+	s.has("customer", "<nil> Bia Caio")
+}
+
+// What a copy had read before does not arrive after her.
+func TestTheCopiesThatWereGoingOnBeginAgain(t *testing.T) {
+	s := open(t, map[string]string{"MD_LAKE_PART_ROWS": "1"})
+	table := s.make(nil)
+	for range 10 {
+		s.wake()
+	}
+	s.is(table, "published")
+	s.copy(table, map[string]any{"whole": true})
+	s.is(table, "reading")
+	before := s.show(table).LastRun.ULID
+	s.client.Travel(time.Second)
+	s.erase(table, "id", "1")
+	for range 10 {
+		s.wake()
+	}
+	if last := s.show(table).LastRun; last.ULID == before || last.Status != models.LakePublished {
+		t.Errorf("the copy from before went on: %+v", last)
+	}
+	s.has("customer", "<nil> Bia")
+	if files := s.engine.files(); len(files) > 0 {
+		t.Errorf("there are files left: %v", files)
+	}
+}
+
+func TestErasingThatFailsIsAskedAgain(t *testing.T) {
+	s := open(t, nil)
+	table := s.show(s.make(nil))
+	s.engine.refuse = slices.Repeat([]lake.Failure{{Code: lake.Left, Message: "a file"}}, 6)
+	s.erase(table, "id", "1")
+	for range 10 {
+		s.client.Travel(10 * time.Minute)
+		s.wake()
+	}
+	failed := s.erasure()
+	if failed.Status != models.LakeLeft || *failed.Error != "lake.something_left" {
+		t.Fatalf("%+v", failed)
+	}
+	s.has("customer", "<nil> Ana Bia")
+	s.as(s.bia).PostJSON(erasures+"/"+failed.ULID+"/again", nil).AssertNotFound()
+	s.as(s.ana).PostJSON(erasures+"/"+failed.ULID+"/again", nil).AssertStatus(http.StatusAccepted)
+	if done := s.erasure(); done.Status != models.LakeErased {
+		t.Fatalf("%+v", done)
+	}
+	s.has("customer", "<nil> Bia")
+	s.as(s.ana).PostJSON(erasures+"/"+failed.ULID+"/again", nil).AssertStatus(http.StatusConflict)
+}
+
+func TestWhoMayEraseAPerson(t *testing.T) {
+	s := open(t, nil)
+	table := s.show(s.make(nil))
+	key := data[struct {
+		Key string `json:"key"`
+	}](t, s.as(s.ana).PostJSON("/api/v1/organizations/current/api-keys", map[string]any{"name": "Server", "role": "admin"}).AssertStatus(http.StatusCreated)).Key
+	search := map[string]any{"values": []string{"1"}}
+	order := map[string]any{"values": []string{"1"}, "places": []any{map[string]any{"tableUlid": table.ULID, "column": "id"}}}
+	for who, token := range map[string]string{"an editor": s.eva.Token, "an API key": key} {
+		client := s.client.WithToken(token)
+		client.PostJSON("/api/v1/lake/people/search", search).AssertForbidden()
+		client.PostJSON(erasures, order).AssertForbidden()
+		client.PostJSON(erasures+"/01ARZ3NDEKTSV4RRFFQ69G5FAV/again", nil).AssertForbidden()
+		if status := client.Get(erasures).Status; status != http.StatusForbidden {
+			t.Errorf("%s gets %d", who, status)
+		}
+	}
+	// Another organization finds nobody, and erases nothing.
+	if found := data[lakes.Trace](t, s.as(s.bia).PostJSON("/api/v1/lake/people/search", search).AssertOK()); len(found.Places) > 0 {
+		t.Errorf("%+v", found)
+	}
+	s.as(s.bia).PostJSON(erasures, order).AssertStatus(http.StatusUnprocessableEntity)
+	for _, column := range []string{"total", "email", "nothing"} {
+		order["places"] = []any{map[string]any{"tableUlid": table.ULID, "column": column}}
+		s.as(s.ana).PostJSON(erasures, order).AssertStatus(http.StatusUnprocessableEntity)
+	}
+	s.has("customer", "<nil> Ana Bia")
+}
+
+// A backup from before has her, and does not know that she was erased.
+func TestAfterABackupEverybodyIsErasedAgain(t *testing.T) {
+	s := open(t, nil)
+	table := s.show(s.make(nil))
+	s.erase(table, "cpf", "529.982.247-25")
+	list := s.client.Command("mad-dash:lake-erasures").AssertSuccessful().Stdout
+	var gone lakes.Gone
+	if err := json.Unmarshal([]byte(strings.TrimSpace(list)), &gone); err != nil || strings.Contains(list, "529") || gone.Signs[0].Column != "cpf" {
+		t.Fatalf("%v: %s", err, list)
+	}
+	if took, err := lakes.Remember(s.client.Context(), gone); took || err != nil {
+		t.Errorf("one that is known was taken again (%v)", err)
+	}
+}

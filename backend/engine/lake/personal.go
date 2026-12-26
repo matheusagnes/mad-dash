@@ -223,6 +223,21 @@ func isPhone(text string) bool {
 type Hider struct {
 	// Key makes the codes of an organization different from the ones of another.
 	Key []byte
+	// Erased are the codes of the people who may not come back, by the column that says who it is.
+	Erased map[string]map[string]bool
+}
+
+func (h *Hider) erased(columns []Column, row []any) bool {
+	if len(h.Erased) == 0 {
+		return false
+	}
+	for i, column := range columns {
+		if codes := h.Erased[column.Name]; codes != nil && row[i] != nil && codes[h.Code(fmt.Sprint(value(column.Type, row[i])))] {
+			return true
+		}
+	}
+
+	return false
 }
 
 func (h *Hider) treat(column Column, cell any) any {

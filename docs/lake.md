@@ -30,8 +30,16 @@ to do. Dashboards always have the last one that was published.
 ## Turning it on
 
 The lake is a second program in the same server, [`mad-lake`](../lake/README.md), that shares a folder with
-mad-dash. Start both as the same user (`10001` in the images), and fill in `MD_LAKE_SOCKET`. Until it works,
-**Data › Lake** says to an administrator which of these is missing:
+mad-dash:
+
+| | |
+|---|---|
+| Compose | `./docker/bootstrap.sh --lake`, and the same `up -d --build` of the [installation](self-hosting.md#install) |
+| `deploy/install.sh` | the same command with `--lake`, in an installation that is there too |
+| Kubernetes | `lake.enabled=true` in the [chart](self-hosting.md#kubernetes) |
+| Another way | start both as the same user (`10001` in the images), with the same folder, and fill in `MD_LAKE_SOCKET` |
+
+Until it works, **Data › Lake** says to an administrator which of these is missing:
 
 1. mad-dash knows where the lake is (`MD_LAKE_SOCKET`).
 2. The program answers.
@@ -99,6 +107,35 @@ Finding them is a help, and not a promise. Look at the list before you copy. **W
 hand**, as notes and descriptions, can have anything about anybody, and nothing finds it there.
 Those columns are marked before you choose.
 
+## Erasing a person
+
+Taking a row out of a table leaves it in the files of the versions from before. For when somebody asks
+to have their data erased, administrators have **Data › Lake › Erase a person**:
+
+1. Write what identifies them, as an email, a document or the code that your system gave them. A
+   document is found with its dots or without them, and in a column that became a code too. A hidden
+   column, as `j***@example.com`, is the one of many people, and finds nobody.
+2. Choose the columns that say whose a row is. The ones that are personal are already chosen. The texts
+   that mention the person are told, and stay: correct those at the origin.
+3. Confirm. The rows go away with **the old versions of every table of the lake**, and the files that had
+   them. It only says that it ended when it looked again and found nothing in the tables, in the files
+   or in the list of the files, where the smallest and the largest value of each column are.
+
+Copies that were going on begin again. The next ones leave the person out, although they are still in
+your database: mad-dash keeps a code of what identified them, and not the value. That code cannot be read
+back without `APP_KEY`.
+
+What this does not reach:
+
+- **your database**, where nothing is ever written;
+- files that somebody downloaded or received, and [closed reports](reports.md);
+- answers that were kept for a while: nobody sees them again, and they go away within `MD_CACHE_MAX_TTL`;
+- **backups from before**. After bringing one back, run `mad-dash:lake-erase-again`. Whoever was erased
+  after that backup is not in its database: keep the list that `mad-dash:lake-erasures` writes somewhere
+  else, and give it with `--list`. See [Recovery](recovery.md).
+
+The assistant and agents cannot erase a person, and neither can an API key.
+
 ## Who may do what
 
 Editors copy the tables of the data sources that they may edit, and only administrators take a copy
@@ -126,5 +163,12 @@ group the data source of the lake and the connection that the table came from.
 
 Who chose a table, how many of its columns are personal and go as they are, and who published a copy that
 did not pass its checks is in the [audit trail](audit.md).
+
+## Backup
+
+The copies can be made again from your databases, but the versions from before cannot, and neither can
+what your databases do not have any more. `deploy/recovery.py` stops the engine with the rest, puts the
+folder of the lake in the backup, and its rehearsal counts the rows of every table again. See
+[Recovery](recovery.md) and, for one container, [Self-hosting](self-hosting.md#one-container).
 
 The limits are in [Configuration](configuration.md#copies-of-whole-tables).

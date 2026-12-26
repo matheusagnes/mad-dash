@@ -65,6 +65,11 @@ export function LakePage() {
         <Tables tables={tables.data} source={lake.data.dataSourceUlid} />
       )}
       {lake.isSuccess && lake.data.bytes !== null && has && <Space state={lake.data} />}
+      {isAdmin && has && (
+        <Link to="/lake/people" className="w-fit text-sm underline underline-offset-4">
+          {t('person.link')}
+        </Link>
+      )}
       {lake.data?.working && tables.isSuccess && !has && <Begin />}
     </div>
   );

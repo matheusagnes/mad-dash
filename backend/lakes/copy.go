@@ -407,13 +407,17 @@ func (j *job) part(progress *models.LakeProgress) (next, error) {
 		return nothing, err
 	}
 
+	hide, err := hiderOf(j.ctx, j.source, j.table)
+	if err != nil {
+		return nothing, err
+	}
 	folder := j.engine.Arrivals(home, j.name())
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		return nothing, err
 	}
 	// Another name each time: a server that was thought dead may still be writing the last one.
 	name := strings.ToLower(rand.Text()) + ".json.gz"
-	file, err := lake.Create(filepath.Join(folder, name), table.Copied(progress.Range), hider(j.ctx))
+	file, err := lake.Create(filepath.Join(folder, name), table.Copied(progress.Range), hide)
 	if err != nil {
 		return nothing, err
 	}

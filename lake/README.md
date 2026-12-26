@@ -29,7 +29,7 @@ Whoever can open the socket can ask:
   `{"failure"}`. An answer without that last line is not whole. `"seconds"` is how long it may
   take, up to 600, when it is not the usual.
 - `POST /lakes/{lake}/order` with one of `{"deliver"}`, `{"tidy"}`, `{"drop": "<table>"}` and
-  `{"clear": true}`, which drops every table. There is one order at a time in each lake, and the
+  `{"clear": true}`, which drops every table, or with `{"look"}` and `{"erase"}`. There is one order at a time in each lake, and the
   ones that wait do not keep the other lakes from writing.
 - `GET /healthy` gives `{"temporary": {"limit", "free", "enough"}}`, in megabytes.
 
@@ -107,6 +107,15 @@ With `arrivals`, it deletes the files of the deliveries that got nothing new for
 are rows of a customer, and nobody asked for them again. With `tables`, the ones that are not in it
 are dropped, but for those that got something in the last day, which may be newer than the list.
 An empty list is `refused`.
+
+## Erasing a person
+
+`{"look": {"signs": [{"table": "people", "column": "email", "value": "ana@example.com"}]}}` tells how many
+rows each sign has, and which texts mention a value. `{"erase": {"signs": […], "grace": …}}` takes those
+rows away with all the versions from before, waits for `grace`, deletes the files, writes the catalog
+again, and then looks for what may be left: rows, files that no table has, and the bytes of the value in
+the catalog. What is found is a failure with the code `left`. It can be asked again, and goes on from
+wherever it stopped. Capital letters and spaces around a value do not count.
 
 `-disk` is how many megabytes all the engines may write in the temporary folder. Each one has the
 same part of it, `disk / (readers + writers)`, so together they cannot go over it. A query that

@@ -149,6 +149,81 @@ func (r *LakeRun) Creating(ctx context.Context) error {
 	return nil
 }
 
+// The states of a LakeErasure.
+const (
+	LakeErasing = "erasing"
+	LakeErased  = "done"
+	LakeLeft    = "failed"
+)
+
+// LakeSign is a column that says who a person is. The person is only there as codes, which cannot
+// be read back without the key of the installation.
+type LakeSign struct {
+	SourceULID  string   `json:"source"`
+	SourceTable string   `json:"sourceTable"`
+	Table       string   `json:"table"` // as people call it
+	Column      string   `json:"column"`
+	Codes       []string `json:"codes"`
+	Rows        int64    `json:"rows"` // that were erased
+}
+
+// LakeErasure is a person who was taken out of the lake. It stays for good: the database that the
+// tables come from may still have them, and so may a backup.
+type LakeErasure struct {
+	model.Model
+
+	ID             int64               `json:"-"`
+	ULID           string              `json:"-" db:"ulid"`
+	OrganizationID int64               `json:"-"`
+	RequestedBy    *int64              `json:"-"`
+	Status         string              `json:"-"`
+	Signs          db.JSON[[]LakeSign] `json:"-"`
+	// Sealed is who it is, and it is only there until they are erased.
+	Sealed     *string    `json:"-"`
+	Error      *string    `json:"-"`
+	FinishedAt *time.Time `json:"-"`
+	CreatedAt  time.Time  `json:"-"`
+	UpdatedAt  time.Time  `json:"-"`
+}
+
+func (e *LakeErasure) SetOrganization(id int64) { e.OrganizationID = id }
+
+func (e *LakeErasure) Creating(ctx context.Context) error {
+	if e.ULID == "" {
+		e.ULID = newULID(ctx)
+	}
+
+	return nil
+}
+
+type LakeErasureSummary struct {
+	ULID       string            `json:"ulid"`
+	Status     string            `json:"status"`
+	Error      *string           `json:"error"`
+	By         *string           `json:"by"`
+	Columns    []LakeErasedPlace `json:"columns"`
+	CreatedAt  *string           `json:"createdAt"`
+	FinishedAt *string           `json:"finishedAt"`
+}
+
+type LakeErasedPlace struct {
+	Table  string `json:"table"`
+	Column string `json:"column"`
+	Rows   int64  `json:"rows"`
+}
+
+func (e *LakeErasure) Summary(by *string) LakeErasureSummary {
+	made := LakeErasureSummary{
+		ULID: e.ULID, Status: e.Status, Error: e.Error, By: by, Columns: make([]LakeErasedPlace, len(e.Signs.V)),
+		CreatedAt: api.Time(&e.CreatedAt), FinishedAt: api.Time(e.FinishedAt),
+	}
+	for i, sign := range e.Signs.V {
+		made.Columns[i] = LakeErasedPlace{Table: sign.Table, Column: sign.Column, Rows: sign.Rows}
+	}
+
+	return made
+}
+
 type LakeTableSummary struct {
 	ULID          string          `json:"ulid"`
 	SourceULID    string          `json:"dataSourceUlid"`
@@ -186,7 +261,7 @@ const (
 // lateAfter is how long the time of a copy may have passed before somebody should look.
 const lateAfter = 30 * time.Minute
 
-func (t *LakeTable) state(last *LakeRun, now time.Time) LakeState {
+func (t *LakeTable) State(last *LakeRun, now time.Time) LakeState {
 	if last != nil {
 		switch last.Status {
 		case LakeWaiting, LakeReading, LakePublishing:
@@ -211,7 +286,7 @@ func (t *LakeTable) Summary(source string, last *LakeRun, now time.Time) LakeTab
 	made := LakeTableSummary{
 		ULID: t.ULID, SourceULID: source, SourceTable: t.SourceTable, Name: t.Name, Label: t.Label, Columns: t.Columns.V, Key: t.Key.V,
 		Mode: t.Mode, ChangedColumn: t.ChangedColumn, Checks: t.Checks.V, NextAt: api.Time(t.NextAt), Rows: t.Rows, Bytes: t.Bytes,
-		State: t.state(last, now), PublishedAt: api.Time(t.PublishedAt), CreatedAt: api.Time(&t.CreatedAt), UpdatedAt: api.Time(&t.UpdatedAt),
+		State: t.State(last, now), PublishedAt: api.Time(t.PublishedAt), CreatedAt: api.Time(&t.CreatedAt), UpdatedAt: api.Time(&t.UpdatedAt),
 	}
 	if t.Rhythm != nil {
 		made.Schedule = &t.Rhythm.V

@@ -118,6 +118,30 @@ export interface LakeTable {
   updatedAt: string | null;
 }
 
+/** Where a person was found. `sure` is a column that says who somebody is. */
+export interface Place {
+  tableUlid: string;
+  table: string;
+  column: string;
+  rows: number;
+  sure: boolean;
+}
+
+export interface Trace {
+  places: Place[];
+  mentions: { table: string; column: string; rows: number }[];
+}
+
+export interface Erasure {
+  ulid: string;
+  status: 'erasing' | 'done' | 'failed';
+  error: string | null;
+  by: string | null;
+  columns: { table: string; column: string; rows: number }[];
+  createdAt: string | null;
+  finishedAt: string | null;
+}
+
 /** How somebody wants a table to be copied. */
 export interface Wish {
   label: string;

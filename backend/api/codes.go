@@ -146,5 +146,6 @@ const (
 	LakeEngineOff         = "lake.engine_off"
 	LakeEngineMemory      = "lake.engine_memory"
 	LakeEngineFailed      = "lake.engine_failed"
+	LakeSomethingLeft     = "lake.something_left" // of a person who was being erased
 	MaterializationFailed = "materialization.failed"
 )

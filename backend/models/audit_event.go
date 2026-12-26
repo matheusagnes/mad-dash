@@ -69,6 +69,7 @@ const (
 	LakeRemoved    AuditAction = "lake_table_removed"
 	LakeLetIn      AuditAction = "lake_copy_published" // although a check held it
 	LakeTurnedAway AuditAction = "lake_copy_discarded"
+	LakePersonGone AuditAction = "lake_person_erased"
 
 	KeyCreated AuditAction = "key_created"
 	KeyChanged AuditAction = "key_changed"
@@ -86,7 +87,7 @@ var AuditActions = []AuditAction{
 	CustomerTeamChanged, CustomerPersonAdded, CustomerPersonRemoved, CustomerContent,
 	BrandChanged, ThemeCreated, ThemeChanged, ThemeDeleted,
 	AssistantChanged, ConversationRead,
-	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway,
+	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway, LakePersonGone,
 	KeyCreated, KeyChanged, KeyRevoked, AgentActed,
 }
 

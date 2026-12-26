@@ -524,3 +524,60 @@ func memory(process int) int64 {
 
 	return 0
 }
+
+func TestAPersonIsErasedForGood(t *testing.T) {
+	for _, d := range databases(t) {
+		t.Run(d.name, func(t *testing.T) {
+			d.run(t, "DROP TABLE IF EXISTS lake_people", "CREATE TABLE lake_people (id BIGINT PRIMARY KEY, email VARCHAR(100), cpf VARCHAR(20), words VARCHAR(200))",
+				"INSERT INTO lake_people VALUES (1, 'Aaaa.first@example.com', '52998224725', 'x'), (2, 'bia@example.com', '11144477735', 'aaaa.first@example.com called'), (3, 'caio@example.com', '39053344705', 'y')")
+			p := settle(t, d, nil)
+			table := p.finish(p.make("lake_people", map[string]any{"columns": []any{
+				map[string]any{"name": "id", "treatment": "keep"}, map[string]any{"name": "email", "treatment": "keep", "personal": "email"},
+				map[string]any{"name": "cpf", "treatment": "code", "personal": "document"}, map[string]any{"name": "words", "treatment": "keep"},
+			}}))
+			const rows = "SELECT id FROM lake_people ORDER BY id"
+			if last(table) != "published" || p.query(rows) != "1\n2\n3" {
+				t.Fatalf("%s: %s", last(table), p.query(rows))
+			}
+			found := data[lakes.Trace](t, p.as().PostJSON("/api/v1/lake/people/search", map[string]any{"values": []string{"aaaa.FIRST@example.com", "529.982.247-25"}}).AssertOK())
+			if len(found.Places) != 2 || len(found.Mentions) != 1 || found.Mentions[0].Rows != 1 {
+				t.Fatalf("%+v", found)
+			}
+			erase := func(column, value string) {
+				t.Helper()
+				p.as().PostJSON(erasures, map[string]any{"values": []string{value}, "places": []any{map[string]any{"tableUlid": table.ULID, "column": column}}}).AssertStatus(http.StatusAccepted)
+				if done := data[[]models.LakeErasureSummary](t, p.as().Get(erasures).AssertOK())[0]; done.Status != models.LakeErased || done.Columns[0].Rows != 1 {
+					t.Fatalf("%+v", done)
+				}
+			}
+			erase("email", "aaaa.first@example.com")
+			erase("cpf", "390.533.447-05")
+			if got := p.query(rows); got != "2" {
+				t.Errorf("the lake has %q", got)
+			}
+
+			// A lake from a backup, which has them again: here it is copied by somebody who does not know.
+			ctx := p.client.Context()
+			list := p.client.Command("mad-dash:lake-erasures").AssertSuccessful().Stdout
+			if count, err := model.Query[models.LakeErasure]().Delete(ctx); err != nil || count != 2 {
+				t.Fatal(count, err)
+			}
+			p.copy(table, map[string]any{"whole": true})
+			if got := p.query(rows); got != "1\n2\n3" {
+				t.Fatalf("the backup has %q", got)
+			}
+			file := filepath.Join(t.TempDir(), "list")
+			if err := os.WriteFile(file, []byte(list), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			p.client.Command("mad-dash:lake-erase-again --list " + file).AssertSuccessful()
+			if got := p.query(rows); got != "2" {
+				t.Errorf("after the backup the lake has %q", got)
+			}
+			p.copy(table, map[string]any{"whole": true})
+			if got := p.query(rows); got != "2" {
+				t.Errorf("a copy brought back %q", got)
+			}
+		})
+	}
+}

@@ -32,8 +32,14 @@ func lakeSchema(ctx context.Context) (*transport.Schema, error) {
 	return schema, nil
 }
 
-// lakeVersions change with each publication, and an answer from before is not kept for the next.
-func lakeVersions(ctx context.Context, source *models.DataSource) (map[string]time.Time, error) {
+// lakeVersion changes with each publication, and when a person is erased.
+type lakeVersion struct {
+	At   time.Time
+	Rows *int64
+}
+
+// lakeVersions say when an answer from before is not one for now.
+func lakeVersions(ctx context.Context, source *models.DataSource) (map[string]lakeVersion, error) {
 	if source.Engine != transport.Lake {
 		return nil, nil
 	}
@@ -41,9 +47,9 @@ func lakeVersions(ctx context.Context, source *models.DataSource) (map[string]ti
 	if err != nil {
 		return nil, err
 	}
-	versions := map[string]time.Time{}
+	versions := map[string]lakeVersion{}
 	for _, one := range published {
-		versions[one.Name] = *one.PublishedAt
+		versions[one.Name] = lakeVersion{*one.PublishedAt, one.Rows}
 	}
 
 	return versions, nil

@@ -4932,7 +4932,8 @@
         "schedule": "Review when to update.",
         "hours": "Review the hours.",
         "dataSourceUlid": "This kind of database cannot be copied yet.",
-        "engine": "The lake has no connection to change. To delete it, stop copying its tables first."
+        "engine": "The lake has no connection to change. To delete it, stop copying its tables first.",
+        "places": "One of these columns does not say whose the row is. Look again and choose another."
       },
       "no_source": "The connection is in the trash, or its rows may not be copied.",
       "source_changed": "The table, its key or its date of change is no longer in the database.",
@@ -4945,7 +4946,8 @@
       "engine_off": "The engine of the lake did not answer. Try again in a few minutes.",
       "engine_memory": "The engine of the lake had too little memory for this copy.",
       "engine_failed": "The engine of the lake could not finish the copy.",
-      "other_customer": "There is data here that came from another customer through the lake. It can only go out in dashboards of that customer."
+      "other_customer": "There is data here that came from another customer through the lake. It can only go out in dashboards of that customer.",
+      "something_left": "After erasing, something of this person was still in a file of the lake. Try again, and if it goes on, tell whoever runs the server."
     },
     "link": {
       "password_required": "This link has a password.",
@@ -6250,7 +6252,8 @@
       "connections": "Connections",
       "localUpdates": "Local updates",
       "alerts": "Alerts",
-      "reports": "Reports"
+      "reports": "Reports",
+      "lake": "Copies of the lake"
     },
     "coverage_other": "{{count}} configured · {{unknown}} unverified",
     "coverage_zero": "{{count}} configured · {{unknown}} unverified",
@@ -6305,7 +6308,13 @@
         "delivery_quiet": "The last evaluation finished without requiring delivery. This is not a current scheduler health check.",
         "delivery_unverified": "There is no valid result visible to you. The task may not have run, or data permissions may prevent showing its result.",
         "alert_overdue": "Evaluation is more than 30 minutes overdue, allowing for the configured alert cooldown. Review the scheduler and queue; the delay does not identify which process stopped.",
-        "report_overdue": "More than 30 minutes have passed since the scheduled time without a corresponding send record. Review the scheduler, queue and task configuration before retrying."
+        "report_overdue": "More than 30 minutes have passed since the scheduled time without a corresponding send record. Review the scheduler, queue and task configuration before retrying.",
+        "lake_ok": "The last copy went well, and the next one is on time.",
+        "lake_failed": "The last copy failed. Dashboards stay with the version from before. Open the table to see why.",
+        "lake_held": "A check held the copy. Open the table and decide whether it is published.",
+        "lake_late": "The copy is more than 30 minutes late. Check the scheduler and the queue.",
+        "lake_running": "The table is being copied.",
+        "lake_empty": "Nothing was copied yet."
       }
     },
     "runtime": {
@@ -6967,7 +6976,8 @@
       "customer_team_changed": "Changed the team of the customer",
       "customer_person_added": "Let somebody of a customer in",
       "customer_person_removed": "Removed somebody of a customer",
-      "customer_content_changed": "Changed whose customer it is of"
+      "customer_content_changed": "Changed whose customer it is of",
+      "lake_person_erased": "Erased a person from the lake"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -8019,6 +8029,38 @@
       "query": {
         "failed": "The database that it comes from refused the reading. Ask whoever runs it whether the user of this connection may read the table.",
         "timeout": "The database that it comes from took too long to answer. Try at another hour, or read slower."
+      }
+    },
+    "person": {
+      "link": "Erase a person from the lake",
+      "title": "Erase a person",
+      "subtitle": "For when somebody asks to have their data erased. It takes the person out of every version of the tables of the lake.",
+      "onlyAdmins": "Only an administrator can erase a person.",
+      "who": "What identifies the person",
+      "whoHelp": "One in each line: an email, a document, a phone or the code that your system gave them. The more there is, the better they are found.",
+      "tooMany": "At most {{count}} lines at a time.",
+      "look": "Look for them",
+      "looking": "Looking…",
+      "nowhere": "No table has a row with this. Check that it is written as in your system: a hidden column, as j***@example.com, cannot find anybody.",
+      "found": "Where the person is",
+      "foundHelp": "The whole rows are erased, and not only the value that was found. Check only the columns that say whose the row is.",
+      "unsure": "it may be a coincidence: check it before you choose it",
+      "mentions": "They are also in the middle of some texts. Those rows are not erased: correct them at the origin, and the next copy brings the right text.",
+      "erase": "Erase for good",
+      "sureTitle": "Erase this person from the lake?",
+      "sureRows": "{{rows}} in {{columns}}. This cannot be undone.",
+      "sureVersions": "The old versions of every table of the lake are erased too. Dashboards stay with the current one.",
+      "sureOrigin": "Your database is not changed. If the person is still there, the next copies leave them out.",
+      "sureBackup": "Old backups, and files that somebody downloaded, may still have the person.",
+      "began": "Erasing. The list shows how it goes.",
+      "before": "People who were erased",
+      "beforeHelp": "Who they were is not here, because it is not kept.",
+      "none": "Nobody was erased yet.",
+      "again": "Try again",
+      "status": {
+        "erasing": "erasing",
+        "done": "erased and checked",
+        "failed": "did not end"
       }
     }
   },

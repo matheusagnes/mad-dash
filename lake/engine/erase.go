@@ -51,6 +51,8 @@ type Erased struct {
 	// Mentions are the texts that have a value inside of them, such as a note that somebody wrote.
 	// Only looking tells them.
 	Mentions []Seen `json:"mentions"`
+	// Left are the rows of each table, after erasing.
+	Left map[string]int64 `json:"left"`
 }
 
 func (s Sign) value() string { return strings.ToLower(strings.TrimSpace(s.Value)) }
@@ -124,6 +126,8 @@ func (w *Writer) count(ctx context.Context, e Erasure) (*Erased, error) {
 		return nil, refuse("There is nobody to look for.")
 	}
 	found := &Erased{Rows: make([]int64, len(e.Signs)), Mentions: []Seen{}}
+	// One question for each table: there is a sign for each of its columns when somebody looks.
+	of := map[string][]int{}
 	for i, sign := range e.Signs {
 		if sign.value() == "" {
 			return nil, refuse("There is no value to look for in %q.", sign.Column)
@@ -136,7 +140,14 @@ func (w *Writer) count(ctx context.Context, e Erasure) (*Erased, error) {
 		if there == 0 {
 			return nil, refuse("There is no published column %q in %q.", sign.Column, sign.Table)
 		}
-		if found.Rows[i], err = count(ctx, w.conn, "SELECT count(*) FROM lake.main."+identifier(sign.Table)+" WHERE "+sign.condition()); err != nil {
+		of[sign.Table] = append(of[sign.Table], i)
+	}
+	for table, signs := range of {
+		counts, into := make([]string, len(signs)), make([]any, len(signs))
+		for at, i := range signs {
+			counts[at], into[at] = "count(*) FILTER (WHERE "+e.Signs[i].condition()+")", &found.Rows[i]
+		}
+		if err := w.conn.QueryRowContext(ctx, "SELECT "+strings.Join(counts, ", ")+" FROM lake.main."+identifier(table)).Scan(into...); err != nil {
 			return nil, err
 		}
 	}
@@ -180,6 +191,13 @@ func (w *Writer) Erase(ctx context.Context, e Erasure) (*Erased, error) {
 	}
 	if err := w.prove(ctx, e); err != nil {
 		return nil, err
+	}
+
+	found.Left = map[string]int64{}
+	for table := range signs {
+		if found.Left[table], err = count(ctx, w.conn, "SELECT count(*) FROM lake.main."+identifier(table)); err != nil {
+			return nil, err
+		}
 	}
 
 	return found, w.compact(ctx, e)

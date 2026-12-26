@@ -98,12 +98,12 @@ func TestAPersonIsErasedFromEveryFile(t *testing.T) {
 
 		return found
 	}
-	if found := ask(Order{Look: &Erasure{Signs: signs}}); fmt.Sprint(*found) != "{[2 1 1] [{notes note 1}]}" {
+	if found := ask(Order{Look: &Erasure{Signs: signs}}); fmt.Sprint(*found) != "{[2 1 1] [{notes note 1}] map[]}" {
 		t.Errorf("she is in %+v", *found)
 	}
 	shows(t, lake, "SELECT count(*) FROM people", "[[5002]]")
-	if found := ask(Order{Erase: &Erasure{Signs: signs}}); fmt.Sprint(found.Rows) != "[2 1 1]" {
-		t.Errorf("it erased %v", found.Rows)
+	if found := ask(Order{Erase: &Erasure{Signs: signs}}); fmt.Sprint(*found) != "{[2 1 1] [] map[notes:1 people:5000]}" {
+		t.Errorf("it erased %+v", *found)
 	}
 
 	for _, text := range []string{person, "Aaaa Zeroth"} {

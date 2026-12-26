@@ -157,6 +157,33 @@ type order struct {
 	Tidy    *Tidying  `json:"tidy,omitzero"`
 	Drop    string    `json:"drop,omitzero"`
 	Clear   bool      `json:"clear,omitzero"`
+	Look    *Erasure  `json:"look,omitzero"`
+	Erase   *Erasure  `json:"erase,omitzero"`
+}
+
+// Erasure is about a person: the rows that have one of the signs.
+type Erasure struct {
+	Signs []Sign `json:"signs"`
+	Grace int64  `json:"grace,omitzero"` // in nanoseconds, for the queries that are reading
+}
+
+type Sign struct {
+	Table  string `json:"table"`
+	Column string `json:"column"`
+	Value  string `json:"value"`
+}
+
+// Erased has how many rows each sign has, or had, in their order.
+type Erased struct {
+	Rows []int64 `json:"rows"`
+	// Mentions are the texts that have a value inside of them. Only Look tells them.
+	Mentions []struct {
+		Table  string `json:"table"`
+		Column string `json:"column"`
+		Rows   int64  `json:"rows"`
+	} `json:"mentions"`
+	// Left are the rows that each table has after Erase.
+	Left map[string]int64 `json:"left"`
 }
 
 // Failure is what the engine did not do, and why.
@@ -176,6 +203,7 @@ const (
 	Stopped = "stopped"
 	Busy    = "busy"
 	Empty   = "empty"
+	Left    = "left" // something of a person who was erased is still there
 )
 
 // Passing tells whether trying later may work.
@@ -195,6 +223,20 @@ func (c *Client) Tidy(ctx context.Context, lake string, keep Tidying) error {
 // Clear drops every table.
 func (c *Client) Clear(ctx context.Context, lake string) error {
 	return c.ask(ctx, lake, order{Clear: true}, nil)
+}
+
+// Look tells where a person is.
+func (c *Client) Look(ctx context.Context, lake string, signs []Sign) (*Erased, error) {
+	found := new(Erased)
+
+	return found, c.ask(ctx, lake, order{Look: &Erasure{Signs: signs}}, found)
+}
+
+// Erase only ends well when nothing of the person is left, in any version.
+func (c *Client) Erase(ctx context.Context, lake string, erasure Erasure) (*Erased, error) {
+	found := new(Erased)
+
+	return found, c.ask(ctx, lake, order{Erase: &erasure}, found)
 }
 
 func (c *Client) Drop(ctx context.Context, lake, table string) error {

@@ -4932,7 +4932,8 @@
         "schedule": "Reveja quando atualizar.",
         "hours": "Reveja os horários.",
         "dataSourceUlid": "Ainda não dá para copiar deste tipo de banco.",
-        "engine": "O lake não tem conexão para mudar. Para excluí-lo, pare antes de copiar as tabelas."
+        "engine": "O lake não tem conexão para mudar. Para excluí-lo, pare antes de copiar as tabelas.",
+        "places": "Uma destas colunas não diz de quem é a linha. Procure de novo e escolha outra."
       },
       "no_source": "A conexão foi para a lixeira, ou as linhas dela não podem ser copiadas.",
       "source_changed": "A tabela, a chave ou a data de alteração não existe mais no banco.",
@@ -4945,7 +4946,8 @@
       "engine_off": "O motor do lake não respondeu. Tente de novo em alguns minutos.",
       "engine_memory": "Faltou memória no motor do lake para esta cópia.",
       "engine_failed": "O motor do lake não conseguiu terminar a cópia.",
-      "other_customer": "Há aqui dados que vieram de outro cliente pelo lake. Eles só podem sair em painéis desse cliente."
+      "other_customer": "Há aqui dados que vieram de outro cliente pelo lake. Eles só podem sair em painéis desse cliente.",
+      "something_left": "Depois de apagar, ainda havia algo desta pessoa em algum arquivo do lake. Tente de novo; se continuar, avise quem cuida do servidor."
     },
     "link": {
       "password_required": "Este link tem senha.",
@@ -6250,7 +6252,8 @@
       "connections": "Conexões",
       "localUpdates": "Atualizações locais",
       "alerts": "Alertas",
-      "reports": "Relatórios"
+      "reports": "Relatórios",
+      "lake": "Cópias do lake"
     },
     "coverage_other": "{{count}} configurados · {{unknown}} sem verificação",
     "coverage_zero": "{{count}} configurados · {{unknown}} sem verificação",
@@ -6305,7 +6308,13 @@
         "delivery_quiet": "A última avaliação terminou sem precisar enviar. Isso não comprova o estado atual do agendador.",
         "delivery_unverified": "Não há resultado válido visível para você. Pode não existir execução ou as permissões de dados podem impedir sua exibição.",
         "alert_overdue": "A avaliação está atrasada em mais de 30 minutos, considerando o intervalo configurado entre alertas. Revise o agendador e a fila; o atraso não identifica qual processo parou.",
-        "report_overdue": "Passaram mais de 30 minutos do horário previsto sem registro de envio correspondente. Revise o agendador, a fila e a configuração da rotina antes de repetir."
+        "report_overdue": "Passaram mais de 30 minutos do horário previsto sem registro de envio correspondente. Revise o agendador, a fila e a configuração da rotina antes de repetir.",
+        "lake_ok": "A última cópia deu certo e a próxima está no prazo.",
+        "lake_failed": "A última cópia falhou. Os dashboards continuam com a versão anterior. Abra a tabela para ver o motivo.",
+        "lake_held": "Uma conferência segurou a cópia. Abra a tabela e decida se ela é publicada.",
+        "lake_late": "A cópia passou mais de 30 minutos da hora. Confira o agendador e a fila.",
+        "lake_running": "A tabela está sendo copiada.",
+        "lake_empty": "Nada foi copiado ainda."
       }
     },
     "runtime": {
@@ -6967,7 +6976,8 @@
       "customer_team_changed": "Mudou a equipe do cliente",
       "customer_person_added": "Deu acesso a alguém de um cliente",
       "customer_person_removed": "Tirou alguém de um cliente",
-      "customer_content_changed": "Mudou de qual cliente é"
+      "customer_content_changed": "Mudou de qual cliente é",
+      "lake_person_erased": "Apagou uma pessoa do lake"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -8019,6 +8029,38 @@
       "query": {
         "failed": "O banco de origem recusou a leitura. Veja com quem cuida dele se o usuário desta conexão pode ler a tabela.",
         "timeout": "O banco de origem demorou demais para responder. Tente em outro horário, ou leia mais devagar."
+      }
+    },
+    "person": {
+      "link": "Apagar uma pessoa do lake",
+      "title": "Apagar uma pessoa",
+      "subtitle": "Quando alguém pede para ter os dados apagados. Tira a pessoa de todas as versões das tabelas do lake.",
+      "onlyAdmins": "Só um administrador pode apagar uma pessoa.",
+      "who": "O que identifica a pessoa",
+      "whoHelp": "Um por linha: e-mail, CPF, telefone ou o código dela no seu sistema. Quanto mais, melhor se encontra.",
+      "tooMany": "No máximo {{count}} linhas por vez.",
+      "look": "Procurar",
+      "looking": "Procurando…",
+      "nowhere": "Nenhuma tabela tem uma linha com isso. Confira se foi escrito como no seu sistema: uma coluna escondida, como j***@exemplo.com, não serve para encontrar ninguém.",
+      "found": "Onde a pessoa está",
+      "foundHelp": "As linhas inteiras são apagadas, não só o valor encontrado. Marque só as colunas que dizem de quem é a linha.",
+      "unsure": "pode ser coincidência: confira antes de marcar",
+      "mentions": "Também aparece no meio de textos. Essas linhas não são apagadas: corrija na origem, e a próxima cópia traz o texto certo.",
+      "erase": "Apagar para sempre",
+      "sureTitle": "Apagar esta pessoa do lake?",
+      "sureRows": "{{rows}} em {{columns}}. Não dá para desfazer.",
+      "sureVersions": "As versões antigas de todas as tabelas do lake são apagadas junto. Os dashboards continuam com a versão atual.",
+      "sureOrigin": "O seu banco não é alterado. Se a pessoa continuar nele, as próximas cópias a deixam de fora.",
+      "sureBackup": "Backups antigos e arquivos que alguém baixou ainda podem ter a pessoa.",
+      "began": "Apagando. O resultado aparece na lista.",
+      "before": "Pessoas apagadas",
+      "beforeHelp": "Aqui não aparece quem eram: isso não fica guardado.",
+      "none": "Ninguém foi apagado ainda.",
+      "again": "Tentar de novo",
+      "status": {
+        "erasing": "apagando",
+        "done": "apagada e conferida",
+        "failed": "não terminou"
       }
     }
   },
