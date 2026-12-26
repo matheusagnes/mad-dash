@@ -63,7 +63,10 @@ type LakeTable struct {
 	PublishedAt   *time.Time          `json:"-"`
 	// Fields are the columns that people read, which are the ones of the last publication: the
 	// choice may have changed since.
-	Fields    *db.JSON[[]lake.Field] `json:"-"`
+	Fields *db.JSON[[]lake.Field] `json:"-"`
+	// Changes are what is another in the source since the columns were chosen, until somebody
+	// decides about each one.
+	Changes   *db.JSON[[]LakeChange] `json:"-"`
 	LastRunID *int64                 `json:"-"`
 	// ForgetPast is for a column that must not be there any more: the versions from before
 	// still have it.
@@ -95,12 +98,47 @@ func (t *LakeTable) From() []int64 {
 	return t.Origins.V
 }
 
+// Needs tells of a column without which the rows cannot be told apart, or what changed.
+func (t *LakeTable) Needs(column string) bool {
+	return t.HasKey(column) || t.ChangedColumn != nil && *t.ChangedColumn == column
+}
+
+// Changed is empty when there is nothing to decide.
+func (t *LakeTable) Changed() []LakeChange {
+	if t.Changes == nil {
+		return []LakeChange{}
+	}
+
+	return t.Changes.V
+}
+
 func (t *LakeTable) HasKey(column string) bool { return slices.Contains(t.Key.V, column) }
 
 func (t *LakeTable) Creating(ctx context.Context) error {
 	t.ULID = newULID(ctx)
 
 	return nil
+}
+
+// What may happen to a column of a source.
+const (
+	LakeColumnNew  = "new"
+	LakeColumnGone = "gone"
+	LakeColumnType = "type" // its values do not fit in the lake any more
+)
+
+type LakeChange struct {
+	Kind string `json:"kind"`
+	Name string `json:"name"` // in the lake, unless it is new
+	// Native and Type are the ones of now. Type is empty for what cannot be copied.
+	Native string `json:"native"`
+	Type   string `json:"type"`
+	Was    string `json:"was"` // the type in the lake
+	// Like is the new column that a gone one may be, with another name.
+	Like     string        `json:"like"`
+	Personal lake.Personal `json:"personal"`
+	// Needed is for a column of the key, or the one that says what changed.
+	Needed bool `json:"needed"`
 }
 
 // The states of a run. Only LakePublished changes what people read.
@@ -398,6 +436,7 @@ type LakeTableSummary struct {
 	PublishedAt   *string         `json:"publishedAt"`
 	LastRun       *LakeRunSummary `json:"lastRun"`
 	State         LakeState       `json:"state"`
+	Changes       []LakeChange    `json:"changes"`
 	CreatedAt     *string         `json:"createdAt"`
 	UpdatedAt     *string         `json:"updatedAt"`
 }
@@ -442,7 +481,7 @@ func (t *LakeTable) Summary(source string, last *LakeRun, now time.Time) LakeTab
 	made := LakeTableSummary{
 		ULID: t.ULID, SourceULID: source, SourceTable: t.SourceTable, Name: t.Name, Label: t.Label, Columns: t.Columns.V, Key: t.Key.V,
 		Mode: t.Mode, ChangedColumn: t.ChangedColumn, Checks: t.Checks.V, NextAt: api.Time(t.NextAt), Rows: t.Rows, Bytes: t.Bytes,
-		State: t.State(last, now), PublishedAt: api.Time(t.PublishedAt), CreatedAt: api.Time(&t.CreatedAt), UpdatedAt: api.Time(&t.UpdatedAt),
+		State: t.State(last, now), Changes: t.Changed(), PublishedAt: api.Time(t.PublishedAt), CreatedAt: api.Time(&t.CreatedAt), UpdatedAt: api.Time(&t.UpdatedAt),
 	}
 	if t.Rhythm != nil {
 		made.Schedule = &t.Rhythm.V

@@ -528,7 +528,7 @@ var (
 	DELETE /api/v1/organizations/members/{userUlid}/second-factor
 	PUT /api/v1/organizations/current/brand POST /api/v1/organizations/current/themes
 	PUT /api/v1/organizations/current/themes/{theme} DELETE /api/v1/organizations/current/themes/{theme}
-	POST /api/v1/lake/tables PUT /api/v1/lake/tables/{ulid} DELETE /api/v1/lake/tables/{ulid}
+	POST /api/v1/lake/tables PUT /api/v1/lake/tables/{ulid} POST /api/v1/lake/tables/{ulid}/changes DELETE /api/v1/lake/tables/{ulid}
 	POST /api/v1/transforms PUT /api/v1/transforms/{ulid} DELETE /api/v1/transforms/{ulid}
 	POST /api/v1/transforms/from-model POST /api/v1/transforms/{ulid}/model POST /api/v1/transforms/{ulid}/versions/{version}/restore PUT /api/v1/transforms/{ulid}/opening
 	POST /api/v1/transform-schedules PUT /api/v1/transform-schedules/{ulid} DELETE /api/v1/transform-schedules/{ulid}

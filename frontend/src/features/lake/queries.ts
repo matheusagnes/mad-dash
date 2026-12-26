@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { browseKeys } from '@/features/browse/queries';
 import { datasourceKeys } from '@/features/datasources/queries';
 import { lakeApi } from './api';
-import type { Erasure, LakeTable, Place, Wish } from './types';
+import type { Decision, Erasure, LakeTable, Place, Wish } from './types';
 
 export const lakeKeys = {
   all: ['lake'] as const,
@@ -110,6 +110,11 @@ export const useDecide = () =>
       lakeApi.decide(ulid, run, what),
   );
 
+export const useSettle = () =>
+  useChange(({ ulid, column, decision }: { ulid: string; column: string; decision: Decision }) =>
+    lakeApi.settle(ulid, column, decision),
+  );
+
 export function usePlans(enabled: boolean) {
   return useQuery({
     queryKey: lakeKeys.plans(),
@@ -126,8 +131,15 @@ export function usePlan(ulid: string) {
 export function useDecidePlan() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ ulid, what, seal }: { ulid: string; what: 'approve' | 'refuse'; seal: string }) =>
-      lakeApi.decidePlan(ulid, what, seal),
+    mutationFn: ({
+      ulid,
+      what,
+      seal,
+    }: {
+      ulid: string;
+      what: 'approve' | 'refuse';
+      seal: string;
+    }) => lakeApi.decidePlan(ulid, what, seal),
     // One that is refused because something changed is another plan now, for the person to read.
     onSettled: () => client.invalidateQueries({ queryKey: lakeKeys.all }),
   });

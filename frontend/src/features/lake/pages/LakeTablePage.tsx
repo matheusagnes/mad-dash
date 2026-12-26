@@ -20,6 +20,7 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
+import { ChangesNotice } from '../components/ChangesNotice';
 import { ErrorBox, useProblem } from '../components/ErrorBox';
 import { RunNotice } from '../components/RunNotice';
 import { RunProgress } from '../components/RunProgress';
@@ -155,6 +156,7 @@ function Copy({ table }: { table: LakeTable }) {
       </header>
 
       <RunNotice table={table} isAdmin={isAdmin} />
+      <ChangesNotice table={table} />
       <RunProgress table={table} expected={expected} />
       {running && <p className="text-sm text-muted-foreground">{t('run.leave')}</p>}
 
@@ -202,6 +204,12 @@ function Copy({ table }: { table: LakeTable }) {
                   {t(`personal.${column.personal}`)}
                 </Badge>
               )}
+              {column.from && (
+                <span className="min-w-0 break-all text-xs text-muted-foreground">
+                  {t('columns.sourceName', { name: column.from })}
+                </span>
+              )}
+              {column.gone && <Badge variant="outline">{t('columns.gone')}</Badge>}
               <span className="ml-auto text-xs text-muted-foreground">
                 {t(`treatments.${treatmentOf(column)}`)}
               </span>

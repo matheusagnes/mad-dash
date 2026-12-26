@@ -188,7 +188,7 @@ func (j *job) emptied() (bool, error) {
 		return true, nil
 	}
 	_, err := j.columns(0) // what is remembered may be from before
-	if errors.Is(err, problem(api.LakeSourceChanged)) {
+	if sourceGone(err) {
 		return true, nil
 	}
 

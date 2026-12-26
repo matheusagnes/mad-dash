@@ -964,9 +964,12 @@ func TestWhoMayCopy(t *testing.T) {
 		"slower": func(c *laraveltest.Client) *webtest.Response {
 			return c.PutJSON("/api/v1/lake/datasources/"+s.source.ULID+"/pace", map[string]any{"rowsPerSecond": 5})
 		},
-		"store":   func(c *laraveltest.Client) *webtest.Response { return c.PostJSON(tables, s.wish(nil)) },
-		"show":    func(c *laraveltest.Client) *webtest.Response { return c.Get(at) },
-		"update":  func(c *laraveltest.Client) *webtest.Response { return c.PutJSON(at, s.wish(nil)) },
+		"store":  func(c *laraveltest.Client) *webtest.Response { return c.PostJSON(tables, s.wish(nil)) },
+		"show":   func(c *laraveltest.Client) *webtest.Response { return c.Get(at) },
+		"update": func(c *laraveltest.Client) *webtest.Response { return c.PutJSON(at, s.wish(nil)) },
+		"settle": func(c *laraveltest.Client) *webtest.Response {
+			return c.PostJSON(at+"/changes", map[string]any{"column": "total", "decision": "remove"})
+		},
 		"runs":    func(c *laraveltest.Client) *webtest.Response { return c.Get(at + "/runs") },
 		"start":   func(c *laraveltest.Client) *webtest.Response { return c.PostJSON(at+"/runs", nil) },
 		"cancel":  func(c *laraveltest.Client) *webtest.Response { return c.PostJSON(at+"/runs/"+run+"/cancel", nil) },

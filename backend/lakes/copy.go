@@ -274,14 +274,17 @@ func (j *job) plan(progress *models.LakeProgress) error {
 	if used >= services.From(j.ctx).Settings.Lake.Space && j.run.Kind != models.LakeLeft {
 		return problem(api.LakeNoSpace)
 	}
-	now, err := j.described()
+	now, err := j.described(structureAge)
 	if err != nil {
 		return err
+	}
+	if j.mustDecide() {
+		return problem(api.LakeTypesChanged)
 	}
 	*progress = models.LakeProgress{Planned: true, Print: hider(j.ctx).Prints()[0], Columns: slices.Clone(j.table.Columns.V)}
 	for i := range progress.Columns {
 		column := &progress.Columns[i]
-		if field := now[column.Name]; field != nil {
+		if field := now[column.Source()]; field != nil {
 			if kind, ok := lake.TypeOf(j.source.Engine, field.Type); ok {
 				column.Native, column.Type = field.Type, kind
 			}
@@ -358,10 +361,18 @@ func (j *job) latest() (*lake.Mark, error) {
 	return found, err
 }
 
+// structureAge is how old what is remembered of a source may be when a copy begins. Without a limit
+// nobody would hear of a new column, because nothing fails.
+const structureAge = 24 * time.Hour
+
+func sourceGone(err error) bool {
+	return errors.Is(err, problem(api.LakeSourceChanged)) || errors.Is(err, problem(api.LakeTableGone))
+}
+
 // described are the columns that the table has now. The run ends when what it needs is gone.
-func (j *job) described() (map[string]*transport.Field, error) {
-	columns, err := j.columns(math.MaxInt64)
-	if errors.Is(err, problem(api.LakeSourceChanged)) {
+func (j *job) described(oldest time.Duration) (map[string]*transport.Field, error) {
+	columns, err := j.columns(oldest)
+	if sourceGone(err) {
 		// What is remembered may be from before it came back.
 		return j.columns(0)
 	}
@@ -382,7 +393,7 @@ func (j *job) look(failure error) {
 func (j *job) columns(oldest time.Duration) (map[string]*transport.Field, error) {
 	table, err := described(j.ctx, j.source, j.table.SourceTable, oldest)
 	if refused, ok := errors.AsType[*api.Error](err); ok && refused.Code == api.LakeInvalid {
-		return nil, problem(api.LakeSourceChanged)
+		return nil, problem(api.LakeTableGone)
 	}
 	if err != nil {
 		return nil, err
@@ -390,6 +401,9 @@ func (j *job) columns(oldest time.Duration) (map[string]*transport.Field, error)
 	columns := map[string]*transport.Field{}
 	for i := range table.Columns {
 		columns[table.Columns[i].Name] = &table.Columns[i]
+	}
+	if err := j.notice(columns); err != nil {
+		return nil, err
 	}
 	for _, name := range j.needed() {
 		if columns[name] == nil {
@@ -400,13 +414,16 @@ func (j *job) columns(oldest time.Duration) (map[string]*transport.Field, error)
 	return columns, nil
 }
 
+// needed are the columns that there is no copy without, by their names in the source.
 func (j *job) needed() []string {
-	needed := slices.Clone(j.table.Key.V)
-	if j.table.ChangedColumn != nil {
-		needed = append(needed, *j.table.ChangedColumn)
+	var names []string
+	for _, column := range j.table.Columns.V {
+		if j.table.Needs(column.Name) {
+			names = append(names, column.Source())
+		}
 	}
 
-	return needed
+	return names
 }
 
 func (j *job) reading(columns []lake.Column) *lake.Table {
@@ -422,12 +439,12 @@ func (j *job) reading(columns []lake.Column) *lake.Table {
 func (j *job) part(progress *models.LakeProgress) (next, error) {
 	limits := services.From(j.ctx).Settings.Lake
 	home := tenant.Organization(j.ctx).ULID
-	now, err := j.described()
+	now, err := j.described(math.MaxInt64)
 	if err != nil {
 		return nothing, err
 	}
 	// A column that went away stays in the lake, and is empty in the rows that come from now on.
-	there := slices.DeleteFunc(slices.Clone(progress.Columns), func(column lake.Column) bool { return now[column.Name] == nil })
+	there := slices.DeleteFunc(slices.Clone(progress.Columns), func(column lake.Column) bool { return now[column.Source()] == nil })
 	table := j.reading(there)
 	pace, err := Of(j.ctx, j.source.ID)
 	if err != nil {

@@ -1,5 +1,16 @@
 import { api, http } from '@/lib/http';
-import type { Erasure, LakePlan, LakeRun, LakeState, LakeTable, Offer, Pace, Trace, Wish } from './types';
+import type {
+  Decision,
+  Erasure,
+  LakePlan,
+  LakeRun,
+  LakeState,
+  LakeTable,
+  Offer,
+  Pace,
+  Trace,
+  Wish,
+} from './types';
 
 const BASE = '/api/v1/lake';
 const run = (table: string, ulid: string) => `${BASE}/tables/${table}/runs/${ulid}`;
@@ -18,6 +29,8 @@ export const lakeApi = {
     api.post<LakeTable>(`${BASE}/tables`, wish),
   update: (ulid: string, wish: Wish) => api.put<LakeTable>(`${BASE}/tables/${ulid}`, wish),
   remove: (ulid: string) => api.delete<null>(`${BASE}/tables/${ulid}`),
+  settle: (ulid: string, column: string, decision: Decision) =>
+    api.post<LakeTable>(`${BASE}/tables/${ulid}/changes`, { column, decision }),
 
   runs: async (ulid: string, page: number) => {
     const answer = await http<LakeRun[]>(`${BASE}/tables/${ulid}/runs?page=${page}`);

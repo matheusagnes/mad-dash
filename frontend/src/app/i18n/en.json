@@ -5707,10 +5707,14 @@
         "hours": "Review the hours.",
         "dataSourceUlid": "This kind of database cannot be copied yet.",
         "engine": "The lake has no connection to change. To delete it, stop copying its tables first.",
-        "places": "One of these columns does not say whose the row is. Look again and choose another."
+        "places": "One of these columns does not say whose the row is. Look again and choose another.",
+        "column": "This column was already decided, or changed again. Reload the page to see how it is.",
+        "decision": "This cannot be done with this column. Review the columns of the table.",
+        "personal": "This column has personal data. Choose how to copy it in the list of columns."
       },
       "no_source": "The connection is in the trash, or its rows may not be copied.",
-      "source_changed": "The table, its key or its date of change is no longer in the database.",
+      "source_changed": "The key of the table or its date of change is no longer in the database.",
+      "table_gone": "The table is no longer in the database, or this connection may not read it any more.",
       "no_key": "A table without a key can only be copied with fewer rows. Choose a key.",
       "too_many_rows": "The table has more rows than can be copied.",
       "too_long": "The copy took longer than it may and stopped.",
@@ -7485,6 +7489,7 @@
         "lake_key_unknown": "The copy is stopped: somebody was erased from the lake with an APP_KEY that the server does not have any more. Put the previous key in APP_PREVIOUS_KEYS.",
         "lake_held": "A check held the copy. Open the table and decide whether it is published.",
         "lake_late": "The copy is more than 30 minutes late. Check the scheduler and the queue.",
+        "lake_changed": "The table lost a column at the origin. Open the table and choose what to do with it.",
         "lake_running": "The table is being copied.",
         "lake_empty": "Nothing was copied yet.",
         "transform_ok": "The last time worked.",
@@ -9837,7 +9842,9 @@
       "treatment": "What to do",
       "personal": "What it is",
       "askAdmin": "Only an administrator can copy it as it is.",
-      "left": "Files and images cannot be copied: {{columns}}."
+      "left": "Files and images cannot be copied: {{columns}}.",
+      "gone": "no longer at the origin",
+      "sourceName": "at the origin: {{name}}"
     },
     "treatments": {
       "keep": "Copy as it is",
@@ -10019,6 +10026,46 @@
       "newer": "Newer",
       "older": "Older"
     },
+    "changes": {
+      "waiting_one": "1 column to decide",
+      "waiting_other": "{{count}} columns to decide",
+      "title_one": "A column changed at the origin",
+      "title_other": "{{count}} columns changed at the origin",
+      "subtitle": "Choose what to do. Until then, dashboards go on with what is already in the lake.",
+      "running": "The table is being copied. You can choose as soon as the copy ends.",
+      "new": "The column {{column}} is new at the origin ({{type}}) and is not being copied.",
+      "personal": "By its name, it may have personal data: {{personal}}.",
+      "gone": "The column {{column}} is no longer at the origin. New rows arrive without it.",
+      "goneNeeded": "The column {{column}} is no longer at the origin. The copy needs it to know which rows are new, so it stopped.",
+      "like": "It looks like it is called {{like}} now.",
+      "type": "The column {{column}} was {{was}} and is now {{type}} ({{native}}). The new values do not fit in the copy, so it stopped.",
+      "typeOut": "The column {{column}} is now {{native}}, which cannot be copied. The copy stopped.",
+      "types": {
+        "BOOLEAN": "yes or no",
+        "INTEGER": "a whole number",
+        "BIGINT": "a whole number",
+        "DECIMAL": "a number with decimals",
+        "DOUBLE": "a number",
+        "VARCHAR": "text",
+        "DATE": "a date",
+        "TIMESTAMP": "a date and time",
+        "TIMESTAMPTZ": "a date and time with time zone"
+      },
+      "decisions": {
+        "copy": "Copy it too",
+        "leave_out": "Do not copy",
+        "keep": "Keep it in the lake",
+        "remove": "Take it out of the lake",
+        "join": "It is the same one, renamed",
+        "accept": "Accept the new type"
+      },
+      "choose": "Review the columns",
+      "removeTitle": "Take {{column}} out of the lake?",
+      "removeSays": "What was copied of this column goes away from the lake, and dashboards that use it stop working.",
+      "removeForGood": "It is no longer at the origin, so it cannot be copied again.",
+      "done": "Done.",
+      "again": "Done. The whole table will be copied again."
+    },
     "remove": {
       "button": "Stop copying",
       "title": "Stop copying “{{table}}”?",
@@ -10036,7 +10083,8 @@
     "problems": {
       "lake": {
         "no_source": "The connection it comes from was deleted, or does not allow copies any more.",
-        "source_changed": "The table changed at the origin. Either it is gone, or the column that tells its rows apart or its date of change is.",
+        "source_changed": "The table changed at the origin: the column that tells its rows apart or its date of change is gone.",
+        "table_gone": "The table is no longer at the origin, or this connection may not read it any more. What was already in the lake stays there.",
         "no_key": "The table has nothing that tells its rows apart, and is too large to be copied like that.",
         "too_many_rows": "The table has more rows than this server copies at once. Copy only what changed, or ask for a higher limit.",
         "too_long": "The copy took longer than it may. Read faster, or copy only what changed.",

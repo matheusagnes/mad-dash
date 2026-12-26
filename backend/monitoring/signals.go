@@ -3,6 +3,7 @@
 package monitoring
 
 import (
+	"slices"
 	"time"
 
 	"app/api"
@@ -77,9 +78,12 @@ func ofLake(table *models.LakeTable, last *models.LakeRun, now time.Time) Signal
 	if state == models.LakeBroken && last.Error != nil && *last.Error == api.LakeKeyUnknown {
 		signal.Code = "lake_key_unknown"
 	}
+	gone := func(change models.LakeChange) bool { return change.Kind == models.LakeColumnGone }
 	switch state {
 	case models.LakeOK:
-		signal.State = Fine
+		if signal.State = Fine; slices.ContainsFunc(table.Changed(), gone) {
+			signal.State, signal.Code = Attention, "lake_changed"
+		}
 	case models.LakeRunning:
 		signal.State = Running
 	case models.LakeEmpty:

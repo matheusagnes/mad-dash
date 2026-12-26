@@ -5707,10 +5707,14 @@
         "hours": "Revisa los horarios.",
         "dataSourceUlid": "Todavía no se puede copiar de este tipo de base de datos.",
         "engine": "El lake no tiene conexión que cambiar. Para eliminarlo, deja antes de copiar las tablas.",
-        "places": "Una de estas columnas no dice de quién es la fila. Busque de nuevo y elija otra."
+        "places": "Una de estas columnas no dice de quién es la fila. Busque de nuevo y elija otra.",
+        "column": "Esta columna ya se decidió, o cambió de nuevo. Recargue la página para ver cómo está.",
+        "decision": "Eso no se puede hacer con esta columna. Revise las columnas de la tabla.",
+        "personal": "Esta columna tiene datos personales. Elija cómo copiarla en la lista de columnas."
       },
       "no_source": "La conexión está en la papelera, o sus filas no se pueden copiar.",
-      "source_changed": "La tabla, su clave o su fecha de modificación ya no existe en la base.",
+      "source_changed": "La clave de la tabla o su fecha de modificación ya no existe en la base.",
+      "table_gone": "La tabla ya no existe en la base, o esta conexión ya no puede leerla.",
       "no_key": "Una tabla sin clave solo se puede copiar con menos filas. Elige una clave.",
       "too_many_rows": "La tabla tiene más filas de las que se pueden copiar.",
       "too_long": "La copia tardó más de lo permitido y se detuvo.",
@@ -7485,6 +7489,7 @@
         "lake_key_unknown": "La copia está detenida: alguien fue borrado del lake con una APP_KEY que el servidor ya no tiene. Ponga la clave anterior en APP_PREVIOUS_KEYS.",
         "lake_held": "Una comprobación retuvo la copia. Abra la tabla y decida si se publica.",
         "lake_late": "La copia lleva más de 30 minutos de retraso. Revise el programador y la cola.",
+        "lake_changed": "La tabla perdió una columna en el origen. Abra la tabla y elija qué hacer con ella.",
         "lake_running": "La tabla se está copiando.",
         "lake_empty": "Todavía no se copió nada.",
         "transform_ok": "La última vez funcionó.",
@@ -9837,7 +9842,9 @@
       "treatment": "Qué hacer",
       "personal": "Qué dato es",
       "askAdmin": "Solo un administrador puede copiar este dato tal como está.",
-      "left": "No se pueden copiar archivos ni imágenes: {{columns}}."
+      "left": "No se pueden copiar archivos ni imágenes: {{columns}}.",
+      "gone": "ya no existe en el origen",
+      "sourceName": "en el origen: {{name}}"
     },
     "treatments": {
       "keep": "Copiar tal como está",
@@ -10019,6 +10026,46 @@
       "newer": "Más nuevas",
       "older": "Más antiguas"
     },
+    "changes": {
+      "waiting_one": "1 columna por decidir",
+      "waiting_other": "{{count}} columnas por decidir",
+      "title_one": "Una columna cambió en el origen",
+      "title_other": "{{count}} columnas cambiaron en el origen",
+      "subtitle": "Elija qué hacer. Mientras tanto, los paneles siguen con lo que ya está en el lake.",
+      "running": "La tabla se está copiando. Podrá elegir en cuanto termine la copia.",
+      "new": "La columna {{column}} es nueva en el origen ({{type}}) y no se está copiando.",
+      "personal": "Por su nombre, puede tener datos personales: {{personal}}.",
+      "gone": "La columna {{column}} ya no existe en el origen. Las filas nuevas llegan sin ella.",
+      "goneNeeded": "La columna {{column}} ya no existe en el origen. La copia la necesita para saber qué filas son nuevas, así que se detuvo.",
+      "like": "Parece que ahora se llama {{like}}.",
+      "type": "La columna {{column}} era {{was}} y ahora es {{type}} ({{native}}). Los valores nuevos no caben en la copia, así que se detuvo.",
+      "typeOut": "La columna {{column}} ahora es {{native}}, que no se puede copiar. La copia se detuvo.",
+      "types": {
+        "BOOLEAN": "sí o no",
+        "INTEGER": "número entero",
+        "BIGINT": "número entero",
+        "DECIMAL": "número con decimales",
+        "DOUBLE": "número",
+        "VARCHAR": "texto",
+        "DATE": "fecha",
+        "TIMESTAMP": "fecha y hora",
+        "TIMESTAMPTZ": "fecha y hora con zona horaria"
+      },
+      "decisions": {
+        "copy": "Copiarla también",
+        "leave_out": "No copiar",
+        "keep": "Mantenerla en el lake",
+        "remove": "Quitarla del lake",
+        "join": "Es la misma, con otro nombre",
+        "accept": "Aceptar el nuevo tipo"
+      },
+      "choose": "Revisar las columnas",
+      "removeTitle": "¿Quitar {{column}} del lake?",
+      "removeSays": "Lo que ya se copió de esta columna desaparece del lake, y los paneles que la usan dejan de funcionar.",
+      "removeForGood": "Ya no existe en el origen, así que no se puede volver a copiar.",
+      "done": "Listo.",
+      "again": "Listo. La tabla se copiará entera de nuevo."
+    },
     "remove": {
       "button": "Dejar de copiar",
       "title": "¿Dejar de copiar “{{table}}”?",
@@ -10036,7 +10083,8 @@
     "problems": {
       "lake": {
         "no_source": "La conexión de origen se eliminó, o ya no permite copias.",
-        "source_changed": "La tabla cambió en el origen: ella misma, la columna que identifica cada fila o la fecha de cambio ya no existe.",
+        "source_changed": "La tabla cambió en el origen: la columna que identifica cada fila o la fecha de cambio ya no existe.",
+        "table_gone": "La tabla ya no existe en el origen, o esta conexión ya no puede leerla. Los datos que ya estaban en el lake siguen allí.",
         "no_key": "La tabla no tiene nada que identifique cada fila y es demasiado grande para copiarla así.",
         "too_many_rows": "La tabla tiene más filas de las que este servidor copia de una vez. Copia solo lo que cambió, o pide un límite mayor.",
         "too_long": "La copia pasó del tiempo permitido. Aumenta la velocidad de lectura, o copia solo lo que cambió.",

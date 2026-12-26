@@ -5707,10 +5707,14 @@
         "hours": "Revoyez les heures.",
         "dataSourceUlid": "Ce type de base de données ne peut pas encore être copié.",
         "engine": "Le Lake n’a pas de connexion à modifier. Pour le supprimer, arrêtez d’abord la copie de ses tables.",
-        "places": "L’une de ces colonnes ne dit pas à qui est la ligne. Cherchez de nouveau et choisissez-en une autre."
+        "places": "L’une de ces colonnes ne dit pas à qui est la ligne. Cherchez de nouveau et choisissez-en une autre.",
+        "column": "Cette colonne a déjà été décidée, ou a encore changé. Rechargez la page pour voir où elle en est.",
+        "decision": "Cela n’est pas possible avec cette colonne. Revoyez les colonnes de la table.",
+        "personal": "Cette colonne contient des données personnelles. Choisissez comment la copier dans la liste des colonnes."
       },
       "no_source": "La connexion est dans la corbeille, ou ses lignes ne peuvent pas être copiées.",
-      "source_changed": "La table, sa clé ou sa date de modification n’est plus dans la base de données.",
+      "source_changed": "La clé de la table ou sa date de modification n’est plus dans la base de données.",
+      "table_gone": "La table n’existe plus dans la base de données, ou cette connexion ne peut plus la lire.",
       "no_key": "Une table sans clé ne peut être copiée qu’avec moins de lignes. Choisissez une clé.",
       "too_many_rows": "La table compte plus de lignes qu’il n’est possible d’en copier.",
       "too_long": "La copie a dépassé le temps autorisé et s’est arrêtée.",
@@ -7485,6 +7489,7 @@
         "lake_key_unknown": "La copie est arrêtée : quelqu’un a été effacé du lake avec une APP_KEY que le serveur n’a plus. Mettez la clé précédente dans APP_PREVIOUS_KEYS.",
         "lake_held": "Un contrôle a retenu la copie. Ouvrez la table et décidez si elle est publiée.",
         "lake_late": "La copie a plus de 30 minutes de retard. Vérifiez le planificateur et la file d’attente.",
+        "lake_changed": "La table a perdu une colonne à l’origine. Ouvrez la table et choisissez quoi en faire.",
         "lake_running": "La table est en cours de copie.",
         "lake_empty": "Rien n’a encore été copié.",
         "transform_ok": "La dernière fois a marché.",
@@ -9837,7 +9842,9 @@
       "treatment": "Que faire",
       "personal": "Type de donnée",
       "askAdmin": "Seul un administrateur peut la copier telle quelle.",
-      "left": "Les fichiers et les images ne peuvent pas être copiés : {{columns}}."
+      "left": "Les fichiers et les images ne peuvent pas être copiés : {{columns}}.",
+      "gone": "n’existe plus à l’origine",
+      "sourceName": "à l’origine : {{name}}"
     },
     "treatments": {
       "keep": "Copier telle quelle",
@@ -10019,6 +10026,46 @@
       "newer": "Plus récentes",
       "older": "Plus anciennes"
     },
+    "changes": {
+      "waiting_one": "1 colonne à décider",
+      "waiting_other": "{{count}} colonnes à décider",
+      "title_one": "Une colonne a changé à l’origine",
+      "title_other": "{{count}} colonnes ont changé à l’origine",
+      "subtitle": "Choisissez quoi faire. D’ici là, les tableaux de bord gardent ce qui est déjà dans le lake.",
+      "running": "La table est en cours de copie. Vous pourrez choisir dès que la copie sera terminée.",
+      "new": "La colonne {{column}} est nouvelle à l’origine ({{type}}) et n’est pas copiée.",
+      "personal": "D’après son nom, elle peut contenir des données personnelles : {{personal}}.",
+      "gone": "La colonne {{column}} n’existe plus à l’origine. Les nouvelles lignes arrivent sans elle.",
+      "goneNeeded": "La colonne {{column}} n’existe plus à l’origine. La copie en a besoin pour savoir quelles lignes sont nouvelles, elle s’est donc arrêtée.",
+      "like": "Elle semble s’appeler maintenant {{like}}.",
+      "type": "La colonne {{column}} était de type {{was}} et est maintenant de type {{type}} ({{native}}). Les nouvelles valeurs ne tiennent pas dans la copie, qui s’est donc arrêtée.",
+      "typeOut": "La colonne {{column}} est maintenant de type {{native}}, qui ne peut pas être copié. La copie s’est arrêtée.",
+      "types": {
+        "BOOLEAN": "oui ou non",
+        "INTEGER": "nombre entier",
+        "BIGINT": "nombre entier",
+        "DECIMAL": "nombre décimal",
+        "DOUBLE": "nombre",
+        "VARCHAR": "texte",
+        "DATE": "date",
+        "TIMESTAMP": "date et heure",
+        "TIMESTAMPTZ": "date et heure avec fuseau horaire"
+      },
+      "decisions": {
+        "copy": "La copier aussi",
+        "leave_out": "Ne pas copier",
+        "keep": "La garder dans le lake",
+        "remove": "La retirer du lake",
+        "join": "C’est la même, renommée",
+        "accept": "Accepter le nouveau type"
+      },
+      "choose": "Revoir les colonnes",
+      "removeTitle": "Retirer {{column}} du lake ?",
+      "removeSays": "Ce qui a été copié de cette colonne disparaît du lake, et les tableaux de bord qui l’utilisent ne fonctionnent plus.",
+      "removeForGood": "Elle n’existe plus à l’origine, elle ne pourra donc pas être copiée à nouveau.",
+      "done": "C’est fait.",
+      "again": "C’est fait. Toute la table va être copiée à nouveau."
+    },
     "remove": {
       "button": "Arrêter la copie",
       "title": "Arrêter de copier « {{table}} » ?",
@@ -10036,7 +10083,8 @@
     "problems": {
       "lake": {
         "no_source": "La connexion d’origine a été supprimée, ou n’autorise plus les copies.",
-        "source_changed": "La table a changé à l’origine : elle n’existe plus, ou la colonne qui identifie les lignes ou celle de la date de modification.",
+        "source_changed": "La table a changé à l’origine : la colonne qui identifie les lignes ou celle de la date de modification n’existe plus.",
+        "table_gone": "La table n’existe plus à l’origine, ou cette connexion ne peut plus la lire. Les données déjà dans le lake y restent.",
         "no_key": "La table n’a rien qui identifie ses lignes et elle est trop grande pour être copiée ainsi.",
         "too_many_rows": "La table a plus de lignes que ce serveur n’en copie en une fois. Copiez seulement les changements, ou demandez une limite plus haute.",
         "too_long": "La copie a dépassé la durée permise. Lisez plus vite, ou copiez seulement les changements.",

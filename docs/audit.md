@@ -33,7 +33,7 @@ line, and the application refuses to do either.
 | `template_applied` | the customer, the template, and whether the copy was made or updated |
 | `customer_content_changed` | a collection or a connection is of another customer now, or of none |
 | `brand_changed`, `theme_created`, `theme_changed`, `theme_deleted` | how the organization [looks](brand-and-themes.md) to others: which parts changed, and not what is in the files |
-| `lake_table_added`, `lake_table_changed`, `lake_table_removed` | a table that is copied to the [lake](lake.md): how many columns, and how many of them are personal and go as they are |
+| `lake_table_added`, `lake_table_changed`, `lake_table_removed` | a table that is copied to the [lake](lake.md): how many columns, and how many of them are personal and go as they are. After a [change in the database](lake.md#when-your-table-changes), which column and what was decided |
 | `lake_copy_published`, `lake_copy_discarded` | what a person decided about a copy that a check held |
 | `lake_plan_proposed`, `lake_plan_approved`, `lake_plan_refused` | a plan that an assistant or an agent wrote, and what a person decided |
 | `lake_person_erased` | a person was erased from the lake: in how many columns, and not who |

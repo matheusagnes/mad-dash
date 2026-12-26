@@ -65,6 +65,34 @@ func TestPages(t *testing.T) {
 	}
 }
 
+func TestAColumnIsReadByTheNameThatItHasNow(t *testing.T) {
+	table := &Table{Engine: transport.Postgres, Name: "t", Key: []string{"id"}, Changed: "at", Columns: []Column{
+		{Name: "id", From: "code"}, {Name: "at", From: "changed at"}, {Name: "name"},
+	}}
+	mark := Mark{Number: 1}
+	const page = `SELECT "changed at", "code", "code", "changed at", "name" FROM "t" WHERE "changed at" >= ? AND "changed at" <= ? ORDER BY "t"."changed at", "t"."code" LIMIT 5`
+	if query, _ := table.Page(Range{Since: &mark, Until: &mark}, nil, 5); query != page {
+		t.Errorf("%s\n%s", query, page)
+	}
+	if query, _ := table.Rows([][]Mark{{mark}}); query != `SELECT "code", "changed at", "name" FROM "t" WHERE ("code" = ?)` {
+		t.Error(query)
+	}
+	if query := table.Latest(); query != `SELECT MAX("changed at") FROM "t"` {
+		t.Error(query)
+	}
+}
+
+func TestWhichTypesFit(t *testing.T) {
+	for types, want := range map[[2]string]bool{
+		{Integer, Bigint}: true, {Bigint, Integer}: true, {Date, Timestamp}: true, {Text, Date}: true, {"DECIMAL(10,2)", "DECIMAL(20,4)"}: true, {"DECIMAL(10,2)", Bigint}: true,
+		{Double, "DECIMAL(10,2)"}: true, {Bigint, Text}: false, {"DECIMAL(38,0)", "DECIMAL(38,10)"}: false, {Timestamp, Moment}: false, {Bigint, Double}: false, {Integer, Boolean}: false,
+	} {
+		if Fits(types[0], types[1]) != want {
+			t.Errorf("%s in %s: %v", types[1], types[0], !want)
+		}
+	}
+}
+
 func TestNumbersWithManyDigitsAreComparedExactly(t *testing.T) {
 	table := &Table{Engine: transport.MySQL, Name: "t", Key: []string{"id", "code"}, Columns: []Column{
 		{Name: "id", Native: "bigint(20) unsigned", Type: "DECIMAL(20,0)"}, {Name: "code", Native: "decimal(30,2)", Type: "DECIMAL(30,2)"},

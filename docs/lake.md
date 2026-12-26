@@ -66,9 +66,27 @@ Until it works, **Data › Lake** says to an administrator which of these is mis
   that does not exist, as `0000-00-00`, is empty. A `numeric` of PostgreSQL that says no size keeps 28
   digits before the point and 10 after it, and a `decimal` with more than 38 digits keeps about 15
   of them. What is said of a table before copying it marks these columns.
-- A new column in your table is not copied until somebody chooses it. One that goes away stays in
-  the lake, empty in the rows that come from then on. When the table, its key or its date of change
-  goes away, the copy stops with `lake.source_changed`, and what was there stays.
+
+### When your table changes
+
+The columns of your database are looked at again at least once a day. What is another there waits
+for a person on the page of the table, and nothing changes in the lake before that:
+
+| In your database | Until somebody decides | What can be decided |
+|---|---|---|
+| a new column | it is not copied | copy it, or leave it out. One that may be personal is chosen in the list of columns |
+| a column is gone | the copies go on, without values in it for the rows that come | keep it, or take it out of the lake |
+| a column is gone and there is a new one of the same type | the same | that it is the same column. It keeps its name in the lake, so dashboards go on |
+| a type with room for more, as an integer that is a larger one | nothing: the lake grows with it | |
+| a type that does not fit in the one of before | the copy stops with `lake.types_changed` | accept the new type, or take the column out |
+| the key or the date of change is gone | the copy stops with `lake.source_changed` | that it has another name now, or another way to copy the table |
+| the table is gone | the copy stops with `lake.table_gone` | |
+
+What was published stays there in all of them. Copying a new column, taking one out, joining two names
+and accepting a type copy the whole table again. A column that you keep has the values from before only
+in the rows that do not come again: a table that is copied whole each time loses them in the next copy.
+Editors decide, and the [audit](audit.md) tells who did. No values of the new columns are in the notice, only names
+and types.
 
 ### Connected accounts
 

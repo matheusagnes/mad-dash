@@ -12,7 +12,29 @@ export interface LakeColumn {
   type: string;
   personal: Personal | '';
   treatment: Exclude<Treatment, 'keep'> | '';
+  /** The name at the origin, when it is not `name` any more. */
+  from?: string;
+  /** It is not at the origin any more, and somebody chose to keep it. */
+  gone?: boolean;
 }
+
+/** A column that is not at the origin as it was when the columns were chosen. */
+export interface LakeChange {
+  kind: 'new' | 'gone' | 'type';
+  /** In the lake, unless it is new. */
+  name: string;
+  native: string;
+  /** Empty for what cannot be copied. */
+  type: string;
+  was: string;
+  /** The new column that one that is gone may be, with another name. */
+  like: string;
+  personal: Personal | '';
+  /** It tells the rows apart, or says what changed. */
+  needed: boolean;
+}
+
+export type Decision = 'copy' | 'leave_out' | 'keep' | 'remove' | 'join' | 'accept';
 
 export interface LakeState {
   /** In this installation. */
@@ -114,6 +136,7 @@ export interface LakeTable {
   publishedAt: string | null;
   lastRun: LakeRun | null;
   state: LakeTableState;
+  changes: LakeChange[];
   createdAt: string | null;
   updatedAt: string | null;
 }

@@ -69,6 +69,7 @@ export const makeTable = (edited: Partial<LakeTable> = {}): LakeTable => ({
   publishedAt: '2026-12-26T09:01:00Z',
   lastRun: makeRun(),
   state: 'ok',
+  changes: [],
   createdAt: '2026-12-20T09:00:00Z',
   updatedAt: '2026-12-26T09:01:00Z',
   ...edited,

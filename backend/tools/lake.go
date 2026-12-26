@@ -320,7 +320,8 @@ func nextOf(table jsontext.Value) string {
 
 var nextSteps = map[string]string{
 	api.LakeNoSource:      "The connection is in the trash, or its rows may not be copied any more. A person restores it, or removes this copy.",
-	api.LakeSourceChanged: "The table, its key or its date of change is not in the database as it was. Look at it with inspect_lake_source, and propose a plan for this table.",
+	api.LakeTableGone:     "The table is not in the database any more, or the connection may not see it. A person looks at the connection.",
+	api.LakeSourceChanged: "Its key or its date of change is not in the database as it was. Look at it with inspect_lake_source, and propose a plan for this table.",
 	api.LakeNoKey:         "There are too many rows for a table without a key. Whoever keeps the database adds one, or the plan leaves columns out.",
 	api.LakeTooManyRows:   "The table has more rows than this installation copies at once. Whoever runs it can raise MD_LAKE_MAX_ROWS.",
 	api.LakeTooLong:       "Reading took longer than this installation allows. Copy only what changed, leave columns out, or let whoever runs it raise MD_LAKE_MAX_MINUTES.",
