@@ -31,6 +31,9 @@ among compatible choices without changing their reading order.
 
 On narrow screens the result and inspector stack.
 
+What each chart needs, colors by rule, goals, trend lines, axes and formats are in
+[charts](charts.md).
+
 ### Automatic category colors
 
 With automatic colors, a category keeps the same palette slot when rows are

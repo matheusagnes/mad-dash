@@ -1,0 +1,100 @@
+# Charts, colors, goals and formats
+
+Everything on this page is chosen in the **Visual** tab of the [editor](analysis-editor.md),
+kept in `display.style` of the widget, and **drawn by the server**: which cell is red, where a
+goal is and which numbers a trend line has are the same in the studio, in an embedded dashboard,
+in a public link and for an agent. The browser only paints them. The keys that an agent or a
+script writes are in [`widget-spec.md`](../backend/tools/reference/widget-spec.md), which is also
+the MCP resource.
+
+Emails and chat messages have numbers and not charts, so the colors do not reach them.
+
+## Which chart needs what
+
+| Chart | Groups | Numbers | |
+|---|---|---|---|
+| Pie | 1 | 1 | |
+| Waterfall | 1 | 1 | what adds, what takes away, and the total at the end |
+| Heat map | 2 | 1 | a color for each pair |
+| Calendar | 1 date | 1 | a square for each day |
+| Map of Brazil | 1 | 1 | the state by its abbreviation, name or code of the IBGE |
+| Radar | 1 | 1 or more | |
+| Treemap, Sunburst | 1 to 4 | 1 | from the largest group to the smallest |
+| Flow | 2 | 1 | from the first group to the second |
+| Distribution | 1 to 4 | 1 | the quartiles of the rows of each group, by the first one |
+| Timeline | a name and two dates | 0 | one more text gives the colors |
+
+A chart says under it what it had to leave out, with a count and some examples: a name that is
+not a state, a row without a date, a negative slice of a pie. In a heat map and in a map, a place
+**without a number is not a zero**: it stays without a color, and the legend says so.
+
+Charts with more than 45 dates get a slider to look closer at a part of them.
+
+## Colors by rule
+
+In a table, a pivot, a scorecard and a trend. Each one is about a column:
+
+- **A rule** colors what follows it: less than 20, between two numbers, empty, containing a text.
+  It may compare with another column. The first rule that fits wins.
+- **The size of the number** (table and pivot) goes from little to a lot, or from bad to good around
+  a neutral point.
+- **A bar in the cell** (table and pivot) goes from zero, to both sides when there are negatives.
+
+A color never comes alone. A rule has a sign and the words of what it means, which screen readers
+say too, and texts keep a contrast of at least 4.5 over it with the palettes of the product, in the
+light and in the dark mode.
+
+## Goals and trend lines
+
+A goal is a fixed number, or a metric of the same question, which is then a line and not one more
+series. The axis always has room for it. In a scorecard and in a trend it shows under the number;
+in a gauge and in a progress bar it is the end; and **a table gets a column with how much of the
+goal each row reached**.
+
+A trend line is the straight line closest to the points, by least squares. Over a stack it is the
+one of the sum.
+
+## One series per year
+
+In a line or in grouped bars over time, **One series per year** puts January next to January. It
+works by day, week (ISO 8601), month and quarter, and the filter of the question has to reach more
+than one year. A goal taken from another metric is left out of it, because each label then has one
+goal for each year. A click on such a chart filters nothing: a month of all the years is not a
+period.
+
+## Axes and stacks
+
+Titles, first and last number, how many marks, whether it begins at zero, and a logarithm. A
+logarithm has no zero and no negatives: with one of them in the answer the chart goes back to the
+ordinary scale and says so. It does not go with a stack, whose heights would not add up.
+**Stacked to 100%** shows what part of each label every series is, and the parts of each label add
+up to 100.
+
+## Formats
+
+One for the widget, and one for each column over it. Besides number, currency and percent:
+
+- **duration**, of a number in milliseconds, seconds, minutes, hours or days: 5400 seconds are
+  `1 h 30 min`.
+- **date**, in nine styles. Without a choice, months, quarters and years are written as such.
+- a text **before** and **after** the number, of up to 12 characters, and a **multiplier**: 0.01 for
+  an amount kept in cents.
+
+A field and a metric of a model may have them for every widget at once: see
+[semantic types](semantic-layer.md#semantic-types).
+
+## The colors of the organization
+
+**Settings › Organization › Chart colors** has up to six colors, which take the place of the first
+ones of the product in the studio, in embedded dashboards and in public links. Only owners and
+admins change them (`PATCH /api/v1/organizations/current` with `palette`, a list of `#rrggbb`, or
+`null` for the ones of the product). The screen warns about a color that is hard to see over the
+light or over the dark background. When the page of a customer sends an accent
+(`host:init.theme.accent`), it stays the first color of the charts there.
+
+## What visitors are not told
+
+A color, a goal or a percentage of a goal may come from a column that the widget does not show.
+Somebody with a public link or an embedded dashboard gets the color and its words, and never the
+name nor the value of that column. The line of a goal is drawn to be read, so its numbers do show;
+its name is the one that the author wrote, or just "Goal".
