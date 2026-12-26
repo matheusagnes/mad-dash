@@ -418,7 +418,11 @@ func (r *sparkRows) describe() error {
 		if types := column.GetTypeDesc().GetTypes(); len(types) > 0 && types[0].PrimitiveEntry != nil {
 			entry := types[0].PrimitiveEntry
 			kind = strings.TrimSuffix(entry.Type.String(), "_TYPE")
-			if facts := entry.GetTypeQualifiers().GetQualifiers(); kind == "DECIMAL" && facts["precision"] != nil && facts["scale"] != nil {
+			var facts map[string]*hiveserver.TTypeQualifierValue
+			if entry.TypeQualifiers != nil {
+				facts = entry.TypeQualifiers.Qualifiers
+			}
+			if kind == "DECIMAL" && facts["precision"] != nil && facts["scale"] != nil {
 				kind = fmt.Sprintf("DECIMAL(%d,%d)", facts["precision"].GetI32Value(), facts["scale"].GetI32Value())
 			}
 		}
