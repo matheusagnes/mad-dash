@@ -54,13 +54,21 @@ func part(sql, engine string, from, rows int) (string, error) {
 		// Around it, MySQL would refuse two columns with the same name.
 		own := c.own
 
-		return fmt.Sprintf("%sLIMIT %d OFFSET %d%s", c.sql[:own.start], min(rows, max(0, own.rows-from)), own.skip+from, c.sql[own.end:]), nil
+		return c.sql[:own.start] + page(engine, min(rows, max(0, own.rows-from)), own.skip+from) + c.sql[own.end:], nil
 	}
 	if c.limited || engine == "clickhouse" && c.joined {
-		return fmt.Sprintf("SELECT * FROM (%s\n) AS __md LIMIT %d OFFSET %d", c.sql, rows, from), nil
+		return "SELECT * FROM (" + c.sql + "\n) AS __md " + page(engine, rows, from), nil
 	}
 
-	return strings.TrimSpace(fmt.Sprintf("%s\nLIMIT %d OFFSET %d\n%s", c.sql[:c.end], rows, from, c.sql[c.end:])), nil
+	return strings.TrimSpace(c.sql[:c.end] + "\n" + page(engine, rows, from) + "\n" + c.sql[c.end:]), nil
+}
+
+func page(engine string, rows, from int) string {
+	if engine == "trino" { // which takes them in this order only
+		return fmt.Sprintf("OFFSET %d LIMIT %d", from, rows)
+	}
+
+	return fmt.Sprintf("LIMIT %d OFFSET %d", rows, from)
 }
 
 // Inside prepares a statement to be read by another one: body goes in its parentheses, and

@@ -165,7 +165,7 @@ func FuzzValidate(f *testing.F) {
 	}
 	write := regexp.MustCompile(`(?i)\b(update|delete|drop|alter|create|grant|revoke|vacuum|(insert|replace|truncate)\b\s*[^\s(]|into\s+(out|dump)file)\b`)
 	f.Fuzz(func(t *testing.T, sql string) {
-		for _, engine := range []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake", "oracle", "firebird", ""} {
+		for _, engine := range []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake", "oracle", "firebird", "redshift", "trino", ""} {
 			if Validate(sql, engine) != nil {
 				continue
 			}

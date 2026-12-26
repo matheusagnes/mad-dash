@@ -207,7 +207,7 @@ func address(source *models.DataSource) transport.Source {
 	case transport.SQLServer:
 		to.PlainText = !flag(source.Option("encrypt"), true)
 		to.AnyCertificate = flag(source.Option("trust_server_certificate"), false)
-	case transport.ClickHouse:
+	case transport.ClickHouse, transport.Trino:
 		to.PlainText = !flag(source.Option("secure"), false)
 	}
 	switch source.Engine {
@@ -224,7 +224,7 @@ func address(source *models.DataSource) transport.Source {
 // HasSSLModes tells whether a source takes ssl_mode, ssl_ca and ssl_cert in its options, and
 // the private key of the last one as its credentials.
 func HasSSLModes(source *models.DataSource) bool {
-	return slices.Contains([]string{transport.Postgres, transport.MySQL, transport.Oracle}, source.Engine)
+	return slices.Contains([]string{transport.Postgres, transport.Redshift, transport.MySQL, transport.Oracle}, source.Engine)
 }
 
 // Open reads a stored secret. Nil and empty are no secret.

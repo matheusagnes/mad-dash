@@ -40,7 +40,7 @@ func TestWhyAQueryFailed(t *testing.T) {
 			if got := ReasonOf(err); got != want {
 				t.Errorf("%s: %v is %q, want %q", query, err, got, want)
 			}
-			if refused := (*ServerError)(nil); errors.As(err, &refused) && !strings.HasPrefix(refused.Message, "Code: ") {
+			if refused := (*ServerError)(nil); errors.As(err, &refused) && source.Engine == ClickHouse && !strings.HasPrefix(refused.Message, "Code: ") {
 				t.Errorf("the message is %s", refused.Message)
 			}
 		}
@@ -73,6 +73,11 @@ func TestWhyASourceCannotBeEntered(t *testing.T) {
 		case ClickHouse:
 			// It answers when it is asked, and not when somebody enters.
 			delete(changes, ConnectTimedOut)
+		case Trino:
+			// Nor does it look for the catalog in a query without tables, or take a password here.
+			delete(changes, ConnectTimedOut)
+			delete(changes, UnknownDatabase)
+			delete(changes, AuthFailed)
 		}
 		for want, change := range changes {
 			changed := source

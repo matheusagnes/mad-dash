@@ -1,8 +1,8 @@
 name: Databases
 
-# The databases of old systems, in the oldest version that has an image and in a new one. They
-# are slow to start, so they only run for what they can break, and not while a pull request is a
-# draft, unless it has the label "databases".
+# The databases that are not in every test: the ones of old systems, in the oldest version that has
+# an image and in a new one, and the ones that take long to start. They only run for what they can
+# break, and not while a pull request is a draft, unless it has the label "databases".
 on:
   push:
     branches: [main]
@@ -29,6 +29,15 @@ jobs:
     if: github.event_name == 'push' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'databases')
     runs-on: ubuntu-latest
     services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: secret }
+        ports: ['5432:5432']
+        options: --name postgres --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
+      trino:
+        image: trinodb/trino:484
+        ports: ['8080:8080']
+        options: --health-cmd /usr/lib/trino/bin/health-check --health-interval 5s --health-retries 60
       oracle:
         image: gvenzl/oracle-xe:11-slim-faststart
         env: { ORACLE_PASSWORD: secret, APP_USER: test, APP_USER_PASSWORD: secret }
@@ -54,6 +63,8 @@ jobs:
     defaults:
       run: { working-directory: backend }
     env:
+      MD_TEST_REDSHIFT: postgres://postgres:secret@127.0.0.1:5432/postgres
+      MD_TEST_TRINO: http://test@127.0.0.1:8080/memory
       MD_TEST_ORACLE: oracle://test:secret@127.0.0.1:1521/XE
       MD_TEST_ORACLE23: oracle://test:secret@127.0.0.1:1522/FREEPDB1
       MD_TEST_FIREBIRD25: firebird://SYSDBA:secret@127.0.0.1:3049//firebird/data/test.fdb
@@ -81,4 +92,6 @@ jobs:
           exit
           SQL
           timeout 120 sh -c 'until docker exec oracle healthcheck.sh; do sleep 2; done'
+      # Redshift has no image. This has its functions, and the rest is what the two share.
+      - run: docker exec -i postgres psql -v ON_ERROR_STOP=1 -U postgres < engine/dbtest/redshift.sql
       - run: go test ./engine/transport ./engine/sqltext ./engine/sqlgen ./engine/calculation ./copies

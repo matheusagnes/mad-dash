@@ -135,7 +135,9 @@ func (d *Databases) DefaultSchema(ctx context.Context, source *models.DataSource
 		return text(source.Database), nil
 	case transport.Snowflake:
 		return cmp.Or(option(source, "schema"), "PUBLIC"), nil
-	case transport.Postgres:
+	case transport.Trino:
+		return strings.ToLower(cmp.Or(option(source, "schema"), "default")), nil
+	case transport.Postgres, transport.Redshift:
 		question = "SELECT current_schema()"
 	case transport.MySQL:
 		question = "SELECT DATABASE()"

@@ -95,6 +95,30 @@ var catalogs = map[string]catalog{
 			ORDER BY x.relname, k.position`,
 		quote: [2]string{`"`, `"`},
 	},
+	// Its catalog is the one of an old PostgreSQL, and svv_ has the views that are not bound to
+	// their tables too.
+	Redshift: {
+		tables: `SELECT t.table_name, t.table_type = 'VIEW', CASE WHEN c.reltuples >= 0 THEN c.reltuples::int8 END
+			FROM svv_tables t LEFT JOIN (
+				SELECT r.relname, r.reltuples FROM pg_class r JOIN pg_namespace n ON n.oid = r.relnamespace
+				WHERE n.nspname = current_schema() AND r.relkind = 'r'
+			) c ON c.relname = t.table_name
+			WHERE t.table_schema = current_schema() ORDER BY t.table_name`,
+		columns: `SELECT table_name, column_name, data_type, is_nullable = 'YES'
+			FROM svv_columns WHERE table_schema = current_schema() ORDER BY table_name, ordinal_position`,
+		primary: `SELECT k.table_name, k.column_name
+			FROM information_schema.table_constraints c JOIN information_schema.key_column_usage k
+				ON k.constraint_schema = c.constraint_schema AND k.constraint_name = c.constraint_name AND k.table_name = c.table_name
+			WHERE c.table_schema = current_schema() AND c.constraint_type = 'PRIMARY KEY'`,
+		foreign: `SELECT c.relname, a.attname, o.relname, oa.attname
+			FROM pg_constraint f JOIN pg_class c ON c.oid = f.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+			JOIN pg_class o ON o.oid = f.confrelid
+			JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = f.conkey[1]
+			JOIN pg_attribute oa ON oa.attrelid = o.oid AND oa.attnum = f.confkey[1]
+			WHERE n.nspname = current_schema() AND f.contype = 'f' AND array_upper(f.conkey, 1) = 1
+			ORDER BY f.conname`,
+		quote: [2]string{`"`, `"`},
+	},
 	MySQL: {
 		tables: `SELECT table_name, table_type LIKE '%VIEW%', table_rows
 			FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name`,
@@ -202,7 +226,7 @@ var catalogs = map[string]catalog{
 			WHERE COALESCE(i.rdb$system_flag, 0) = 0 ORDER BY i.rdb$relation_name, i.rdb$index_name, s.rdb$field_position`,
 		quote: [2]string{`"`, `"`},
 	},
-	// These three have no keys that they enforce, nor indexes.
+	// These have no keys that they enforce, nor indexes.
 	ClickHouse: {
 		tables: `SELECT name, engine LIKE '%View%', total_rows
 			FROM system.tables WHERE database = currentDatabase() ORDER BY name`,
@@ -218,6 +242,13 @@ var catalogs = map[string]catalog{
 			FROM {dataset}.INFORMATION_SCHEMA.COLUMNS ORDER BY table_name, ordinal_position`,
 		rows: `SELECT table_name, total_rows
 			FROM {region}.INFORMATION_SCHEMA.TABLE_STORAGE WHERE table_schema = {name}`,
+		counted: true,
+	},
+	Trino: {
+		tables: `SELECT table_name, table_type = 'VIEW', NULL
+			FROM information_schema.tables WHERE table_schema = {name} ORDER BY table_name`,
+		columns: `SELECT table_name, column_name, upper(data_type), is_nullable = 'YES'
+			FROM information_schema.columns WHERE table_schema = {name} ORDER BY table_name, ordinal_position`,
 		counted: true,
 	},
 	Snowflake: {
@@ -248,6 +279,8 @@ func (p *Pools) catalog(ctx context.Context, source Source) (questions catalog, 
 			if source.Location == "" {
 				questions.rows = ""
 			}
+		case *trino:
+			names = []string{"{name}", trinoText(source.trinoSchema())}
 		case *snowflake:
 			names = []string{
 				"{database}", `"` + strings.ReplaceAll(engine.context["database"], `"`, `""`) + `"`,

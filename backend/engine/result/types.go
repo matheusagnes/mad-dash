@@ -39,6 +39,25 @@ var types = map[string]map[string]Type{
 		Bytes:    "BYTEA",
 		String:   "TIME TIMETZ INTERVAL UUID TEXT VARCHAR BPCHAR NAME XML BIT VARBIT",
 	}),
+	// The names of the types in PostgreSQL, and the ones of its catalog.
+	"redshift": names(map[Type]string{
+		Number:   "INT2 INT4 INT8 FLOAT4 FLOAT8 NUMERIC OID SMALLINT INTEGER BIGINT DECIMAL REAL DOUBLE",
+		Boolean:  "BOOL BOOLEAN",
+		Date:     "DATE",
+		Datetime: "TIMESTAMP TIMESTAMPTZ",
+		JSON:     "SUPER",
+		Bytes:    "VARBYTE GEOMETRY GEOGRAPHY HLLSKETCH",
+		String:   "TIME TIMETZ INTERVAL TEXT VARCHAR BPCHAR NAME CHAR CHARACTER",
+	}),
+	"trino": names(map[Type]string{
+		Number:   "TINYINT SMALLINT INTEGER BIGINT REAL DOUBLE DECIMAL NUMBER",
+		Boolean:  "BOOLEAN",
+		Date:     "DATE",
+		Datetime: "TIMESTAMP",
+		JSON:     "JSON ROW MAP",
+		Bytes:    "VARBINARY HYPERLOGLOG P4HYPERLOGLOG TDIGEST QDIGEST GEOMETRY SPHERICALGEOGRAPHY",
+		String:   "VARCHAR CHAR TIME INTERVAL UUID IPADDRESS ARRAY",
+	}),
 	"mysql": names(map[Type]string{
 		Number:   "TINYINT SMALLINT MEDIUMINT INT BIGINT YEAR FLOAT DOUBLE DECIMAL",
 		Boolean:  "BIT",

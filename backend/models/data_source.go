@@ -11,7 +11,7 @@ import (
 )
 
 // Engines are the databases a data source can be in.
-var Engines = []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake", "oracle", "firebird"}
+var Engines = []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake", "oracle", "firebird", "redshift", "trino"}
 
 // DataSource is a database of a customer. Password, Credentials, SSHPassword and
 // SSHPrivateKey hold what is stored, which is encrypted: package sources opens them, and

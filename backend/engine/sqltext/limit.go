@@ -161,7 +161,7 @@ func hasOtherLimit(tokens []Token, engine string) bool {
 		switch {
 		case engine == "firebird" && (t.Is("rows") || (t.Is("first") || t.Is("skip")) && value && i > 0 && tokens[i-1].Is("select")),
 			t.Is("fetch") && (next.Is("first") || next.Is("next")),
-			t.Is("offset") && value && engine != "pgsql",
+			t.Is("offset") && value && engine != "pgsql" && engine != "redshift",
 			t.Is("top") && value && i > 0 && (tokens[i-1].Is("select") || tokens[i-1].Is("distinct")):
 			return true
 		}

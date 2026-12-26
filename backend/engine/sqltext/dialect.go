@@ -87,6 +87,16 @@ var (
 		quotes: "'\"", doubled: "'\"", backslash: "'",
 		dollars: doubleDollar, dashes: always, slashes: true,
 	}
+	// Where it came from a backslash was one more letter, or not, by a setting that it does not show.
+	redshift = Dialect{
+		quotes: "'\"", doubled: "'\"", backslash: "'", escapeStrings: true,
+		dollars: taggedDollarMaybe, dashes: always,
+	}
+	redshiftPlain = Dialect{
+		quotes: "'\"", doubled: "'\"", escapeStrings: true,
+		dollars: taggedDollarMaybe, dashes: always,
+	}
+	trino    = Dialect{quotes: "'\"", doubled: "'\"", dashes: always}
 	oracle   = Dialect{quotes: "'\"", doubled: "'\"", delimited: true, dashes: always}
 	firebird = oracle
 )
@@ -101,11 +111,15 @@ var dialects = map[string]Dialect{
 	"snowflake":  snowflake,
 	"oracle":     oracle,
 	"firebird":   firebird,
+	"trino":      trino,
 }
 
 // Dialects are all the ways a server of the engine may read a text. An engine that is not
 // known may be any of them.
 func Dialects(engine string) []Dialect {
+	if engine == "redshift" {
+		return []Dialect{redshift, redshiftPlain}
+	}
 	if known, ok := dialects[engine]; ok {
 		return []Dialect{known}
 	}

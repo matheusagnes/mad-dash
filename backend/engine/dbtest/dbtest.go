@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"app/engine/sqlgen"
 	"app/engine/transport"
@@ -43,6 +44,11 @@ var All = []Database{
 		Boolean: "boolean", Datetime: "DateTime64(6, 'UTC')", Moment: "DateTime64(6, 'UTC')", Tolerance: 1e-9},
 	{Name: "sqlserver", Engine: sqlgen.SQLServer, Variable: "MD_TEST_SQLSERVER",
 		Boolean: "bit", Datetime: "datetime2", Moment: "datetime2", Tolerance: 1e-5},
+	// A PostgreSQL with redshift.sql in it, or a real one.
+	{Name: "redshift", Engine: sqlgen.Redshift, Variable: "MD_TEST_REDSHIFT",
+		Boolean: "boolean", Datetime: "timestamp", Moment: "timestamptz", Tolerance: 1e-9},
+	{Name: "trino", Engine: sqlgen.Trino, Variable: "MD_TEST_TRINO",
+		Boolean: "boolean", Datetime: "timestamp(6)", Moment: "timestamp(6) with time zone", Tolerance: 1e-9},
 	// The oldest and the newest of each, because an ERP stays for many years in the one it has.
 	{Name: "oracle", Engine: sqlgen.Oracle, Variable: "MD_TEST_ORACLE",
 		Boolean: "number(1)", Datetime: "timestamp", Moment: "timestamp with time zone", Tolerance: 1e-9},
@@ -94,7 +100,7 @@ func (d Database) Create(table string, columns ...[2]string) string {
 		name, kind := column[0], column[1]
 		if upper {
 			name = `"` + name + `"`
-		} else {
+		} else if d.Engine != sqlgen.Trino { // which takes no such word
 			kind += " null"
 		}
 		written[i] = name + " " + kind
@@ -122,10 +128,31 @@ func (d Database) Insert(table string, rows [][]any) (statements []string, args 
 
 		return statements, args
 	}
-	marks := "(?" + strings.Repeat(", ?", len(rows[0])-1) + ")"
-	statement, values := d.Native("INSERT INTO "+table+" VALUES "+marks+strings.Repeat(", "+marks, len(rows)-1), slices.Concat(rows...))
+	written := make([]string, len(rows))
+	for i, row := range rows {
+		marks := make([]string, len(row))
+		for j, value := range row {
+			marks[j] = d.mark(value)
+		}
+		written[i] = "(" + strings.Join(marks, ", ") + ")"
+	}
+	statement, values := d.Native("INSERT INTO "+table+" VALUES "+strings.Join(written, ", "), slices.Concat(rows...))
 
 	return []string{statement}, [][]any{values}
+}
+
+// mark is where a value goes. Trino never reads a text as a date.
+func (d Database) mark(value any) string {
+	if text, ok := value.(string); ok && d.Engine == sqlgen.Trino {
+		if _, err := time.Parse(time.DateOnly, text); err == nil {
+			return "cast(? as date)"
+		}
+		if _, err := time.Parse(time.DateTime, text); err == nil {
+			return "cast(? as timestamp(6))"
+		}
+	}
+
+	return "?"
 }
 
 // Drop is the statement that deletes a table. Only some can say that it may not be there.
@@ -145,7 +172,7 @@ func (d Database) Native(query string, args []any) (string, []any) {
 		mark := "?"
 		named[i] = arg
 		switch d.Engine {
-		case sqlgen.PostgreSQL:
+		case sqlgen.PostgreSQL, sqlgen.Redshift:
 			mark = fmt.Sprintf("$%d", i+1)
 		case sqlgen.SQLServer:
 			mark = fmt.Sprintf("@p%d", i+1)

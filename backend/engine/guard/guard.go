@@ -31,6 +31,8 @@ var engineVerbs = map[string]map[string]bool{
 		receive conversation`),
 	"bigquery":  set("merge export unload"),
 	"snowflake": set("merge export unload procedure"),
+	"redshift":  set("merge unload"),
+	"trino":     set("merge call execute prepare deallocate function"),
 	// A sequence moves on even in a transaction that only reads.
 	"oracle":   set("merge begin declare execute commit rollback lock nextval pragma"),
 	"firebird": set("merge execute"),
@@ -61,6 +63,9 @@ var (
 		mysql postgresql mongodb redis sqlite jdbc odbc hudi paimon ytsaurus arrowflight`)
 	clickHouseFamilies = []string{"remote", "cluster", "s3", "hdfs", "azureblobstorage", "deltalake", "iceberg"}
 )
+
+// In Trino these send a text of their own to the database behind a catalog.
+var trinoFunctions = set("query raw_query procedure")
 
 // In Oracle, packages and types reach other servers, read files, wait and run SQL that is in a
 // string.
@@ -227,7 +232,7 @@ func inspectToken(tokens []sqltext.Token, i int, engine string) error {
 		return refuse("forbidden_pattern", "into "+at(1).Lower, "\"INTO %s\" is not allowed.", at(1).Text)
 	case t.Is("into") && !(at(-1).Is(".") && at(-2).Kind != sqltext.Number):
 		return refuse("forbidden_pattern", "into", "\"INTO\" is not allowed.")
-	case t.Is("u") && at(1).Is("&") && at(2).Kind == sqltext.Quoted && at(2).Text[0] == '"' && (engine == "pgsql" || engine == ""):
+	case t.Is("u") && at(1).Is("&") && at(2).Kind == sqltext.Quoted && at(2).Text[0] == '"' && (engine == "pgsql" || engine == "redshift" || engine == "trino" || engine == ""):
 		return refuse("forbidden_pattern", "u&", "Names written as U&\"...\" are not allowed.")
 	case engine == "firebird" && t.Is("next") && at(1).Is("value") && at(2).Is("for"):
 		return refuse("forbidden_pattern", "next value for", "\"NEXT VALUE FOR\" is not allowed.")
@@ -252,6 +257,8 @@ func forbiddenFunction(name, engine string) bool {
 	case functions[name], slices.ContainsFunc(functionFamilies, hasPrefix):
 		return true
 	case engine == "clickhouse" && (clickHouseFunctions[name] || slices.ContainsFunc(clickHouseFamilies, hasPrefix)):
+		return true
+	case engine == "trino" && trinoFunctions[name]:
 		return true
 	case engine == "firebird" && firebirdFunctions[name]:
 		return true

@@ -12,6 +12,7 @@ var numbers = map[string]string{
 	ClickHouse: "SELECT toInt64(number + 1) AS n, repeat('x', 500) AS t FROM numbers(200000)",
 	Postgres:   "SELECT n, repeat('x', 500) AS t FROM generate_series(1, 200000) AS n",
 	SQLite:     "WITH RECURSIVE s(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM s WHERE n < 200000) SELECT n, printf('%.500c', 'x') AS t FROM s",
+	Trino:      "SELECT (a - 1) * 10000 + b AS n, lpad('x', 500, 'x') AS t FROM UNNEST(sequence(1, 20)) x (a) CROSS JOIN UNNEST(sequence(1, 10000)) y (b) ORDER BY 1",
 	MySQL: "WITH d AS (SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5" +
 		" UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9)" +
 		" SELECT 1 + a.n + 10 * b.n + 100 * c.n + 1000 * e.n + 10000 * f.n + 100000 * g.n AS n, repeat('x', 500) AS t" +

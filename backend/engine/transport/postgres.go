@@ -21,6 +21,7 @@ import (
 type postgres struct {
 	pool      *pgxpool.Pool
 	readOnly  bool
+	redshift  bool
 	statement time.Duration
 	answer    int
 	types     *pgtype.Map
@@ -39,7 +40,7 @@ func openPostgres(source Source, settings Settings) (engine, error) {
 	address := url.URL{
 		Scheme:   "postgres",
 		User:     url.UserPassword(source.Username, source.Password),
-		Host:     source.address(5432),
+		Host:     source.address(Ports[source.Engine]),
 		Path:     "/" + source.Database,
 		RawQuery: url.Values{"sslmode": {mode}, "application_name": {"mad-dash"}}.Encode(),
 	}
@@ -72,7 +73,7 @@ func openPostgres(source Source, settings Settings) (engine, error) {
 		return nil, err
 	}
 
-	return &postgres{pool, source.ReadOnly, settings.Statement, settings.Answer, pgtype.NewMap()}, nil
+	return &postgres{pool, source.ReadOnly, source.Engine == Redshift, settings.Statement, settings.Answer, pgtype.NewMap()}, nil
 }
 
 // run sends the query inside a transaction, all in one trip to the server. That way
@@ -140,7 +141,11 @@ func (p *postgres) once(ctx context.Context, query string, values [][]byte, type
 	batch.ExecParams(begin, nil, nil, nil, nil)
 	batch.ExecParams("SET LOCAL statement_timeout = "+strconv.FormatInt(p.statement.Milliseconds(), 10), nil, nil, nil, nil)
 	// The guard reads the query before the server does, and both must see the same strings.
-	batch.ExecParams("SET LOCAL standard_conforming_strings = on", nil, nil, nil, nil)
+	own := "SET LOCAL standard_conforming_strings = on"
+	if p.redshift { // it has no such setting, and dialects of the guard for both ways to read them
+		own = "SET LOCAL timezone = 'UTC'"
+	}
+	batch.ExecParams(own, nil, nil, nil, nil)
 	batch.ExecParams(query, values, types, nil, nil)
 	batch.ExecParams(end, nil, nil, nil, nil)
 
@@ -182,6 +187,9 @@ func (p *postgres) read(cancel func(), results *pgconn.MultiResultReader, to *si
 		result.Columns = make([]Column, len(fields))
 		for i, field := range fields {
 			result.Columns[i].Name = field.Name
+			if p.redshift && field.DataTypeOID == superOID {
+				result.Columns[i].Type = "SUPER"
+			}
 			if known, ok := p.types.TypeForOID(field.DataTypeOID); ok {
 				result.Columns[i].Type = strings.ToUpper(known.Name)
 			}
@@ -206,6 +214,9 @@ func (p *postgres) read(cancel func(), results *pgconn.MultiResultReader, to *si
 	return result, err
 }
 
+// superOID is the type of Redshift for JSON.
+const superOID = 4000
+
 func postgresValue(oid uint32, value []byte) any {
 	if value == nil {
 		return nil
@@ -228,6 +239,18 @@ func postgresValue(oid uint32, value []byte) any {
 }
 
 func (p *postgres) version(ctx context.Context) (string, error) {
+	if p.redshift { // the version that it announces is the one of the PostgreSQL that it came from
+		result, err := p.run(ctx, "SELECT version()", nil, 0, nil)
+		if err != nil {
+			return "", err
+		}
+		text := fmt.Sprint(result.Rows[0][0])
+		if _, own, found := strings.Cut(text, "Redshift "); found {
+			text = own
+		}
+
+		return text, nil
+	}
 	connection, err := p.pool.Acquire(ctx)
 	if err != nil {
 		return "", &ConnectError{err}
