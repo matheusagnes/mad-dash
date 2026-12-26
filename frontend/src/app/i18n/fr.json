@@ -2860,6 +2860,7 @@
       "metadata": "Métadonnées",
       "content-as-code": "Contenu en tant que code",
       "embed": "Intégrer à votre produit",
+      "translations": "Traductions",
       "api-keys": "Clés API",
       "webhooks": "Webhooks",
       "mcp": "Agents IA (MCP)",
@@ -4902,7 +4903,18 @@
       "downloads": "Les lecteurs peuvent télécharger",
       "downloadsHint": "Fichier de tableur et CSV de ce qui est à l’écran. Désactivé, les boutons disparaissent et l’API refuse.",
       "noDownloads": "sans téléchargement",
-      "readsOthers": "Les valeurs verrouillées ne filtrent pas les autres sources que ces cartes joignent ou lisent : {{cards}}. Vérifiez qu’aucune ligne d’un autre client n’apparaît, ou faites aussi la jointure sur le client."
+      "readsOthers": "Les valeurs verrouillées ne filtrent pas les autres sources que ces cartes joignent ou lisent : {{cards}}. Vérifiez qu’aucune ligne d’un autre client n’apparaît, ou faites aussi la jointure sur le client.",
+      "can": {
+        "title": "Ce que la page peut faire en plus",
+        "drill": "Explorer n’importe quel point",
+        "drillHint": "Un clic ouvre les lignes, d’autres regroupements et la comparaison avec le reste, même là où l’auteur ne l’a pas permis. Seulement dans les cartes dont les lignes sont choisies par les valeurs verrouillées.",
+        "explore": "Demander autre chose",
+        "exploreHint": "Le visiteur choisit d’autres chiffres, regroupements et conditions du même modèle. Seulement dans les cartes dont les lignes sont choisies par les valeurs verrouillées.",
+        "hooks": "Signaler les clics et les liens à la page",
+        "hooksHint": "Votre page reçoit chaque clic, ouvre les liens et choisit ce que montre une carte sans données.",
+        "translations": "Montrer les traductions",
+        "translationsHint": "Les textes arrivent dans la langue de la page, comme écrits dans Paramètres › Traductions."
+      }
     },
     "drill": {
       "trail": "Fil d’exploration en détail",
@@ -7638,6 +7650,7 @@
       "theme_created": "A créé un thème",
       "theme_changed": "A modifié un thème",
       "theme_deleted": "A supprimé un thème",
+      "translations_changed": "A modifié les traductions du contenu",
       "lake_table_added": "A commencé à copier une table vers le lake",
       "lake_table_changed": "A modifié ce qui est copié vers le lake",
       "lake_table_removed": "A arrêté de copier une table vers le lake",
@@ -9625,5 +9638,26 @@
       "more_other": "{{count}} autres comptes",
       "nothing": "Aucun service avec ce nom."
     }
+  },
+  "translations": {
+    "title": "Traductions du contenu",
+    "hint": "Ce que les noms des tableaux de bord, cartes, filtres et valeurs deviennent dans une autre langue, dans les tableaux de bord intégrés à une page. Le jeton doit le permettre. Dans le studio, les liens publics et les PDF, le texte reste tel qu’il a été écrit.",
+    "failed": "Impossible de lire les traductions.",
+    "language": "Code de la langue",
+    "open": "Ouvrir la langue",
+    "fromDashboard": "Apporter les textes d’un tableau de bord",
+    "chooseDashboard": "Choisissez un tableau de bord",
+    "bring": "Apporter les textes",
+    "empty": "Aucun texte dans cette langue pour l’instant. Apportez ceux d’un tableau de bord ou écrivez-en un ci-dessous.",
+    "translationOf": "Traduction de {{text}}",
+    "remove": "Retirer {{text}}",
+    "newText": "Texte tel qu’il est dans le tableau de bord, ou une valeur des données",
+    "add": "Ajouter",
+    "fromSheet": "Coller depuis un tableur",
+    "sheetHint": "Deux colonnes : le texte d’origine et sa traduction.",
+    "saved": "Traductions enregistrées.",
+    "notSaved": "Impossible d’enregistrer les traductions.",
+    "missing_one": "{{count}} texte sans traduction ne sera pas enregistré et s’affichera tel qu’il a été écrit.",
+    "missing_other": "{{count}} textes sans traduction ne seront pas enregistrés et s’afficheront tels qu’ils ont été écrits."
   }
 }

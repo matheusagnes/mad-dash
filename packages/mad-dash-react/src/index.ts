@@ -28,6 +28,7 @@ export type {
 
 export { PROTOCOL_VERSION, TOKEN_EXPIRED_CODE, parseInbound } from './protocol';
 export type {
+  EmbedClick,
   EmbedError,
   EmbedFilter,
   EmbedLoaded,
@@ -35,12 +36,15 @@ export type {
   EmbedReady,
   EmbedResize,
   HostFilters,
+  HostHooks,
   HostInit,
   HostSession,
   HostTheme,
   HostToken,
   InboundMessage,
+  MadDashClick,
   MadDashFilters,
+  MadDashHooks,
   MadDashTheme,
   OutboundMessage,
 } from './protocol';

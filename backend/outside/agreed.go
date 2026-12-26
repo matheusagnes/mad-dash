@@ -80,30 +80,36 @@ func Stands(ctx context.Context, board *models.Dashboard, link *models.PublicLin
 // agree refuses a token for a key of the API when the dashboard has something of a customer that it
 // did not have in the last token: only a person says that visitors may see that.
 func agree(ctx context.Context, document *boards.Document) error {
-	member, err := tenant.Query[models.Membership](ctx).WhereEq("user_id", tenant.UserID(ctx)).With("user").First(ctx)
-	if err != nil || !member.User.Service {
-		return err
-	}
-	last, err := tenant.Query[models.EmbedToken](ctx).WhereEq("dashboard_id", document.Dashboard.ID).OrderByDesc("id").First(ctx)
-	if db.IsNotFound(err) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	waits, err := joined(ctx, document, last.Customers.V)
+	waits, err := keyWaits(ctx, document)
 	if err != nil || !waits {
 		return err
-	}
-	if last.StoppedAt == nil {
-		if _, err := queue.Dispatch(ctx, TellClosed{TokenID: last.ID}); err != nil {
-			return err
-		}
 	}
 
 	return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed,
 		"The dashboard has something of a customer that it did not have before. A person has to make a token of it in the studio first.",
 		map[string]string{"reason": "new_customer"})
+}
+
+// keyWaits tells whether that is the case of whoever asks, and has a person told of it.
+func keyWaits(ctx context.Context, document *boards.Document) (bool, error) {
+	member, err := tenant.Query[models.Membership](ctx).WhereEq("user_id", tenant.UserID(ctx)).With("user").First(ctx)
+	if err != nil || !member.User.Service {
+		return false, err
+	}
+	last, err := tenant.Query[models.EmbedToken](ctx).WhereEq("dashboard_id", document.Dashboard.ID).OrderByDesc("id").First(ctx)
+	if db.IsNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	waits, err := joined(ctx, document, last.Customers.V)
+	if err != nil || !waits || last.StoppedAt != nil {
+		return waits, err
+	}
+	_, err = queue.Dispatch(ctx, TellClosed{TokenID: last.ID})
+
+	return true, err
 }
 
 // TellClosed writes once to whoever opened a dashboard to visitors that it is closed.

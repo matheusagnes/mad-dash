@@ -60,6 +60,7 @@ Content-Type: application/json
 | `latest` | `true` follows what is published later. `false` stays with what is published now |
 | `downloads` | `false` takes away the files |
 | `ai` | `true` lets them ask the assistant, which costs the organization |
+| `can` | A list of what else they may do: `drill`, `explore`, `hooks`, `translations`. Leave it out unless the person asks |
 
 It answers `201` with `{"data": {"token": "…", "jti": "…", "expiresIn": 600, "expiresAt": "…"}}`.
 The route gives that to its page as it came, with `Cache-Control: no-store`. It has the same

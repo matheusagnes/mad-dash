@@ -2860,6 +2860,7 @@
       "metadata": "Metadados",
       "content-as-code": "Conteúdo como código",
       "embed": "Incorporar no seu produto",
+      "translations": "Traduções",
       "api-keys": "Chaves de API",
       "webhooks": "Webhooks",
       "mcp": "Agentes de IA (MCP)",
@@ -4902,7 +4903,18 @@
       "downloads": "Quem vê pode baixar",
       "downloadsHint": "Planilha e CSV do que está na tela. Desligado, os botões somem e a API recusa.",
       "noDownloads": "sem baixar",
-      "readsOthers": "Os valores travados não filtram as outras fontes que estes cartões juntam ou leem: {{cards}}. Confira se nenhuma linha de outro cliente aparece, ou junte também pelo cliente."
+      "readsOthers": "Os valores travados não filtram as outras fontes que estes cartões juntam ou leem: {{cards}}. Confira se nenhuma linha de outro cliente aparece, ou junte também pelo cliente.",
+      "can": {
+        "title": "O que mais a página pode fazer",
+        "drill": "Detalhar qualquer ponto",
+        "drillHint": "Um clique abre os registros, outros agrupamentos e a comparação com o resto, mesmo onde o autor não deixou. Só nos cartões em que os valores travados escolhem as linhas.",
+        "explore": "Fazer outra pergunta",
+        "exploreHint": "Quem vê escolhe outros números, agrupamentos e condições do mesmo modelo. Só nos cartões em que os valores travados escolhem as linhas.",
+        "hooks": "Avisar a página dos cliques e links",
+        "hooksHint": "A sua página recebe cada clique, abre os links e escolhe o que mostrar em cartões sem dados.",
+        "translations": "Mostrar as traduções",
+        "translationsHint": "Os textos saem no idioma da página, como escritos em Configurações › Traduções."
+      }
     },
     "drill": {
       "trail": "Trilha de drill-down",
@@ -7638,6 +7650,7 @@
       "theme_created": "Criou um tema",
       "theme_changed": "Mudou um tema",
       "theme_deleted": "Excluiu um tema",
+      "translations_changed": "Mudou as traduções do conteúdo",
       "lake_table_added": "Começou a copiar uma tabela para o lake",
       "lake_table_changed": "Mudou o que é copiado para o lake",
       "lake_table_removed": "Parou de copiar uma tabela para o lake",
@@ -9625,5 +9638,26 @@
       "more_other": "mais {{count}} contas",
       "nothing": "Nenhum serviço com este nome."
     }
+  },
+  "translations": {
+    "title": "Traduções do conteúdo",
+    "hint": "Como os nomes de painéis, cartões, filtros e valores aparecem em outro idioma nos painéis incorporados em uma página. O token precisa permitir. No estúdio, em links públicos e em PDFs o texto continua como foi escrito.",
+    "failed": "Não foi possível ler as traduções.",
+    "language": "Código do idioma",
+    "open": "Abrir idioma",
+    "fromDashboard": "Trazer os textos de um painel",
+    "chooseDashboard": "Escolha um painel",
+    "bring": "Trazer textos",
+    "empty": "Nenhum texto neste idioma ainda. Traga os de um painel ou escreva um abaixo.",
+    "translationOf": "Tradução de {{text}}",
+    "remove": "Tirar {{text}}",
+    "newText": "Texto como está no painel, ou um valor dos dados",
+    "add": "Adicionar",
+    "fromSheet": "Colar de uma planilha",
+    "sheetHint": "Duas colunas: o texto original e a tradução.",
+    "saved": "Traduções salvas.",
+    "notSaved": "Não foi possível salvar as traduções.",
+    "missing_one": "{{count}} texto sem tradução não será salvo e aparece como foi escrito.",
+    "missing_other": "{{count}} textos sem tradução não serão salvos e aparecem como foram escritos."
   }
 }

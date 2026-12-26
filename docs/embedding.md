@@ -71,6 +71,7 @@ curl -X POST https://your-mad-dash.example.com/api/v1/dashboards/01j8.../embed-t
 | `theme` | The name of a [theme](brand-and-themes.md#themes) for this viewer, in place of the one of the dashboard. A name that does not exist is ignored |
 | `downloads` | `true` (default): the viewer may make a CSV or a spreadsheet of what they see, and a [PDF of the dashboard](notifications.md#pdf-export). `false`: the page has no button for it, and the API refuses. When whoever asks for the token [may not download](access-groups.md#downloads), it is `false`, and asking for `true` is refused |
 | `goals` | `false` (default). `true`: the charts show the [goals of the organization](goals.md#when-a-goal-is-left-out) that they use |
+| `can` | What else the viewer and your page may do, as a list: [`drill`, `explore`](#clicks-and-questions-of-the-viewer), [`hooks`](#what-your-page-does-instead) and [`translations`](#in-the-language-of-your-page). Nothing when left out, and the server refuses what is not in it. Another name is `422 validation.failed` |
 
 Response (`201`):
 
@@ -108,12 +109,13 @@ it was refused. It fits its height to the content.
 | `token` | One token, in place of `token-url`. It ends and is not renewed |
 | `filters` | [Values for the filters](#filters-from-your-page), as JSON |
 | `mode`, `accent` | `light` or `dark`, and the main color, as `#1e55e8` |
-| `locale` | `pt-BR`, `en` or `es` |
+| `locale` | `pt-BR`, `en` or `es`, and the language of the [translations](#in-the-language-of-your-page) |
+| `hooks` | [What your page does](#what-your-page-does-instead) in place of the iframe, as JSON |
 | `min-height` | In pixels, 480 when left out |
 | `title` | What a screen reader says of the iframe |
 | `base-url` | The server of the dashboards, when the script came from another place |
 
-All of them can change at any time. From a script, `element.filters` takes an object, and
+All of them can change at any time. From a script, `element.filters` and `element.hooks` take an object, and
 `element.token` a token or a function that gives one.
 
 | Event | `event.detail` |
@@ -122,7 +124,8 @@ All of them can change at any time. From a script, `element.filters` takes an ob
 | `load` | `{ name }`: the dashboard is on the screen |
 | `error` | `{ code, message }`. `sdk.no_answer` is an iframe that never opened: most of the time, [the site is not allowed](#3-allow-your-site) |
 | `filterchange` | The filters in use |
-| `navigate` | `{ dashboard?, url?, params? }`: a click that leads to another dashboard. Your page decides |
+| `navigate` | `{ dashboard?, url?, params? }`: a click that leads to another dashboard, or a link that [your page opens](#what-your-page-does-instead) |
+| `pointclick` | `{ card, label, values, metric? }`: [a point that somebody clicked on](#what-your-page-does-instead) |
 
 In Vue, tell the compiler that `mad-dash` is a custom element
 (`compilerOptions.isCustomElement`). For React there is a [component](#sdk-react).
@@ -157,6 +160,67 @@ document.querySelector('mad-dash').filters = { region: ['south', 'north'], year:
   checks it again in each request: this is a comfort of the interface and never the protection.
   What must hold goes in `params`.
 
+### Clicks and questions of the viewer
+
+Without anything in `can`, a click opens [what the author of the card marked](clicks.md#visitors).
+
+- `drill` opens the whole menu in every card made from a model: filter, records, break down by
+  any field, shorter periods and the comparison with the rest.
+- `explore` puts a button in those cards to **ask something else**: up to four numbers of the
+  same model, two groups, conditions and the kind of chart. The filters of the card, the ones
+  of the dashboard and the locks go on choosing the rows.
+
+Both give the viewer every field of the model that the person who made the token could use, and
+not only what the card shows. So they work only in a card where **every** locked parameter
+chooses the rows: by a field with `=`, a list or a period, or by a parameter that the query
+uses. A card that a lock does not reach, as one that compares with everybody, stays as its author
+left it. So do cards made with SQL, with steps or with a calculation of their own. The field of a
+lock is not offered, and asking for it by hand is refused like a field that does not exist.
+
+### What your page does instead
+
+With `hooks` in `can`, the page may take over a few things. Without it the iframe leaves the
+messages of the page about them aside.
+
+```js
+const it = document.querySelector('mad-dash');
+it.hooks = {
+  clicks: 'only',                                   // or 'also'
+  links: true,
+  noData: { image: 'data:image/svg+xml;base64,…', text: 'No orders yet' },
+};
+it.addEventListener('pointclick', ({ detail }) => open(`/customers/${detail.values[0]}`));
+it.addEventListener('navigate', ({ detail }) => router.push(detail.url));
+```
+
+- `clicks` tells your page of each point that somebody clicks on: the card, what the reader calls
+  the point, the values of its groups in the order of the card, and the metric. With `also` the card
+  opens its menu too, and with `only` nothing else happens. A card made with SQL has no points to tell.
+- `links` gives your page the links of the dashboard, in the cards and in the texts. A click with
+  Ctrl, Cmd or Shift still opens a tab.
+- `noData` is what a card without rows shows. The picture is a `data:image/…;base64` of up to 400 KB,
+  because the page of the iframe loads pictures from no other site. The text is never HTML.
+
+### In the language of your page
+
+`locale` picks the language of the buttons. What people wrote in the dashboard stays in the
+language that they wrote it in, unless the organization says how it is in another one, in
+**Settings › Translations**: the names of dashboards, cards, filters and columns, the texts, and
+the values that come in the rows, such as the name of a category. Bring the texts of a dashboard
+to the list, or paste two columns of a spreadsheet.
+
+A token with `translations` in `can` shows them, in the language of `locale`. `es-MX` uses what
+was written for it, and then what was written for `es`. Only a whole text is translated, and one
+that is not in the list shows as it is. The values that a click or a filter sends back are still the
+ones of the database, so nothing that is read changes.
+
+The public links, the PDFs, the emails and the studio show the original text. So do the fields across
+the top and the side of a pivot table, and what the assistant says.
+
+The same by the API, for administrators: `GET /api/v1/organizations/current/translations`, and
+`GET` and `PUT …/translations/{locale}` with `{"texts": [{"source": "Vendas", "text": "Ventas"}]}`.
+A `PUT` writes the whole language, up to 5,000 texts, and an empty list takes it out.
+
 ### Without the element
 
 The iframe and the page talk by `postMessage`, and any page can do what the element does.
@@ -172,10 +236,11 @@ the iframe. It is not a secret and proves nothing: the browser compares it with 
 
 | From your page | |
 |---|---|
-| `host:init` | `session: { apiBase, dashboardUlid, token, ttl }`, and optional `theme`, `locale` and `filters`. The answer to `embed:ready`. `apiBase` is `/api/embed/v1` of the server that gives `embed.html`: its content policy lets the page talk to no other |
+| `host:init` | `session: { apiBase, dashboardUlid, token, ttl }`, and optional `theme`, `locale`, `filters` and `hooks`. The answer to `embed:ready`. `apiBase` is `/api/embed/v1` of the server that gives `embed.html`: its content policy lets the page talk to no other |
 | `host:token` | `token`, `ttl`: another one, before the first ends |
 | `host:filters` | `filters`, as above |
 | `host:theme` | `theme: { mode, accent }` |
+| `host:hooks` | `hooks`, as above. An empty object gives everything back to the iframe |
 
 | From the iframe | |
 |---|---|
@@ -184,6 +249,7 @@ the iframe. It is not a secret and proves nothing: the browser compares it with 
 | `embed:resize` | `height` of the content |
 | `embed:filter` | `filters` in use |
 | `embed:navigate` | `target` of a click that leads elsewhere |
+| `embed:click` | `card`, `label`, `values` and `metric` of a point |
 | `embed:error` | `code`, `message` |
 
 Any BCP-47 tag works as `locale`: only the first part picks the texts (`es-MX` reads Spanish),
@@ -257,6 +323,9 @@ from the browser.
 The package is standalone (no npm workspace): `cd packages/mad-dash-react && npm
 install && npm run build`. See its [README](../packages/mad-dash-react/README.md) for
 the full props table and security notes, and `example/` for a zero-build host page.
+
+For the tests of your page, `@mad-dash/react/testing` puts a plain element in the place of the
+iframe and lets the test say what happens inside. For Next.js there is a [guide](nextjs-embed.md).
 
 ### The iframe is responsive on its own
 
@@ -526,8 +595,8 @@ adjustable. See [dashboard filters and parameter mappings](dashboard-filters.md)
 
 ### Clicks on the numbers
 
-A visitor opens from a number only what the author of the card marked, with the locked filters
-of the token in every step. See [clicking on a number](clicks.md#visitors).
+A visitor opens from a number only what the author of the card marked, or [everything](#clicks-and-questions-of-the-viewer)
+when the token has `drill`, with the locked filters of the token in every step. See [clicking on a number](clicks.md#visitors).
 
 ### Expanded reading on keyboard and phones
 

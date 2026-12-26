@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { MadDashDashboard } from '../src/MadDashDashboard';
-import type { MadDashFilters } from '../src/protocol';
+import type { MadDashFilters, MadDashHooks } from '../src/protocol';
 import { EMBED_BASE, EMBED_ORIGIN, READY, harness } from './harness';
 
 const SRC = `https://dash.example.com/embed.html?host=${encodeURIComponent(window.location.origin)}`;
@@ -109,9 +109,7 @@ describe('handshake', () => {
   it('reports an invalid baseUrl through onError', () => {
     const onError = vi.fn();
     render(<MadDashDashboard baseUrl="not-a-url" dashboard={DASH} token="t" onError={onError} />);
-    expect(onError).toHaveBeenCalledWith(
-      expect.objectContaining({ code: 'sdk.invalid_base_url' }),
-    );
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: 'sdk.invalid_base_url' }));
   });
 });
 
@@ -281,7 +279,11 @@ describe('inbound embed messages', () => {
     const h = harness(container);
     await h.fromEmbed(READY);
 
-    await h.fromEmbed({ v: 1, type: 'embed:filter', filters: { region: 'south' } });
+    await h.fromEmbed({
+      v: 1,
+      type: 'embed:filter',
+      filters: { region: 'south' },
+    });
     expect(onFilterChange).toHaveBeenCalledWith({ region: 'south' });
 
     await h.fromEmbed({
@@ -289,6 +291,56 @@ describe('inbound embed messages', () => {
       type: 'embed:navigate',
       target: { dashboard: '01jaaa', params: { x: 1 } },
     });
-    expect(onNavigate).toHaveBeenCalledWith({ dashboard: '01jaaa', params: { x: 1 } });
+    expect(onNavigate).toHaveBeenCalledWith({
+      dashboard: '01jaaa',
+      params: { x: 1 },
+    });
+  });
+});
+
+describe('what the page does in place of the iframe', () => {
+  it('sends the hooks with the first message and again when they change', async () => {
+    const page = (hooks?: MadDashHooks) => (
+      <MadDashDashboard baseUrl={EMBED_BASE} dashboard={DASH} token="tok-1" hooks={hooks} />
+    );
+    const { container, rerender } = render(page({ clicks: 'only', links: true }));
+    const h = harness(container);
+    await h.fromEmbed(READY);
+    expect(h.ofType('host:init')[0]).toMatchObject({
+      hooks: { clicks: 'only', links: true },
+    });
+
+    rerender(page({ links: true, clicks: 'only' }));
+    expect(h.ofType('host:hooks')).toHaveLength(0);
+    rerender(page({ noData: { text: 'Nothing yet' } }));
+    rerender(page());
+    expect(h.ofType('host:hooks').map((message) => message.hooks)).toEqual([
+      { noData: { text: 'Nothing yet' } },
+      {},
+    ]);
+  });
+
+  it('tells of a click only what a click is', async () => {
+    const onClick = vi.fn();
+    const { container } = render(
+      <MadDashDashboard baseUrl={EMBED_BASE} dashboard={DASH} token="t" onClick={onClick} />,
+    );
+    const h = harness(container);
+    await h.fromEmbed(READY);
+    const point = {
+      card: { ulid: 'c', name: 'Sales' },
+      label: 'SP',
+      values: ['SP'],
+    };
+    await h.fromEmbed({
+      v: 1,
+      type: 'embed:click',
+      ...point,
+      metric: 'revenue',
+      more: 1,
+    });
+    expect(onClick).toHaveBeenCalledWith({ ...point, metric: 'revenue' });
+    await h.fromEmbed({ v: 1, type: 'embed:click', ...point }, { origin: 'https://evil.example' });
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });

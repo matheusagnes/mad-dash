@@ -318,7 +318,7 @@ var newFields = map[string][]string{
 	// A link may be of one card, have a password and a last day, and counts who opened it.
 	"GET /api/v1/dashboards/{}/public-link":  linkFields,
 	"POST /api/v1/dashboards/{}/public-link": linkFields,
-	"GET /api/v1/embed-tokens":               {"goals", "widget"},
+	"GET /api/v1/embed-tokens":               {"can", "goals", "widget"},
 	// A person may connect a program, which chooses scopes and not tools.
 	"GET /api/v1/mcp/config":      {"everyone"},
 	"GET /api/v1/mcp/tokens":      {"mine", "scopes"},

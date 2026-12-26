@@ -83,6 +83,95 @@
   color: var(--muted);
 }
 
+/* A question of the reader. */
+.pt-ask {
+  width: min(340px, calc(100vw - 16px));
+  padding: 8px;
+}
+.pt-ask fieldset {
+  min-width: 0;
+  margin: 0 0 8px;
+  padding: 0 4px;
+  border: 0;
+}
+.pt-ask legend,
+.pt-line label {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.pt-checks {
+  max-height: 132px;
+  overflow-y: auto;
+}
+.pt-checks label {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 8px;
+}
+.pt-line {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin: 0 4px 8px;
+}
+fieldset .pt-line {
+  margin: 4px 0;
+}
+.pt-line label {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.pt-line select,
+.pt-line input {
+  box-sizing: border-box;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+}
+.pt-menu .pt-drop {
+  flex: none;
+  width: 28px;
+  height: 32px;
+}
+.pt-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 4px;
+}
+.pt-menu .pt-run {
+  min-height: 32px;
+  padding: 0 14px;
+  margin-left: auto;
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 600;
+}
+.pt-menu .pt-run:hover {
+  background: var(--ink);
+  opacity: 0.88;
+}
+.pt-menu .pt-run:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.pt-ask :is(select, input):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -1px;
+}
+
 .pt-path {
   flex: none;
   padding: 2px 8px 4px;
@@ -129,6 +218,10 @@
 
 @media (hover: none) {
   .pt-menu .pt-item,
+  .pt-menu .pt-run,
+  .pt-checks label,
+  .pt-line select,
+  .pt-line input,
   .pt-search {
     min-height: 44px;
   }
