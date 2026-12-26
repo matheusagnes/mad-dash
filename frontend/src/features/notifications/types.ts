@@ -109,7 +109,7 @@ export interface SubscriptionPayload {
 export type AlertOperator = 'gt' | 'gte' | 'lt' | 'lte' | 'eq';
 
 export type AlertAggregation =
-  'first' | 'max' | 'min' | 'sum' | 'percent_change' | 'age_hours' | 'rows' | 'goal';
+  'first' | 'max' | 'min' | 'sum' | 'percent_change' | 'age_hours' | 'rows' | 'goal' | 'of_goal';
 
 export interface AlertEvaluation {
   status: 'started' | 'quiet' | 'accepted' | 'partial' | 'failed' | 'unavailable' | 'skipped';
@@ -278,6 +278,7 @@ export const ALERT_AGGREGATIONS: AlertAggregation[] = [
   'age_hours',
   'rows',
   'goal',
+  'of_goal',
 ];
 export const CHANNEL_TYPES: ChannelType[] = ['email', 'slack', 'webhook'];
 export const ATTACHMENT_FORMATS: AttachmentFormat[] = ['pdf', 'csv', 'xlsx'];

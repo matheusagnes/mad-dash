@@ -1333,7 +1333,9 @@
       "rowsHint": "Avisa pela quantidade de linhas do resultado. Com “maior que 0”, avisa quando houver qualquer resultado.",
       "goalChanges": "Quando a situação da meta mudar",
       "goalHint": "Avisa uma vez a cada mudança: abaixo do ritmo, meta atingida, limite que vai passar ou passou. Num período novo, só avisa se algo estiver ruim.",
-      "goalUnavailable": "Use uma análise de medidor com meta por período. O período de hoje precisa ter um valor."
+      "goalUnavailable": "Use uma análise de medidor com meta por período. O período de hoje precisa ter um valor.",
+      "ofGoalHint": "100% é a meta inteira. \"Menor que 100\" avisa abaixo da meta.",
+      "ofGoalThreshold": "Limite (% da meta)"
     },
     "schedule": {
       "kindLabel": "Frequência",
@@ -1377,7 +1379,8 @@
       "percent_change": "Variação percentual",
       "age_hours": "Tempo desde a última data (horas)",
       "rows": "número de linhas",
-      "goal": "situação da meta"
+      "goal": "situação da meta",
+      "of_goal": "porcentagem da meta"
     },
     "recipients": {
       "label": "Destinatários",
@@ -1432,7 +1435,7 @@
         "data_age_unavailable": "A coluna não contém uma data utilizável. Confira o nome da coluna, o formato das datas e se há resultados.",
         "data_age_future": "A data mais recente está no futuro. Confira a coluna e seu fuso horário.",
         "data_age_truncated": "O resultado foi truncado. Use uma análise que retorne a data máxima dos registros desejados.",
-        "goal_unavailable": "Use uma análise de medidor com meta por período. O período de hoje precisa ter um valor."
+        "goal_unavailable": "Este número está sem meta agora. A situação da meta pede um medidor com meta por período e um valor para hoje. A porcentagem da meta pede um cartão com meta que o autor do alerta possa ver."
       }
     },
     "deliveryHealth": {
@@ -3806,8 +3809,8 @@
       "invert": "Queda é positiva",
       "invertHint": "Para métricas em que subir é ruim (custo, churn).",
       "zones": "Faixas do medidor",
-      "zoneWarn": "Limite de atenção",
-      "zoneGood": "Limite bom",
+      "zoneWarn": "Vermelho até",
+      "zoneGood": "Amarelo até",
       "groupBy": "Agrupar por",
       "groupByNone": "Sem agrupamento",
       "totals": "Subtotais (somar coluna)",
@@ -3853,7 +3856,10 @@
       "stageNote": "Legenda entre {{from}} e {{to}}",
       "stageNotePlaceholder": "da base histórica…",
       "advanced": "Mais opções de visualização",
-      "advancedHint": "Rótulos, legendas, eixos, cores das séries e limite de linhas."
+      "advancedHint": "Rótulos, legendas, eixos, cores das séries e limite de linhas.",
+      "zoneNone": "Sem limite",
+      "zoneShare": "Uma parte da meta",
+      "zonePercent": "Porcentagem da meta"
     },
     "params": {
       "detected": "Detectados no SQL (clique para declarar):",

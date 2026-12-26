@@ -1333,7 +1333,9 @@
       "rowsHint": "Tells by how many rows the result has. With “greater than 0” it tells when there is any result.",
       "goalChanges": "When the state of the goal changes",
       "goalHint": "It tells you once for each change: behind the pace, goal reached, a limit that is about to pass or did. In a new period, it only tells bad news.",
-      "goalUnavailable": "Use a gauge with a period goal. The period of today needs a value."
+      "goalUnavailable": "Use a gauge with a period goal. The period of today needs a value.",
+      "ofGoalHint": "100% is all of the goal. \"Less than 100\" tells when it is below the goal.",
+      "ofGoalThreshold": "Threshold (% of the goal)"
     },
     "schedule": {
       "kindLabel": "Frequency",
@@ -1377,7 +1379,8 @@
       "percent_change": "Percentage change",
       "age_hours": "Time since latest date (hours)",
       "rows": "number of rows",
-      "goal": "state of the goal"
+      "goal": "state of the goal",
+      "of_goal": "percentage of the goal"
     },
     "recipients": {
       "label": "Recipients",
@@ -1432,7 +1435,7 @@
         "data_age_unavailable": "The column has no usable date. Check its name, date format and whether the analysis has results.",
         "data_age_future": "The latest date is in the future. Check the column and its timezone.",
         "data_age_truncated": "The result was truncated. Use an analysis that returns the maximum date across the intended records.",
-        "goal_unavailable": "Use a gauge with a period goal. The period of today needs a value."
+        "goal_unavailable": "This number has no goal now. The state of the goal needs a gauge with a period goal and a value for today. The percentage of the goal needs a card with a goal that the author of the alert can see."
       }
     },
     "deliveryHealth": {
@@ -3806,8 +3809,8 @@
       "invert": "A drop is positive",
       "invertHint": "For metrics where going up is bad (cost, churn).",
       "zones": "Gauge bands",
-      "zoneWarn": "Warning threshold",
-      "zoneGood": "Good threshold",
+      "zoneWarn": "Red up to",
+      "zoneGood": "Yellow up to",
       "groupBy": "Group by",
       "groupByNone": "No grouping",
       "totals": "Subtotals (sum column)",
@@ -3853,7 +3856,10 @@
       "stageNote": "Caption between {{from}} and {{to}}",
       "stageNotePlaceholder": "of the baseline…",
       "advanced": "More visualization options",
-      "advancedHint": "Labels, legends, axes, series colors and the row limit."
+      "advancedHint": "Labels, legends, axes, series colors and the row limit.",
+      "zoneNone": "No limit",
+      "zoneShare": "A part of the goal",
+      "zonePercent": "Percentage of the goal"
     },
     "params": {
       "detected": "Detected in the SQL (click to declare):",

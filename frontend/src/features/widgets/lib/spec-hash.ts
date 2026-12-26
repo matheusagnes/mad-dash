@@ -116,6 +116,7 @@ const SERVER_STYLE = [
   'formats',
   'conditions',
   'goals',
+  'zones',
   'mix',
   'trendLine',
   'byYear',

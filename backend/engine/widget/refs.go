@@ -197,6 +197,9 @@ func (s Style) About(columns []string) Style {
 	s.ComboRoles, s.Align = only(s.ComboRoles, isOther), only(s.Align, isOther)
 	s.Conditions = slices.DeleteFunc(slices.Clone(s.Conditions), func(c Condition) bool { return isOther(c.Col) || isOther(c.ValueCol) })
 	s.Goals = slices.DeleteFunc(slices.Clone(s.Goals), func(g GoalLine) bool { return isOther(g.Col) || isOther(g.Of) })
+	if slices.ContainsFunc(s.Zones, func(z Zone) bool { return isOther(z.Col) }) {
+		s.Zones = nil // the next band would begin where this one did
+	}
 	s.Totals = slices.DeleteFunc(slices.Clone(s.Totals), isOther)
 	s.Grid = s.Grid.Of(columns)
 	if isOther(s.GroupBy) {

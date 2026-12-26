@@ -59,7 +59,7 @@ var symbols = map[insight.Operator]string{
 // amount writes the number of a rule as exactly as somebody typed the threshold.
 func (w writer) amount(value float64, of insight.Aggregation) string {
 	switch of {
-	case insight.PercentChange:
+	case insight.PercentChange, insight.OfGoal:
 		return w.Percent(value)
 	case insight.AgeHours:
 		return w.Exact(value) + " h"
@@ -155,6 +155,8 @@ func (w writer) aggregation(aggregation insight.Aggregation) string {
 		return w.text("count")
 	case insight.Goal:
 		return w.text("goal")
+	case insight.OfGoal:
+		return w.text("part of the goal")
 	}
 
 	return string(aggregation)

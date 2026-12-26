@@ -78,6 +78,21 @@ published dashboard. So does one that was made only for a dashboard. A card of a
 [customer](customers.md) only takes numbers of cards of the same customer, or of its dashboard. When it is erased, or shows no number, the chart stays without that goal and
 says so. A [solution package](solution-packages.md) leaves these goals out.
 
+What a number is read against comes from the same places:
+
+| | A number | A column | Another card | A part of the goal |
+|---|---|---|---|---|
+| **Goal** of a chart, a scorecard, a gauge, a progress bar or a table | yes | yes | yes | |
+| **Bands** of a gauge | yes | yes | yes | yes: 70% of its end |
+| **Rule of color** | yes | yes | yes | |
+
+In the definition of the card, a band is `{"upTo": 20, "tone": "neg"}`, or has `share`, `col` or `card` in
+place of `upTo`, and a rule has `card` in place of `value`. A card reads at most five others for all of them.
+
+A limit that the reader may not see, or that is not there, is left out, and the card says so without naming
+it. The other bands go with it, and so do the other rules of the same column: the next one would take
+its place, with the color of something else. A gauge without its goal shows its number.
+
 A goal may also be one [of the organization](goals.md), which has a value for each month, year or
 day.
 

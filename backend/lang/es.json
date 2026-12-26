@@ -99,6 +99,7 @@
         "other": ":count filas"
     },
     "goal": "meta",
+    "part of the goal": "parte de la meta",
     ":value of :target": ":value de :target",
     ":expected expected by now": ":expected esperado hasta hoy",
     ":projection at this pace": ":projection a este ritmo",

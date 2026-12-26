@@ -254,6 +254,12 @@ type Combo struct {
 	Guides
 }
 
+// Zone colors a gauge up to a number.
+type Zone struct {
+	UpTo float64     `json:"upTo"`
+	Tone widget.Tone `json:"tone"`
+}
+
 type Gauge struct {
 	Header
 	Value  float64       `json:"value"`
@@ -263,7 +269,7 @@ type Gauge struct {
 	Unit   string        `json:"unit,omitzero"`
 	Label  string        `json:"label,omitzero"`
 	Format *model.Format `json:"format,omitzero"`
-	Zones  []widget.Zone `json:"zones,omitzero"`
+	Zones  []Zone        `json:"zones,omitzero"`
 	Goal   *widget.Goal  `json:"goal,omitzero"`
 	// Pace is how far along the goal is today.
 	Pace *target.Progress `json:"pace,omitzero"`

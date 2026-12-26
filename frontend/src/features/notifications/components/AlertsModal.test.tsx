@@ -523,3 +523,30 @@ it('tells when there are results, without choosing a metric', async () => {
   );
   expect(await screen.findByText('Quando houver resultado')).toBeInTheDocument();
 });
+
+it('tells when a number is below its goal', async () => {
+  let saved: AlertPayload | null = null;
+  server.use(
+    http.get('*/api/v1/widgets/:ulid/alerts', () => HttpResponse.json({ data: [] })),
+    http.post('*/api/v1/widgets/:ulid/alerts', async ({ request }) => {
+      saved = (await request.json()) as AlertPayload;
+      return HttpResponse.json({ data: makeAlert(saved) }, { status: 201 });
+    }),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<AlertsModal open onOpenChange={vi.fn()} widgetUlid={WIDGET_ULID} />);
+  await user.click(await screen.findByRole('button', { name: 'Novo alerta' }));
+  await user.type(screen.getByLabelText('Destinatários'), 'ops@example.com{Enter}');
+  await user.selectOptions(screen.getByLabelText('Agregação'), 'of_goal');
+  await screen.findByRole('option', { name: 'revenue' });
+  expect(screen.getByLabelText('Limite (% da meta)')).toHaveValue(100);
+  await user.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() =>
+    expect(saved).toMatchObject({
+      metricPath: 'revenue',
+      aggregation: 'of_goal',
+      operator: 'lt',
+      threshold: 100,
+    }),
+  );
+});

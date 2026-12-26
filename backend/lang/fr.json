@@ -99,6 +99,7 @@
         "other": ":count lignes"
     },
     "goal": "objectif",
+    "part of the goal": "part de l’objectif",
     ":value of :target": ":value sur :target",
     ":expected expected by now": ":expected attendus à ce jour",
     ":projection at this pace": ":projection à ce rythme",

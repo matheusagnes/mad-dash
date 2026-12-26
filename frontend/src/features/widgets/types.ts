@@ -120,6 +120,8 @@ export interface Condition {
   value?: string | number;
   to?: number;
   valueCol?: string;
+  /** Another widget, whose number is the limit. */
+  card?: string;
   tone?: Tone;
   label?: string;
   scale?: ScaleKind;
@@ -142,6 +144,18 @@ export const RULE_OPS = [
 ] as const;
 export type RuleOp = (typeof RULE_OPS)[number];
 export type ScaleKind = 'intensity' | 'good_bad';
+
+/** Where a band ends: a number, a part of the end of the gauge, a column or another widget. */
+export interface Limit {
+  upTo?: number;
+  share?: number;
+  col?: string;
+  card?: string;
+}
+
+export interface Zone extends Limit {
+  tone: Tone;
+}
 
 /** engine/widget: a fixed number, or the metric of a column. `of` is a number of kpis. */
 export interface GoalLine {
@@ -203,8 +217,8 @@ export interface DisplayStyle {
   /** heatmap/calendar/map_br: what the colors say. */
   scale?: ScaleKind;
   middle?: number;
-  /** gauge: color thresholds, ascending by `upTo`. */
-  zones?: Array<{ upTo: number; tone: 'pos' | 'warn' | 'neg' | 'neutral' }>;
+  /** gauge: the bands, in ascending order. */
+  zones?: Zone[];
   /** scatter: base symbol size in px (bubbles scale up from it). */
   pointSize?: number;
   /** scatter: axis captions (default to the mapped column names). */

@@ -1333,7 +1333,9 @@
       "rowsHint": "Prévient selon le nombre de lignes du résultat. Avec « supérieur à 0 », prévient dès qu’il y a un résultat.",
       "goalChanges": "Quand l’état de l’objectif change",
       "goalHint": "Vous prévient une fois à chaque changement : retard sur le rythme, objectif atteint, limite sur le point d’être dépassée ou dépassée. Sur une nouvelle période, seules les mauvaises nouvelles sont signalées.",
-      "goalUnavailable": "Utilisez une jauge avec un objectif de période. La période du jour a besoin d’une valeur."
+      "goalUnavailable": "Utilisez une jauge avec un objectif de période. La période du jour a besoin d’une valeur.",
+      "ofGoalHint": "100 % représente tout l’objectif. « Inférieur à 100 » prévient en dessous de l’objectif.",
+      "ofGoalThreshold": "Seuil (% de l’objectif)"
     },
     "schedule": {
       "kindLabel": "Fréquence",
@@ -1377,7 +1379,8 @@
       "percent_change": "Variation en pourcentage",
       "age_hours": "Temps depuis la date la plus récente (heures)",
       "rows": "nombre de lignes",
-      "goal": "état de l’objectif"
+      "goal": "état de l’objectif",
+      "of_goal": "pourcentage de l’objectif"
     },
     "recipients": {
       "label": "Destinataires",
@@ -1432,7 +1435,7 @@
         "data_age_unavailable": "La colonne n’a aucune date utilisable. Vérifiez son nom, le format des dates et que l’analyse a des résultats.",
         "data_age_future": "La date la plus récente est dans le futur. Vérifiez la colonne et son fuseau horaire.",
         "data_age_truncated": "Le résultat a été tronqué. Utilisez une analyse qui renvoie la date maximale des enregistrements voulus.",
-        "goal_unavailable": "Utilisez une jauge avec un objectif de période. La période du jour a besoin d’une valeur."
+        "goal_unavailable": "Ce nombre n’a pas d’objectif pour le moment. L’état de l’objectif demande une jauge avec un objectif de période et une valeur pour aujourd’hui. Le pourcentage de l’objectif demande une carte avec un objectif que l’auteur de l’alerte peut voir."
       }
     },
     "deliveryHealth": {
@@ -3806,8 +3809,8 @@
       "invert": "Une baisse est positive",
       "invertHint": "Pour les métriques où une hausse est mauvaise (coût, attrition).",
       "zones": "Zones de la jauge",
-      "zoneWarn": "Seuil d’attention",
-      "zoneGood": "Bon seuil",
+      "zoneWarn": "Rouge jusqu’à",
+      "zoneGood": "Jaune jusqu’à",
       "groupBy": "Grouper par",
       "groupByNone": "Sans groupement",
       "totals": "Sous-totaux (colonne de somme)",
@@ -3853,7 +3856,10 @@
       "stageNote": "Légende entre {{from}} et {{to}}",
       "stageNotePlaceholder": "de la base de référence…",
       "advanced": "Plus d’options d’affichage",
-      "advancedHint": "Étiquettes, légendes, axes, couleurs des séries et limite de lignes."
+      "advancedHint": "Étiquettes, légendes, axes, couleurs des séries et limite de lignes.",
+      "zoneNone": "Aucune limite",
+      "zoneShare": "Une part de l’objectif",
+      "zonePercent": "Pourcentage de l’objectif"
     },
     "params": {
       "detected": "Détectés dans le SQL (cliquez pour déclarer) :",
