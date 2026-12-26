@@ -175,6 +175,9 @@ func catalogOf(query string) any {
 		for _, row := range rows {
 			line := []any{}
 			for _, cell := range row {
+				if number, ok := cell.(int); ok {
+					cell = strconv.Itoa(number)
+				}
 				line = append(line, map[string]any{"v": cell})
 			}
 			shown = append(shown, map[string]any{"f": line})
@@ -183,6 +186,8 @@ func catalogOf(query string) any {
 			kind := "STRING"
 			if text := fmt.Sprint(rows[0][i]); text == "true" || text == "false" {
 				kind = "BOOLEAN"
+			} else if _, ok := rows[0][i].(int); ok {
+				kind = "INTEGER"
 			}
 			columns = append(columns, map[string]any{"name": strconv.Itoa(i), "type": kind})
 		}
@@ -192,6 +197,8 @@ func catalogOf(query string) any {
 	switch {
 	case strings.Contains(query, "INFORMATION_SCHEMA.TABLES"):
 		return text([]any{"visits", "false", nil})
+	case strings.Contains(query, "INFORMATION_SCHEMA.TABLE_STORAGE"): // the numbers of rows that it keeps
+		return text([]any{"visits", 5})
 	case strings.Contains(query, "INFORMATION_SCHEMA.COLUMNS"):
 		return text([]any{"visits", "id", "INT64", "true"}, []any{"visits", "city", "STRING", "true"}, []any{"visits", "at", "TIMESTAMP", "true"})
 	}
@@ -280,7 +287,7 @@ func (s *shop) lake(table, column string) string {
 func TestATableIsAskedForOnceWhereItIsCharged(t *testing.T) {
 	s, w := inBigQuery(t, map[string]string{"MD_LAKE_PART_ROWS": "2"})
 	offer := data[lakes.Offer](t, s.as(s.ana).Get("/api/v1/lake/datasources/"+s.source.ULID+"/table?table="+url.QueryEscape("visits")).AssertOK())
-	if !slices.Equal(offer.KeyChoices, []string{"id", "city", "at"}) || len(offer.Key) != 0 || offer.Charge == nil || offer.Charge.Bytes != 1000 || offer.Charge.Most != 20<<30 || len(w.queries) != 0 {
+	if offer.Rows == nil || *offer.Rows != 5 || !slices.Equal(offer.KeyChoices, []string{"id", "city", "at"}) || len(offer.Key) != 0 || offer.Charge == nil || offer.Charge.Bytes != 1000 || offer.Charge.Most != 20<<30 || len(w.queries) != 0 {
 		t.Fatalf("%+v, after %v", offer, w.queries)
 	}
 
