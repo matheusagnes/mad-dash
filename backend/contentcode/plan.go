@@ -94,6 +94,27 @@ func NewPlan(ctx context.Context, may *permissions.Permissions, files modelcode.
 	return w.plan, nil
 }
 
+// Same names the files that already say what there is here, whatever way they are written in.
+func Same(ctx context.Context, may *permissions.Permissions, files modelcode.Files) (map[string]bool, error) {
+	plan, err := NewPlan(ctx, may, files, true)
+	if err != nil {
+		return nil, err
+	}
+	same, unwritten := map[string]bool{}, false
+	for _, entry := range plan.Entries {
+		is, seen := same[entry.File]
+		same[entry.File] = entry.Status == modelcode.Unchanged && (is || !seen)
+		// All the terms are in one file.
+		unwritten = unwritten || entry.Kind == Glossary && entry.File == ""
+	}
+	delete(same, "")
+	if unwritten {
+		delete(same, termsFile)
+	}
+
+	return same, nil
+}
+
 func prepare(ctx context.Context, may *permissions.Permissions, files modelcode.Files, prune bool) (*work, error) {
 	content, err := Read(ctx, may)
 	if err != nil {
