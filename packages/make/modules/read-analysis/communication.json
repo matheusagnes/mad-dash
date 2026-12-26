@@ -1,0 +1,7 @@
+{
+  "url": "/widgets/{{encodeURL(parameters.ulid)}}/render",
+  "method": "GET",
+  "response": {
+    "output": "{{body.data}}"
+  }
+}

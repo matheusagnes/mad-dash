@@ -11,6 +11,7 @@ dashboard was published. They only use the [public API](api.md) and its [webhook
 | Folder | `packages/zapier` | `packages/make` | `packages/n8n-nodes-mad-dash` |
 | Something happens (any event of a [webhook](webhooks.md#events)) | yes | yes | yes |
 | Make a PDF of a dashboard, or a file of an analysis | yes | yes | yes |
+| Read the numbers of an analysis | yes | yes | yes |
 | Checks the signature of what arrives | yes | no | yes |
 
 ## The key
@@ -21,7 +22,8 @@ An administrator makes an [API key](api-keys.md) for it, and gives it only what 
   [each event](webhooks.md#what-a-key-may-hear);
 - to make files, `files:read`, and `dashboards:read` and `widgets:read` for the lists to choose from.
   Here the smallest role is enough, and the files have only the rows that the key may see;
-- in both cases `organization:read`, which is how the connection is tested.
+- to read the numbers of an analysis, `widgets:read` with the smallest role. They are the ones that the key may see;
+- in every case `organization:read`, which is how the connection is tested.
 
 Make one key for each service. When it is revoked, the webhooks that it made end too.
 
@@ -51,6 +53,7 @@ each part in its place.
 | Module *Make a PDF of a dashboard*, action | `modules/make-dashboard-file/` |
 | Module *Make a file of an analysis*, action | `modules/make-analysis-file/` |
 | Module *Download a file*, action | `modules/download-file/` |
+| Module *Read the numbers of an analysis*, action | `modules/read-analysis/` |
 
 In each module `parameters.json` is its mappable parameters. A file is made in the queue, so make
 it in one scenario, and download it in another that begins with the event *A file is ready*.
@@ -71,3 +74,17 @@ npm install /path/to/mad-dash/packages/n8n-nodes-mad-dash
 Start n8n again. It has **mad-dash Trigger** and **mad-dash**, which waits for the file for as long
 as you choose. When mad-dash turns off a webhook that failed too much, activating the workflow
 again makes another.
+
+## Pluga and others without a connector
+
+Pluga does not publish how somebody from outside makes a connector. As any other system that receives a
+webhook, it works without one:
+
+1. In the other system, start an automation with a webhook, and copy the address that it gives.
+2. In **Settings › Webhooks**, create one with this address and the [events](webhooks.md#events).
+3. Use **Test**, and choose the fields in the other system: `event`, `subject.name`, `subject.url`.
+4. To bring a file or a number, add a step that asks an address, with the header
+   `Authorization: Bearer <the key>` and a route of the [API](api.md), such as
+   `GET /api/v1/widgets/{ulid}/render`.
+
+When the other system can run code, [check the signature](webhooks.md#the-message).

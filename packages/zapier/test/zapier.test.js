@@ -4,10 +4,24 @@ const assert = require('node:assert/strict');
 const { createHmac } = require('node:crypto');
 const { test } = require('node:test');
 const { base } = require('../src/api');
+const authentication = require('../src/authentication');
 const { EVENTS, trigger } = require('../src/event');
 const file = require('../src/file');
 const lists = require('../src/lists');
+const { search } = require('../src/numbers');
 const description = require('../../../backend/openapi/openapi.json');
+
+const routes = Object.entries(description.paths).map(([path, methods]) => [
+  new RegExp(`^https://bi\\.example\\.com${path.replace(/\{\w+\}/g, '[^/]+')}$`),
+  methods,
+]);
+
+/** The API has to have what is asked for: a wrong address would only fail in the account of somebody. */
+const mustExist = ({ method = 'GET', url }) =>
+  assert.ok(
+    routes.some(([pattern, methods]) => pattern.test(url) && methods[method.toLowerCase()]),
+    `${method} ${url}`,
+  );
 
 class Failure extends Error {
   constructor(message, code, status) {
@@ -23,6 +37,7 @@ const zapier = (...answers) => {
   return {
     asked,
     request: async (options) => {
+      mustExist(options);
       asked.push(options);
       const { status = 200, data } = answers.shift();
 
@@ -46,6 +61,11 @@ test('the events are the ones of the API', () => {
 test('a key never leaves without https', () => {
   assert.equal(base({ authData }), 'https://bi.example.com/api/v1');
   assert.throws(() => base({ authData: { url: 'http://bi.example.com' } }));
+});
+
+test('the connection is tested, and has the name of the organization', async () => {
+  const z = zapier({ data: { data: { name: 'Acme' } } });
+  assert.deepEqual(await authentication.test(z, { authData }), { name: 'Acme' });
 });
 
 test('a Zap makes its webhook, and takes it away', async () => {
@@ -83,6 +103,14 @@ test('a file of a dashboard and of an analysis', async () => {
   assert.deepEqual(z.asked[0].body, { locale: 'fr' });
   await file.make(z, { authData, inputData: { what: 'analysis', analysis: '../x', format: 'xlsx' } });
   assert.equal(z.asked[1].url, 'https://bi.example.com/api/v1/widgets/..%2Fx/exports');
+});
+
+test('the numbers of an analysis', async () => {
+  const block = { type: 'kpi', value: 42 };
+  const z = zapier({ data: { data: { block, widget: { ulid: '01a', name: 'Sales' } } } });
+  const [found] = await search.operation.perform(z, { authData, inputData: { analysis: '01a' } });
+  assert.deepEqual(found, { id: '01a', block, widget: { ulid: '01a', name: 'Sales' } });
+  assert.equal(z.asked[0].url, 'https://bi.example.com/api/v1/widgets/01a/render');
 });
 
 test('a file that takes long, and one that cannot be made', async () => {

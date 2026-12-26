@@ -16,7 +16,7 @@ test('every request is to a route of the public API, with its method', () => {
 
     return (Array.isArray(content) ? content : [content]).filter((one) => typeof one.url === 'string').map(({ url, method = 'GET' }) => [url, method]);
   });
-  assert.equal(asked.length, 9);
+  assert.equal(asked.length, 10);
   for (const [url, method] of asked) {
     const path = `/api/v1${url.replace('{{parameters.url}}/api/v1', '').replace(/\{\{[^}]+\}\}/g, '{ulid}')}`;
     assert.ok(description.paths[path]?.[method.toLowerCase()], `${method} ${path}`);

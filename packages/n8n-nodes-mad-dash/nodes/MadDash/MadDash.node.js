@@ -17,13 +17,13 @@ const search = (path) =>
     };
   };
 
-const chosen = (displayName, name, what, method) => ({
+const chosen = (displayName, name, show, method) => ({
   displayName,
   name,
   type: 'resourceLocator',
   default: { mode: 'list', value: '' },
   required: true,
-  displayOptions: { show: { what: [what] } },
+  displayOptions: { show },
   modes: [
     { displayName: 'From List', name: 'list', type: 'list', typeOptions: { searchListMethod: method, searchable: true } },
     { displayName: 'By ID', name: 'id', type: 'string' },
@@ -37,32 +37,45 @@ class MadDash {
     icon: 'file:madDash.svg',
     group: ['output'],
     version: 1,
-    subtitle: 'Make a file',
-    description: 'Makes a file of an analysis, or a PDF of a whole dashboard',
+    subtitle: '={{$parameter["operation"] === "read" ? "Read the numbers" : "Make a file"}}',
+    description: 'Makes a file of an analysis or of a whole dashboard, and reads the numbers of an analysis',
     defaults: { name: 'mad-dash' },
     inputs: ['main'],
     outputs: ['main'],
     credentials: [{ name: 'madDashApi', required: true }],
     properties: [
       {
+        displayName: 'Operation',
+        name: 'operation',
+        type: 'options',
+        noDataExpression: true,
+        default: 'file',
+        options: [
+          { name: 'Make a File', value: 'file', action: 'Make a file' },
+          { name: 'Read the Numbers', value: 'read', action: 'Read the numbers of an analysis' },
+        ],
+      },
+      chosen('Analysis', 'analysis', { operation: ['read'] }, 'analyses'),
+      {
         displayName: 'What Goes in the File',
         name: 'what',
         type: 'options',
         noDataExpression: true,
         default: 'dashboard',
+        displayOptions: { show: { operation: ['file'] } },
         options: [
           { name: 'Dashboard, in PDF', value: 'dashboard' },
           { name: 'Analysis or Report', value: 'analysis' },
         ],
       },
-      chosen('Dashboard', 'dashboard', 'dashboard', 'dashboards'),
-      chosen('Analysis', 'analysis', 'analysis', 'analyses'),
+      chosen('Dashboard', 'dashboard', { operation: ['file'], what: ['dashboard'] }, 'dashboards'),
+      chosen('Analysis', 'analysis', { operation: ['file'], what: ['analysis'] }, 'analyses'),
       {
         displayName: 'Format',
         name: 'format',
         type: 'options',
         default: 'pdf',
-        displayOptions: { show: { what: ['analysis'] } },
+        displayOptions: { show: { operation: ['file'], what: ['analysis'] } },
         options: ['pdf', 'xlsx', 'csv', 'html', 'json'].map((value) => ({ name: value.toUpperCase(), value })),
       },
       {
@@ -70,6 +83,7 @@ class MadDash {
         name: 'locale',
         type: 'options',
         default: 'en',
+        displayOptions: { show: { operation: ['file'] } },
         options: [
           { name: 'English', value: 'en' },
           { name: 'Español', value: 'es' },
@@ -82,6 +96,7 @@ class MadDash {
         name: 'field',
         type: 'string',
         default: 'data',
+        displayOptions: { show: { operation: ['file'] } },
         required: true,
       },
       {
@@ -90,6 +105,7 @@ class MadDash {
         type: 'number',
         typeOptions: { minValue: 1, maxValue: 60 },
         default: 5,
+        displayOptions: { show: { operation: ['file'] } },
         description: 'A large file is made in the queue of mad-dash',
       },
     ],
@@ -105,7 +121,8 @@ class MadDash {
     const made = [];
     for (let i = 0; i < items.length; i++) {
       try {
-        made.push(await makeFile(this, i));
+        const run = this.getNodeParameter('operation', i) === 'read' ? readNumbers : makeFile;
+        made.push(await run(this, i));
       } catch (error) {
         if (!this.continueOnFail()) throw error;
         made.push({ json: { error: error.message }, pairedItem: i });
@@ -116,9 +133,17 @@ class MadDash {
   }
 }
 
+const chosenIn = (node, name, i) => encodeURIComponent(node.getNodeParameter(name, i, '', { extractValue: true }));
+
+async function readNumbers(node, i) {
+  const { data } = await call(node, 'GET', `/widgets/${chosenIn(node, 'analysis', i)}/render`);
+
+  return { json: data, pairedItem: i };
+}
+
 async function makeFile(node, i) {
   const what = node.getNodeParameter('what', i);
-  const ulid = encodeURIComponent(node.getNodeParameter(what, i, '', { extractValue: true }));
+  const ulid = chosenIn(node, what, i);
   const locale = node.getNodeParameter('locale', i);
   let { data: file } =
     what === 'dashboard'
