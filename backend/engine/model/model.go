@@ -100,7 +100,11 @@ type Field struct {
 	FormatOptions *FormatOptions `json:"formatOptions,omitzero"`
 	Table         string         `json:"table,omitzero"`
 	Column        string         `json:"column,omitzero"`
-	Expression    string         `json:"expression,omitzero"`
+	// Read is how the values of the column are written, when they are not of the type of the
+	// field, and Path leads to the one of the field inside of a document: see Reading.
+	Read       Reading `json:"read,omitzero"`
+	Path       string  `json:"path,omitzero"`
+	Expression string  `json:"expression,omitzero"`
 }
 
 // AllRows is the field of a metric that counts rows.

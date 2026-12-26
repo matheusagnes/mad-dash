@@ -23,9 +23,11 @@ type EmbedToken struct {
 	AIEnabled          bool    `json:"-" db:"ai_enabled"`
 	DownloadsEnabled   bool    `json:"-"`
 	GoalsShown         bool    `json:"-"`
-	WidgetULID         *string `json:"-" db:"widget_ulid"` // the only card that it opens, or nil for all
-	ThemeID            *int64  `json:"-"`                  // before the one of the dashboard
-	CustomerID         *int64  `json:"-"`                  // who it is for, and whose databases it reads
+	// Can has the names of outside.Abilities that it was given.
+	Can        *db.JSON[[]string] `json:"-" db:"can_json"`
+	WidgetULID *string            `json:"-" db:"widget_ulid"` // the only card that it opens, or nil for all
+	ThemeID    *int64             `json:"-"`                  // before the one of the dashboard
+	CustomerID *int64             `json:"-"`                  // who it is for, and whose databases it reads
 	// Customers are the ones that the dashboard had something of when it was made.
 	Customers db.JSON[[]int64] `json:"-" db:"customers_json"`
 	// Writes are the targets that the visitor may use.

@@ -20,6 +20,8 @@ export interface Step {
  * answers with a page and with what there is to choose (TableMeta).
  */
 export interface Reading {
+  /** Another question for the model of the card, before any click. */
+  ask?: Ask;
   /** The clicks that lead from the card to what is on the screen. */
   path?: Step[];
   page?: number;
@@ -33,6 +35,14 @@ export interface Reading {
 export interface PivotOrder {
   rows: number[];
   cols: number[];
+}
+
+/** What a visitor asks in place of what the card does, when their credential lets them. */
+export interface Ask {
+  metrics: string[];
+  by: Array<{ field: string; bucket?: string }>;
+  where?: Array<{ field: string; op: string; value?: string | number | boolean }>;
+  type: string;
 }
 
 /** Empty for a column that the database cannot compare, like a list. */
@@ -110,8 +120,11 @@ export function backTo(reading: Reading, clicks: number): Reading {
   return clicks > 0 ? { ...base(reading), path: reading.path?.slice(0, clicks) } : base(reading);
 }
 
-/** The places in the path are of the pivot as the reader arranged it. */
-const base = ({ pivot }: Reading): Reading => (pivot ? { pivot } : {});
+/** The question of the reader, and the pivot as they arranged it: the places in the path are of it. */
+const base = ({ ask, pivot }: Reading): Reading => ({
+  ...(ask ? { ask } : {}),
+  ...(pivot ? { pivot } : {}),
+});
 
 /** What the server is told of a reading. */
 export function written(reading: Reading): string {

@@ -7,8 +7,8 @@
  * import from the app source tree.
  *
  * Direction of travel:
- *   iframe → host : embed:ready, embed:loaded, embed:resize, embed:error, embed:filter, embed:navigate
- *   host → iframe : host:init, host:theme, host:token, host:filters
+ *   iframe → host : embed:ready, embed:loaded, embed:resize, embed:error, embed:filter, embed:navigate, embed:click, embed:renew
+ *   host → iframe : host:init, host:theme, host:token, host:filters, host:hooks, host:enter
  *
  * `useHostBridge` in the product takes only those and drops everything else. The SDK therefore never invents a message the iframe
  * would silently ignore.
@@ -48,6 +48,23 @@ export interface HostInit {
   theme?: MadDashTheme;
   locale?: string;
   filters?: MadDashFilters;
+  hooks?: MadDashHooks;
+}
+
+/** What the page does in place of the iframe. The token has to be given `hooks`. */
+export interface MadDashHooks {
+  /** Tells what was clicked: `also`, besides what the card does, or `only`. */
+  clicks?: 'also' | 'only';
+  /** A link of the dashboard goes to `onNavigate`, and is not opened. */
+  links?: boolean;
+  /** What a card without rows shows. The picture is a `data:image/…;base64` address. */
+  noData?: { image?: string; text?: string };
+}
+
+export interface HostHooks {
+  v: typeof PROTOCOL_VERSION;
+  type: 'host:hooks';
+  hooks: MadDashHooks;
 }
 
 export interface HostTheme {
@@ -78,7 +95,20 @@ export interface HostFilters {
   filters: MadDashFilters;
 }
 
-export type OutboundMessage = HostInit | HostTheme | HostToken | HostFilters;
+/** Who the person is, for the pages of the product. The iframe asks for it with `embed:renew`. */
+export interface HostEnter {
+  v: typeof PROTOCOL_VERSION;
+  type: 'host:enter';
+  /** What the server of the page signed. It works once. */
+  jwt: string;
+  /** What opens first. Without it, the list of what the person sees. */
+  dashboard?: string;
+  theme?: MadDashTheme;
+  locale?: string;
+}
+
+export type OutboundMessage =
+  HostInit | HostTheme | HostToken | HostFilters | HostHooks | HostEnter;
 
 /**
  * An outbound message before the envelope version is stamped on.
@@ -89,7 +119,9 @@ export type OutboundInput =
   | Omit<HostInit, 'v'>
   | Omit<HostTheme, 'v'>
   | Omit<HostToken, 'v'>
-  | Omit<HostFilters, 'v'>;
+  | Omit<HostFilters, 'v'>
+  | Omit<HostHooks, 'v'>
+  | Omit<HostEnter, 'v'>;
 
 /* ── iframe → host ─────────────────────────────────────────── */
 
@@ -129,7 +161,33 @@ export interface EmbedFilter {
 export interface EmbedNavigate {
   v: typeof PROTOCOL_VERSION;
   type: 'embed:navigate';
-  target: { dashboard?: string; url?: string; params?: Record<string, unknown> };
+  target: {
+    dashboard?: string;
+    url?: string;
+    params?: Record<string, unknown>;
+  };
+}
+
+/** A point that somebody clicked on. */
+export interface MadDashClick {
+  card: { ulid: string; name: string };
+  /** What the reader calls the point. Empty for all of the card. */
+  label: string;
+  /** The value of each group of the point, in the order of the card. */
+  values: Array<string | number | boolean | null>;
+  /** The metric that was clicked, when it is one. */
+  metric?: string;
+}
+
+export interface EmbedClick extends MadDashClick {
+  v: typeof PROTOCOL_VERSION;
+  type: 'embed:click';
+}
+
+/** The session of the person ends soon, or did. */
+export interface EmbedRenew {
+  v: typeof PROTOCOL_VERSION;
+  type: 'embed:renew';
 }
 
 export type InboundMessage =
@@ -138,7 +196,9 @@ export type InboundMessage =
   | EmbedResize
   | EmbedError
   | EmbedFilter
-  | EmbedNavigate;
+  | EmbedNavigate
+  | EmbedClick
+  | EmbedRenew;
 
 /**
  * The error code the embed store emits when a render comes back 401. It is

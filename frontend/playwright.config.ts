@@ -9,6 +9,7 @@ export const isolatedSpecs = [
   '**/forced-colors.spec.ts',
   '**/guided-questions.spec.ts',
   '**/kit-reader-notes.spec.ts',
+  '**/metrics.spec.ts',
   '**/navigation-focus.spec.ts',
   '**/onboarding-intent.spec.ts',
   '**/operational-monitoring.spec.ts',

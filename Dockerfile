@@ -43,7 +43,8 @@ COPY backend/ ./
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -tags timetzdata -ldflags "-s -w -X app/release.version=$VERSION" -o /out/app/mad-dash . \
- && mkdir -p /out/writable/data/sqlite /out/writable/tmp && chmod 1777 /out/writable/tmp
+ && mkdir -p /out/writable/data/sqlite /out/writable/tmp && chmod 1777 /out/writable/tmp \
+ && mkdir -m 700 /out/writable/data/lake
 
 # ------------------------------------------------------------------- typst
 FROM --platform=$BUILDPLATFORM alpine:3.22 AS typst
@@ -59,7 +60,7 @@ COPY --from=server /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=server /out/app/ /app/
 COPY --from=frontend /build/frontend/dist/ /app/frontend/
 COPY --from=typst /out/typst/ /app/typst/
-COPY backend/engine/font/Inter-LICENSE.txt backend/DRIVER-LICENSES.txt /app/
+COPY backend/engine/font/Inter-LICENSE.txt backend/engine/font/Manrope-LICENSE.txt backend/DRIVER-LICENSES.txt /app/
 # Nothing is written outside of these two, /data and /tmp, so the root may be read-only.
 COPY --from=server --chown=10001:10001 /out/writable/ /
 

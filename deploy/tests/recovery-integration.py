@@ -34,6 +34,78 @@ def call(address, path, body, token=""):
         return json.loads(response.read())["data"]
 
 
+def address_of(app):
+    return "http://" + r.docker("port", app, "8080").decode().split()[0]
+
+
+def get(address, path, token):
+    request = urllib.request.Request(address + path, headers={"Accept": "application/json", "Authorization": f"Bearer {token}"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.loads(response.read())["data"]
+
+
+def eventually(what, ask):
+    for _ in range(90):
+        if found := ask():
+            return found
+        time.sleep(1)
+    raise RuntimeError(what)
+
+
+def copy_to_the_lake(address, token):
+    """Copies the first table with a text that people can be found by, and with more than one row."""
+    for source in get(address, "/api/v1/datasources", token):
+        if source["engine"] != "sqlite":
+            continue
+        for table in get(address, f"/api/v1/datasources/{source['ulid']}/schema", token)["tables"]:
+            offer = get(address, f"/api/v1/lake/datasources/{source['ulid']}/table?table={table['name']}", token)
+            if not offer["key"] or (table.get("rowCount") or 2) < 2:
+                continue
+            made = call(address, "/api/v1/lake/tables", {
+                "dataSourceUlid": source["ulid"], "sourceTable": table["name"], "label": "Drill", "mode": "whole",
+                "columns": [{"name": c["name"], "treatment": "keep"} for c in offer["columns"]]}, token)
+            path = "/api/v1/lake/tables/" + made["ulid"]
+            return eventually("the table was not published", lambda: (now := get(address, path, token))["state"] == "ok" and now)
+    raise RuntimeError("the demonstration has no table to copy")
+
+
+def another_machine(temp, args, project, address, token, table, app):
+    """The guide of docs/recovery.md, step by step, after somebody was erased from the source."""
+    key = table["key"][0]
+    call(address, "/api/v1/lake/erasures", {"values": ["1"], "places": [{"tableUlid": table["ulid"], "column": key}]}, token)
+    done = eventually("nobody was erased", lambda: (now := get(address, "/api/v1/lake/erasures", token)[0])["status"] != "erasing" and now)
+    assert done["status"] == "done" and done["columns"][0]["rows"] == 1, done
+    listed = r.docker("exec", app, "mad-dash", "mad-dash:lake-erasures")
+    assert b'"codes"' in listed
+
+    fresh = project + "-restored"
+    compose = ["compose", "-p", fresh, "--env-file", temp / ".env.prod", "-f", temp / "compose.yml"]
+    try:
+        r.docker(*compose, "up", "-d", "--no-build", "--wait", "db")
+        with (temp / "backup/database.dump").open("rb") as dump:
+            r.docker(*compose, "exec", "-T", "db", "sh", "-c",
+                     'exec pg_restore --exit-on-error --no-owner --no-acl -U "$POSTGRES_USER" -d "$POSTGRES_DB"', stdin=dump)
+        r.docker(*compose, "create", "--no-build", "app", "lake")
+        with (temp / "backup/data.tar.gz").open("rb") as files:
+            r.docker("run", "--rm", "-i", "-v", f"{fresh}_app-data:/data", "-v", f"{fresh}_lake-data:/data/lake",
+                     "postgres:17-alpine", "tar", "xzf", "-", "-C", "/data", stdin=files)
+        r.docker(*compose, "up", "-d", "--no-build", "lake")
+        run = [*compose, "run", "--rm", "--no-deps", "-T"]
+        before = json.loads(r.docker(*run, "app", "mad-dash:check-recovery", "/data"))
+        assert before["lake_rows"] == table["rows"], "the backup is from before the person was erased"
+        (temp / "erased").mkdir()
+        (temp / "erased").chmod(0o755)
+        (temp / "erased/list").write_bytes(listed)
+        (temp / "erased/list").chmod(0o644)
+        r.docker(*run, "-v", f"{temp / 'erased'}:/erased:ro", "app", "mad-dash:lake-erase-again", "--list", "/erased/list")
+        after = json.loads(r.docker(*run, "app", "mad-dash:check-recovery", "/data"))
+        assert after["lake_rows"] == table["rows"] - 1, "whoever was erased came back with the backup"
+        r.docker(*compose, "up", "-d", "--no-build", "--wait", "app")
+        return {"before": before["lake_rows"], "after": after["lake_rows"]}
+    finally:
+        r.docker(*compose, "down", "--volumes", "--remove-orphans")
+
+
 def candidate(kind):
     """An image that stands for the next release: it does something more when it migrates."""
     more = {"good": '"CREATE TABLE recovery_drill_check (id integer)"', "bad": '"SELECT nothing"',
@@ -60,6 +132,7 @@ def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", required=True, help="Existing local production image built from this checkout")
+    parser.add_argument("--lake-image", help="Also copy a table to the lake, and bring it back in another installation")
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
     if args.report.exists():
@@ -76,17 +149,19 @@ def main():
             "POSTGRES_PASSWORD": secrets.token_hex(32), "POSTGRES_USER": "mad_dash", "POSTGRES_DB": "mad_dash",
             "MD_IMAGE": args.image, "MD_HTTP_PORT": "127.0.0.1:0", "APP_URL": "http://localhost",
             "MD_EMBED_SECRET": secrets.token_hex(32), "MAIL_MAILER": "log",
+            **({"COMPOSE_PROFILES": "lake", "MD_LAKE_SOCKET": "/data/lake/engine.sock", "MD_LAKE_IMAGE": args.lake_image} if args.lake_image else {}),
         })
         compose = ["compose", "-p", project, "--env-file", temp / ".env.prod", "-f", temp / "compose.yml"]
         try:
-            r.docker(*compose, "up", "-d", "--no-build", "--wait", "app", "worker", "scheduler")
+            r.docker(*compose, "up", "-d", "--no-build", "--wait", "app", "worker", "scheduler", *(["lake"] if args.lake_image else []))
             app = r.docker(*compose, "ps", "-q", "app").decode().strip()
             source_ids = r.docker(*compose, "ps", "-q").decode().split()
             r.docker("exec", app, "mad-dash", "db:seed", "demo", "--force")
-            address = "http://" + r.docker("port", app, "8080").decode().split()[0]
+            address = address_of(app)
             token = call(address, "/api/v1/auth/login", {"email": "demo@mad-dash.dev", "password": "mad-dash-demo"})["token"]
             call(address, "/api/v1/notification-channels", {"name": "Recovery fixture", "type": "webhook",
                  "config": {"url": "https://example.com/fictional-recovery-secret"}}, token)
+            table = copy_to_the_lake(address, token) if args.lake_image else None
             started = time.monotonic()
             cli("backup", "--project", project, "--output", temp / "backup")
             results["backup_seconds"] = round(time.monotonic() - started, 2)
@@ -100,6 +175,10 @@ def main():
             assert check["encrypted_values_read"] >= 1 and check["sqlite_files_checked"] >= 1
             assert check["saved_local_connections_checked"] >= 1 and check["sqlite_rows"] >= 2
             results["checks"]["restore"] = restored
+            if table:
+                address = address_of(app)  # The backup stopped it, and Docker chose another port.
+                assert check["lake_tables_checked"] == 1 and check["lake_rows"] == table["rows"] > 1
+                results["checks"]["erased_people_stay_erased"] = another_machine(temp, args, project, address, token, table, app)
             cli("status", temp / "backup", "--drill-report", temp / "restore.json", "--output", temp / "operator-status.json")
             published = json.loads((temp / "operator-status.json").read_text())
             assert published["drill"]["passed"] is True

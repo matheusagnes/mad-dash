@@ -344,7 +344,7 @@ func TestWhatIsOpenAndWhatIsOff(t *testing.T) {
 	before := checks()
 	for code, risk := range map[string]monitoring.Risk{
 		"links_without_password": monitoring.Guarded, "keys_without_limits": monitoring.Guarded, "admins_without_second_factor": monitoring.Open,
-		"second_factor_required": monitoring.Off, "second_owner": monitoring.Off, "reports_to_strangers": monitoring.Guarded, "writable_connections": monitoring.Guarded,
+		"second_factor_required": monitoring.Off, "second_owner": monitoring.Off, "reports_to_strangers": monitoring.Guarded, "writable_connections": monitoring.Guarded, "systems_open_studio": monitoring.Guarded,
 	} {
 		if before[code].Risk != risk {
 			t.Errorf("%s is %q", code, before[code].Risk)
@@ -354,12 +354,15 @@ func TestWhatIsOpenAndWhatIsOff(t *testing.T) {
 	owner.PostJSON(w.board+"/public-link", nil).AssertStatus(http.StatusCreated)
 	owner.PostJSON("/api/v1/organizations/current/api-keys", map[string]any{"name": "Portal", "role": "editor"}).AssertStatus(http.StatusCreated)
 	w.alert(nil) // for ops@example.com, who is nobody here
+	hosted(t, w.client, owner, map[string]any{"name": "Portal", "opensStudio": true})
+	hosted(t, w.client, owner, map[string]any{"name": "Only a page"})
+	hosted(t, w.client, owner, map[string]any{"name": "Turned off", "opensStudio": true, "enabled": false})
 	tests.Join(t, w.client, "rui@example.com", models.Owner, &w.ana.Organization)
 	if err := model.Update(w.client.Context(), &w.source, db.Values{"read_only": false}); err != nil {
 		t.Fatal(err)
 	}
 	after := checks()
-	for _, code := range []string{"links_without_password", "links_without_end", "keys_without_limits", "reports_to_strangers", "writable_connections"} {
+	for _, code := range []string{"links_without_password", "links_without_end", "keys_without_limits", "reports_to_strangers", "writable_connections", "systems_open_studio"} {
 		if one := after[code]; one.Risk != monitoring.Open || one.Count != 1 || len(one.Subjects) != 1 || one.Subjects[0].Name == "" {
 			t.Errorf("%s is %+v", code, one)
 		}

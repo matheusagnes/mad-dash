@@ -9,6 +9,9 @@ import (
 
 	"app/api"
 	"app/catalog"
+	"app/content"
+	"app/engine/meaning"
+	engine "app/engine/model"
 	"app/input"
 	"app/models"
 	"app/permissions"
@@ -115,6 +118,9 @@ type table struct {
 	DisplayName   *string `json:"displayName"`
 	Description   *string `json:"description"`
 	HiddenColumns int     `json:"hiddenColumns"`
+	Kind          *string `json:"kind"`
+	Internal      bool    `json:"internal"`
+	Library       bool    `json:"library"`
 }
 
 func row(s *models.DataSource, t *models.BrowseTable, known *catalog.Metadata) table {
@@ -122,6 +128,7 @@ func row(s *models.DataSource, t *models.BrowseTable, known *catalog.Metadata) t
 	shown := table{
 		Schema: t.SchemaName, Name: t.TableTitle, Type: t.TableType, RowEstimate: t.RowEstimate, ColumnsCount: t.ColumnsCount,
 		SyncedAt: api.Time(t.SyncedAt), DisplayName: said.DisplayName, Description: said.Description, HiddenColumns: known.HiddenColumns(t.TableTitle),
+		Kind: said.Kind, Internal: said.Internal, Library: said.InLibrary,
 	}
 	shown.DataSource.ULID, shown.DataSource.Name, shown.DataSource.Engine = s.ULID, s.Name, s.Engine
 
@@ -137,6 +144,7 @@ func Tables(r *web.Request) *web.Response {
 	data, err = data.Validate(r,
 		input.F("datasource", "sometimes|nullable|string|max:64"),
 		input.F("q", "sometimes|nullable|string|max:120"),
+		input.F("library", "sometimes|boolean"),
 		input.F("page", "sometimes|integer|min:1"),
 		input.F("perPage", "sometimes|integer|min:1"),
 	)
@@ -170,6 +178,9 @@ func Tables(r *web.Request) *web.Response {
 	search, err := catalog.Search(r, scopes, data.String("q"))
 	if err != nil {
 		return web.Fail(err)
+	}
+	if data.Bool("library") {
+		search = catalog.InLibrary(r, search)
 	}
 	page, err := search.Paginate(r, r.Page(size))
 	if err != nil {
@@ -207,6 +218,53 @@ func Tables(r *web.Request) *web.Response {
 	}
 
 	return api.Page(page, shown)
+}
+
+// Dictionary says what a table and each of its columns are, without asking the database.
+func Dictionary(r *web.Request) *web.Response {
+	prober, _, err := prober(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	columns, err := prober.Table.Columns()
+	if err != nil {
+		return web.Fail(err)
+	}
+	type column struct {
+		Name         string             `json:"name"`
+		Label        string             `json:"label"`
+		Description  *string            `json:"description"`
+		NativeType   string             `json:"nativeType"`
+		Type         engine.FieldType   `json:"type"`
+		SemanticType *string            `json:"semanticType"`
+		IsPrimary    bool               `json:"isPrimary"`
+		NotAdditive  bool               `json:"notAdditive"`
+		FK           *models.ForeignKey `json:"fk"`
+	}
+	name := prober.Table.TableTitle
+	shown := []column{}
+	for _, c := range columns {
+		if said := prober.Metadata.Column(name, c.Name); !said.Hidden {
+			shown = append(shown, column{
+				c.Name, said.Label(), said.Description, c.Type, meaning.Type(c.Type, c.Name), said.SemanticType, c.IsPrimary, said.NotAdditive, said.ForeignKey(),
+			})
+		}
+	}
+	owner := prober.Metadata.Table(name).OwnerID
+	people, err := content.People(r, owner)
+	if err != nil {
+		return web.Fail(err)
+	}
+	answer := struct {
+		Table   table           `json:"table"`
+		Owner   *content.Person `json:"owner"`
+		Columns []column        `json:"columns"`
+	}{Table: row(prober.Source, prober.Table, prober.Metadata), Columns: shown}
+	if owner != nil {
+		answer.Owner = people[*owner]
+	}
+
+	return api.OK(answer)
 }
 
 func Preview(r *web.Request) *web.Response {

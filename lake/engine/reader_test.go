@@ -122,7 +122,7 @@ func TestAPublicationInTheMiddleOfAQueryIsNotSeen(t *testing.T) {
 	reader := open(t, func(o *Options) { o.Folder, o.Queries = folder, 2 })
 	conn := reader.raw(t)
 	const statement = "SELECT count(*) AS n, max(gone) AS gone FROM orders"
-	tx, err := ready(t.Context(), conn, statement)
+	tx, err := ready(t.Context(), conn, statement, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

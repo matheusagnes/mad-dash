@@ -11,6 +11,7 @@ import type { EChartClickParams } from './echarts/EChart';
 import { Badge } from './Badge';
 import { Callout } from './Callout';
 import { BrazilMap } from './BrazilMap';
+import { PointsMap } from './PointsMap';
 import { ChartBlock } from './ChartBlock';
 import type { TableReader } from '../table/reading';
 import { DataTable } from './DataTable';
@@ -73,6 +74,8 @@ function drawBlock({
       return <Kpis block={block} onItemClick={onItemClick} />;
     case 'map_br':
       return <BrazilMap block={block} onStateClick={onItemClick} />;
+    case 'map_points':
+      return <PointsMap block={block} onPinClick={onItemClick} />;
     case 'gantt':
       return <Gantt block={block} onTaskClick={onItemClick} />;
     case 'table':

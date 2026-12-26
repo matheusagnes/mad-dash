@@ -1,0 +1,14 @@
+{
+  "url": "/webhooks",
+  "method": "POST",
+  "body": {
+    "name": "Make",
+    "url": "{{webhook.url}}",
+    "events": "{{parameters.events}}"
+  },
+  "response": {
+    "data": {
+      "ulid": "{{body.data.ulid}}"
+    }
+  }
+}

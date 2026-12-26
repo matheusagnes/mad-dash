@@ -50,9 +50,17 @@ func (Organization) enter(r *web.Request, next web.Next) *web.Response {
 	if err := enters(r, user, chosen); err != nil {
 		return web.Fail(err)
 	}
+	if user.Inside != nil {
+		if chosen, err = inPage(r, user, chosen); err != nil {
+			return web.Fail(err)
+		}
+	}
 	ctx := tenant.WithMembership(r.Context(), chosen)
 	as := seenAs
-	if chosen.External {
+	switch {
+	case user.Inside != nil:
+		as = inside
+	case chosen.External:
 		as = asCustomer
 	}
 	if ctx, err = as(r, ctx); err != nil {
@@ -63,8 +71,10 @@ func (Organization) enter(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := Lend(r, chosen); err != nil {
-		return web.Fail(err)
+	if user.Inside == nil {
+		if err := Lend(r, chosen); err != nil {
+			return web.Fail(err)
+		}
 	}
 
 	// A person who only reads still has stars and first steps of their own. A key has not.

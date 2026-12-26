@@ -3,7 +3,16 @@ package sources
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
+	"time"
 
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+
+	"app/engine/failure"
+	"app/engine/lake"
+	"app/engine/ordered"
+	"app/engine/schedule"
 	"app/engine/transport"
 	"app/input"
 	"app/models"
@@ -29,6 +38,12 @@ func Fields(need string) []input.Field {
 		input.F("sshUseKey", "sometimes|boolean"),
 		input.F("readOnly", "sometimes|boolean"),
 		input.F("options", "sometimes|nullable|array"),
+		input.F("sync", "sometimes|array"),
+		input.F("tables", "sometimes|array"),
+		input.F("tables.only", "sometimes|array|list|max:200"),
+		input.F("tables.only.*", "required|string|max:191"),
+		input.F("tables.except", "sometimes|array|list|max:200"),
+		input.F("tables.except.*", "required|string|max:191"),
 	}
 }
 
@@ -79,6 +94,16 @@ func Fill(ctx context.Context, source *models.DataSource, data input.Data) error
 			source.Options = new(string(options))
 		}
 	}
+	if data.Has("tables") {
+		source.TableFilter = new(db.NewJSON(models.TableFilter{Only: data.Strings("tables.only"), Except: data.Strings("tables.except")}))
+	}
+	if chosen, ok := data.Get("sync"); ok {
+		rhythm, next, err := readRhythm(chosen, date.Now(ctx))
+		if err != nil {
+			return err
+		}
+		source.SyncRhythm, source.SyncAt = new(db.NewJSON(rhythm)), next
+	}
 	if source.Option(identityOption) != nil {
 		source.Password = nil
 		if source.Engine == transport.BigQuery {
@@ -90,4 +115,25 @@ func Fill(ctx context.Context, source *models.DataSource, data input.Data) error
 	}
 
 	return nil
+}
+
+// readRhythm gives when the tables are read again, and the first time of it.
+func readRhythm(value any, now time.Time) (lake.Rhythm, *time.Time, error) {
+	if object, _ := value.(*ordered.Map); object != nil {
+		if kind, _ := object.Get("kind"); kind == string(models.Manual) {
+			return lake.Rhythm{Schedule: schedule.Schedule{Kind: models.Manual, Timezone: "UTC"}}, nil, nil
+		}
+	}
+	rhythm, err := lake.ParseRhythm(value)
+	if err == nil {
+		var next time.Time
+		if next, err = rhythm.Next(now); err == nil {
+			return rhythm, &next, nil
+		}
+	}
+	if wrong, ok := errors.AsType[*schedule.Invalid](err); ok {
+		err = failure.New(failure.InvalidDatasource, wrong.Message, failure.Details("field", wrong.In("sync")))
+	}
+
+	return rhythm, nil, err
 }

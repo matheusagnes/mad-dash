@@ -19,7 +19,7 @@ var (
 // A text without a translation is sent in English to who does not read it.
 func TestEveryTextIsTranslated(t *testing.T) {
 	texts := map[string]bool{}
-	for pattern, key := range map[string]*regexp.Regexp{"../notify/*.go": inGo, "../mails/*.go": inGo, "../resources/views/mails/*.html": inView} {
+	for pattern, key := range map[string]*regexp.Regexp{"../notify/*.go": inGo, "../mails/*.go": inGo, "../slack/*.go": inGo, "../resources/views/mails/*.html": inView} {
 		files, err := filepath.Glob(pattern)
 		if err != nil || len(files) == 0 {
 			t.Fatalf("%s: %v %v", pattern, files, err)

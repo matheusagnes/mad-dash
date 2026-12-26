@@ -9,8 +9,8 @@ import type { CardStyle } from '@/shared/blocks/card-style';
 import type { TabIcon } from '@/shared/icons/tab-icons';
 import type { CollectionRef } from '@/features/collections/types';
 import type { Verification } from '@/features/governance/types';
+import type { Block, TableBlock } from '@/shared/blocks/types';
 import type { Place } from '@/shared/filters/places';
-import type { Block } from '@/shared/blocks/types';
 
 // ---- layout (layout_json) ----
 
@@ -55,11 +55,27 @@ export interface TextItem extends LayoutGeometry {
   id: string;
   /** Markdown source, capped at 4000 chars by the server. */
   text: string;
-  variant: 'text' | 'heading' | 'callout' | 'link' | 'image' | 'action' | 'records' | 'html';
+  variant:
+    | 'text'
+    | 'heading'
+    | 'callout'
+    | 'link'
+    | 'image'
+    | 'action'
+    | 'records'
+    | 'sheet'
+    | 'live'
+    | 'html';
   /** action and records only: the table or the procedure that they write in. */
   write?: string;
   /** action and records only: which column has the value of each filter, by the key of the filter. */
   limits?: Record<string, string>;
+  /** live only: some quotes, or the number of a municipality for its weather. */
+  live?: LiveChoice;
+  /** sheet only: what somebody wrote. Whoever may not change the dashboard does not receive it. */
+  sheet?: Sheet;
+  /** sheet only: the results, calculated by the server. */
+  block?: TableBlock;
   /** html only: the code that draws it, and the cards whose rows it sees, by its names for them. */
   html?: string;
   cards?: Record<string, string>;
@@ -67,13 +83,32 @@ export interface TextItem extends LayoutGeometry {
   picture?: string;
   /** callout only — defaulted to 'info' server-side, absent on other variants. */
   tone?: TextTone;
-  /** callout: an optional bold lead line. link: its name. Capped at 120 chars. */
+  /** callout: an optional bold lead line. link, sheet and live: its name. Capped at 120 chars. */
   title?: string;
   /** link only: the dashboard that it opens, or an https address. */
   dashboard?: string;
   url?: string;
   /** link only: the reader may not see where it goes. Never in the draft. */
   closed?: boolean;
+}
+
+export interface LiveChoice {
+  quotes?: string[];
+  city?: string;
+}
+
+/** A number, a text, or a formula that starts with =. */
+export type SheetCell = string | number | null;
+
+export interface SheetFormat {
+  kind: 'number' | 'currency' | 'percent';
+  decimals?: number;
+  currency?: string;
+}
+
+export interface Sheet {
+  columns: Array<{ label: string; format?: SheetFormat }>;
+  rows: SheetCell[][];
 }
 
 export type AnyLayoutItem = LayoutItem | TextItem;
@@ -98,6 +133,25 @@ export interface LayoutDoc {
   width?: 'fixed';
   /** Where the filters are, when not in a bar over the cards. */
   filterBar?: 'side' | 'floating';
+  /** A text with cards in it, in one column. It never changes for a dashboard. */
+  form?: 'document';
+  /** The questions that the texts have numbers of. */
+  figures?: LayoutFigure[];
+}
+
+/** Gives a name to a question, for the texts to tell its numbers: {{revenue.s1.total}}. */
+export interface LayoutFigure {
+  key: string;
+  widget: string;
+  /** As in a card. The ones of the card are used when the question has one too. */
+  bindings?: Record<string, LayoutBinding>;
+}
+
+/** The numbers that a text may tell of one series of a question. Their names begin with the key. */
+export interface FigureSeries {
+  key: string;
+  metric: string;
+  figures: Record<string, string>;
 }
 
 /**
@@ -165,6 +219,8 @@ export interface DashboardSummary {
   name: string;
   slug: string;
   description: string | null;
+  /** Absent for a dashboard with a grid of cards. */
+  form?: 'document';
   /** The folder this dashboard is filed under (null/absent = uncollected). */
   collection?: CollectionRef | null;
   widgetsCount: number;
@@ -353,6 +409,8 @@ export interface EmbedTokenSummary {
   /** Whether this token may use the embedded assistant. */
   ai?: boolean;
   downloads?: boolean;
+  /** What else it was given. */
+  can?: EmbedAbility[];
 }
 
 /** POST /dashboards/{ulid}/embed-token body. */
@@ -380,7 +438,12 @@ export interface EmbedTokenPayload {
   goals?: boolean;
   /** The tables and procedures of the dashboard that the visitor may write in. */
   writes?: string[];
+  /** What else it lets the viewer or the page do. Nothing unless asked for. */
+  can?: EmbedAbility[];
 }
+
+export const EMBED_ABILITIES = ['drill', 'explore', 'hooks', 'translations'] as const;
+export type EmbedAbility = (typeof EMBED_ABILITIES)[number];
 
 export interface EmbedTokenCreated {
   token: string;

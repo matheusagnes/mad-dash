@@ -16,6 +16,16 @@ import { advanceSession, assertSession, sessionRevision } from '@/lib/session-li
 const TOKEN_STORAGE_KEY = 'md.session.token';
 const ORGANIZATION_STORAGE_KEY = 'md.session.organization';
 
+/**
+ * The page inside of another system may share this browser with a studio of the same person, or
+ * of somebody else. It keeps nothing, and reads nothing that the studio kept.
+ */
+let isKept = true;
+export function keepNothing(): void {
+  isKept = false;
+  useSessionStore.setState({ token: null, organizationUlid: null });
+}
+
 function readOrganization(): string | null {
   try {
     return sessionStorage.getItem(ORGANIZATION_STORAGE_KEY);
@@ -25,6 +35,7 @@ function readOrganization(): string | null {
 }
 
 function writeOrganization(ulid: string | null): void {
+  if (!isKept) return;
   try {
     if (ulid === null) sessionStorage.removeItem(ORGANIZATION_STORAGE_KEY);
     else sessionStorage.setItem(ORGANIZATION_STORAGE_KEY, ulid);
@@ -54,6 +65,7 @@ async function fetchMe(): Promise<SessionUser> {
 function forgetSession(): number {
   const revision = advanceSession();
   queryClient.clear();
+  if (!isKept) return revision;
   for (const key of [
     'md.assistant.conversation',
     'md.explore.question',
@@ -110,6 +122,7 @@ function readStoredToken(): string | null {
 }
 
 function writeStoredToken(token: string | null): void {
+  if (!isKept) return;
   try {
     if (token === null) sessionStorage.removeItem(TOKEN_STORAGE_KEY);
     else sessionStorage.setItem(TOKEN_STORAGE_KEY, token);

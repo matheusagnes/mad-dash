@@ -22,6 +22,7 @@ import { channelKeys } from '@/features/notifications/queries';
 import { snippetKeys } from '@/features/snippets/queries';
 import { timelineKeys } from '@/features/timelines/queries';
 import { letterheadKeys } from '@/features/widgets/letterheads';
+import { regionKeys } from '@/features/widgets/regions';
 import { widgetKeys } from '@/features/widgets/queries';
 import { trashApi } from './api';
 import type { TrashFilters, TrashType } from './types';
@@ -44,6 +45,7 @@ const DOMAIN_KEYS: Record<TrashType, () => readonly unknown[]> = {
   term: () => glossaryKeys,
   goal: () => goalKeys.all,
   letterhead: () => letterheadKeys,
+  region: () => regionKeys,
   // An alert and a subscription are edited inside their dashboard/widget, so
   // the screens that show them are refreshed through those domains.
   alert: () => widgetKeys.all,
@@ -69,8 +71,7 @@ export function useRestoreFromTrash() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ type, ulid }: { type: TrashType; ulid: string }) =>
-      trashApi.restore(type, ulid),
+    mutationFn: ({ type, ulid }: { type: TrashType; ulid: string }) => trashApi.restore(type, ulid),
     onSuccess: (_result, variables) => {
       void queryClient.invalidateQueries({ queryKey: trashKeys.lists() });
       void queryClient.invalidateQueries({ queryKey: DOMAIN_KEYS[variables.type]() });
@@ -82,8 +83,7 @@ export function usePurgeFromTrash() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ type, ulid }: { type: TrashType; ulid: string }) =>
-      trashApi.destroy(type, ulid),
+    mutationFn: ({ type, ulid }: { type: TrashType; ulid: string }) => trashApi.destroy(type, ulid),
     onSuccess: (_result, variables) => {
       void queryClient.invalidateQueries({ queryKey: trashKeys.lists() });
       // Destroying a connection cascades to its models and widgets, so the

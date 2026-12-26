@@ -28,6 +28,13 @@ const ENGINE_BADGE_CLASSES: Record<DataSource['engine'], string> = {
   snowflake: 'border-transparent bg-cyan-500/15 text-cyan-600 dark:text-cyan-400',
   oracle: 'border-transparent bg-rose-500/15 text-rose-600 dark:text-rose-400',
   firebird: 'border-transparent bg-orange-500/15 text-orange-600 dark:text-orange-400',
+  redshift: 'border-transparent bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
+  trino: 'border-transparent bg-pink-500/15 text-pink-600 dark:text-pink-400',
+  athena: 'border-transparent bg-violet-500/15 text-violet-600 dark:text-violet-400',
+  databricks: 'border-transparent bg-red-500/15 text-red-600 dark:text-red-400',
+  spark: 'border-transparent bg-amber-500/15 text-amber-600 dark:text-amber-400',
+  mongodb: 'border-transparent bg-lime-500/15 text-lime-700 dark:text-lime-400',
+  motherduck: 'border-transparent bg-yellow-500/15 text-yellow-700 dark:text-yellow-400',
   lake: 'border-transparent bg-teal-500/15 text-teal-600 dark:text-teal-400',
 };
 

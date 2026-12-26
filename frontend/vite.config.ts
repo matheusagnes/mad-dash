@@ -107,15 +107,17 @@ export default defineConfig({
   build: {
     // The policy of the server takes fonts from files only.
     assetsInlineLimit: (file) => (/\.(woff2?|ttf)$/.test(file) ? false : undefined),
-    // Multi-page build: the studio SPA (index.html) and the two standalone
-    // read-only entries (embed.html for the iframe, public.html for /p/{token}
-    // links) build as separate Rollup entries so neither pulls the studio
-    // module graph into its chunk. Once rollupOptions.input is set the root
+    // Multi-page build: the studio SPA (index.html), its pages for a person inside of
+    // another system (inside.html) and the two standalone read-only entries
+    // (embed.html for the iframe, public.html for /p/{token} links) build as
+    // separate Rollup entries so neither of these two pulls the studio module
+    // graph into its chunk. Once rollupOptions.input is set the root
     // index.html must be listed explicitly or Vite stops emitting it.
     rollupOptions: {
       input: {
         main: path.resolve(import.meta.dirname, 'index.html'),
         embed: path.resolve(import.meta.dirname, 'embed.html'),
+        inside: path.resolve(import.meta.dirname, 'inside.html'),
         public: path.resolve(import.meta.dirname, 'public.html'),
       },
       output: {

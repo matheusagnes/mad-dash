@@ -11,13 +11,12 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
-	"go.laravel.com/model"
 	"go.laravel.com/queue"
 	"go.laravel.com/web"
 
 	"app/aikeys"
 	"app/api"
-	"app/audit"
+	"app/conversations"
 	"app/engine/failure"
 	"app/engine/insight"
 	"app/engine/llm"
@@ -47,8 +46,8 @@ func (j Work) Handle(ctx context.Context) error {
 	if study.Status != models.StudyPlanning && study.Status != models.StudyRunning {
 		return nil
 	}
-	ctx, err = as(ctx, &study)
-	if db.IsNotFound(err) || errors.Is(err, errLeft) {
+	ctx, _, err = conversations.As(ctx, study.OrganizationID, study.UserID)
+	if db.IsNotFound(err) || errors.Is(err, conversations.ErrLeft) {
 		return j.fail(ctx, api.ResourceNotFound)
 	}
 	if err != nil {
@@ -56,27 +55,6 @@ func (j Work) Handle(ctx context.Context) error {
 	}
 
 	return work(ctx, &study)
-}
-
-var errLeft = errors.New("studies: the person is gone, or may not ask any more")
-
-// as is the context of the person, who may have left since.
-func as(ctx context.Context, study *models.Study) (context.Context, error) {
-	organization, err := model.Query[models.Organization]().WhereEq("id", study.OrganizationID).WhereNull("deleted_at").First(ctx)
-	if err != nil {
-		return ctx, err
-	}
-	membership, err := tenant.Query[models.Membership](tenant.WithOrganization(ctx, &organization)).
-		WhereEq("user_id", study.UserID).WhereNull("deactivated_at").With("user").First(ctx)
-	if err == nil && (membership.User == nil || membership.User.DeactivatedAt != nil || !membership.Role.Includes(models.Editor)) {
-		err = errLeft
-	}
-	if err != nil {
-		return ctx, err
-	}
-	membership.Organization = &organization
-
-	return audit.From(tenant.WithMembership(ctx, &membership), models.AssistantChannel, ""), nil
 }
 
 // Failed is for what nobody expected.
