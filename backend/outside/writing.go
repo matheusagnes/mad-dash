@@ -8,6 +8,7 @@ import (
 	"app/api"
 	"app/boards"
 	"app/customers"
+	"app/engine/dashboard"
 	"app/engine/writing"
 	"app/models"
 	"app/tenant"
@@ -75,6 +76,13 @@ func columns(document *boards.Document, ulid string, locks map[string]any) (map[
 	}
 
 	return held, isThere
+}
+
+// limits tells whether a lock chooses the rows of a card that the token writes in.
+func limits(document *boards.Document, lock string, writes []string) bool {
+	return slices.ContainsFunc(document.Layout.Items, func(item dashboard.Item) bool {
+		return item.Note != nil && item.Limits[lock] != "" && slices.Contains(writes, item.Write)
+	})
 }
 
 // mayGiveWriting refuses a token that would write more than who asks for it, or outside of what it

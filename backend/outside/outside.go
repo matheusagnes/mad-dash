@@ -109,7 +109,7 @@ func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 	}
 	// What is published now may not have what the token was made to protect.
 	if v.versionID == nil {
-		loose, err := unheld(document, v.locked)
+		loose, err := unheld(document, v.locked, v.Writable())
 		if err != nil {
 			return nil, err
 		}
@@ -135,7 +135,7 @@ func (v *Visit) Customer(ctx context.Context) (*models.Customer, error) {
 }
 
 // unheld are the names of the locks that hold nothing in a version.
-func unheld(document *boards.Document, locks map[string]any) ([]string, error) {
+func unheld(document *boards.Document, locks map[string]any, writes []string) ([]string, error) {
 	if len(locks) == 0 {
 		return nil, nil
 	}
@@ -145,7 +145,7 @@ func unheld(document *boards.Document, locks map[string]any) ([]string, error) {
 	}
 	var loose []string
 	for _, name := range slices.Sorted(maps.Keys(locks)) {
-		if !document.Holds(name, reached) {
+		if !document.Holds(name, reached) && !limits(document, name, writes) {
 			loose = append(loose, name)
 		}
 	}
