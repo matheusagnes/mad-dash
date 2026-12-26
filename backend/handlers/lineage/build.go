@@ -79,6 +79,7 @@ func build(ctx context.Context) (*lineage.Graph, error) {
 	for i := range widgets {
 		b.addWidget(&widgets[i])
 	}
+	b.addAnswers(widgets)
 	if err := b.addDashboards(dashboards); err != nil {
 		return nil, err
 	}
@@ -292,6 +293,29 @@ func (b *builder) addWidget(w *models.Widget) {
 	}
 	for _, name := range spec.Segments() {
 		b.graph.Link(lineage.ID(lineage.Segment, dataset.ulid+":"+name), id, lineage.UsesSegment, lineage.Certain)
+	}
+}
+
+// addAnswers links the widgets to what else their questions read. One that reads the answer of
+// another comes after both are in the graph.
+func (b *builder) addAnswers(widgets []models.Widget) {
+	for i := range widgets {
+		w := &widgets[i]
+		sources, err := boards.Reads(w)
+		if err != nil {
+			continue // addWidget told it
+		}
+		id := lineage.ID(lineage.Widget, w.ULID)
+		for _, source := range sources {
+			switch {
+			case source.Widget != "":
+				b.graph.Link(lineage.ID(lineage.Widget, source.Widget), id, lineage.Reads, lineage.Certain)
+			case source.Model != "":
+				b.graph.Link(lineage.ID(lineage.Dataset, source.Model), id, lineage.Reads, lineage.Certain)
+			case b.sources[w.DataSourceID] != nil:
+				b.addTables(b.sources[w.DataSourceID], id, lineage.Certain, strings.ToLower(source.Table))
+			}
+		}
 	}
 }
 

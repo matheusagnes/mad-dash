@@ -42,8 +42,8 @@ func Define(ctx context.Context, w *models.Widget, kind string, written any, dat
 		return err
 	}
 	w.Kind, w.Spec, w.DataSourceID, w.DatasetID = kind, string(stored), source.ID, nil
-	if dataset != nil {
-		w.DatasetID = &dataset.ID
+	if card.Dataset != nil {
+		w.DatasetID = &card.Dataset.ID
 	}
 	w.SpecHash, err = hash(stored)
 
@@ -105,7 +105,8 @@ func saveWidget(ctx context.Context, w, edited *models.Widget, restored *int64) 
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		if err := model.Update(ctx, w, db.Values{
 			"name": edited.Name, "description": edited.Description, "collection_id": edited.CollectionID, "owner_id": edited.OwnerID,
-			"kind": edited.Kind, "spec": edited.Spec, "spec_hash": edited.SpecHash,
+			"dashboard_id": edited.DashboardID,
+			"kind":         edited.Kind, "spec": edited.Spec, "spec_hash": edited.SpecHash,
 			"dataset_id": edited.DatasetID, "data_source_id": edited.DataSourceID,
 		}); err != nil || changes == nil {
 			return err

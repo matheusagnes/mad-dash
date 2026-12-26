@@ -36,6 +36,16 @@ func Query[M any](ctx context.Context, may *permissions.Permissions) *model.Buil
 	return permissions.Except(query, may, models.CollectionSubject, "collection_id")
 }
 
+// Library leaves out the widgets that are only for one dashboard.
+func Library[M any](query *model.Builder[M]) *model.Builder[M] {
+	var row M
+	if _, ok := any(row).(models.Widget); ok {
+		return query.WhereNull("dashboard_id")
+	}
+
+	return query
+}
+
 // Find reads one by its ULID, of the ones the member may know of.
 func Find[M any](ctx context.Context, may *permissions.Permissions, ulid string) (*M, error) {
 	found, err := Query[M](ctx, may).WhereEq("ulid", ulid).First(ctx)

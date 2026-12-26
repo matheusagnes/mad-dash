@@ -144,6 +144,9 @@ func (g *graph) addWidget(ctx context.Context, ulid string) (leads string, err e
 	if err != nil {
 		return "", fmt.Errorf("the widget %d: %w", w.ID, err)
 	}
+	if question, err := boards.Reads(w); err != nil || len(question) > 0 {
+		return "", cmp.Or(err, refuse("question_sources", ""))
+	}
 	leads, _ = inside(inside(inside(inside(spec, "display"), "drill"), "target"), "dashboard").(string)
 
 	return leads, nil

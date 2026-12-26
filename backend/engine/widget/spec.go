@@ -486,12 +486,13 @@ func ParseFor(kind Kind, value any, m *sqlgen.Model, engine string) (*Spec, erro
 
 // ParseWith is ParseFor before the check, for a question that reads more than the model.
 func ParseWith(kind Kind, value any, m *sqlgen.Model) (*Spec, error) {
-	if required := map[Kind]string{Model: "Model", Pivot: "Pivot"}[kind]; required != "" && m == nil {
+	spec, err := Parse(kind, value)
+	if required := map[Kind]string{Model: "Model", Pivot: "Pivot"}[kind]; required != "" && m == nil && (err != nil || !spec.AsksQuestion()) {
 		return nil, failure.New(failure.InvalidWidget, required+" widgets require a dataset (datasetUlid).",
 			failure.Details("field", "datasetUlid", "reason", "dataset_required"))
 	}
 
-	return Parse(kind, value)
+	return spec, err
 }
 
 // Check writes the query of the spec for a database, without running it, so that a
@@ -586,6 +587,36 @@ func (s *Spec) filters() []model.Filter {
 	}
 
 	return filters
+}
+
+// AsksQuestion is the same of a spec that nobody read yet. It is only true when it would be.
+func AsksQuestion(written any) bool {
+	for _, path := range [][]string{{"query"}, {"pivot", "from"}, {"pivot"}} {
+		at := written
+		for _, name := range path {
+			object, _ := at.(*ordered.Map)
+			if object == nil {
+				at = nil
+
+				break
+			}
+			at, _ = object.Get(name)
+		}
+		if object, ok := at.(*ordered.Map); ok && object != nil {
+			source, _ := object.Get("source")
+
+			return source != nil
+		}
+	}
+
+	return false
+}
+
+// AsksQuestion tells whether the spec reads a saved question in place of a model.
+func (s *Spec) AsksQuestion() bool {
+	questions := s.Questions()
+
+	return len(questions) > 0 && questions[0].Source != nil
 }
 
 // Sources are what the questions read besides the model, each once.

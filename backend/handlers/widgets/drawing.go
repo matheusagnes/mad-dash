@@ -38,10 +38,12 @@ func Preview(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if !tenant.Role(r).Includes(models.Editor) && (data.String("datasetUlid") == "" || data.String("kind") == string(widget.SQL)) {
+	spec, _ := data.Get("spec")
+	reads := data.String("datasetUlid") != "" || data.String("table") == "" && widget.AsksQuestion(spec)
+	if !tenant.Role(r).Includes(models.Editor) && (!reads || data.String("kind") == string(widget.SQL)) {
 		return web.Fail(api.Fail(http.StatusForbidden, api.AuthForbidden, "Insufficient role.", map[string]models.Role{"requiredRole": models.Editor}))
 	}
-	dataset, source, err := reads(r, may, data)
+	dataset, source, err := readBy(r, may, data)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -50,7 +52,6 @@ func Preview(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	spec, _ := data.Get("spec")
 	card, err := boards.Try(r, data.String("kind"), spec, dataset, source)
 	if err != nil {
 		return web.Fail(err)

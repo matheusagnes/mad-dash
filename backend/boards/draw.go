@@ -103,6 +103,9 @@ func compose(ctx context.Context, w *models.Widget, kind string, written any, da
 	if card.Spec, err = widget.ParseWith(card.Kind, written, card.Model); err != nil {
 		return nil, err
 	}
+	if card.Spec.AsksQuestion() {
+		card.Dataset, card.stored, card.Model = nil, nil, nil
+	}
 	if len(card.Spec.Sources()) > 0 {
 		may, err := permissions.Of(ctx)
 		if err != nil {
@@ -118,8 +121,10 @@ func compose(ctx context.Context, w *models.Widget, kind string, written any, da
 
 // open reads what is stored, and tells what is missing to draw it.
 func (c *Card) open(spec string, find finder) error {
+	var unreadable error
+	c.Spec, unreadable = specOf(string(c.Kind), spec)
 	switch {
-	case c.Dataset == nil && c.Kind != widget.SQL:
+	case c.lacksModel():
 		return failure.New(failure.InvalidWidget, "The widget's dataset no longer exists.", failure.Details("reason", "dataset_missing"))
 	case c.Source == nil:
 		return api.Fail(http.StatusUnprocessableEntity, api.DatasourceInvalid, "The widget's data source no longer exists.")
@@ -131,8 +136,8 @@ func (c *Card) open(spec string, find finder) error {
 		}
 		c.Model = c.stored
 	}
-	if c.Spec, err = specOf(string(c.Kind), spec); err != nil {
-		return err
+	if unreadable != nil {
+		return unreadable
 	}
 	if err := c.fed(find); err != nil || c.feeds == nil {
 		return err
@@ -141,6 +146,11 @@ func (c *Card) open(spec string, find finder) error {
 	c.Model, err = c.view(time.Unix(0, 0), func(m *sqlgen.Model) *sqlgen.Model { return m })
 
 	return err
+}
+
+// lacksModel tells whether the model that the card asks was deleted.
+func (c *Card) lacksModel() bool {
+	return c.Dataset == nil && c.Kind != widget.SQL && (c.Spec == nil || !c.Spec.AsksQuestion())
 }
 
 // DatasetID is nil when it reads none that is stored.

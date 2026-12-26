@@ -309,7 +309,7 @@ func DestroyXray(r *web.Request) *web.Response {
 				return err
 			}
 		}
-		if err := model.Update(ctx, board, db.Values{"deleted_at": date.Now(ctx), "deleted_by": tenant.UserID(ctx)}); err != nil {
+		if err := boards.Delete(ctx, board); err != nil {
 			return err
 		}
 		if run.DatasetGenerated && run.DatasetID != nil {

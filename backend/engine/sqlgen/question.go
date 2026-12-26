@@ -215,15 +215,15 @@ func ParseWritten(object *ordered.Map) (written Question, err error) {
 	return written, nil
 }
 
-// ParseSourceOf reads the source that a question has in place of the model, if any.
+// ParseSourceOf reads the saved question that a question asks in place of the model, if any.
 func ParseSourceOf(object *ordered.Map) (*Source, error) {
 	written, _ := object.Get("source")
 	if written == nil {
 		return nil, nil
 	}
 	source, ok := ParseSource(written)
-	if !ok {
-		return nil, failure.New(failure.Invalid, `"source" must be {model}, {widget} or {table}.`, nil)
+	if !ok || source.Widget == "" {
+		return nil, failure.New(failure.Invalid, `"source" must be {widget}, a saved question.`, nil)
 	}
 
 	return &source, nil

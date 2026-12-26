@@ -350,6 +350,9 @@ func (m *Model) missing() string {
 	return ""
 }
 
+// Loose tells whether a field has numbers that do not add up, as averages do not.
+func (m *Model) Loose(name string) bool { return m.traits.loose[name] }
+
 func (m *Model) isAnswer(table string) bool { return m.parents[table].answer != nil }
 
 // parentsOf are the tables that have to be there before another one.

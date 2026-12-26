@@ -78,27 +78,6 @@ func contentTables(ctx context.Context) error {
 			table.Index("organization_id", "dataset_id")
 			table.Unique("dataset_id", "name")
 		}},
-		table{"widgets", func(table *schema.Blueprint) {
-			table.ID()
-			table.ULID("ulid").Unique()
-			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
-			table.ForeignID("dataset_id").Nullable().Constrained().NullOnDelete()
-			table.ForeignID("data_source_id").Constrained().CascadeOnDelete()
-			table.String("kind").Length(8)
-			table.String("name")
-			table.Text("description").Nullable()
-			table.JSON("spec")
-			table.Char("spec_hash").Length(40)
-			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
-			table.ForeignID("owner_id").Nullable().References("users").NullOnDelete()
-			table.ForeignID("collection_id").Nullable().Constrained().NullOnDelete()
-			table.Timestamps()
-			table.SoftDeletes()
-			table.BigInteger("deleted_by").Nullable()
-
-			table.Index("organization_id", "kind")
-			table.Index("organization_id", "deleted_at")
-		}},
 		table{"themes", func(table *schema.Blueprint) {
 			table.ID()
 			table.ULID("ulid").Unique()
@@ -157,6 +136,30 @@ func contentTables(ctx context.Context) error {
 			table.Index("organization_id", "name")
 			table.Index("organization_id", "deleted_at")
 			table.Index("organization_id", "verified_at")
+		}},
+		table{"widgets", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("dataset_id").Nullable().Constrained().NullOnDelete()
+			table.ForeignID("data_source_id").Constrained().CascadeOnDelete()
+			table.String("kind").Length(8)
+			table.String("name")
+			table.Text("description").Nullable()
+			table.JSON("spec")
+			table.Char("spec_hash").Length(40)
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.ForeignID("owner_id").Nullable().References("users").NullOnDelete()
+			table.ForeignID("collection_id").Nullable().Constrained().NullOnDelete()
+			// Of a question that is only for one dashboard, and is not in the library.
+			table.ForeignID("dashboard_id").Nullable().Constrained().CascadeOnDelete()
+			table.Timestamps()
+			table.SoftDeletes()
+			table.BigInteger("deleted_by").Nullable()
+
+			table.Index("organization_id", "kind")
+			table.Index("organization_id", "deleted_at")
+			table.Index("dashboard_id")
 		}},
 		table{"dashboard_versions", func(table *schema.Blueprint) {
 			table.ID()

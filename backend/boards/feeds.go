@@ -11,7 +11,6 @@ import (
 	"go.laravel.com/db"
 
 	"app/api"
-	"app/content"
 	"app/engine/failure"
 	"app/engine/sqlgen"
 	"app/engine/widget"
@@ -231,6 +230,10 @@ func kept(ctx context.Context, source *models.DataSource) finder {
 		if err != nil {
 			return nil, missing(err)
 		}
+		if w.DashboardID != nil {
+			return nil, failure.New(failure.InvalidWidget, "'"+w.Name+"' is only for one dashboard. Put it in the library to read it in another question.",
+				failure.Details("reason", "source_private"))
+		}
 		if w.DatasetID == nil {
 			return nil, notASource(w.Name)
 		}
@@ -321,26 +324,18 @@ func (c *Card) feed(ctx context.Context, may *permissions.Permissions) error {
 	return err
 }
 
-// FindFeed is a model or a saved question that the member sees, with the fields of its answer.
-func FindFeed(ctx context.Context, may *permissions.Permissions, ulid string) (*Card, *sqlgen.Model, error) {
-	w, err := content.Find[models.Widget](ctx, may, ulid)
-	if err != nil {
-		return nil, nil, err
-	}
-	card, err := Live(ctx, w)
-	if err != nil {
-		return nil, nil, err
-	}
+// Describe gives something that a question can read, as the member sees it: its name, and a
+// model with the fields that it answers with.
+func Describe(ctx context.Context, may *permissions.Permissions, source *models.DataSource, named sqlgen.Source) (string, *sqlgen.Model, error) {
 	asking := &Card{
-		Widget: &models.Widget{}, Kind: widget.Model, Dataset: card.Dataset, Source: card.Source, Model: card.stored, stored: card.stored,
-		Spec: &widget.Spec{Kind: widget.Model, Query: &sqlgen.Question{Source: &sqlgen.Source{Widget: ulid}}},
+		Widget: &models.Widget{}, Kind: widget.Model, Source: source,
+		Spec: &widget.Spec{Kind: widget.Model, Query: &sqlgen.Question{Source: &named}},
 	}
-	if card.Dataset == nil {
-		return nil, nil, notASource(w.Name)
+	if err := asking.feed(ctx, may); err != nil {
+		return "", nil, err
 	}
-	err = asking.feed(ctx, may)
 
-	return card, asking.Model, err
+	return asking.feeds.of[named].Name, asking.Model, nil
 }
 
 // frozenFeed is what a version keeps of something that its cards read.
@@ -436,4 +431,14 @@ func (d *Document) placed(ctx context.Context) finder {
 
 		return feed, nil
 	}
+}
+
+// Reads are what the question of a widget names besides its model.
+func Reads(w *models.Widget) ([]sqlgen.Source, error) {
+	spec, err := specOf(w.Kind, w.Spec)
+	if err != nil {
+		return nil, err
+	}
+
+	return spec.Sources(), nil
 }

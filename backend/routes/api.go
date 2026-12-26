@@ -36,6 +36,7 @@ import (
 	"app/handlers/notifications"
 	"app/handlers/onboarding"
 	"app/handlers/organizations"
+	"app/handlers/questions"
 	"app/handlers/rowpolicies"
 	"app/handlers/search"
 	"app/handlers/semanticcode"
@@ -282,6 +283,10 @@ func boards(route *routing.Router) {
 		route.Get("/{ulid}", exports.Show).Name("show")
 		route.Get("/{ulid}/file", exports.File).Name("file")
 		route.Delete("/{ulid}", exports.Destroy).Name("destroy")
+	})
+	route.Prefix("/questions").Name("questions.").Group(func(route *routing.Router) {
+		route.Get("/source", questions.Source).Name("source")
+		route.Get("/joins", questions.Joins).Name("joins")
 	})
 	route.Prefix("/widgets").Name("widgets.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

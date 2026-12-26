@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"slices"
 
+	"go.laravel.com/model"
+
 	"app/api"
 	"app/content"
 	"app/engine/lineage"
@@ -137,11 +139,18 @@ func calculation(d enginemodel.Definition) enginemodel.Definition {
 // usersOf has the model and every widget of it, also the ones that the member may not know
 // of, for their number to be told. shown are the others, by ULID.
 func usersOf(ctx context.Context, may *permissions.Permissions, dataset *models.Dataset) (*lineage.Graph, map[string]bool, error) {
-	all, err := tenant.Query[models.Widget](ctx).WhereEq("dataset_id", dataset.ID).OrderBy("id").Get(ctx)
+	reading := func(query *model.Builder[models.Widget]) *model.Builder[models.Widget] {
+		return query.WhereGroup(func(q *model.Builder[models.Widget]) *model.Builder[models.Widget] {
+			return q.WhereEq("dataset_id", dataset.ID).OrWhereGroup(func(q *model.Builder[models.Widget]) *model.Builder[models.Widget] {
+				return q.WhereRaw("CAST(spec AS TEXT) LIKE ?", "%"+dataset.ULID+"%")
+			})
+		})
+	}
+	all, err := reading(tenant.Query[models.Widget](ctx)).OrderBy("id").Get(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	known, err := content.Query[models.Widget](ctx, may).WhereEq("dataset_id", dataset.ID).Get(ctx)
+	known, err := reading(content.Query[models.Widget](ctx, may)).Get(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -152,6 +161,7 @@ func usersOf(ctx context.Context, may *permissions.Permissions, dataset *models.
 	for i := range all {
 		b.addWidget(&all[i])
 	}
+	b.addAnswers(all)
 	shown := map[string]bool{}
 	for i := range known {
 		shown[known[i].ULID] = true
