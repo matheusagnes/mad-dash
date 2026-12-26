@@ -147,5 +147,13 @@
     "I could not answer. Try again in a while.": "Je n’ai pas pu répondre. Réessayez dans un moment.",
     "There is no AI account for you to ask with. Add one in the assistant of the studio, or talk to an administrator.": "Aucun compte d’IA n’est disponible pour vous. Ajoutez-en un dans l’assistant du studio ou contactez un administrateur.",
     "The questions of this month are over.": "Les questions de ce mois sont épuisées.",
-    "Answered with what :person may see.": "Réponse fondée sur ce que :person peut voir."
+    "Answered with what :person may see.": "Réponse fondée sur ce que :person peut voir.",
+    "This account of :organization does not work any more, so nothing is published through it until somebody connects it again.": "Ce compte de :organization ne fonctionne plus. Rien n’est publié par ce compte tant que personne ne le reconnecte.",
+    "This account of :organization ends in a few days, and only a person can renew it. Connect it again before that, and the scheduled posts go out.": "Ce compte de :organization expire dans quelques jours, et seule une personne peut le renouveler. Reconnectez-le avant cette date pour que les publications programmées partent.",
+    "This post was not published: :name": "Cette publication n’est pas partie : :name",
+    "The post for :profile did not go out. Open it to see why, and confirm it again if you still want it.": "La publication pour :profile n’est pas partie. Ouvrez-la pour voir pourquoi, et confirmez-la à nouveau si vous la voulez encore.",
+    "Check this post: :name": "Vérifiez cette publication : :name",
+    "The network did not answer when the post was sent to :profile, so it may be there or not. Nothing was sent again. Look at the profile and say in the post whether it is there.": "Le réseau n’a pas répondu quand la publication a été envoyée à :profile : elle est peut-être en ligne, ou non. Rien n’a été renvoyé. Regardez le profil et dites dans la publication si elle y est.",
+    "Open the post": "Ouvrir la publication",
+    "You receive this because you wrote or confirmed this post.": "Vous recevez cet avis parce que vous avez écrit ou confirmé cette publication."
 }

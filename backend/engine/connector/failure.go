@@ -51,6 +51,13 @@ func (f *Failure) Passing() bool { return f.Code == Limited || f.Code == Unavail
 
 func fail(code, reason string) *Failure { return &Failure{Code: code, Reason: reason} }
 
+// FailureOf gives nil for an error of another kind.
+func FailureOf(err error) *Failure {
+	failure, _ := errors.AsType[*Failure](err)
+
+	return failure
+}
+
 // Is tells whether an error is a failure with one of the codes.
 func Is(err error, codes ...string) bool {
 	failure, ok := errors.AsType[*Failure](err)

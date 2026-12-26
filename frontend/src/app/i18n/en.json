@@ -5954,6 +5954,14 @@
       "off": "This installation does not bring quotes nor the weather.",
       "unavailable": "The source of these numbers did not answer. Try again in a few minutes."
     },
+    "post": {
+      "profile_in_use": "Posts still wait to go out through here. Cancel them first.",
+      "is_out": "This post is out, is going out, or may be out. It stays as it is.",
+      "changed": "The post changed after you opened it. Close this, look at it, and try again.",
+      "not_ready": "A network would not take this post as it is. See what is missing.",
+      "needs_person": "Only a person, here in the studio, publishes.",
+      "no_space": "There is no space left for pictures and videos. Delete the ones that nobody uses."
+    },
     "write": {
       "unavailable": "This connection cannot be written.",
       "refused": "The database did not accept the change, and nothing was saved.",
@@ -6413,6 +6421,42 @@
         "search_records": {
           "running": "Looking for records…",
           "done": "Looked for records"
+        },
+        "list_post_profiles": {
+          "running": "Looking at where to publish…",
+          "done": "Pages read"
+        },
+        "list_post_choices": {
+          "running": "Reading the options of the page…",
+          "done": "Options read"
+        },
+        "list_post_snippets": {
+          "running": "Reading the ready texts…",
+          "done": "Ready texts read"
+        },
+        "list_posts": {
+          "running": "Reading the posts…",
+          "done": "Posts read"
+        },
+        "get_post": {
+          "running": "Reading the post…",
+          "done": "Post read"
+        },
+        "create_post": {
+          "running": "Writing the draft of the post…",
+          "done": "Draft of the post created"
+        },
+        "update_post": {
+          "running": "Changing the draft of the post…",
+          "done": "Draft of the post changed"
+        },
+        "comment_on_post": {
+          "running": "Commenting on the post…",
+          "done": "Comment sent"
+        },
+        "delete_post": {
+          "running": "Deleting the post…",
+          "done": "Post deleted"
         },
         "list_transforms": {
           "running": "Looking at the generated tables…",
@@ -8210,7 +8254,8 @@
       "organization": "Settings of the organization",
       "assistant": "Assistant",
       "operation": "Usage, history and cache",
-      "code": "Content as files"
+      "code": "Content as files",
+      "posts": "Drafts of posts"
     },
     "requests_one": "{{count}} request in 30 days",
     "requests_other": "{{count}} requests in 30 days",
@@ -8688,6 +8733,15 @@
       "lake_plan_proposed": "Proposed a plan to copy to the lake",
       "lake_plan_approved": "Approved a plan to copy to the lake",
       "lake_plan_refused": "Refused a plan to copy to the lake",
+      "post_confirmed": "Confirmed a post",
+      "post_cancelled": "Cancelled a post",
+      "post_published": "Post went out",
+      "post_failed": "Post did not go out",
+      "post_unknown": "Post without an answer from the network",
+      "post_resolved": "Said whether a post is out",
+      "post_reviewed": "Reviewed a post",
+      "post_account_changed": "Changed a publishing account",
+      "post_profile_changed": "Changed a publishing page",
       "writing_changed": "Changed the login that writes",
       "write_target_changed": "Changed what can be written",
       "rows_written": "Wrote rows in the database",
@@ -8711,6 +8765,8 @@
       "customer": "customer",
       "study": "research",
       "lake_plan": "copy plan",
+      "post": "post",
+      "post_profile": "publishing page",
       "timeline": "Timeline",
       "transform": "generated table"
     },
@@ -9594,7 +9650,14 @@
       "alert_triggered": "Alert went off",
       "account_connected": "Account connected",
       "member_added": "Person joined",
-      "member_removed": "Person left"
+      "member_removed": "Person left",
+      "post_created": "Post created",
+      "post_changed": "Post changed",
+      "post_approved": "Post approved",
+      "post_scheduled": "Post confirmed",
+      "post_published": "Post published",
+      "post_failed": "Post did not go out",
+      "post_deleted": "Post deleted"
     },
     "eventCount_one": "{{count}} event",
     "eventCount_other": "{{count}} events",
@@ -11246,6 +11309,431 @@
     "relationsOf": "Relations of {{name}}",
     "history": "History",
     "historyOf": "History of {{name}}"
+  },
+  "posts": {
+    "nav": "Posts",
+    "subtitle": "What goes to the social networks. Nothing goes out until a person confirms it.",
+    "new": "New post",
+    "newOn": "New post on {{day}}",
+    "nowhere": "No page is turned on for publishing. Ask an administrator.",
+    "nowhereAdmin": "No page is turned on for publishing.",
+    "before": "Previous period",
+    "after": "Next period",
+    "today": "Today",
+    "views": "View",
+    "month": "Month",
+    "week": "Week",
+    "list": "List",
+    "undated": "No date",
+    "more_one": "{{count}} more",
+    "more_other": "{{count}} more",
+    "customer": "Customer",
+    "anyCustomer": "Every customer",
+    "network": "Network",
+    "anyNetwork": "Every network",
+    "status": "Status",
+    "anyStatus": "Any status",
+    "empty": "No posts here yet",
+    "emptyHint": "Write a draft, see how it looks in each network, and choose when it goes out.",
+    "nothingFound": "Nothing found",
+    "nothingFoundHint": "Change the filters or the period.",
+    "zone": "Times of {{zone}}.",
+    "untitled": "Untitled",
+    "statuses": {
+      "draft": "Draft",
+      "in_review": "In review",
+      "approved": "Approved",
+      "scheduled": "Scheduled",
+      "publishing": "Publishing",
+      "published": "Published",
+      "failed": "Not out",
+      "unknown": "Needs checking"
+    },
+    "content": "Content",
+    "title": "Title",
+    "titleHint": "Only for the calendar",
+    "text": "Text",
+    "where": "Where to publish",
+    "noProfile": "No page is turned on here. An administrator does it in Publishing accounts.",
+    "at": "When",
+    "atHint": "Time of {{zone}}. Without a date, it goes out when somebody confirms it.",
+    "noTime": "Remove the date",
+    "save": "Save draft",
+    "saving": "Saving…",
+    "notSaved": "It could not be saved.",
+    "schedule": "Schedule…",
+    "publishNow": "Publish…",
+    "cancel": "Cancel publishing",
+    "cancelled": "Cancelled. The post is a draft again.",
+    "confirmedFor": "Confirmed for {{at}}. If you change the content or the time, somebody has to confirm it again.",
+    "confirmedAndChanging": "Confirmed for {{at}}. Saving these changes ends the confirmation.",
+    "inEach": "In each network",
+    "chooseFirst": "Choose where to publish to see how it looks.",
+    "goneProfile": "{{name}}: this page was removed.",
+    "deleteTitle": "Delete this post?",
+    "deleteHint": "It leaves the calendar and does not come back. What is already out stays in the networks.",
+    "leaveTitle": "Leave without saving?",
+    "leaveHint": "What you changed in this post will be lost.",
+    "leave": "Leave without saving",
+    "onlyHere": "Only in {{name}}",
+    "kind": "Kind",
+    "kinds": {
+      "feed": "Post",
+      "reel": "Reel",
+      "story": "Story",
+      "photos": "Photos",
+      "tiktok_feed": "Video"
+    },
+    "counted": "{{size}} of {{most}} characters",
+    "countedAlone": "{{size}} characters",
+    "tooLong": "Over the limit: {{size}} of {{most}} characters",
+    "checkedOnSave": "The rules of this network are checked when you save.",
+    "adjust": "Adjust for this network",
+    "fewer": "Close adjustments",
+    "ownText": "Use another text here",
+    "textIn": "Text in {{name}}",
+    "choose": "Choose",
+    "noChoices": "The network did not say the options of this page.",
+    "seeThere": "See it there",
+    "seeMore": "more",
+    "previewEmpty": "Nothing to show yet",
+    "previewHint": "Approximate: each network may cut it differently.",
+    "fields": {
+      "title": "Title",
+      "tiktok_title": "Title of the photos",
+      "privacy": "Who may see it",
+      "madeForKids": "Is it made for kids?",
+      "board": "Board",
+      "link": "Link",
+      "button": "Button",
+      "comments": "Allow comments",
+      "duet": "Allow duet",
+      "stitch": "Allow stitch",
+      "ownBrand": "Promotes your own brand",
+      "paidPartnership": "It is a paid partnership",
+      "text": "Text",
+      "files": "Files",
+      "profile": "Page",
+      "kind": "Kind"
+    },
+    "choices": {
+      "public": "Public",
+      "unlisted": "Unlisted",
+      "private": "Private",
+      "PUBLIC_TO_EVERYONE": "Everyone",
+      "MUTUAL_FOLLOW_FRIENDS": "Friends",
+      "FOLLOWER_OF_CREATOR": "Followers",
+      "SELF_ONLY": "Only you",
+      "BOOK": "Book",
+      "ORDER": "Order online",
+      "SHOP": "Shop",
+      "LEARN_MORE": "Learn more",
+      "SIGN_UP": "Sign up",
+      "CALL": "Call",
+      "true": "Yes",
+      "false": "No"
+    },
+    "problems": {
+      "required": "Missing: {{field}}.",
+      "long": "{{field}}: at most {{limit}} characters.",
+      "no_text": "This kind of post has no text. Leave the text empty here.",
+      "hashtags": "At most {{limit}} hashtags.",
+      "links": "At most {{limit}} links.",
+      "few": "It needs at least {{limit}} file(s).",
+      "many": "At most {{limit}} file(s).",
+      "videos": "At most {{limit}} video(s).",
+      "mixed": "Pictures and videos do not go together here.",
+      "no_image": "It takes no pictures.",
+      "no_video": "It takes no videos.",
+      "heavy": "It is over {{limit}} MB.",
+      "small": "It needs at least {{limit}} pixels.",
+      "narrow": "Too narrow: the width has to be at least {{limit}} of the height.",
+      "wide": "Too wide: the width may be at most {{limit}} of the height.",
+      "short": "It is shorter than {{limit}} seconds.",
+      "lasting": "It is longer than {{limit}} seconds.",
+      "alt": "A description of at most {{limit}} characters.",
+      "choice": "Choose an option in {{field}}.",
+      "link": "The link has to begin with https://.",
+      "unknown": "This network has no option {{field}}.",
+      "reel": "A video alone goes out as a Reel. Change the kind to Reel.",
+      "angles": "The signs < and > cannot be used.",
+      "button": "Choose a button for the link, or remove the link.",
+      "partnership": "A paid partnership cannot be seen only by you.",
+      "with_files": "A link only goes in a post without pictures or videos.",
+      "kind": "This network has no such kind of post.",
+      "network": "This network is not here any more.",
+      "gone": "This page was removed.",
+      "off": "This page is turned off. An administrator turns it on in Publishing accounts.",
+      "customer": "This page is of another customer.",
+      "variable": "There is no value for {{limit}}.",
+      "missing": "A file is not there any more.",
+      "not_reachable": "This network brings the files from the address of mad-dash, which is not on the internet with https.",
+      "other": "The network would not take this post as it is."
+    },
+    "problemOfFile": "File {{number}}: {{text}}",
+    "reasons": {
+      "late": "The server was out at its time, and a late post does not go out by itself. Choose another date and confirm it.",
+      "changed": "The content changed after it was confirmed. Look at it and confirm it again.",
+      "archived": "The customer was archived.",
+      "off": "The page was turned off or removed.",
+      "reconnect": "The account has to be connected again.",
+      "person": "Who confirmed it may not publish here any more. Somebody else has to confirm it.",
+      "per_day": "The page reached its limit of posts of the day.",
+      "not_sent": "The post is not in the network. You may confirm it again.",
+      "no_answer": "The network did not answer.",
+      "network_unauthorized": "The network does not take the access any more. An administrator has to connect the account again.",
+      "network_forbidden": "The network says that this account may not publish this.",
+      "network_limited": "The network takes no more posts for now. Try later.",
+      "network_unavailable": "The network was out. The post was not sent.",
+      "network_rejected": "The network refused the post. Check the text and the files.",
+      "network_missing": "The network did not find the page, or something that the post uses.",
+      "other": "The post did not go out."
+    },
+    "unknown": {
+      "title": "Nobody knows whether this post is out",
+      "asking": "It was sent, and the answer was lost. The network is being asked. Nothing is sent again.",
+      "hint": "The network did not say. Open {{name}}, see whether the post is there, and answer here.",
+      "isOut": "It is there",
+      "notOut": "It is not there",
+      "ask": "Ask the network again"
+    },
+    "publish": {
+      "schedule": "Schedule this post?",
+      "scheduleHint": "It goes out by itself on {{at}}, exactly like this. If something changes, somebody has to confirm it again.",
+      "now": "Publish now?",
+      "nowHint": "It goes out now, exactly like this. After that, it can only be deleted in the network itself.",
+      "onlyFiles_one": "{{count}} file, no text",
+      "onlyFiles_other": "{{count}} files, no text",
+      "nowhere": "There is nowhere to publish.",
+      "over": "This time is over. Choose another one, or remove the date to publish now.",
+      "failed": "It could not be confirmed.",
+      "scheduled": "Scheduled.",
+      "sent": "Confirmed. The network is taking the post.",
+      "doing": "Confirming…",
+      "yesSchedule_one": "Schedule in {{count}} page",
+      "yesSchedule_other": "Schedule in {{count}} pages",
+      "yesNow_one": "Publish in {{count}} page",
+      "yesNow_other": "Publish in {{count}} pages",
+      "tiktok": "By posting to TikTok, you agree to its Music Usage Confirmation."
+    },
+    "notes": {
+      "title": "Conversation and review",
+      "empty": "Nobody commented yet.",
+      "kinds": {
+        "asked": "asked for a review",
+        "approved": "approved",
+        "changes": "asked for a change",
+        "comment": "commented"
+      },
+      "before": "about an earlier version",
+      "write": "Write a comment",
+      "saveFirst": "Save the draft before you comment: the conversation is about what is saved.",
+      "failed": "It could not be sent.",
+      "comment": "Comment",
+      "ask": "Ask for a review",
+      "approve": "Approve the content",
+      "change": "Ask for a change"
+    },
+    "caption": {
+      "open": "Suggest a caption",
+      "title": "Suggest a caption",
+      "hint": "The assistant writes three options. You choose one, change it, or ignore them.",
+      "ask": "What is the post about?",
+      "example": "E.g.: fresh bread at 7 am, light tone, inviting people for coffee",
+      "suggest": "Suggest",
+      "writing": "Writing…",
+      "failed": "The assistant could not suggest anything now.",
+      "use": "Use this text",
+      "replace": "Replace the text with this one",
+      "useNumber": "Use option {{number}}"
+    },
+    "snippets": {
+      "title": "Ready texts",
+      "hint": "Hashtags, signatures and variables to use again. A variable becomes the value of each customer.",
+      "empty": "No ready texts yet.",
+      "insert": "Insert",
+      "kinds": {
+        "hashtags": "Hashtags",
+        "signature": "Signatures",
+        "variable": "Variables"
+      },
+      "one": {
+        "hashtags": "Set of hashtags",
+        "signature": "Signature",
+        "variable": "Variable"
+      },
+      "kind": "Kind",
+      "name": "Name",
+      "text": "Text",
+      "value": "Value",
+      "add": "Add",
+      "edit": "Edit {{name}}",
+      "delete": "Delete {{name}}",
+      "failed": "It could not be saved. Check whether the name is taken."
+    },
+    "media": {
+      "title": "Pictures and videos",
+      "upload": "Upload",
+      "sending_one": "Uploading {{count}} file…",
+      "sending_other": "Uploading {{count}} files…",
+      "choose": "Choose a file",
+      "chooseHint": "What you choose is copied here. Changing the original does not change the post.",
+      "here": "Already here",
+      "failed": "This file could not be used. Use JPEG, PNG, WebP, GIF, MP4 or MOV.",
+      "gone": "Deleted file",
+      "alt": "Describe it for who cannot see",
+      "altOf": "Description of {{name}}",
+      "earlier": "Move {{name}} earlier",
+      "later": "Move {{name}} later",
+      "remove": "Take {{name}} out of the post",
+      "empty": "No files yet.",
+      "nothing": "Nothing found here.",
+      "use": "Use",
+      "inUse": "In the post",
+      "useNamed": "Use {{name}}",
+      "deleteNamed": "Delete {{name}}",
+      "signIn": "Connect your {{name}} to choose files.",
+      "signInHint": "Only you see what is in your account. Save the draft first: you will leave this page.",
+      "noApp": "This installation is not registered at {{name}} yet. Ask an administrator.",
+      "connect": "Connect {{name}}",
+      "searchIn": "Search in {{name}}",
+      "bring": {
+        "image": "Use as a picture",
+        "video": "Use as a video"
+      },
+      "bringNamed": {
+        "image": "Use {{name}} as a picture",
+        "video": "Use {{name}} as a video"
+      },
+      "bringing": "Copying the file…",
+      "next": "Next page"
+    },
+    "accounts": {
+      "nav": "Publishing accounts",
+      "title": "Publishing accounts",
+      "hint": "Where this organization publishes. They are not the accounts that only read data, and each page begins turned off.",
+      "onlyAdmin": "Only administrators connect networks and turn pages on. Here you connect your own files.",
+      "pages": "Pages",
+      "noPages": "No pages yet. Connect an account below and add its pages.",
+      "logins": "Connected accounts",
+      "loginsHint": "Sign in as somebody who administers the page at the network.",
+      "loginsMine": "Your libraries of files. Nobody else sees what is in them.",
+      "connectTo": "Connect",
+      "connect": "Connect an account",
+      "fetches": "For pictures and videos, this network brings the files from the address of mad-dash, which has to be on the internet with https.",
+      "states": {
+        "reconnect": "Access ended",
+        "expiring": "Ends soon"
+      },
+      "again": "Connect again",
+      "addPages": "Add pages",
+      "disconnect": "Disconnect",
+      "disconnectNamed": "Disconnect {{name}}?",
+      "disconnectHint": "The pages of this account leave. What was published stays in the network.",
+      "disconnectLibrary": "The files already copied stay in the posts.",
+      "nothingThere": "This account administers no page that can publish.",
+      "notAdded": "It could not be added. The page may already be of another customer.",
+      "added": "Added",
+      "add": "Add",
+      "addNamed": "Add {{name}}",
+      "whose": "Whose {{name}} is",
+      "ofTheHouse": "Of the organization",
+      "perDay": "Posts a day",
+      "on": "On",
+      "off": "Off",
+      "turnNamed": "Allow publishing in {{name}}",
+      "remove": "Remove",
+      "removeNamed": "Remove {{name}}?",
+      "removeHint": "Nobody publishes there from here any more. What is out stays in the network.",
+      "apps": "Apps at the networks",
+      "appsHint": "The app that publishes is not the one that reads data."
+    },
+    "approval": {
+      "instagram": "Until Meta approves the app, only the people with a role in it can connect.",
+      "facebook": "Until Meta approves the app, only the people with a role in it can connect.",
+      "threads": "Until Meta approves the app, only the people with a role in it can connect.",
+      "tiktok": "Until TikTok audits the app, posts are only seen by who made them.",
+      "linkedin": "LinkedIn only lets apps with the Community Management API publish in pages.",
+      "youtube": "Until Google audits the project, videos stay private.",
+      "pinterest": "With the trial access of Pinterest, only who made a pin sees it.",
+      "google_business": "Google only opens this API after a request."
+    },
+    "apps": {
+      "meta_posts": {
+        "name": "Meta (Instagram and Facebook)",
+        "steps": [
+          "At developers.facebook.com, create an app of the kind \"Business\", only for publishing.",
+          "Ask for the permissions instagram_basic, instagram_content_publish, pages_show_list, pages_read_engagement, pages_manage_posts.",
+          "Paste the return address below in the redirect addresses of the app.",
+          "Copy the client ID and the secret here."
+        ]
+      },
+      "threads_posts": {
+        "name": "Threads",
+        "steps": [
+          "At developers.facebook.com, create an app with the Threads API, only for publishing.",
+          "Ask for the permissions threads_basic, threads_content_publish.",
+          "Paste the return address below in the redirect addresses of the app.",
+          "Copy the ID and the secret of Threads. They are not the ones of the Meta app."
+        ]
+      },
+      "tiktok_posts": {
+        "name": "TikTok",
+        "steps": [
+          "At developers.tiktok.com, create an app with Login Kit and the Content Posting API, with \"Direct Post\" on.",
+          "Ask for the permissions user.info.basic, video.publish.",
+          "For photos, verify the domain of mad-dash in \"URL properties\".",
+          "Paste the return address below in the redirect addresses of the app.",
+          "Copy the client ID and the secret here."
+        ]
+      },
+      "linkedin_posts": {
+        "name": "LinkedIn",
+        "steps": [
+          "At linkedin.com/developers, create an app tied to the page of your company.",
+          "In \"Products\", ask for the Community Management API. It has to be the only product of the app.",
+          "Paste the return address below in the redirect addresses of the app.",
+          "Copy the client ID and the secret here."
+        ]
+      },
+      "google_posts": {
+        "name": "Google (YouTube and Business Profile)",
+        "steps": [
+          "At console.cloud.google.com, create a project only for publishing.",
+          "Turn on the YouTube Data API v3. For the Business Profile, ask for access to its APIs.",
+          "In \"Google Auth Platform\" > \"Clients\", create one of the kind \"Web application\".",
+          "Paste the return address below in the redirect addresses of the app.",
+          "Copy the client ID and the secret here."
+        ]
+      },
+      "pinterest_posts": {
+        "name": "Pinterest",
+        "steps": [
+          "At developers.pinterest.com, with a business account, ask for an app only for publishing.",
+          "Ask for standard access, so that everybody sees the pins.",
+          "Paste the return address below in the redirect addresses of the app.",
+          "Copy the client ID and the secret here."
+        ]
+      },
+      "google_drive": {
+        "name": "Google Drive",
+        "steps": [
+          "At console.cloud.google.com, create or choose a project, and turn on the Google Drive API.",
+          "In \"Google Auth Platform\" > \"Clients\", create one of the kind \"Web application\".",
+          "Paste the return address below in the redirect addresses of the app.",
+          "Copy the client ID and the secret here."
+        ]
+      },
+      "canva": {
+        "name": "Canva",
+        "steps": [
+          "At canva.com/developers, create an integration of the kind Connect.",
+          "Check the permissions design:meta:read and design:content:read.",
+          "Paste the return address below in the redirect addresses of the app.",
+          "Copy the client ID and the secret here."
+        ]
+      }
+    }
   },
   "writing": {
     "login": {

@@ -121,21 +121,21 @@ func open(ctx context.Context, connection *models.ConnectorConnection, account s
 			}
 		}
 	}
-	s.Wait = func(ctx context.Context) error { return wait(ctx, s, spec, spec.Name+":"+who+":"+account) }
+	s.Wait = func(ctx context.Context) error { return Wait(ctx, s, spec.Limits, spec.Name+":"+who+":"+account) }
 
 	return service, s, nil
 }
 
-// wait holds a request until the limits of the service let it go. A long wait ends the
+// Wait holds a request until the limits of the service let it go. A long wait ends the
 // reading instead, which goes on when the time comes.
-func wait(ctx context.Context, s *connector.Session, spec *connector.Spec, who string) error {
+func Wait(ctx context.Context, s *connector.Session, allowed []connector.Limit, who string) error {
 	const patience = 20 * time.Second
 
-	if len(spec.Limits) == 0 {
+	if len(allowed) == 0 {
 		return nil
 	}
-	limits := make([]rate.Limit, len(spec.Limits))
-	for i, limit := range spec.Limits {
+	limits := make([]rate.Limit, len(allowed))
+	for i, limit := range allowed {
 		limits[i] = rate.Per(limit.Requests, limit.Per)
 	}
 	for {

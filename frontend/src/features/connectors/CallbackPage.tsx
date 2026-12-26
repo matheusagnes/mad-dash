@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { Button } from '@/shared/ui/button';
-import { finishLogin, problem } from './api';
+import { type Connection, finishLogin, problem } from './api';
 import { cameBack } from './login';
 
 /**
@@ -11,7 +11,18 @@ import { cameBack } from './login';
  * away before anything else can keep it, and the session of whoever is here is what says whose
  * the connection is.
  */
-export function CallbackPage() {
+export function Callback<Made>({
+  finish,
+  changed,
+  to,
+  again,
+}: {
+  finish: (sent: { state: string; code: string }) => Promise<Made>;
+  /** What is read again, by the first word of its keys. */
+  changed: string;
+  to: (made: Made) => string;
+  again: { to: string; label: string };
+}) {
   const { t } = useTranslation('connectors');
   const navigate = useNavigate();
   const client = useQueryClient();
@@ -23,15 +34,13 @@ export function CallbackPage() {
     window.history.replaceState(window.history.state, '', window.location.pathname);
     if (started.current) return;
     started.current = true;
-    finishLogin(sent)
-      .then((connection) => {
-        void client.invalidateQueries({ queryKey: ['connectors'] });
-        const to =
-          connection.accounts > 0 ? '/connectors' : `/connectors/new?connection=${connection.ulid}`;
-        return navigate(to, { replace: true });
+    finish(sent)
+      .then((made) => {
+        void client.invalidateQueries({ queryKey: [changed] });
+        return navigate(to(made), { replace: true });
       })
       .catch((error: unknown) => setFailure(error));
-  }, [client, navigate, sent]);
+  }, [changed, client, finish, navigate, sent, to]);
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col items-center gap-4 py-16 text-center">
@@ -51,10 +60,25 @@ export function CallbackPage() {
             {problem(failure, t)}
           </p>
           <Button asChild>
-            <Link to="/connectors/new">{t('callback.again')}</Link>
+            <Link to={again.to}>{again.label}</Link>
           </Button>
         </>
       )}
     </div>
+  );
+}
+
+const next = (made: Connection) =>
+  made.accounts > 0 ? '/connectors' : `/connectors/new?connection=${made.ulid}`;
+
+export function CallbackPage() {
+  const { t } = useTranslation('connectors');
+  return (
+    <Callback
+      finish={finishLogin}
+      changed="connectors"
+      to={next}
+      again={{ to: '/connectors/new', label: t('callback.again') }}
+    />
   );
 }

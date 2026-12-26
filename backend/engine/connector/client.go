@@ -55,7 +55,7 @@ type Session struct {
 	roots *x509.CertPool
 }
 
-// Call is a request. It has either a form or a JSON body, or none.
+// Call is a request. It has either a form, a JSON body or a file, or none.
 type Call struct {
 	Method string
 	URL    string
@@ -63,6 +63,7 @@ type Call struct {
 	Header http.Header
 	Form   url.Values
 	JSON   any
+	Upload *Upload
 	// Sign puts the credential in the request. It is not called for another host that a
 	// redirect leads to.
 	Sign func(*http.Request)
@@ -74,6 +75,13 @@ type Call struct {
 	// File is for an address that the service made for one download. It takes no credential, so
 	// that what the permission allows does not matter there.
 	File bool
+}
+
+// Upload is the body of a request that sends a file, or a part of one.
+type Upload struct {
+	Type string
+	Size int64
+	Open func() (io.ReadCloser, error)
 }
 
 type Answer struct {
@@ -103,6 +111,9 @@ func (s *Session) sleep(ctx context.Context, d time.Duration) error {
 		return nil
 	}
 }
+
+// Pause waits, for who asks a service whether it finished with something.
+func (s *Session) Pause(ctx context.Context, d time.Duration) error { return s.sleep(ctx, d) }
 
 // Do asks, and asks again when the service is busy or out. Every request here only reads, so
 // asking twice is fine.
@@ -149,6 +160,51 @@ func (s *Session) Do(ctx context.Context, call *Call) (*Answer, error) {
 			return nil, err
 		}
 	}
+}
+
+// Once is for a request that changes something at the service. Nobody knows what became of one whose
+// answer was lost, so it is never asked again here. A token that is over is another matter: the
+// service did nothing, and said so.
+func (s *Session) Once(ctx context.Context, call *Call) (*Answer, error) {
+	for renewed := false; ; renewed = true {
+		if s.Wait != nil {
+			if err := s.Wait(ctx); err != nil {
+				return nil, err
+			}
+		}
+		answer, err := s.once(ctx, call)
+		if err == nil {
+			err = call.judge(answer)
+		}
+		if !Is(err, Unauthorized) || s.Renew == nil || renewed {
+			return answer, err
+		}
+		if s.Token, err = s.Renew(ctx); err != nil {
+			return nil, err
+		}
+	}
+}
+
+// Bring writes a file of the service somewhere, without all of it in memory.
+func (s *Session) Bring(ctx context.Context, call *Call, to io.Writer) error {
+	if s.Wait != nil {
+		if err := s.Wait(ctx); err != nil {
+			return err
+		}
+	}
+	response, err := s.open(ctx, call)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	if response.StatusCode >= 300 {
+		return call.judge(&Answer{Status: response.StatusCode, Header: response.Header})
+	}
+	if _, err := io.Copy(to, response.Body); err != nil {
+		return unreachable(ctx, err)
+	}
+
+	return nil
 }
 
 func (s *Session) once(ctx context.Context, call *Call) (*Answer, error) {
@@ -223,6 +279,12 @@ func (c *Call) request(ctx context.Context, address *url.URL) (*http.Request, er
 			return nil, err
 		}
 		body, kind = bytes.NewReader(written), "application/json"
+	case c.Upload != nil:
+		file, err := c.Upload.Open()
+		if err != nil {
+			return nil, err
+		}
+		body, kind = file, c.Upload.Type
 	}
 	if method == "" {
 		method = http.MethodGet
@@ -233,6 +295,9 @@ func (c *Call) request(ctx context.Context, address *url.URL) (*http.Request, er
 	request, err := http.NewRequestWithContext(ctx, method, address.String(), body)
 	if err != nil {
 		return nil, fail(Refused, "address")
+	}
+	if c.Upload != nil {
+		request.ContentLength = c.Upload.Size
 	}
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("User-Agent", "mad-dash")

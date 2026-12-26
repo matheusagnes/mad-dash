@@ -11,6 +11,7 @@ import (
 	"app/metrics"
 	"app/outside"
 	"app/passwords"
+	"app/posting"
 	"app/schemas"
 	"app/slack"
 	"app/studies"
@@ -20,7 +21,7 @@ import (
 
 var All = []any{
 	deliveries.CheckAlert{}, deliveries.SendSubscription{}, boards.WarmDashboard{}, exports.Write{}, studies.Work{},
-	schemas.Sync{}, metrics.Beat{}, passwords.SendLink{}, webhooks.Deliver{}, outside.TellClosed{}, comments.Tell{}, slack.Answer{},
+	schemas.Sync{}, metrics.Beat{}, passwords.SendLink{}, webhooks.Deliver{}, outside.TellClosed{}, comments.Tell{}, slack.Answer{}, posting.Publish{},
 }
 
 // Workflows are what goes on for hours, in many short jobs.

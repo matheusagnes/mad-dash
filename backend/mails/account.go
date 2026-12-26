@@ -188,3 +188,39 @@ func ReadingStopped(ctx context.Context, from Brand, user *models.User, organiza
 		Brand:  from,
 	}.queue(ctx, user)
 }
+
+// PostAccountNeedsYou tells that an account where the organization publishes has to be connected again.
+func PostAccountNeedsYou(ctx context.Context, from Brand, user *models.User, organization, account string, isEnding bool, studio string) error {
+	ctx = Speaking(ctx, user)
+	subject := lang.Get(ctx, "Connect again: :name", "name", account)
+	text := lang.Get(ctx, "This account of :organization does not work any more, so nothing is published through it until somebody connects it again.", "organization", organization)
+	if isEnding {
+		subject = lang.Get(ctx, "This connection ends soon: :name", "name", account)
+		text = lang.Get(ctx, "This account of :organization ends in a few days, and only a person can renew it. Connect it again before that, and the scheduled posts go out.", "organization", organization)
+	}
+
+	return Account{
+		Subject: subject, Text: []string{text},
+		Action: lang.Get(ctx, "Open the connections"), URL: studio + "/posts/accounts",
+		Ending: lang.Get(ctx, "You receive this because you made this connection, or because you are an administrator."),
+		Brand:  from,
+	}.queue(ctx, user)
+}
+
+// PostNeedsYou tells that a post did not go out, or that nobody knows whether it did.
+func PostNeedsYou(ctx context.Context, from Brand, user *models.User, post, profile string, inDoubt bool, address string) error {
+	ctx = Speaking(ctx, user)
+	subject := lang.Get(ctx, "This post was not published: :name", "name", post)
+	text := lang.Get(ctx, "The post for :profile did not go out. Open it to see why, and confirm it again if you still want it.", "profile", profile)
+	if inDoubt {
+		subject = lang.Get(ctx, "Check this post: :name", "name", post)
+		text = lang.Get(ctx, "The network did not answer when the post was sent to :profile, so it may be there or not. Nothing was sent again. Look at the profile and say in the post whether it is there.", "profile", profile)
+	}
+
+	return Account{
+		Subject: subject, Text: []string{text},
+		Action: lang.Get(ctx, "Open the post"), URL: address,
+		Ending: lang.Get(ctx, "You receive this because you wrote or confirmed this post."),
+		Brand:  from,
+	}.queue(ctx, user)
+}

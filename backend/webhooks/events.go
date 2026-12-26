@@ -36,6 +36,13 @@ const (
 	AccountConnected   = "account.connected"
 	MemberAdded        = "member.added"
 	MemberRemoved      = "member.removed"
+	PostCreated        = "post.created"
+	PostChanged        = "post.changed"
+	PostApproved       = "post.approved"
+	PostScheduled      = "post.scheduled"
+	PostPublished      = "post.published"
+	PostFailed         = "post.failed" // or nobody knows whether it is out
+	PostDeleted        = "post.deleted"
 
 	// Tested is only sent when somebody asks for it, whatever the events of the webhook.
 	Tested = "webhook.test"
@@ -45,6 +52,7 @@ const (
 var Events = []string{
 	DashboardCreated, DashboardPublished, DashboardViewed, DashboardDeleted, LinkOpened, LinkClosed,
 	FileReady, FileFailed, FileDownloaded, SubscriptionSent, AlertTriggered, AccountConnected, MemberAdded, MemberRemoved,
+	PostCreated, PostChanged, PostApproved, PostScheduled, PostPublished, PostFailed, PostDeleted,
 }
 
 var resources = map[string]string{
@@ -55,6 +63,8 @@ var resources = map[string]string{
 	SubscriptionSent: models.DeliveriesResource, AlertTriggered: models.DeliveriesResource,
 	AccountConnected: models.SourcesResource,
 	MemberAdded:      models.OrganizationResource, MemberRemoved: models.OrganizationResource,
+	PostCreated: models.PostsResource, PostChanged: models.PostsResource, PostApproved: models.PostsResource, PostScheduled: models.PostsResource,
+	PostPublished: models.PostsResource, PostFailed: models.PostsResource, PostDeleted: models.PostsResource,
 }
 
 // Missing is what a key has to have been given to hear about some events, and was not, or "".

@@ -19,6 +19,7 @@ export const KEY_RESOURCES = [
   'organization',
   'assistant',
   'operation',
+  'posts',
 ] as const;
 export type KeyResource = (typeof KEY_RESOURCES)[number];
 

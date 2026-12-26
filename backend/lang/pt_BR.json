@@ -147,5 +147,13 @@
     "I could not answer. Try again in a while.": "Não consegui responder. Tente de novo daqui a pouco.",
     "There is no AI account for you to ask with. Add one in the assistant of the studio, or talk to an administrator.": "Não há uma conta de IA para você usar. Adicione uma no assistente do estúdio ou fale com um administrador.",
     "The questions of this month are over.": "As perguntas deste mês acabaram.",
-    "Answered with what :person may see.": "Respondido com o que :person pode ver."
+    "Answered with what :person may see.": "Respondido com o que :person pode ver.",
+    "This account of :organization does not work any more, so nothing is published through it until somebody connects it again.": "Esta conta de :organization não funciona mais. Nada é publicado por ela até alguém conectar de novo.",
+    "This account of :organization ends in a few days, and only a person can renew it. Connect it again before that, and the scheduled posts go out.": "Esta conta de :organization vence em alguns dias, e só uma pessoa pode renovar. Conecte de novo antes disso para as publicações agendadas saírem.",
+    "This post was not published: :name": "Esta publicação não saiu: :name",
+    "The post for :profile did not go out. Open it to see why, and confirm it again if you still want it.": "A publicação para :profile não saiu. Abra para ver o motivo e confirme de novo, se ainda quiser.",
+    "Check this post: :name": "Confira esta publicação: :name",
+    "The network did not answer when the post was sent to :profile, so it may be there or not. Nothing was sent again. Look at the profile and say in the post whether it is there.": "A rede não respondeu quando a publicação foi enviada para :profile, então ela pode ter saído ou não. Nada foi enviado de novo. Olhe o perfil e diga na publicação se ela está lá.",
+    "Open the post": "Abrir a publicação",
+    "You receive this because you wrote or confirmed this post.": "Você recebe este aviso porque escreveu ou confirmou esta publicação."
 }

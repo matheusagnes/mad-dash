@@ -16,10 +16,12 @@ import (
 	"app/handlers/connectors"
 	"app/handlers/oauth"
 	"app/handlers/outside"
+	"app/handlers/posts"
 	"app/handlers/provisioning"
 	"app/handlers/signon"
 	"app/models"
 	"app/phones"
+	"app/posting"
 	"app/studio"
 )
 
@@ -104,6 +106,8 @@ func visitors(route *routing.Router) {
 			route.Post("/dashboards/{token}/visits", outside.Visited).Name("visits.store")
 			route.Post("/dashboards/{token}/downloads", outside.Download).Name("downloads.store")
 		})
+	// The networks come for the pictures and videos of a post, with an address that ends.
+	channel.Get(posting.FilesPath+"{name}", posts.Fetch).Name("posts.files")
 	told := channel.Middleware(access.ThrottleTold{})
 	told.Get(phones.Path+"{channel}", outside.VerifyWhatsApp).Name("whatsapp.verify")
 	told.Post(phones.Path+"{channel}", outside.HearWhatsApp).Name("whatsapp.hear")

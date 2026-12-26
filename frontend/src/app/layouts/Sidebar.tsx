@@ -14,6 +14,7 @@ import {
   BriefcaseBusiness,
   Calculator,
   CalendarClock,
+  CalendarDays,
   ChevronDown,
   Folder,
   CircleUser,
@@ -61,6 +62,7 @@ const MAIN_ITEMS: NavigationItem[] = [
   { to: '/dashboards', labelKey: 'common:nav.dashboards', icon: LayoutDashboard },
   { to: '/widgets', labelKey: 'common:nav.widgets', icon: BarChart3 },
   { to: '/studies', labelKey: 'studies:nav', icon: FileSearch },
+  { to: '/posts', labelKey: 'posts:nav', icon: CalendarDays },
   { to: '/collections', labelKey: 'common:collections.label', icon: Folder },
 ];
 const CUSTOMERS: NavigationItem = {
@@ -92,9 +94,10 @@ const CLOSED_IN_DEMO = new Set([
   '/lake',
   '/transforms',
   '/goals',
+  '/posts',
 ]);
 /** What only an editor may open. */
-const FOR_EDITORS = new Set(['/studies', '/lake']);
+const FOR_EDITORS = new Set(['/studies', '/lake', '/posts']);
 /** What takes a permission that the role of an editor does not have. */
 const FOR_ABILITY: Partial<Record<string, Ability>> = { '/transforms': 'transforms' };
 const MORE_ITEMS: NavigationItem[] = [

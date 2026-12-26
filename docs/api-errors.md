@@ -150,6 +150,12 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `connector.values` | 422 | A value does not fit in the type of its column, which is in `details.reason`. |
 | `connector.columns` | 422 | The file does not have a column that is read from it, which is in `details.reason`. The table stays as it was until somebody confirms the columns. |
 | `connector.no_app` | 422 | Nobody [registered an app](connected-accounts.md#connect-one) at the service. `details.app` says which. |
+| `post.needs_person` | 403 | Only a person who signed in to the studio [publishes](social-posts.md#who-publishes): not a key, a program, or the assistant. |
+| `post.changed` | 409 | The post is not the one that was on the screen of who confirms or approves it. Read it again. |
+| `post.is_out` | 409 | What was asked cannot be done with a post that is out, is going out, or may be out. |
+| `post.not_ready` | 422 | The network would not take the post. `details.problems` has what is wrong, by field. |
+| `post.profile_in_use` | 409 | Posts still wait to go out through the profile or its account. Cancel them first. |
+| `post.no_space` | 422 | There is no space left for the files of the posts. `details.bytes` is the limit. |
 | `connector.needs_login` | 422 | The service is connected through its own page, and not with a key. |
 | `connector.needs_key` | 422 | The service is connected with a key, and not through a page. |
 | `connector.login_expired` | 422 | The `state` of a sign-in is unknown, was used, is older than fifteen minutes, or is of another person or organization. All are reported identically. |

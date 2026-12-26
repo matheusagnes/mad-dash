@@ -47,6 +47,7 @@ import (
 	"app/handlers/oauth"
 	"app/handlers/onboarding"
 	"app/handlers/organizations"
+	"app/handlers/posts"
 	"app/handlers/questions"
 	"app/handlers/reference"
 	"app/handlers/referrals"
@@ -112,6 +113,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		connections(member)
 		boards(member)
 		notices(member)
+		networks(member.Prefix("/posts").Name("posts."))
 		tokensOfAgents(member)
 		clients(member)
 		invitesOthers(member)
@@ -251,6 +253,55 @@ func accountsOfOthers(route *routing.Router) {
 	editor.Post("/accounts/{account}/redo", connectors.Redo).Name("accounts.redo")
 	editor.Post("/accounts/{account}/cancel", connectors.Cancel).Name("accounts.cancel")
 	editor.Get("/accounts/{account}/runs", connectors.IndexRuns).Name("accounts.runs")
+}
+
+// networks holds the routes about the posts of the social networks. What publishes is only for a person,
+// and package posting says so too.
+func networks(route *routing.Router) {
+	editor := route.Middleware(access.Role{Minimum: models.Editor})
+	person := route.Middleware(access.Person{}, access.Role{Minimum: models.Editor})
+	calling := route.Middleware(access.ThrottleConnectionTests{}, access.Person{}, access.Role{Minimum: models.Editor})
+	admin := route.Middleware(access.Person{}, access.Role{Minimum: models.Admin})
+
+	editor.Get("/", posts.Index).Name("index")
+	editor.Post("/", posts.Store).Name("store")
+	editor.Get("/networks", posts.Networks).Name("networks")
+	route.Middleware(access.ThrottleAssistant{}, access.Role{Minimum: models.Editor}).Post("/caption", posts.Caption).Name("caption")
+
+	editor.Get("/snippets", posts.IndexSnippets).Name("snippets.index")
+	editor.Post("/snippets", posts.StoreSnippet).Name("snippets.store")
+	editor.Patch("/snippets/{snippet}", posts.UpdateSnippet).Name("snippets.update")
+	editor.Delete("/snippets/{snippet}", posts.DestroySnippet).Name("snippets.destroy")
+
+	editor.Get("/files", posts.IndexFiles).Name("files.index")
+	route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}, access.PostFiles{}).Post("/files", posts.StoreFile).Name("files.store")
+	editor.Get("/files/{file}/content", posts.File).Name("files.content")
+	editor.Delete("/files/{file}", posts.DestroyFile).Name("files.destroy")
+
+	admin.Get("/apps", posts.IndexApps).Name("apps.index")
+	admin.Put("/apps/{app}", posts.UpdateApp).Name("apps.update")
+	admin.Delete("/apps/{app}", posts.DestroyApp).Name("apps.destroy")
+	person.Get("/logins", posts.IndexLogins).Name("logins.index")
+	calling.Post("/logins", posts.StartLogin).Name("logins.store")
+	calling.Post("/logins/finish", posts.FinishLogin).Name("logins.finish")
+	calling.Delete("/logins/{login}", posts.DestroyLogin).Name("logins.destroy")
+	calling.Get("/logins/{login}/profiles", posts.Available).Name("logins.profiles")
+	calling.Get("/logins/{login}/files", posts.Shelf).Name("logins.files.index")
+	calling.Post("/logins/{login}/files", posts.Bring).Name("logins.files.store")
+	editor.Get("/profiles", posts.IndexProfiles).Name("profiles.index")
+	calling.Get("/profiles/{profile}/choices", posts.Choices).Name("profiles.choices")
+	admin.Middleware(access.ThrottleConnectionTests{}).Post("/profiles", posts.StoreProfile).Name("profiles.store")
+	admin.Patch("/profiles/{profile}", posts.UpdateProfile).Name("profiles.update")
+	admin.Delete("/profiles/{profile}", posts.DestroyProfile).Name("profiles.destroy")
+
+	editor.Get("/{post}", posts.Show).Name("show")
+	editor.Patch("/{post}", posts.Update).Name("update")
+	editor.Delete("/{post}", posts.Destroy).Name("destroy")
+	editor.Post("/{post}/cancel", posts.Cancel).Name("cancel")
+	editor.Post("/{post}/notes", posts.StoreNote).Name("notes.store")
+	person.Post("/{post}/confirm", posts.Confirm).Name("confirm")
+	person.Post("/{post}/places/{place}/look", posts.Look).Name("places.look")
+	person.Post("/{post}/places/{place}/resolve", posts.Resolve).Name("places.resolve")
 }
 
 // connections holds the routes about data sources, and about who has access to what.
