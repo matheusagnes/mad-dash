@@ -254,7 +254,7 @@ password, the provider of the installation or their own SAML connection.
 They **never** touch what the person created. Dashboards, models, collections,
 subscriptions and saved questions belong to the ORGANIZATION and survive
 untouched — HR closing a payroll record is not a reason for a quarterly report
-to disappear. `backend-go/tests/feature/scim_test.go` pins exactly that.
+to disappear. `backend/tests/feature/scim_test.go` pins exactly that.
 
 Reactivating (`PATCH {"active": true}`) restores the membership. A `PUT` without `active`
 does not. The revoked credentials are not restored — the person signs in again.
@@ -321,7 +321,7 @@ asked for either way — the access is gone immediately.
 ## 8. Security model
 
 Everything below is covered by a test named after the attack in
-`backend-go/saml/saml_test.go` or `backend-go/tests/feature/saml_test.go`, built from a **really signed**
+`backend/saml/saml_test.go` or `backend/tests/feature/saml_test.go`, built from a **really signed**
 assertion — a self-signed RSA keypair, a real XML-DSig signature — with exactly
 one thing broken per test.
 

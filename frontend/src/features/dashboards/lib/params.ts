@@ -1,7 +1,7 @@
 // Pure filter/param resolution helpers, ported near-verbatim from the
 // reference dashboards store and adapted to the mad-dash backend contract:
 // filter defs use {key,label,type,options:[{value,label}],default} (see
-// backend-go/engine/dashboard) and explicit bindings live on the LAYOUT item as
+// backend/engine/dashboard) and explicit bindings live on the LAYOUT item as
 // {filterKey: {target: 'field'|'param'|'ignore', field?, op?, param?}}
 // instead of on the filter def.
 import type { DashboardFilterDef, LayoutItem, WidgetParamDef } from '../types';

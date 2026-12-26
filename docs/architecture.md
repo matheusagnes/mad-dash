@@ -1,6 +1,6 @@
 # Architecture
 
-mad-dash is a two-app monorepo: an API in Go (`backend-go/`) and a React SPA (`frontend/`).
+mad-dash is a two-app monorepo: an API in Go (`backend/`) and a React SPA (`frontend/`).
 
 ## Core principle: the client never sees SQL
 
@@ -23,7 +23,7 @@ A request goes through three layers:
 3. `engine/` is plain Go, without the framework or the application: the SQL of each
    database, the semantic layer, the connections, and the blocks that become charts.
 
-What each package is for is in [`backend-go/AGENTS.md`](../backend-go/AGENTS.md). An agent
+What each package is for is in [`backend/AGENTS.md`](../backend/AGENTS.md). An agent
 calls the same handlers as a person, so it can do no more than the person who asked.
 
 ## Versioning

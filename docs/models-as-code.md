@@ -16,7 +16,7 @@ laravel mad-dash:import   semantic/ --org=acme --dry-run
 laravel mad-dash:import   semantic/ --org=acme
 ```
 
-`laravel` runs a command from the `backend-go/` folder. With a compiled server it is
+`laravel` runs a command from the `backend/` folder. With a compiled server it is
 `./mad-dash mad-dash:export …`, and `go run . mad-dash:export …` needs nothing but Go.
 `--org` may be left out while there is only one organization.
 
@@ -507,11 +507,11 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version-file: backend-go/go.mod
+          go-version-file: backend/go.mod
 
       # Reads the YAML files only — no database, no connection, no secrets.
       - name: Validate models
-        working-directory: backend-go
+        working-directory: backend
         run: go run . mad-dash:validate ../semantic/ --json > ../semantic-report.json
 
       - name: Upload findings
@@ -533,7 +533,7 @@ protected branch that runs the dry run with a token-scoped `.env`:
       - uses: actions/checkout@v4
       # …set up Go and the variables of the target environment…
       - name: Dry-run the import
-        working-directory: backend-go
+        working-directory: backend
         run: go run . mad-dash:import ../semantic/ --org=acme --dry-run --json
 ```
 

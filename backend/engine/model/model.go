@@ -1,0 +1,172 @@
+// Package model holds the definition of a semantic model: the tables, fields and metrics
+// people build charts from, as stored in the database.
+package model
+
+import (
+	"encoding/json/v2"
+	"regexp"
+
+	"app/engine/ordered"
+)
+
+// Definition reads either tables joined from Primary, or the SELECT in SQL.
+type Definition struct {
+	Base    string   `json:"base,omitzero"` // "sql", or empty for tables
+	Primary string   `json:"primary,omitzero"`
+	Tables  []Table  `json:"tables,omitzero"`
+	Joins   []Join   `json:"joins,omitzero"`
+	SQL     string   `json:"sql,omitzero"`
+	Params  []Param  `json:"params,omitzero"`
+	Fields  []Field  `json:"fields"`
+	Metrics []Metric `json:"metrics"`
+}
+
+func (d *Definition) IsSQL() bool { return d.Base == "sql" }
+
+type Table struct {
+	Alias  string `json:"alias"`
+	Name   string `json:"name"`
+	Schema string `json:"schema,omitzero"`
+	// Key is the columns that identify one row. Without it, rows a join repeats cannot
+	// be told apart.
+	Key []string `json:"key,omitzero"`
+}
+
+type Join struct {
+	Left  string   `json:"left"`
+	Right string   `json:"right"`
+	Type  JoinType `json:"type"`
+	On    []Pair   `json:"on"`
+	// Cardinality is how many rows of Right exist for one of Left. Empty: nobody said.
+	Cardinality Cardinality `json:"cardinality,omitzero"`
+}
+
+type Pair struct {
+	Left  string `json:"left"`
+	Right string `json:"right"`
+}
+
+type (
+	JoinType    string
+	Cardinality string
+	FieldType   string
+	Aggregation string
+)
+
+const (
+	LeftJoin  JoinType = "left"
+	InnerJoin JoinType = "inner"
+
+	One  Cardinality = "one"
+	Many Cardinality = "many"
+
+	String   FieldType = "string"
+	Number   FieldType = "number"
+	Date     FieldType = "date"
+	Datetime FieldType = "datetime"
+	Boolean  FieldType = "boolean"
+
+	Sum           Aggregation = "sum"
+	Avg           Aggregation = "avg"
+	Count         Aggregation = "count"
+	Min           Aggregation = "min"
+	Max           Aggregation = "max"
+	CountDistinct Aggregation = "countDistinct"
+)
+
+// Field is a column of a table, a column of the SELECT (no Table), or an expression over
+// other fields.
+type Field struct {
+	Name          string         `json:"name"`
+	Label         string         `json:"label"`
+	Type          FieldType      `json:"type"`
+	SemanticType  string         `json:"semanticType,omitzero"`
+	FormatOptions *FormatOptions `json:"formatOptions,omitzero"`
+	Table         string         `json:"table,omitzero"`
+	Column        string         `json:"column,omitzero"`
+	Expression    string         `json:"expression,omitzero"`
+}
+
+// AllRows is the field of a metric that counts rows.
+const AllRows = "*"
+
+type Metric struct {
+	Name   string      `json:"name"`
+	Label  string      `json:"label"`
+	Agg    Aggregation `json:"agg"`
+	Field  string      `json:"field"`
+	Filter []Filter    `json:"filter"`
+}
+
+// Param is a :name in the SQL of the model.
+type Param struct {
+	Name     string    `json:"name"`
+	Type     FieldType `json:"type"`
+	Default  any       `json:"default"`
+	Required bool      `json:"required"`
+}
+
+// Filter is one condition as somebody wrote it. The value is checked against the type of
+// the field when the query is built.
+type Filter struct {
+	Field string `json:"field"`
+	Op    string `json:"op"`
+	Value any    `json:"value,omitzero"`
+	// Param is where the value will come from, in a chart. Whoever asks the question
+	// replaces it by a value.
+	Param string `json:"param,omitzero"`
+}
+
+// ParseFilter reads a decoded JSON object. What is missing or not a text stays empty and
+// is refused when the query is built.
+func ParseFilter(value any) Filter {
+	var filter Filter
+	if object, ok := value.(*ordered.Map); ok {
+		filter.Field, _ = text(object, "field")
+		filter.Op, _ = text(object, "op")
+		if filter.Param, _ = text(object, "param"); filter.Param == "" {
+			filter.Value, _ = object.Get("value")
+		}
+	}
+
+	return filter
+}
+
+// Values keep the difference between 1 and 1.0, which encoding/json loses.
+func (f *Filter) UnmarshalJSON(data []byte) error {
+	value, err := ordered.Decode(data)
+	if err != nil {
+		return err
+	}
+	*f = ParseFilter(value)
+
+	return nil
+}
+
+func (p *Param) UnmarshalJSON(data []byte) error {
+	type plain Param
+	if err := json.Unmarshal(data, (*plain)(p)); err != nil {
+		return err
+	}
+	value, err := ordered.Decode(data)
+	if err != nil {
+		return err
+	}
+	if object, ok := value.(*ordered.Map); ok {
+		p.Default, _ = object.Get("default")
+	}
+
+	return nil
+}
+
+func text(object *ordered.Map, key string) (string, bool) {
+	value, _ := object.Get(key)
+	s, ok := value.(string)
+
+	return s, ok
+}
+
+var identifier = regexp.MustCompile(`\A[A-Za-z_][A-Za-z0-9_]{0,63}\z`)
+
+// IsIdentifier tells whether a table, column, field or metric may have this name.
+func IsIdentifier(name string) bool { return identifier.MatchString(name) }

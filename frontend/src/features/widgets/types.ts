@@ -334,7 +334,7 @@ export interface PivotQuery {
 }
 
 /** Canonical widgets.spec for kind=pivot. display carries no type (the block
- *  is always a PivotBlock emitted by backend-go/engine/block) — it exists
+ *  is always a PivotBlock emitted by backend/engine/block) — it exists
  *  only for style passthrough and the drill config. */
 export interface PivotWidgetSpec {
   pivot: PivotQuery;

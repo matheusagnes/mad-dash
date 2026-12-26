@@ -86,7 +86,7 @@ for a credential to restrict its data.
 
 ## Verification
 
-`backend-go/engine/dashboard/resolve_test.go` and the recorded answers cover real
+`backend/engine/dashboard/resolve_test.go` and the recorded answers cover real
 SQL/model/pivot results, canonical and legacy inputs, defaults, optional clearing, published/draft resolution, cache
 separation, required values, calendar ranges, aliases, locked destinations and
 public parameter isolation, shared targets, conflicts, separate field/SQL namespaces and fixed-value metadata. Existing assistant

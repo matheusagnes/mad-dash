@@ -1,0 +1,234 @@
+package dashboard
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+
+	"app/engine/failure"
+	"app/engine/ordered"
+)
+
+const maxOptionsRead = 200
+
+// Filter is a control of the dashboard that changes many cards at once.
+type Filter struct {
+	Key      string     `json:"key"`
+	Label    string     `json:"label"`
+	Type     FilterType `json:"type"`
+	Multiple bool       `json:"multiple,omitzero"`
+	Options  []Option   `json:"options,omitzero"`
+	// Source is where the options are read from, when nobody wrote them.
+	Source   *OptionsSource `json:"optionsSource,omitzero"`
+	Default  any            `json:"default,omitzero"` // a scalar or a list of them
+	Required bool           `json:"required,omitzero"`
+}
+
+type FilterType string
+
+const (
+	Text      FilterType = "text"
+	Number    FilterType = "number"
+	Date      FilterType = "date"
+	DateRange FilterType = "date_range" // 2025-01-01..2025-01-31, open when a side is empty
+	Select    FilterType = "select"
+	Boolean   FilterType = "boolean" // 1 or 0
+)
+
+type Option struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+}
+
+type OptionsSource struct {
+	Dataset string `json:"dataset"`
+	Field   string `json:"field"`
+	Limit   int    `json:"limit"`
+}
+
+// ParseFilters reads the decoded JSON of the filters of a dashboard. It leaves out what is
+// not a filter, like ParseLayout.
+func ParseFilters(value any) ([]Filter, error) {
+	values, ok := value.([]any)
+	if !ok {
+		return nil, failure.New(failure.Invalid, "The filters must be a list.", failure.Details("field", "filters"))
+	}
+	if len(values) > MaxFilters {
+		return nil, tooMany("filters", "filters", MaxFilters)
+	}
+	filters := []Filter{}
+	for _, value := range values {
+		object, _ := asObject(value)
+		filter, ok, err := parseFilter(object)
+		if err != nil {
+			return nil, err
+		}
+		if ok && find(filters, filter.Key) == nil {
+			filters = append(filters, filter)
+		}
+	}
+
+	return filters, nil
+}
+
+func parseFilter(object *ordered.Map) (filter Filter, ok bool, err error) {
+	filter = Filter{
+		Key:      identifier(object, "key"),
+		Label:    cut(strings.TrimSpace(get[string](object, "label")), maxLabel),
+		Type:     Text,
+		Multiple: get[bool](object, "multiple"),
+		Source:   parseSource(object),
+		Required: get[bool](object, "required"),
+	}
+	if filter.Label == "" {
+		filter.Label = filter.Key
+	}
+	if written, _ := object.Get("type"); written != nil {
+		filter.Type = FilterType(oneOf(get[string](object, "type"),
+			string(Text), string(Number), string(Date), string(DateRange), string(Select), string(Boolean)))
+	}
+	if value, _ := object.Get("default"); isDefault(value) {
+		filter.Default = value
+	}
+	filter.Options, err = parseOptions(object)
+
+	return filter, filter.Key != "" && filter.Type != "", err
+}
+
+func parseOptions(object *ordered.Map) ([]Option, error) {
+	values, err := list(object, "filters", "options", maxOptions)
+	if err != nil {
+		return nil, err
+	}
+	var options []Option
+	for _, value := range values {
+		label := value
+		if object, ok := value.(*ordered.Map); ok {
+			value, _ = object.Get("value")
+			label, _ = object.Get("label")
+		}
+		option := Option{Value: scalarText(value), Label: scalarText(label)}
+		if option.Label == "" {
+			option.Label = option.Value
+		}
+		if option.Value != "" && !slices.ContainsFunc(options, func(o Option) bool { return o.Value == option.Value }) {
+			options = append(options, option)
+		}
+	}
+
+	return options, nil
+}
+
+func parseSource(filter *ordered.Map) *OptionsSource {
+	object := get[*ordered.Map](filter, "optionsSource")
+	if object == nil {
+		return nil
+	}
+	source := &OptionsSource{
+		Dataset: strings.ToLower(get[string](object, "dataset")),
+		Field:   identifier(object, "field"),
+		Limit:   between(object, "limit", maxOptionsRead, 1, maxOptionsRead),
+	}
+	if source.Field == "" || !ulid.MatchString(source.Dataset) {
+		return nil
+	}
+
+	return source
+}
+
+func isDefault(value any) bool {
+	if values, ok := value.([]any); ok {
+		return len(values) > 0 && !slices.ContainsFunc(values, func(v any) bool { return !isScalar(v) })
+	}
+
+	return isScalar(value)
+}
+
+func find(filters []Filter, key string) *Filter {
+	if i := slices.IndexFunc(filters, func(f Filter) bool { return f.Key == key }); i >= 0 {
+		return &filters[i]
+	}
+
+	return nil
+}
+
+// ParseValues reads the values of filters or parameters from the URL.
+func ParseValues(text string) (map[string]any, error) {
+	if text == "" {
+		return nil, nil
+	}
+	value, err := ordered.Decode([]byte(text))
+	object, ok := asObject(value)
+	if err != nil || !ok {
+		return nil, failure.New(failure.InvalidParams, "The values must be a JSON object.", failure.Details("reason", "invalid_json"))
+	}
+	values := map[string]any{}
+	for name, value := range object.All() {
+		values[name] = value
+	}
+
+	return values, nil
+}
+
+// blank tells that a value asks for nothing, in any of the ways the studio writes it.
+func (f *Filter) blank(value any) bool {
+	switch value := value.(type) {
+	case nil:
+		return true
+	case string:
+		return value == "" || f.Type == DateRange && value == ".."
+	case []any:
+		return !slices.ContainsFunc(value, func(v any) bool { return !f.blank(v) })
+	}
+
+	return false
+}
+
+// joined is the value for a parameter, which holds only one.
+func (f *Filter) joined(value any) any {
+	values, ok := value.([]any)
+	if !ok || slices.ContainsFunc(values, func(v any) bool { return v != nil && !isScalar(v) }) {
+		return value
+	}
+	if f.blank(value) {
+		return ""
+	}
+	texts := make([]string, len(values))
+	for i, value := range values {
+		texts[i] = scalarText(value)
+	}
+	if f.Type == DateRange {
+		return strings.Join(texts, "..")
+	}
+
+	return strings.Join(texts, ",")
+}
+
+func isScalar(value any) bool {
+	switch value.(type) {
+	case string, bool, int64, float64:
+		return true
+	}
+
+	return false
+}
+
+// scalarText is empty for what is not a scalar.
+func scalarText(value any) string {
+	switch value := value.(type) {
+	case string:
+		return value
+	case int64:
+		return strconv.FormatInt(value, 10)
+	case float64:
+		return ordered.FormatFloat(value)
+	case bool:
+		if value {
+			return "1"
+		}
+
+		return "0"
+	}
+
+	return ""
+}

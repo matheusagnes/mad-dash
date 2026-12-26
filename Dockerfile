@@ -34,10 +34,10 @@ ARG GOMAXPROCS=
 
 WORKDIR /build
 
-COPY backend-go/go.mod backend-go/go.sum ./
+COPY backend/go.mod backend/go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 
-COPY backend-go/ ./
+COPY backend/ ./
 # timetzdata: the image has no time zones of its own.
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \

@@ -69,7 +69,7 @@ describe('invalidationsFor', () => {
   });
 
   // Deleting a widget prunes it from every dashboard DRAFT server-side
-  // (backend-go/boards), so cached dashboard documents/summaries are stale
+  // (backend/boards), so cached dashboard documents/summaries are stale
   // — and the tool payload never says which ones.
   it('also invalidates the whole dashboards prefix when a widget is deleted', () => {
     expect(keysOf(invalidationsFor('delete_widget', ULID))).toEqual([

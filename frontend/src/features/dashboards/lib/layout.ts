@@ -1,5 +1,5 @@
 // Mapping between the persisted layout document (backend shape — see
-// backend-go/engine/dashboard) and the react-grid-layout Layout ({i,x,y,w,h}),
+// backend/engine/dashboard) and the react-grid-layout Layout ({i,x,y,w,h}),
 // plus the shape normalization every reader goes through.
 //
 // The server sends ONE of two shapes and both must keep working forever:

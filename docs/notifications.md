@@ -443,7 +443,7 @@ only expose it to the bound execution person when its current scope still matche
 otherwise it is null, as with protected stored readings. Clients cannot submit or
 replace this status through the alert CRUD API.
 
-The browser tests run the real job of one alert at once with `backend-go/tests/browser`,
+The browser tests run the real job of one alert at once with `backend/tests/browser`,
 which writes the emails in the log, and read its status through the API. It is not a
 command of the installation.
 

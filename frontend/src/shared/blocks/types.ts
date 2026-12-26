@@ -477,7 +477,7 @@ export interface DashboardBlock {
   widgets: DashboardWidget[];
 }
 
-// ---- pivot (dense matrix emitted by backend-go/engine/block) ----
+// ---- pivot (dense matrix emitted by backend/engine/block) ----
 // The backend is the emitter and owns this shape: aggregation, subtotals and
 // totals are all computed server-side (weighted avg etc. — the client NEVER
 // re-aggregates). pivot-model.ts adapts this matrix into header/body/footer

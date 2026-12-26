@@ -405,7 +405,7 @@ old request may widen the newly resolved scope.
 
 ## Evidence for this stage
 
-In `backend-go/`:
+In `backend/`:
 
 | Test | What it proves |
 | --- | --- |

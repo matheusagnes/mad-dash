@@ -73,7 +73,7 @@ export const dashboardsApi = {
   },
 
   /**
-   * The server resolves the document source (backend-go/boards): viewers get
+   * The server resolves the document source (backend/boards): viewers get
    * the published version, editors too unless `mode=draft` asks for the
    * draft explicitly (the edit page always does).
    */

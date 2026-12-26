@@ -9,7 +9,7 @@
  *
  * The source is either a saved semantic model (dataset) or a raw table of a
  * connection. The table case is served by the additive `table` input of
- * POST /widgets/preview (backend-go/engine/sqlgen), which synthesizes a
+ * POST /widgets/preview (backend/engine/sqlgen), which synthesizes a
  * transient model over that table — so BOTH cases are kind=model downstream
  * and the client still never sees SQL.
  */

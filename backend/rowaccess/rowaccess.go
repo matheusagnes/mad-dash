@@ -1,0 +1,185 @@
+// Package rowaccess tells when a member may only read part of the rows of a data source.
+//
+// Once an organization protects one data source, every other one it has is suspect: it may
+// reach the same database by another way. So nobody below administrator reads a source, or
+// changes one, until an administrator reviewed exactly the settings it has now.
+package rowaccess
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"net/http"
+	"path/filepath"
+	"strings"
+
+	"go.laravel.com/db"
+
+	"app/api"
+	"app/engine/ordered"
+	"app/models"
+	"app/tenant"
+)
+
+// Enforced tells whether the organization protects any data source, or ever did: the one
+// it protected may be in the trash while others that reach the same database are not.
+func Enforced(ctx context.Context) (bool, error) {
+	id := tenant.Organization(ctx).ID
+	row, err := db.SelectOne[struct{ Enforced bool }](ctx, `SELECT
+		EXISTS (SELECT 1 FROM organizations WHERE id = ? AND row_security_enforced = true)
+		OR EXISTS (SELECT 1 FROM data_sources WHERE organization_id = ? AND row_security_enabled = true) AS enforced`, id, id)
+
+	return row.Enforced, err
+}
+
+// Restricted tells whether the member may only read a source through its rules, and fails
+// when they may not read it at all.
+func Restricted(ctx context.Context, source *models.DataSource) (bool, error) {
+	if tenant.Role(ctx).Includes(models.Admin) {
+		return false, nil
+	}
+	enforced, err := Enforced(ctx)
+	if err != nil || !enforced {
+		return false, err
+	}
+	reviewed, err := Reviewed(source)
+	if err != nil {
+		return false, err
+	}
+	if !source.RowSecurityEnabled && reviewed && !HoldsUploads(ctx, source) {
+		return false, nil
+	}
+	if !source.RowSecurityEnabled || !reviewed {
+		return false, Refused("row_scope_connection_review")
+	}
+
+	return true, nil
+}
+
+// Uncounted gives the sources that the member cannot be told the number of rows of: what
+// they may not read is the difference.
+func Uncounted(ctx context.Context, sources ...models.DataSource) (map[int64]bool, error) {
+	if tenant.Role(ctx).Includes(models.Admin) {
+		return nil, nil
+	}
+	enforced, err := Enforced(ctx)
+	if err != nil || !enforced {
+		return nil, err
+	}
+	uncounted := map[int64]bool{}
+	for i := range sources {
+		source := &sources[i]
+		reviewed, err := Reviewed(source)
+		if err != nil {
+			return nil, err
+		}
+		uncounted[source.ID] = source.RowSecurityEnabled || !reviewed || HoldsUploads(ctx, source)
+	}
+
+	return uncounted, nil
+}
+
+// MayUseCopies tells whether the member may read, make and know of the copies of rows that
+// the product keeps. They have every row, and in an organization that protects a source any
+// of the others may reach the same ones.
+func MayUseCopies(ctx context.Context) (bool, error) {
+	if tenant.Role(ctx).Includes(models.Admin) {
+		return true, nil
+	}
+	enforced, err := Enforced(ctx)
+
+	return err == nil && !enforced, err
+}
+
+// MustReadAll refuses whoever is restricted. It is for queries that the rules cannot be
+// written into, such as one that somebody typed.
+func MustReadAll(ctx context.Context, source *models.DataSource) error {
+	restricted, err := Restricted(ctx, source)
+	if err == nil && restricted {
+		err = Refused("row_scope_prepared_query_required")
+	}
+
+	return err
+}
+
+// MustManageSources refuses changes to data sources by anyone but administrators while
+// rows are protected.
+func MustManageSources(ctx context.Context) error {
+	if tenant.Role(ctx).Includes(models.Admin) {
+		return nil
+	}
+	enforced, err := Enforced(ctx)
+	if err == nil && enforced {
+		err = api.Fail(http.StatusForbidden, api.AuthForbidden,
+			"Connection changes require an administrator while row security is in use.",
+			map[string]string{"reason": "row_scope_connection_administration"})
+	}
+
+	return err
+}
+
+// Refused is the answer to who asks for more than the rules let anybody have.
+func Refused(reason string) error {
+	return api.Fail(http.StatusForbidden, api.AuthForbidden,
+		"This operation is not authorized under the current row access policy.", map[string]string{"reason": reason})
+}
+
+// Reviewed tells whether an administrator reviewed the settings that the source has now.
+func Reviewed(source *models.DataSource) (bool, error) {
+	if source.RowSecurityConnectionHash == nil {
+		return false, nil
+	}
+	fingerprint, err := Fingerprint(source)
+
+	return fingerprint == *source.RowSecurityConnectionHash, err
+}
+
+// Fingerprint changes with anything that decides where a source connects and as whom. It
+// uses the secrets as stored, still encrypted.
+func Fingerprint(source *models.DataSource) (string, error) {
+	var options any
+	if source.Options != nil {
+		var err error
+		if options, err = ordered.Decode([]byte(*source.Options)); err != nil {
+			return "", err
+		}
+	}
+	settings := &ordered.Map{}
+	for name, value := range map[string]any{
+		"engine": source.Engine, "mode": source.Mode, "host": value(source.Host), "port": value(source.Port),
+		"database": value(source.Database), "username": value(source.Username),
+		"ssh_host": value(source.SSHHost), "ssh_port": value(source.SSHPort), "ssh_user": value(source.SSHUser),
+		"ssh_use_key": source.SSHUseKey, "read_only": source.ReadOnly, "options": options,
+		"password": value(source.Password), "credentials": value(source.Credentials),
+		"ssh_password": value(source.SSHPassword), "ssh_private_key": value(source.SSHPrivateKey),
+	} {
+		settings.Set(name, value)
+	}
+	canonical, err := ordered.Canonical(settings)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(canonical)
+
+	return hex.EncodeToString(sum[:]), nil
+}
+
+func value[T any](p *T) any {
+	if p == nil {
+		return nil
+	}
+
+	return *p
+}
+
+// HoldsUploads recognizes the file with the spreadsheets of the organization.
+func HoldsUploads(ctx context.Context, source *models.DataSource) bool {
+	if source.Engine != "sqlite" || source.Database == nil {
+		return false
+	}
+	name := filepath.Join("uploads", "org_"+strings.ToLower(tenant.Organization(ctx).ULID)+".sqlite")
+	is := func(path string) bool { return strings.HasSuffix(path, string(filepath.Separator)+name) }
+	actual, err := filepath.EvalSymlinks(*source.Database)
+
+	return is(*source.Database) || err == nil && is(actual)
+}

@@ -51,7 +51,7 @@ export async function demoToken(request: APIRequestContext): Promise<string> {
   const response = await request.post('/api/v1/auth/login', {
     data: { email: DEMO_EMAIL, password: DEMO_PASSWORD },
   });
-  expect(response.ok(), 'demo login failed — did you run backend-go/app.sh db:seed demo?').toBe(
+  expect(response.ok(), 'demo login failed — did you run backend/app.sh db:seed demo?').toBe(
     true,
   );
   const { token } = ((await response.json()) as { data: { token: string } }).data;
@@ -74,11 +74,11 @@ export async function injectDemoSession(page: Page, request: APIRequestContext):
 
 /**
  * Runs an alert or a subscription at once: the suite cannot wait for its hour. The helper reads
- * backend-go/.env, as the server does when it is started with backend-go/app.sh.
+ * backend/.env, as the server does when it is started with backend/app.sh.
  */
 export function runNow(kind: 'alert' | 'subscription', ulid: string): void {
   execFileSync('go', ['run', './tests/browser', kind, ulid], {
-    cwd: fileURLToPath(new URL('../../backend-go/', import.meta.url)),
+    cwd: fileURLToPath(new URL('../../backend/', import.meta.url)),
     timeout: 60_000,
   });
 }

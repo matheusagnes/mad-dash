@@ -96,7 +96,7 @@ export function useDeleteWidget() {
       queryClient.removeQueries({ queryKey: widgetKeys.detail(ulid) });
       void queryClient.invalidateQueries({ queryKey: widgetKeys.lists() });
       // The server prunes the widget from every dashboard DRAFT layout
-      // (backend-go/boards), so cached dashboard documents/summaries are
+      // (backend/boards), so cached dashboard documents/summaries are
       // stale — and we cannot tell which ones from here.
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
