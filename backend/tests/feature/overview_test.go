@@ -79,7 +79,7 @@ func summed(key string, readings ...any) map[string]any {
 	return map[string]any{"key": key, "name": "The " + key, "readings": readings}
 }
 
-func worked(key, formula string) map[string]any {
+func byFormula(key, formula string) map[string]any {
 	return map[string]any{"key": key, "name": "The " + key, "formula": formula}
 }
 
@@ -138,7 +138,7 @@ func TestTheOverviewIsOfTheCustomersOfWhoLooks(t *testing.T) {
 		summed("spend", counted(s.ads, "spend", "account"), counted(s.other, "spend", "account")),
 		summed("revenue", counted(s.ads, "revenue", "account")),
 		summed("usual", counted(s.ads, "usual", "account")),
-		worked("return", "revenue / spend"),
+		byFormula("return", "revenue / spend"),
 	)
 	rows, totals := s.seen(s.owner, "")
 	kilo, zulu := rows[s.kilo.ulid], rows[s.zulu.ulid]
@@ -201,8 +201,8 @@ func TestWhatCannotBeReadIsNoZero(t *testing.T) {
 	s.choose(
 		summed("own", counted(s.kiloAds(), "spend", ""), counted(s.ads, "spend", "account")),
 		summed("spend", counted(s.ads, "spend", "account")),
-		worked("again", "own + spend"),
-		worked("nothing", "spend / (spend - spend)"),
+		byFormula("again", "own + spend"),
+		byFormula("nothing", "spend / (spend - spend)"),
 	)
 	rows, totals := s.seen(s.owner, "")
 	s.is("Kilo", rows[s.kilo.ulid]["own"], "ok", 24)
@@ -238,7 +238,7 @@ func TestMoneyOfTwoCurrenciesIsNotAddedUp(t *testing.T) {
 	s.choose(
 		summed("both", counted(s.ads, "spend", "account"), counted(abroad, "spend", "account")),
 		summed("home", counted(s.ads, "spend", "account")), summed("abroad", counted(abroad, "spend", "account")),
-		worked("mixed", "home + abroad"),
+		byFormula("mixed", "home + abroad"),
 	)
 	rows, totals := s.seen(s.owner, "")
 	s.is("two networks", rows[s.kilo.ulid]["both"], "currencies", 0)
@@ -303,12 +303,12 @@ func TestWhichIndicatorsAnOverviewTakes(t *testing.T) {
 		"customers_mixed":     {summed("spend", counted(s.ads, "spend", ""))},
 		"adds":                {summed("usual", counted(s.ads, "usual", "account"), counted(s.other, "usual", "account"))},
 		"readings_or_formula": {summed("spend")},
-		"unknown_indicator":   {fine, worked("ratio", "spend / clicks")},
+		"unknown_indicator":   {fine, byFormula("ratio", "spend / clicks")},
 		"0.metric":            {summed("spend", counted(s.ads, "secret", "account"))},
 		"0.field":             {summed("spend", map[string]any{"dataset": s.ads, "metric": "spend", "field": "account", "by": "account"})},
 		"0.by":                {summed("spend", counted(s.ads, "spend", "day"))},
 		"1.key":               {fine, fine},
-		"formula":             {fine, worked("ratio", "total(spend)")},
+		"formula":             {fine, byFormula("ratio", "total(spend)")},
 	} {
 		contains(t, s.owner.PutJSON(side+"/indicators", map[string]any{"indicators": indicators}).AssertStatus(http.StatusUnprocessableEntity).Body, word)
 	}
