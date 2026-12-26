@@ -166,7 +166,7 @@ func (m *measure) aggregate(argument fragment) fragment {
 
 // direct is the metric over the joined rows as they are.
 func (m *measure) direct() fragment {
-	if m.value.sql == "" && m.condition.sql == "" && m.function == aggregates[model.Count] {
+	if m.value.sql == "" && m.condition.sql == "" && strings.HasPrefix(m.function, "count") {
 		return m.aggregate(raw("*"))
 	}
 
