@@ -46,6 +46,7 @@ this page does not connect to customer databases or trigger alert/report deliver
 | --- | --- | --- |
 | Connections | Recorded `offline` or `error` status | No successful `online`/`ok` check in the last 24 hours, missing/future timestamp or unknown status |
 | Local updates | Table materialization in `error`, or its successful run older than the model's configured `max_age_s` | Missing/future run, unknown/malformed state or no successful result |
+| Copies of the lake | The last copy failed, a check is holding it, or it is more than 30 minutes late | Nothing was copied yet; a copy that is going on is shown separately as running |
 | Alerts and reports | Latest attempt `failed`, `partial`, `skipped` or `unavailable`; `started` older than 15 minutes or with an invalid timestamp; an expected repeat is more than 30 minutes overdue | No recognized latest result, invalid success timestamp or invalid report schedule; a recent `started` attempt is shown separately as running |
 
 Only active resources are counted. Local updates count table materializations;

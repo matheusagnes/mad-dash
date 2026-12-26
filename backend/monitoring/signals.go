@@ -70,6 +70,22 @@ func ofCopy(dataset *models.Dataset, now time.Time, age time.Duration) *Signal {
 	return &Signal{Fine, "local_ok", at}
 }
 
+// ofLake takes how the copy of a table is from the lake, which says the same in its own screen.
+func ofLake(table *models.LakeTable, last *models.LakeRun, now time.Time) Signal {
+	state := table.State(last, now)
+	signal := Signal{Attention, "lake_" + string(state), api.Time(table.PublishedAt)}
+	switch state {
+	case models.LakeOK:
+		signal.State = Fine
+	case models.LakeRunning:
+		signal.State = Running
+	case models.LakeEmpty:
+		signal.State = Unverified
+	}
+
+	return signal
+}
+
 func ofDelivery(outcome *models.DeliveryOutcome, now time.Time) Signal {
 	if outcome == nil {
 		return Signal{Unverified, "delivery_unverified", nil}
