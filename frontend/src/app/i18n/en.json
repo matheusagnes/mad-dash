@@ -7054,6 +7054,7 @@
       "hubspot_marketing": "Emails sent and their results",
       "airtable": "A table of a base",
       "ifood": "Sales, charges and payouts of a store",
+      "kwai_ads": "Spend, clicks and conversions of the campaigns",
       "phonetrack": "The lists that its API gives you",
       "greatpages": "The lists that its API gives you",
       "namtab": "The lists that its API gives you",
@@ -7584,6 +7585,12 @@
         "In developer.ifood.com.br, register an app of the centralized type, with the modules Merchant, Financial and Analytics and nothing else.",
         "The owner of the store allows the app in the portal of iFood.",
         "Paste the client ID and the client secret here. They open the stores that allowed the app."
+      ],
+      "kwai_ads": [
+        "Create a developer account in Kwai for Business.",
+        "Ask Kwai for the Marketing API by e-mail, as its documentation says, and only for the reports (ad_mapi_report). The agency confirms who you are.",
+        "The answer has the client ID, the secret key and the refresh token. Paste them here.",
+        "Fill in the ID of the company, or the ID of the agency when the credential is of one."
       ],
       "phonetrack": [
         "Ask the support of the service for access to its API: the address, the key and the lists that it has. It does not publish them.",

@@ -260,6 +260,7 @@ var recipes = map[string][]card{
 		share("by_channel", "channel", 4, "revenue"), top("orders", "payment_method", 6, "total").when("is_concluded"),
 		daily("payouts", 6, "amount").when("is_payout"), top("charges", "charge", 6, "amount").when("is_in_payout"), top("orders", "status", 6, count),
 	},
+	"kwai_ads": campaigns(list("by_campaign", []string{"campaign"}, "spend", "impressions", "clicks", "conversions")),
 	"callrail": {
 		summary("calls", count, "duration_seconds"), tile("calls", 6, count).when("is_answered"), tile("calls", 6, count).when("is_first_call"),
 		daily("calls", 8, count), share("calls", "direction", 4, count), top("calls", "source", 6, count), top("calls", "campaign", 6, count),

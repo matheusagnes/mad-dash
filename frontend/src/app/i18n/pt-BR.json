@@ -7054,6 +7054,7 @@
       "hubspot_marketing": "E-mails enviados e seus resultados",
       "airtable": "Uma tabela de uma base",
       "ifood": "Vendas, taxas e repasses de uma loja",
+      "kwai_ads": "Investimento, cliques e conversões das campanhas",
       "phonetrack": "As listas que a API liberar para você",
       "greatpages": "As listas que a API liberar para você",
       "namtab": "As listas que a API liberar para você",
@@ -7584,6 +7585,12 @@
         "Em developer.ifood.com.br, cadastre um aplicativo centralizado, com os módulos Merchant, Financial e Analytics e nenhum outro.",
         "A pessoa dona da loja autoriza o aplicativo no portal do iFood.",
         "Cole o client ID e o client secret aqui. Eles abrem as lojas que autorizaram."
+      ],
+      "kwai_ads": [
+        "Crie uma conta de desenvolvedor no Kwai for Business.",
+        "Peça à Kwai a Marketing API por e-mail, como a documentação dela explica, e só os relatórios (ad_mapi_report). A agência confirma quem você é.",
+        "A resposta traz o client ID, a chave secreta e o refresh token. Cole os três aqui.",
+        "Preencha o ID da empresa ou, se a credencial for de uma agência, o ID da agência."
       ],
       "phonetrack": [
         "Peça ao suporte do serviço o acesso à API: o endereço, a chave e as listas que ela tem. Ele não publica isso.",
