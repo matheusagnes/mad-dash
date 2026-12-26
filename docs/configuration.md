@@ -1,0 +1,338 @@
+# Configuration
+
+mad-dash reads its settings from environment variables when it starts: in the files of
+`docker/`, they go in `docker/.env.prod`. **Two are required, `APP_KEY` and `APP_URL`.**
+The rest has a value that works, so set only what you want to change, and start the
+containers again after it.
+
+The settings of a feature are next to it: `MD_BROWSE_*`, `MD_XRAY_*` and
+`MD_DEFAULT_CURRENCY` in [browse-and-xray.md](browse-and-xray.md#configuration),
+`MD_METADATA_*` in [table-metadata.md](table-metadata.md), `MD_LINEAGE_*` in
+[lineage.md](lineage.md), `MD_TIMELINES_*` in [timelines.md](timelines.md), `MD_MCP_URL` in
+[mcp.md](mcp.md) and `MD_DEMO_*` in [public-demo.md](public-demo.md). A test fails when a
+variable that the server reads is in no document, or the other way around.
+
+## Contents
+
+[The server](#the-server) · [Embed](#embed) · [Security](#security) ·
+[Single sign-on](#single-sign-on-oidc-saml-scim) · [Uploads](#spreadsheet-uploads-csv-and-xlsx) ·
+[Limits](#limits) · [Timeouts](#timeouts) · [Warehouses](#cloud-warehouses-bigquery--snowflake) ·
+[Cache](#cache) · [Copies](#dataset-materialization-and-pre-aggregations) ·
+[Retention](#retention) · [Notifications](#notifications--delivery-channels) ·
+[AI](#ai-assistants) · [Monitoring](#monitoring)
+
+### The server
+
+| Env | Default | Meaning |
+|---|---|---|
+| `APP_KEY` | — | encrypts the passwords of the connections, the notification channels and the AI keys. The server does not start without it. `docker run --rm mad-dash key:generate --show` makes one. **Whoever loses it loses every stored password** |
+| `APP_URL` | `http://localhost` | where people open mad-dash. Links in emails and sign-in with SSO use it |
+| `DATABASE_URL` | `sqlite:/data/mad-dash.sqlite` in the image | mad-dash's own database: `postgres://user:password@host:5432/name?sslmode=…` or `sqlite:` and a path |
+| `CACHE_STORE` | `database` | `database`, `redis` or `memory`. With more than one container it has to be one that they share |
+| `QUEUE_CONNECTION` | `database` | `database` or `redis` |
+| `REDIS_URL` | — | `redis://user:password@host:6379/0`, or `rediss://` with TLS |
+| `SERVER_HOST` / `SERVER_PORT` | every address, `8080` in the image | where the server listens |
+| `SERVER_SHUTDOWN_TIMEOUT` | `20` | how many seconds the requests that are running have to end when the server stops |
+| `MD_TRUSTED_PROXIES` | — | addresses or networks of the proxies in front, separated by commas, which may say who a request is from. `*` trusts whoever connects: only for a port that nobody else reaches |
+| `GOMEMLIMIT` | — | from where the server is careful with memory, about 80% of the limit of the container |
+| `MAIL_MAILER` | `log` | `smtp` sends emails; `log` only writes them in the log |
+| `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` | — | the SMTP server |
+| `MAIL_SCHEME` | — | `smtps` for TLS from the start, usually port 465. Otherwise STARTTLS is used when the server has it |
+| `MAIL_FROM_ADDRESS` / `MAIL_FROM_NAME` | — | who the emails are from |
+| `LOG_LEVEL` / `LOG_FORMAT` | `info` / `json` in the image | `LOG_FORMAT` is `json` or `text` |
+
+### Embed
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_EMBED_SECRET` | derived from `APP_KEY` | HS256 signing secret for embed JWTs. Give it a value of its own to be able to rotate it alone. Generate: `openssl rand -hex 32` |
+| `MD_EMBED_PREVIOUS_SECRET` | — | dual-key rotation window: old tokens keep verifying against this while they drain |
+| `MD_EMBED_TTL` | `600` | default token lifetime (seconds) |
+| `MD_EMBED_MAX_TTL` | `86400` | hard cap on requested lifetimes |
+| `MD_EMBED_ALLOWED_ORIGINS` | *(empty)* | comma-separated global CORS fallback for dashboards without a per-dashboard allowlist; literal `*` allows any origin |
+
+### Security
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_BLOCK_PRIVATE_NETWORKS` | `false` | reject data sources resolving to private/link-local ranges (re-checked after DNS resolution). **Turn on** if untrusted users can create connections on a server inside your network |
+| `MD_ALLOW_SQLITE` | `true` | allow SQLite data sources (they read files on the app server — see below) |
+| `MD_SQLITE_ROOT` | — | when set, SQLite data source paths must resolve under this directory. **Set it in production** if SQLite sources are enabled |
+| `MD_EXPOSE_DRIVER_ERRORS` | `true` | include raw driver error messages for owners/admins in API responses (viewers never see them). Covers every funnel: render, preview, SQL studio, dataset preview, table probe, the query-run detail's stored error, **and the connection test** — with it off, a failed test still names the cause (`auth_failed`, `host_unresolved`, `connection_refused`, `tls_failed`, …) but quotes nothing the driver said. The files in `docker/` turn it off |
+
+### Single sign-on (OIDC, SAML, SCIM)
+
+Three protocols, two configuration surfaces. **OIDC is instance-wide and lives in
+env**; **SAML and SCIM are per organization and live in Settings › SSO**, because a
+SAML federation is a negotiated pair of metadata documents and one broken certificate
+must not take every workspace down with it.
+
+Full walkthroughs for Okta, Entra ID and Google Workspace — with the exact URLs and
+attributes to paste — are in [docs/sso-saml-scim.md](sso-saml-scim.md).
+
+> **There is no "SSO only" switch, deliberately.** Password sign-in keeps working
+> whatever state a connection is in, so a mistyped certificate can never lock you out
+> of the screen that holds the certificate field. From a shell,
+> `mad-dash mad-dash:sso-disable [--org=slug] [--list]` turns SAML off without the
+> studio; it can only ever *remove* a way in.
+
+**OIDC** (one identity provider for the whole instance). The callback URL to register
+is `{APP_URL}/api/v1/auth/oidc/callback`; everything else is read from
+`{MD_OIDC_ISSUER}/.well-known/openid-configuration` and cached, so an IdP key rotation
+needs no redeploy.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_OIDC_ISSUER` | — | issuer URL; set it (with client id and secret) to enable OIDC |
+| `MD_OIDC_CLIENT_ID` | — | client id registered at the identity provider |
+| `MD_OIDC_CLIENT_SECRET` | — | client secret |
+| `MD_OIDC_BUTTON_LABEL` | `SSO` | text inside the "Sign in with …" button |
+| `MD_OIDC_SCOPES` | `openid email profile` | `openid` is mandatory; `email` identifies the user |
+| `MD_OIDC_DISCOVERY_TTL` | `3600` | discovery + JWKS cache lifetime (seconds) |
+| `MD_OIDC_HANDSHAKE_TTL` | `600` | how long an in-flight authorization request stays resumable |
+| `MD_OIDC_HTTP_TIMEOUT` | `10` | outbound timeout for discovery / JWKS / token exchange |
+
+**SAML 2.0.** Nothing per-provider lives in env — the IdP entity id, sign-on URL,
+signing certificates (a *list*, so a rotation is not an outage), NameID format,
+attribute mapping and group→role mapping are all edited in Settings › SSO and stored
+per organization. What is left here are two clocks and one privacy switch.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_SAML_HANDSHAKE_TTL` | `600` | how long an in-flight `AuthnRequest` stays answerable (seconds) |
+| `MD_SAML_SHOW_ON_LOGIN` | `true` | list the organizations that have SAML enabled on the login page, so each gets a button. Turn off to keep workspace names off an unauthenticated page; SAML then works IdP-initiated or from a bookmarked sign-in URL |
+
+The URLs an IdP admin needs are per connection and shown in the panel:
+`{APP_URL}/api/v1/auth/saml/{connection}/metadata` (entity id **and** the importable
+metadata file), `…/acs` (reply URL) and `…/login` (SP-initiated sign-in).
+**`APP_URL` must be your https address** — every real identity provider refuses a
+plain-http reply URL.
+
+**SCIM 2.0** (`{APP_URL}/scim/v2`) is how the directory creates, updates and — the
+part that matters — **removes** accounts. Credentials are per-organization bearer
+tokens minted in Settings › SSO (stored hashed, shown once, revocable), never env.
+Deprovisioning stamps the membership, deletes every API token and session the person
+holds, and **leaves everything they built owned by the organization**.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_SCIM_PAGE_SIZE` | `100` | default page size when a client sends no `count`. The ceiling (200) is not configurable — it is what keeps one sync from asking for every user in a single query |
+
+The channel has its own throttle bucket (`md-scim`, 600/min per IP, sized so a
+first import of a few thousand seats completes rather than half-provisioning the
+company) and answers RFC 7644's error envelope rather than mad-dash's.
+
+### Spreadsheet uploads (CSV and XLSX)
+
+The [spreadsheet import guide](spreadsheet-imports.md) describes whole-file preview,
+worksheet selection and recurring updates through import history.
+
+A spreadsheet upload becomes one table in a **managed SQLite file per organization**, plus an
+"Uploads" data source pointing at it. The files live under `MD_SQLITE_ROOT/uploads/`
+when that root is set, and under `storage/app/mad-dash/uploads/` otherwise — one file
+per organization (`org_{ulid}.sqlite`), so tenants are separated by the filesystem
+rather than by a `WHERE` clause. Uploading requires `MD_ALLOW_SQLITE=true`; with
+SQLite disabled the endpoint answers `422 uploads.disabled`.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_UPLOAD_MAX_KB` | `10240` | largest accepted CSV/XLSX upload (KB). |
+| `MD_UPLOAD_MAX_ROWS` | `200000` | data-row cap per file; over it the whole import rolls back with `422 uploads.too_large` |
+| `MD_UPLOAD_MAX_COLUMNS` | `200` | column cap per table; 500 at most |
+
+### Limits
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_PREVIEW_ROWS` | `100` | rows returned by builder previews |
+| `MD_RENDER_ROWS` | `1000` | rows per widget render |
+| `MD_PIVOT_CELLS` / `MD_PIVOT_COLS` / `MD_PIVOT_ROWS` | `20000` / `200` / `500` | pivot result caps |
+| `MD_CELL_BYTES` | `4096` | single-cell size cap |
+| `MD_FIELD_VALUES_ROWS` | `200` | distinct values returned for filter dropdowns |
+| `MD_AUTH_PER_MINUTE` | `5` | sign-in / register / invitation-accept attempts per minute per IP. This is the credential-stuffing budget — **leave it at 5 on any reachable instance**. It exists as a knob because the e2e suite signs in several times inside one minute |
+| `MD_REGISTRATION_ENABLED` | `true` | set to `false` to disable public password registration and new-workspace creation through `/auth/register`. Login, administrator invitations and configured SSO provisioning remain available. The public auth configuration drives the login/register screens; the API independently enforces the setting. |
+
+### Timeouts
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_CONNECT_TIMEOUT_MS` | `5000` | data source connect timeout |
+| `MD_STATEMENT_TIMEOUT_MS` | `15000` | per-statement timeout, enforced in-session where the database has one, and by closing the query where it does not |
+| `MD_SSH_READY_TIMEOUT_S` | `10` | SSH tunnel establishment timeout |
+
+### Cloud warehouses (BigQuery / Snowflake)
+
+These two connectors are the only ones where a careless query costs **money**
+rather than just time, so their caps live next to the timeouts. Full setup —
+warehouse-side roles, key generation, how the read-only guarantee works — is in
+[connectors.md](connectors.md).
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_BIGQUERY_MAX_BYTES_BILLED` | `21474836480` (20 GiB) | **Hard per-query cost ceiling**, sent as the job's `maximumBytesBilled`. BigQuery bills what a query SCANS, so a job whose own estimate exceeds this is REFUSED before it runs and nothing is billed. A connection may override it (`options.max_bytes_billed`, editable in the connection form). Refusals surface as the `query.cost_limit` API error |
+
+Both connectors reuse `MD_STATEMENT_TIMEOUT_MS`: BigQuery gets it as the job's
+`jobTimeoutMs`, Snowflake as `STATEMENT_TIMEOUT_IN_SECONDS`. Neither has a
+server-side read-only mode, so mad-dash refuses anything that is not a single
+`SELECT`/`WITH … SELECT` **before** it reaches the wire — regardless of the
+connection's read-only switch. Pair that with a read-only warehouse role; see
+[connectors.md](connectors.md).
+
+### Cache
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_CACHE_TTL` | `60` | default widget-result cache TTL (seconds) when no policy applies |
+| `MD_CACHE_MAX_TTL` | `3600` | instance ceiling — no `ttl` policy is ever stored for longer |
+| `MD_CACHE_SCHEDULED_TTL` | `86400` | TTL a `scheduled` policy stores under. Deliberately NOT clamped by `MD_CACHE_MAX_TTL`: the entry has to outlive the gap between two warm-up runs |
+| `MD_CACHE_WARM_MAX_DASHBOARDS` | `25` | dashboards one `mad-dash:warm-cache` tick may queue |
+| `MD_CACHE_WARM_BUDGET_S` | `120` | wall-clock budget for one dashboard's warm-up (also bounds the manual "Warm now") |
+| `MD_CACHE_WARM_MAX_WIDGETS` | `40` | cells one warm pass renders per dashboard |
+| `MD_SCHEMA_TTL_HOURS` | `24` | how long a cached client-schema introspection is served before the read path re-introspects; `0` disables the cache |
+
+### Dataset materialization and pre-aggregations
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_MATERIALIZE_ENABLED` | `true` | master switch. The tables live in one SQLite file for each organization, `copies/org_{ulid}.sqlite` under `MD_SQLITE_ROOT`; `MD_ALLOW_SQLITE` is about data sources and does not matter here |
+| `MD_MATERIALIZE_MAX_ROWS` | `100000` | hard row cap for one materialized table; over it the run fails (`materialization.too_large`) and the model is answered by its source. **This is also the memory bound**: the rows are in memory until they are written, so budget roughly rows × columns × 100 bytes |
+| `MD_MATERIALIZE_MAX_KB` | `51200` | approximate payload ceiling per run, enforced **while streaming** so a wide dataset is refused before it fills the disk |
+| `MD_MATERIALIZE_MAX_AGE_S` | `86400` | how old a materialized table may be and still be queried. Past it, queries fall back to the source; `0` disables the age check |
+| `MD_MATERIALIZE_MAX_DATASETS` | `10` | datasets one `mad-dash:materialize-datasets` tick may refresh |
+| `MD_MATERIALIZE_BUDGET_S` | `300` | wall-clock budget for one materialization run |
+| `MD_ROLLUP_MAX_ROWS` | `200000` | hard row cap for one **pre-aggregation** table. Higher than the materialization cap because a rollup row is a GROUP — a model needing 100M fact rows is usually a few thousand of these — and enforced the same way, while streaming |
+| `MD_ROLLUP_MAX` | `25` | pre-aggregations one `mad-dash:refresh-rollups` tick may rebuild |
+| `MD_ROLLUP_BUDGET_S` | `300` | wall-clock budget for one rollup sweep |
+
+Pre-aggregations share `MD_MATERIALIZE_ENABLED`, `MD_MATERIALIZE_MAX_AGE_S` and
+`MD_MATERIALIZE_MAX_KB` with materialization on purpose: they answer the same question
+("how old may a stored answer be?"), and two staleness knobs would eventually disagree
+about which one produced the number on screen.
+
+### Retention
+
+Three tables are swept on a schedule (see [Scheduled tasks](self-hosting.md#scheduled-tasks)). The
+windows below are the only thing standing between a busy install and unbounded growth.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_USAGE_ENABLED` | `true` | master switch for the usage instrumentation (Settings › Usage, cache health, "vistos recentemente"). Off, no rows are written at all and the summary endpoint reports zeros |
+| `MD_USAGE_RETENTION_DAYS` | `90` | `usage_events` older than this are deleted by `mad-dash:prune-usage` |
+| `MD_USAGE_VIEW_DEDUPE_S` | `60` | how long a dashboard view suppresses further views of the same dashboard by the same viewer, so auto-refresh and tab switches do not inflate the count; `0` disables the dedupe |
+| `MD_USAGE_SAMPLE_RENDERS` | `1.0` | fraction of widget **renders** recorded, `0.0`–`1.0`. One page view is a dozen renders, so this is the knob that matters at scale; views are never sampled |
+| `MD_QUERY_RUN_RETENTION_DAYS` | `90` | `query_runs` (the per-execution audit log behind the query history and the performance panel) older than this are deleted by `mad-dash:prune-query-runs` |
+| `MD_QUERY_RUN_MAX_STATS_DAYS` | `90` | longest window Settings › Performance may aggregate over |
+| `MD_TRASH_RETENTION_DAYS` | `30` | how long a deleted object stays restorable in the trash before `mad-dash:prune-trash` destroys it. The studio reads this value from the API, so the countdown in the trash always matches the server |
+
+**Query history and SQL.** `query_runs` stores the statement that was executed, and
+`GET /api/v1/query-runs/{id}` is the one endpoint in the product that returns SQL to a
+client. It serves the statement only to the person who ran the query and to
+organization admins/owners, subject to current row-access restrictions described below;
+list responses never select the column at all, and the
+render, embed and public channels remain SQL-free. If that is more than your threat
+model allows, lower `MD_QUERY_RUN_RETENTION_DAYS` — the audit rows are what the endpoint
+reads.
+
+In organizations that use row security, people who are not administrators do not see the SQL
+or the errors of past runs, unless the connection was reviewed as unrestricted after them.
+See [Studio row security](studio-row-security.md).
+
+### Notifications & delivery channels
+
+Dashboard digests, threshold alerts and their destinations. Full reference:
+[notifications.md](notifications.md).
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_STUDIO_URL` | `APP_URL` | base URL every **shareable link** is built from — subscription and invitation emails, and the `/p/{token}` URL the dashboard's *copy link* button hands out Set it whenever the studio SPA is served from a different origin than the API, or the button hands users a URL nothing serves |
+| `MD_MAIL_MAX_ROWS` | `20` | rows per widget in the email/Slack/webhook body |
+| `MD_MAIL_MAX_WIDGETS` | `12` | widgets per digest |
+| `MD_MAIL_MAX_RECIPIENTS` | `20` | email addresses per subscription/alert (and per email channel) |
+| `MD_NOTIFY_MAX_CHANNELS` | `10` | channels one subscription/alert may fan out to |
+| `MD_NOTIFY_ATTEMPTS` | `3` | delivery attempts per channel; only transient failures (connection reset, HTTP 429, HTTP 5xx) are retried — a 4xx fails at once |
+| `MD_NOTIFY_BACKOFF_MS` | `500` | exponential backoff base between attempts (500ms, 1s, 2s …) |
+| `MD_NOTIFY_TIMEOUT` | `10` | outbound HTTP timeout, seconds |
+| `MD_MAIL_MAX_ATTACHMENT_KB` | `5120` | cap for subscription attachments; a file over it is dropped and the message links the dashboard instead |
+| `MD_MAIL_ATTACHMENT_ROWS` | `5000` | rows per table inside an attachment (the message body stays at `MD_MAIL_MAX_ROWS`). It slices an **already rendered** table, so the real ceiling is `MD_RENDER_ROWS` — raise that one too if you want deeper files |
+
+Delivery is **outbound HTTP + SMTP from the worker process**. If your egress is
+firewalled, allow `hooks.slack.com` for Slack channels and whatever hosts your webhook
+channels point at. Channel configuration (recipient lists, incoming-webhook URLs,
+signing secrets) is encrypted at rest with `APP_KEY` — the same key that protects data
+source credentials, so the same backup rule applies.
+
+Each channel stores its own health (`last_delivery_at`, `last_error`), shown in
+Settings › Notifications, and every screen has an **Send test** button that performs a
+real delivery. That is the fastest way to prove SMTP credentials, a Slack webhook or a
+receiver's signature verification actually work, without waiting for 09:00.
+
+### AI assistants
+
+Three separate features share one config block, and **none of them holds a key in
+env**. The studio assistant is bring-your-own-key **per user**; the embedded assistant
+and insight digests spend the **organization's** key. Both are stored encrypted with
+`APP_KEY`, so the variables below only bound cost and choose defaults — with no key
+configured anywhere, every AI surface is simply absent and the deterministic half of an
+insight digest still ships.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_AI_PROVIDER` | `openrouter` | provider a user gets before choosing one. `openrouter` or `minimax` |
+| `MD_AI_MODEL` | `minimax/minimax-m2` | model a user gets before choosing one |
+| `MD_AI_MAX_STEPS` | `16` | tool-call rounds the **studio** assistant may take per turn |
+| `MD_AI_TIMEOUT` | `120` | seconds for each answer of the model |
+| `MD_AI_TURN_TIMEOUT` | `600` | seconds for a whole studio turn, with its tools |
+| `MD_AI_MAX_TOKENS` | `1000000` | tokens a studio turn may spend before it has to end with a text |
+| `MD_AI_MAX_OUTPUT_TOKENS` | `16384` | tokens of each answer |
+| `OPENROUTER_URL` / `MINIMAX_URL` | the address of each provider | another address for the same API, such as a gateway of yours. With `MD_BLOCK_PRIVATE_NETWORKS=true` it has to be a public address |
+
+The **embedded** assistant (`docs/embedding.md` § [The embedded
+assistant](embedding.md#the-embedded-assistant)) is answered by a much tighter loop,
+because a customer-facing question is answered in a few reads or not at all. Its rate
+and spend caps are documented with the feature; the loop and payload bounds are here:
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_AI_EMBED_ENABLED` | `true` | install-wide master switch. This is *not* the per-credential switch — the embed token's `ai` claim and a public link's `ai_enabled` are **off** by default, so turning AI on for someone else's customers is always an explicit act |
+| `MD_AI_EMBED_MAX_STEPS` | `6` | tool-call rounds per question |
+| `MD_AI_EMBED_TIMEOUT` | `45` | wall-clock seconds per question |
+| `MD_AI_EMBED_MAX_QUESTION` | `500` | characters accepted in one question |
+| `MD_AI_EMBED_PER_CREDENTIAL` | `5` | questions per minute per embed token (one token = one end customer's session) |
+| `MD_AI_EMBED_PER_ORG` | `60` | questions per minute per organization |
+| `MD_AI_EMBED_MONTHLY` | `1000` | questions per calendar month per organization; `0` = uncapped. Exceeding it is `ai.embed_limit_reached`, and it resets on the 1st rather than clearing on its own |
+| `MD_AI_EMBED_MAX_SERIES` / `MD_AI_EMBED_MAX_POINTS` / `MD_AI_EMBED_MAX_ROWS` | `6` / `60` / `40` | caps on what a tool result may carry back. A tool result becomes prompt tokens, so an uncapped table is both a cost incident and a context overflow |
+
+**Insight digests** (subscriptions with `mode: "insight"`, see
+[notifications.md](notifications.md#insight-digests-mode-insight)) detect first and
+narrate second. The detector is deterministic and always runs; everything below the
+first two rows tunes it, not the model.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_AI_DIGEST_ENABLED` | `true` | allow the narration half. Off, the digest still goes out with its deterministic findings |
+| `MD_AI_DIGEST_TIMEOUT` | `60` | wall-clock seconds for the narration |
+| `MD_AI_DIGEST_MAX_FINDINGS` | `8` | findings carried into the narration prompt and into the message |
+| `MD_AI_DIGEST_MAX_DRILLS` | `4` | extra renders the root-cause drill may issue, in total. `0` switches drilling off |
+| `MD_AI_DIGEST_DRILL_BUDGET` | `20` | seconds the whole drill phase may take before it stops early |
+| `MD_AI_DIGEST_POP_THRESHOLD` | `0.25` | relative change against the previous period (same weekday a week back, on a daily series) worth reporting |
+| `MD_AI_DIGEST_Z_THRESHOLD` | `3.5` | robust z-score (median/MAD) past which the last reading is outside its own history's band |
+| `MD_AI_DIGEST_MIN_POINTS` | `6` | history needed before the z-rule means anything; below it the rule stands down rather than guessing from three numbers |
+
+### Monitoring
+
+What each one is for is in [Watching an installation](self-hosting.md#watching-an-installation).
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_METRICS_ENABLED` | `false` | numbers for Prometheus at `/api/v1/metrics`, which answers 404 while this is off |
+| `MD_METRICS_TOKEN` | — | who reads the metrics has to present it. Without one, only the addresses below may |
+| `MD_METRICS_QUEUES` | `default` | the queues to watch, separated by commas |
+| `MD_PROBE_TOKEN` | — | shows each check of `/api/v1/ready` to whoever presents it |
+| `MD_OBSERVABILITY_TRUSTED_IPS` | `127.0.0.1,::1` | addresses and networks that see the same without a token |
+| `MD_READY_QUEUE` | `default` | the queue that `/api/v1/ready` tries |
+| `MD_RECOVERY_STATUS_FILE` | — | the file that `deploy/recovery.py status` writes. See [recovery](recovery.md) |
+| `MD_BACKUP_MAX_AGE_HOURS` / `MD_RESTORE_DRILL_MAX_AGE_HOURS` | `48` / `720` | from when a backup, or its rehearsal, is shown as old |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | — | a collector that takes OTLP over HTTP, such as `http://otel-collector:4318`. Without it there are no traces |
+| `OTEL_EXPORTER_OTLP_HEADERS` | — | `name=value`, separated by commas, for a collector that asks who you are |
+| `OTEL_SERVICE_NAME` | — | the name of this installation in the traces |
+| `OTEL_TRACES_SAMPLER` / `OTEL_TRACES_SAMPLER_ARG` | everything | `parentbased_traceidratio` and `0.05` keep one request of each twenty |

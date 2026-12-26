@@ -43,7 +43,7 @@ app:
   # installs.
   exposeDriverErrors: false
 
-  # Extra environment for anything not modelled above (docs/self-hosting.md
+  # Extra environment for anything not modelled above (docs/configuration.md
   # lists every MD_* knob).
   extraEnv: []
   #  - name: MD_CACHE_TTL

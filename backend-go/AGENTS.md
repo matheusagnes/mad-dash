@@ -18,10 +18,10 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
   request shares one process here. Rows that belong to one are read with `tenant.Query`
   and stored with `tenant.Create`, which panic without it. `tenant.Unscoped` needs a
   reason. A test reads the source and fails on any other way in.
-- **Same settings and same database as PHP** while it answers the missing routes in
-  development: read the same `DB_*` and `MD_*` variables, and leave the schema to it.
-- A route that is not registered here is answered by PHP through `legacy/`. Registering
-  one makes its recorded cases run (`tests/contract`): answer, headers and rows.
+- **Settings have the names of the framework** (`DATABASE_URL`, `OTEL_*`), or `MD_*` for what
+  is ours. Each one has its row in `../docs/configuration.md`: `tests/docs` fails without it.
+- Registering a route makes its recorded cases run (`tests/contract`): answer, headers and
+  rows.
 - **Input goes through `input`**, not the framework's validation: clients read the rules
   that failed, with PHP's names. Errors are `api.Fail`.
 - New features start here, not in PHP.
@@ -29,9 +29,11 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 ## Layout
 
 - `bootstrap/`: application options and database settings.
-- `routes/`: ported API routes (`api.go`) and the way to PHP (`bare.go`).
+- `routes/`: the routes of the API (`api.go`), and the ones with rules of their own
+  (`bare.go`).
 - `handlers/`, `models/`, `actions/`, `jobs/`, `commands/`: as in the framework's guides.
-- `legacy/`: the proxy to PHP. Deleted with it.
+- `legacy/`: a proxy to PHP that nothing turns on any more. Deleted with it.
+- `studio/`: serves the files of the frontend. `release/`: which version this is.
 - `access/`: middleware that decides who enters a route.
 - `tenant/`: the only door to the rows of an organization.
 - `permissions/`: what a member may do with each data source and collection.
@@ -60,6 +62,7 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
   SQL and network guards, and the history.
 - `prepared/`: the copies and rollups of a model: when each one is made, and which one
   answers a question. `copies/`: the file they are in, which no data source may reach.
+- `recovery/`: whether a restored copy of an installation can be read.
 - `deliveries/`: alerts and subscriptions: who is due, with whose access each one is drawn,
   and that nothing is sent twice. `notify/`: what a message says in each channel.
 - `mails/`, `resources/views/mails/`: the emails. `smtp/` delivers them.
@@ -76,6 +79,8 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
     repeat the key.
   - `dbtest/`: the real databases of the tests that compare answers.
 - `tests/contract/`: the cases recorded from PHP. `tests/feature/`: tests through HTTP.
+  `tests/docs/`: what the documents promise. `tests/browser/`: runs one alert or one
+  subscription at once, for the browser tests.
 
 ## Commands
 
@@ -89,14 +94,17 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
   `go test ./engine/transport ./engine/sqltext ./engine/sqlgen` try those databases too.
   SQLite needs none. CI has all but the last. BigQuery and Snowflake are servers inside the
   test.
-- `MD_GO_FRONT=1 ../dev.sh`: the whole product, with this server in front of PHP.
+- `../dev.sh`: the whole product, from the source.
 - `database/record-migrations.sh`: after a PHP migration changes, record it for Go. A
   table only Go uses goes in `database/migrations/own.go`.
-- `./app.sh <command>`: a command of the application, on the database of `../backend/.env`.
-  `db:seed demo` makes what the browser tests expect, `db:seed showcase` the dashboard to
+- `./app.sh <command>`: a command of the application, with the settings of `.env`, which it
+  makes from `.env.example` the first time.
+  `db:seed demo` makes what the browser tests expect, `db:seed monitoring` what the isolated
+  ones do, `db:seed showcase` the dashboard to
   show the product with, and `db:seed enterprise` the ones of the images in the
   documentation. Their password is public.
-- `./front.sh <port> <php-url>`: only this server, in front of a running PHP.
+- `docker build -t mad-dash ..`: the image that people install. `docker/compose.small.yml` runs
+  it in one container, and `mad-dash:start` is its command.
 
 ## Conventions
 

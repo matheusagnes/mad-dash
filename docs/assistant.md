@@ -27,7 +27,7 @@ because some repeat the key.
 
 There are two providers: `openrouter` and `minimax`. The list of models comes from the
 server (`GET /me/llm-keys/{provider}/models`). Whoever installs mad-dash chooses the
-defaults and the limits of a turn: [self-hosting.md § AI assistants](self-hosting.md#ai-assistants).
+defaults and the limits of a turn: [configuration.md § AI assistants](configuration.md#ai-assistants).
 
 Without a key the composer is disabled, and the dock links to the settings.
 
@@ -144,4 +144,4 @@ told the rule behaves better than one that only hits the wall:
 [Embedding & the embedded assistant](embedding.md) ·
 [Insight digests](notifications.md#insight-digests-mode-insight) ·
 [MCP Gateway](mcp.md) · [Semantic layer](semantic-layer.md) ·
-[Configuration](self-hosting.md#ai-assistants)
+[Configuration](configuration.md#ai-assistants)

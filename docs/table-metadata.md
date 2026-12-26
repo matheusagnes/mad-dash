@@ -173,14 +173,10 @@ two bulk `UPDATE`s per table — never a query per column.
 
 ### Configuration
 
-```php
-// config/mad-dash.php
-'metadata' => [
-    'ttl'            => env('MD_METADATA_TTL', 300),            // map cache, seconds
-    'fk_max_values'  => env('MD_METADATA_FK_MAX_VALUES', 200),  // distinct ids per lookup
-    'fk_max_targets' => env('MD_METADATA_FK_MAX_TARGETS', 8),   // lookups per preview
-],
-```
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_METADATA_FK_MAX_VALUES` | `200` | different ids in one lookup |
+| `MD_METADATA_FK_MAX_TARGETS` | `8` | lookups in one preview |
 
 ---
 

@@ -109,16 +109,16 @@ Free-form text — `description`, `comment`, `url`, `json`, blobs — is exclude
 name and by type: it cannot become a dimension and counting its distinct values
 is pure cost.
 
-**The cost caps** (all under `config/mad-dash.php` → `browse.profile`):
+**The cost caps** (each one is a setting, `MD_BROWSE_PROFILE_*`):
 
 | Knob | Default | What it bounds |
 |---|---|---|
-| `sample_rows` | 5000 | Rows the probe ever reads from a customer table |
-| `max_columns` | 16 | Columns profiled in one probe (≤4 aggregates each) |
-| `skip_over_columns` | 60 | Wider tables are never profiled at all |
-| `budget_ms` | 4000 | A probe that takes longer is marked as slow in the UI |
-| `ttl` | 900 s | How long a successful profile is served from cache |
-| `failure_ttl` | 600 s | How long a failed probe is remembered, unless somebody asks for it again |
+| `MD_BROWSE_PROFILE_SAMPLE` | 5000 | Rows the probe ever reads from a customer table |
+| `MD_BROWSE_PROFILE_MAX_COLUMNS` | 16 | Columns profiled in one probe (≤4 aggregates each) |
+| `MD_BROWSE_PROFILE_SKIP_OVER_COLUMNS` | 60 | Wider tables are never profiled at all |
+| `MD_BROWSE_PROFILE_BUDGET_MS` | 4000 | A probe that takes longer is marked as slow in the UI |
+| `MD_BROWSE_PROFILE_TTL` | 900 s | How long a successful profile is served from cache |
+| `MD_BROWSE_PROFILE_FAILURE_TTL` | 600 s | How long a failed probe is remembered, unless somebody asks for it again |
 
 A profile is remembered with the query that made it. The rows a member may read are part
 of that query, so nobody gets the numbers of somebody who reads other rows.
@@ -308,32 +308,24 @@ cached profile.
 
 ## Configuration
 
-```php
-// config/mad-dash.php
-'browse' => [
-    'page_size' => 30,       // tables per page in the list/search endpoint
-    'preview_rows' => 50,    // rows in the table preview
-    'profile' => [ /* see the table above */ ],
-    'currency' => null,      // MD_DEFAULT_CURRENCY — see below
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_BROWSE_PAGE_SIZE` | `30` | tables in a page of the list and of the search |
+| `MD_BROWSE_PREVIEW_ROWS` | `50` | rows of the preview of a table |
+| `MD_XRAY_MAX_WIDGETS` | `8` | widgets of an X-ray |
+| `MD_XRAY_MAX_MEASURES` | `3` | numbers that it looks at |
+| `MD_XRAY_MAX_TIME_SERIES` | `2` | of the widgets, how many go along time |
+| `MD_XRAY_MAX_BREAKDOWNS` | `3` | of the widgets, how many split a number |
+| `MD_XRAY_BREAKDOWN_ROWS` | `10` | groups in each of those |
+| `MD_XRAY_MAX_DIMENSION_CARDINALITY` | `50` | different values that a column may have to split a number |
+| `MD_XRAY_SAMPLE_ROWS` | `50` | rows that are read to know what a column has |
 
-    'xray' => [
-        'max_widgets' => 8,
-        'max_breakdowns' => 3,
-        'breakdown_rows' => 10,
-        'max_time_series' => 2,
-        'max_measures' => 3,
-        'sample_rows' => 50,
-        'max_dimension_cardinality' => 50,
-    ],
-],
-```
-
-Every knob is env-overridable (`MD_BROWSE_*`, `MD_XRAY_*`).
+The ones of the profile are in [its table](#column-profile).
 
 `MD_DEFAULT_CURRENCY` is the odd one out: it is not a limit but a **guess of last
 resort**. When a generated model meets a money-shaped column and nothing on the
 connection has been curated with a currency yet, this is the one it assumes — one of
-`DatasetValidator::CURRENCIES`. It is unset by default, and unset means *do not guess a
+the ones that a model may have. It is unset by default, and unset means *do not guess a
 symbol*: the amount is still summed and grouped, it just carries no `R$`/`$`/`€`. Set it
 per install when every connection you have speaks the same money.
 

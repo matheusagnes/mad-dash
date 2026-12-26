@@ -235,7 +235,7 @@ its index — on a category axis a number would be read as a category named "3".
 | --- | --- |
 | Organization has never created a timeline | **0 queries.** `organizations.timelines_epoch` is `null` and the row is already in the request's `TenantContext`, so the resolver answers without touching the database. |
 | Timelines exist, cache warm | 0 queries — the organization's event index is cached under `(organization, epoch)`. |
-| Timelines exist, cache cold | 1 batched query (a single join, ordered by date, capped by `MD_TIMELINES_MAX_EVENTS`) + 1 for the dashboard's timeline selection. |
+| Timelines exist, cache cold | 1 batched query (a single join, ordered by date) + 1 for the dashboard's timeline selection. |
 | Per widget, per series | **0.** The index is memoized per request and sliced in PHP. |
 
 The **epoch** is the whole trick: every timeline/event write bumps
@@ -291,10 +291,7 @@ administration.
 
 | Env | Default | What it bounds |
 | --- | --- | --- |
-| `MD_TIMELINES_CACHE_TTL` | `300` | How long the per-organization event index is served from cache. Writes bump the epoch, so this only caps staleness from a change made *outside* the app. `0` disables the cache. |
-| `MD_TIMELINES_MAX_EVENTS` | `5000` | Events one organization's index may hold (oldest first). |
 | `MD_TIMELINES_MAX_EVENTS_PER_BLOCK` | `60` | Events one block's payload may carry; the surplus is reported as `eventsDropped`. |
-| `MD_TIMELINES_MAX_MARKERS` | `12` | Ceiling on markers actually drawn on one chart. The client lowers it further on a narrow card. |
 | `MD_TIMELINES_IMPORT_MAX_ROWS` | `500` | Rows one CSV import may carry. |
 
 There is no feature switch, because there is nothing to switch off: an organization with

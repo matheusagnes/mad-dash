@@ -46,7 +46,7 @@ No ingress. Expose the Service yourself, or set ingress.enabled=true.
 
 Metrics: /api/v1/metrics on the web Service
   {{- if .Values.secrets.metricsToken }} (Bearer token required){{ else }} (no token set — only the trusted ranges {{ .Values.observability.trustedIps }} may scrape){{ end }}
-What to alert on is listed in docs/self-hosting.md § What to monitor.
+What to alert on is listed in docs/self-hosting.md § What to watch.
 {{- else }}
 
 ℹ Metrics are off; /api/v1/metrics answers 404. Turn on with

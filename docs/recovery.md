@@ -1,10 +1,11 @@
 # Backup e restauração sem adivinhação
 
 Este percurso atende à instalação de um único host com
-[`docker/compose.prod.yml`](../docker/compose.prod.yml), PostgreSQL incluído e
-volumes Docker nomeados em `/data` e `/app/storage`. A ferramenta requer Python
+[`docker/compose.prod.yml`](../docker/compose.prod.yml), PostgreSQL incluído e o
+volume Docker de `/data`. Para a instalação de um contêiner só, veja
+[self-hosting](self-hosting.md#one-container). A ferramenta requer Python
 3.10+ em Linux/macOS e acesso ao Docker. Não instala pacotes Python.
-Bind mounts, raízes SQLite fora desses volumes, links/arquivos especiais nos
+Bind mounts, raízes SQLite fora desse volume, links/arquivos especiais nos
 arquivos compactados e variáveis de ambiente com múltiplas linhas exigem um
 procedimento específico; a ferramenta recusa esses casos.
 
@@ -19,11 +20,10 @@ interrupção e suspenda outros operadores, deploys, tarefas externas e gravaç�
 diretas no banco durante o backup. A ferramenta interrompe somente os containers
 `app`, `worker` e `scheduler` daquele projeto e retoma os que estavam em execução.
 PostgreSQL continua ligado para produzir um dump consistente. Containers de
-migração em execução e outros escritores Docker nos volumes impedem a operação.
+migração em execução e outros escritores Docker no volume impedem a operação.
 
-O prazo de encerramento considera o timeout configurado dos workers, com uma
-margem mínima de 30 segundos. Jobs com timeout próprio maior precisam de uma
-janela compatível. Não encerre o Docker nem desligue o host durante a operação.
+Os trabalhos em curso terminam antes da pausa, o que pode levar até dez minutos.
+Não encerre o Docker nem desligue o host durante a operação.
 SIGINT/SIGTERM tentam retomar os serviços; queda de energia/SIGKILL exigem
 verificação manual. Há bloqueio de backups concorrentes no mesmo host/usuário;
 ele não coordena operadores em outros hosts.
@@ -44,9 +44,8 @@ O destino precisa ser novo. O pacote contém:
 |---|---|
 | `database.dump` | Banco da aplicação, com `pg_dump` em formato custom |
 | `data.tar.gz` | Volume `/data`: planilhas e bases materializadas |
-| `storage.tar.gz` | Volume `/app/storage`: arquivos persistentes do Laravel |
-| `runtime.json` | Ambiente efetivo dos containers, incluindo as chaves, e IDs imutáveis das imagens |
-| `manifest.json` | Data e SHA-256 dos quatro arquivos |
+| `runtime.json` | Configuração da instalação, incluindo as chaves, e IDs imutáveis das imagens |
+| `manifest.json` | Data e SHA-256 dos três arquivos |
 
 Os nomes reais dos volumes vêm dos containers. Não se presume um prefixo como
 `docker_app-data`. Os arquivos nascem privados (diretório 0700, arquivos 0600).
@@ -77,7 +76,7 @@ python3 deploy/recovery.py drill /secure/backups/antes-da-atualizacao \
 ```
 
 Ele cria recursos descartáveis com prefixo `mad-dash-drill-`, restaura PostgreSQL
-e os dois volumes, inicializa o Laravel e verifica:
+e o volume, abre a aplicação sobre a cópia e verifica:
 
 - contagem de organizações, usuários, conexões, widgets, dashboards e versões;
 - leitura dos campos criptografados de conexões, canais, SSO e chaves de IA;
@@ -89,7 +88,7 @@ O relatório não contém valores de clientes, credenciais ou nomes de conexões
 Um resultado com zero campos criptografados não comprova uma conexão com senha;
 nesse caso, complete a validação com uma conexão real autorizada no ambiente de
 homologação. O ensaio não consulta fontes externas nem executa workers,
-scheduler ou servidor web. Usa uma rede Docker interna, sem portas publicadas.
+scheduler ou servidor. Usa uma rede Docker interna, sem portas publicadas.
 Isso não substitui isolamento contra um host Docker comprometido.
 
 Ao terminar, os recursos criados são removidos, inclusive em falhas comuns. Se
@@ -150,13 +149,15 @@ docker compose -p bi-restaurada --env-file docker/.env.prod \
   'exec pg_restore --exit-on-error --no-owner --no-acl -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
   < /secure/backups/antes-da-atualizacao/database.dump
 
-# Restaura ambos os volumes sem iniciar o servidor nem suas dependências.
+# Cria o volume e restaura os arquivos, sem iniciar o servidor.
 docker compose -p bi-restaurada --env-file docker/.env.prod \
-  -f docker/compose.prod.yml run --rm --no-deps -T --user 0 --entrypoint tar \
-  app xzf - -C /data < /secure/backups/antes-da-atualizacao/data.tar.gz
+  -f docker/compose.prod.yml create --no-build app
+docker run --rm -i -v bi-restaurada_app-data:/data postgres:17-alpine \
+  tar xzf - -C /data < /secure/backups/antes-da-atualizacao/data.tar.gz
+
+# Lê as senhas salvas e cada arquivo da cópia.
 docker compose -p bi-restaurada --env-file docker/.env.prod \
-  -f docker/compose.prod.yml run --rm --no-deps -T --user 0 --entrypoint tar \
-  app xzf - -C /app/storage < /secure/backups/antes-da-atualizacao/storage.tar.gz
+  -f docker/compose.prod.yml run --rm --no-deps app mad-dash:check-recovery /data
 
 # Inicia a aplicação na imagem original; workers/scheduler continuam parados.
 docker compose -p bi-restaurada --env-file docker/.env.prod \
@@ -205,7 +206,7 @@ Isso inclui falhas na migração candidata ou na limpeza: consulte o relatório
 privado para identificar a etapa. Publicar sem `--drill-report` remove a associação
 anterior, evitando atribuir um ensaio antigo a uma nova cópia.
 
-Configure no ambiente do serviço web:
+Configure no `.env.prod`:
 
 ```dotenv
 MD_METRICS_ENABLED=true
@@ -227,7 +228,7 @@ services:
       - /secure/operator-status:/run/mad-dash-status:ro
 ```
 
-Use esse arquivo junto do Compose de produção ao recriar o serviço web. Monte o
+Use esse arquivo junto do Compose de produção ao recriar o serviço `app`. Monte o
 diretório, pois montar um único arquivo impede a leitura de futuras substituições
 atômicas em algumas configurações. A ferramenta cria o arquivo com modo 0600:
 garanta que o usuário da aplicação (UID/GID 10001 na imagem padrão) possa atravessar
@@ -269,8 +270,7 @@ Conserve o relatório de cada ensaio junto do backup e repita após mudanças de
 versão, armazenamento ou rotação de segredos. Falhar no ensaio é uma descoberta
 útil antes de uma emergência; boot HTTP sozinho não prova recuperação dos dados.
 
-Fundamentos: [dump consistente do PostgreSQL](https://www.postgresql.org/docs/17/app-pgdump.html),
-[redes internas do Docker](https://docs.docker.com/engine/network/) e
-[timeouts/sinais dos workers Laravel](https://laravel.com/framework/docs/12.x/queues).
+Fundamentos: [dump consistente do PostgreSQL](https://www.postgresql.org/docs/17/app-pgdump.html) e
+[redes internas do Docker](https://docs.docker.com/engine/network/).
 Instalações Kubernetes e bancos externos seguem os procedimentos específicos em
 [self-hosting](self-hosting.md#backup-and-restore).

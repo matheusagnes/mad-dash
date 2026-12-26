@@ -424,7 +424,7 @@ Freshness is never implied: the model shows `Dados de HH:MM` (or
 `Desatualizado desde …` past the age limit), every widget built from it carries the same
 badge, and a failed refresh is shown next to the data it did not replace. Operational
 detail — schedules, guard rails, env knobs — is in
-[self-hosting.md](self-hosting.md#dataset-materialization).
+[caching.md](caching.md#dataset-materialization).
 
 ## Pre-aggregations
 
@@ -535,7 +535,7 @@ carries latency and (on BigQuery or Snowflake) money per byte scanned — so the
 win there is strictly larger.
 
 Operational detail — schedules, caps, env knobs, the `mad-dash:refresh-rollups`
-command — is in [self-hosting.md](self-hosting.md#pre-aggregations).
+command — is in [caching.md](caching.md#pre-aggregations).
 
 ## Limits & caps
 
@@ -559,15 +559,13 @@ reference) adds three of its own:
 | Declared params | 50 |
 | Param types | `string`, `number`, `date` |
 
-Result caps (`config/mad-dash.php`, all env-tunable — see
-[self-hosting](self-hosting.md)):
+Result caps ([settings](configuration.md#limits)):
 
 | Cap | Default | Env |
 |---|---|---|
 | Preview rows | 100 | `MD_PREVIEW_ROWS` |
 | Render rows | 1000 | `MD_RENDER_ROWS` |
 | Pivot cells / columns / rows | 20 000 / 200 / 500 | `MD_PIVOT_CELLS` / `MD_PIVOT_COLS` / `MD_PIVOT_ROWS` |
-| Response payload | 2 MB | `MD_MAX_PAYLOAD_KB` |
 | Single cell | 4 KB | `MD_CELL_BYTES` |
 | Whole answer in memory | 64 MiB | — (over it the query fails, never a part of the rows) |
 | Distinct field values (filter options) | 200 | `MD_FIELD_VALUES_ROWS` |
