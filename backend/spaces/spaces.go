@@ -21,6 +21,7 @@ import (
 	"app/engine/modelcode"
 	"app/models"
 	"app/permissions"
+	"app/rowaccess"
 	"app/services"
 	"app/tenant"
 )
@@ -174,6 +175,9 @@ func fill(there context.Context, files modelcode.Files) error {
 
 // written gives the content as files, and the ones that cannot be written.
 func written(ctx context.Context) (modelcode.Files, []string, error) {
+	if err := rowaccess.MustNotBeRuled(ctx); err != nil {
+		return nil, nil, err
+	}
 	may, err := permissions.Of(ctx)
 	if err != nil {
 		return nil, nil, err
