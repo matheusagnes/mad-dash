@@ -1,9 +1,5 @@
-// Package migrations creates the database. Until the switch PHP owns the schema: its
-// migrations are recorded as the SQL they run, under their own names, so a database
-// PHP created at any version continues from where it stopped.
-//
-// After a PHP migration is added, run database/record-migrations.sh. A table only Go
-// uses goes in own.go.
+// Package migrations creates the database, with the SQL that the migrations of PHP ran and
+// the ones of own.go.
 package migrations
 
 import (

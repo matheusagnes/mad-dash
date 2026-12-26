@@ -1,7 +1,6 @@
 package routes
 
 import (
-	"net/url"
 	"path/filepath"
 
 	"go.laravel.com/config"
@@ -13,24 +12,18 @@ import (
 	"app/handlers/agents"
 	"app/handlers/outside"
 	"app/handlers/provisioning"
-	"app/legacy"
 	"app/studio"
 )
 
 // Bare returns the routes that run outside the API: the channels of the directories and of
-// the visitors, the way to PHP when LEGACY_URL names it, and the compiled frontend.
-func Bare(target *url.URL) func(*routing.Router, *config.Config) {
-	return func(route *routing.Router, cfg *config.Config) {
-		directories(route)
-		visitors(route)
-		programs(route)
-		if target != nil {
-			legacy.Register(route, target)
-		}
-		// Beside the binary in the image. In development Vite has it.
-		if files := filepath.Join(cfg.App.BasePath, "frontend"); studio.Present(files) {
-			route.Fallback(studio.Handler(files)).Name("studio")
-		}
+// the visitors, and the compiled frontend.
+func Bare(route *routing.Router, cfg *config.Config) {
+	directories(route)
+	visitors(route)
+	programs(route)
+	// Beside the binary in the image. In development Vite has it.
+	if files := filepath.Join(cfg.App.BasePath, "frontend"); studio.Present(files) {
+		route.Fallback(studio.Handler(files)).Name("studio")
 	}
 }
 

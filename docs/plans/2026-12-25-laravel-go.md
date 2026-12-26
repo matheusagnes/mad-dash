@@ -304,7 +304,7 @@ costuma falhar.
 |---|---|---|---|
 | GO-080 | **Feito em 25/12/2026.** Imagem única em Go, compose, Helm, `dev.sh`, documentação | M | Instalação nova funciona pelo guia |
 | GO-081 | **Feito em 25/12/2026.** Congelar as gravações do PHP no repositório (45 MB, 2,8 MB comprimidas), para os testes de contrato e do motor continuarem sem ele | P | Os testes em Go passam numa máquina sem PHP |
-| GO-082 | Apagar `backend/` e o que só existia por causa dele | M | Contrato, e2e e suíte Go verdes; nenhum arquivo PHP no repositório |
+| GO-082 | **Em andamento.** Apagar `backend/` e o que só existia por causa dele | M | Contrato, e2e e suíte Go verdes; nenhum arquivo PHP no repositório |
 
 O GO-082 apaga ou simplifica:
 

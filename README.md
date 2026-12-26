@@ -422,7 +422,6 @@ draws.
 ```
 mad-dash/
 ├── backend-go/ the server in Go — semantic compiler, transports, publish/versions, embed JWTs
-├── backend/    the first server, in PHP. Nothing runs it any more, and it will be deleted
 ├── frontend/   React 19 + Vite — studio SPA + isolated embed and public-link entries
 ├── packages/   mad-dash-react — the embed SDK published to hosts
 ├── docker/     the compose files to install with, and databases to develop with

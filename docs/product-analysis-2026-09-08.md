@@ -102,7 +102,7 @@ Para software houses, publicar exemplos completos de integração e uma explica�
 
 Já existem documentação de backup, restore e atualização, além de observabilidade. Evoluir para uma tela de saúde operacional compreensível, instruções de atualização por versão e evidência de restauração testada. Esses itens devem fazer parte dos pilotos, não de uma promessa apoiada somente no número de testes.
 
-Evidências: [lacunas](../README.md#roadmap), [rotas de autenticação](../backend/routes/api/auth.php), [licença declarada do SDK](../packages/mad-dash-react/package.json), [operação](self-hosting.md).
+Evidências: [lacunas](../README.md#roadmap), rotas de autenticação (`backend/routes/api/auth.php`, no backend em PHP), [licença declarada do SDK](../packages/mad-dash-react/package.json), [operação](self-hosting.md).
 
 **7. Como competir com o Metabase**
 

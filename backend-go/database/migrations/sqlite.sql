@@ -1,4 +1,4 @@
--- Written by record-migrations.php. Do not edit.
+-- What the migrations of PHP ran.
 
 -- migration: 0001_01_00_000000_create_organizations_table
 create table "organizations" ("id" integer primary key autoincrement not null, "ulid" varchar not null, "name" varchar not null, "slug" varchar not null, "plan_code" varchar not null default 'free', "settings" text, "trial_ends_at" datetime, "created_at" datetime, "updated_at" datetime, "deleted_at" datetime);

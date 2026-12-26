@@ -6,51 +6,6 @@ on:
   pull_request:
 
 jobs:
-  backend:
-    runs-on: ubuntu-latest
-    defaults:
-      run: { working-directory: backend }
-    services:
-      mysql-fixture:
-        image: mysql:8.4
-        env: { MYSQL_DATABASE: fixture, MYSQL_USER: fixture, MYSQL_PASSWORD: fixture, MYSQL_ROOT_PASSWORD: root }
-        ports: ["3306:3306"]
-        options: >-
-          --health-cmd "mysqladmin ping -h localhost" --health-interval 5s --health-retries 10
-      postgres-fixture:
-        image: postgres:17-alpine
-        env: { POSTGRES_DB: fixture, POSTGRES_USER: fixture, POSTGRES_PASSWORD: fixture }
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-retries 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.4"
-          extensions: pdo_mysql, pdo_pgsql, pdo_sqlite, zip, xmlreader, dom
-          coverage: none
-      - run: composer install --no-interaction --prefer-dist
-      # No .env is committed, so a fresh checkout has no APP_KEY: every test
-      # that encrypts (BYOK keys, data source credentials, channel config)
-      # dies with MissingAppKeyException, and the missing file itself makes
-      # dotenv warn once per test. phpunit.xml supplies the rest of the
-      # environment; this only has to exist and carry a key.
-      - name: Environment
-        run: |
-          cp .env.example .env
-          php artisan key:generate
-      - run: ./vendor/bin/pint --test
-      - name: PHPUnit (sqlite app DB + real fixture engines)
-        env:
-          MD_TEST_MYSQL_DSN: "mysql:host=127.0.0.1;port=3306;dbname=fixture"
-          MD_TEST_MYSQL_USER: fixture
-          MD_TEST_MYSQL_PASSWORD: fixture
-          MD_TEST_PGSQL_DSN: "pgsql:host=127.0.0.1;port=5432;dbname=fixture"
-          MD_TEST_PGSQL_USER: fixture
-          MD_TEST_PGSQL_PASSWORD: fixture
-        run: php artisan test
-
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -125,22 +80,6 @@ jobs:
         if: matrix.database == 'postgres'
         env:
           MD_TEST_POSTGRES: postgres://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable
-
-  # Both backends must create the same database, in SQLite and PostgreSQL.
-  schema:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.4"
-          extensions: pdo_pgsql, pdo_sqlite, zip, xmlreader, dom
-          coverage: none
-      - uses: actions/setup-go@v5
-        with: { go-version-file: backend-go/go.mod, cache-dependency-path: backend-go/go.sum }
-      - run: composer install --no-interaction --prefer-dist
-        working-directory: backend
-      - run: backend-go/database/record-migrations.sh --check
 
   # Playwright against a real stack: the backend with the demo content on :8000 and the Vite
   # dev server on :7410 (booted by the webServer of playwright.config, which also gives the
@@ -225,3 +164,20 @@ jobs:
       - name: Verify customer portal example
         working-directory: examples/customer-portal
         run: npm ci && npm test && npm run build
+
+  # The example for who has a system in Laravel, copied into a new application as its guide says.
+  example-laravel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_sqlite, dom
+          coverage: none
+      - run: composer create-project --no-interaction --prefer-dist laravel/laravel host "^13.0"
+      - run: cp -R examples/laravel-embed/{app,config,routes,tests} host/
+      - working-directory: host
+        run: |
+          php artisan route:list --name=analytics.session
+          php artisan test --filter=MadDashEmbedTest

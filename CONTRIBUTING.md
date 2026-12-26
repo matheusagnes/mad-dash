@@ -4,9 +4,6 @@ Thanks for helping! This is a monorepo: `backend-go/` (Go 1.27) and `frontend/` 
 Vite + TypeScript strict). Code, comments and docs are in **English**; UI strings go through
 i18n (pt-BR, en, es).
 
-`backend/` is the first server, in PHP. Nothing runs it any more: it is only there until its
-recorded answers and its tests are no longer needed. Do not change it.
-
 ## Dev setup
 
 ```bash
