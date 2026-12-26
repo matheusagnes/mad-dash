@@ -75,16 +75,20 @@ for a person on the page of the table, and nothing changes in the lake before th
 | In your database | Until somebody decides | What can be decided |
 |---|---|---|
 | a new column | it is not copied | copy it, or leave it out. One that may be personal is chosen in the list of columns |
-| a column is gone | the copies go on, without values in it for the rows that come | keep it, or take it out of the lake |
+| a column is gone | the copy stops with `lake.source_changed` | keep it, empty in the rows that come from then on, or take it out of the lake |
 | a column is gone and there is a new one of the same type | the same | that it is the same column. It keeps its name in the lake, so dashboards go on |
+| the key or the date of change is gone | the same | that it has another name now, or another way to copy the table |
 | a type with room for more, as an integer that is a larger one | nothing: the lake grows with it | |
 | a type that does not fit in the one of before | the copy stops with `lake.types_changed` | accept the new type, or take the column out |
-| the key or the date of change is gone | the copy stops with `lake.source_changed` | that it has another name now, or another way to copy the table |
 | the table is gone | the copy stops with `lake.table_gone` | |
 
-What was published stays there in all of them. Copying a new column, taking one out, joining two names
-and accepting a type copy the whole table again. A column that you keep has the values from before only
-in the rows that do not come again: a table that is copied whole each time loses them in the next copy.
+What was published stays there in all of them, so a column never becomes empty before somebody chose it. When a
+copy stops for one of these, the administrators and who chose to copy the table get an email, once for each change.
+A new column stops nothing and sends none.
+
+Copying a new column, taking one out, joining two names and accepting a type copy the whole table again. A column
+that you keep has the values from before only in the rows that do not come again: a table that is copied whole each
+time loses them in the next copy, which begins right after the decision.
 Editors decide, and the [audit](audit.md) tells who did. No values of the new columns are in the notice, only names
 and types.
 

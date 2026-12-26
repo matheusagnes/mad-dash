@@ -7,7 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/mail"
+	"go.laravel.com/mailtest"
+
 	"app/engine/lake"
+	"app/mails"
 	"app/models"
 	"app/tests"
 )
@@ -97,12 +101,17 @@ func TestAColumnThatGoesAwayStaysEmptyOrLeaves(t *testing.T) {
 		s := open(t, nil)
 		table := s.make(nil)
 		table = s.later(table, `ALTER TABLE orders DROP COLUMN customer; INSERT INTO orders (id, updated_at) VALUES (4, '2026-01-04 10:00:00')`)
-		s.is(table, "published")
-		s.has("customer", "<nil> <nil> Ana Bia")
+		s.is(table, "failed lake.source_changed")
+		s.has("customer", "<nil> Ana Bia")
 		s.waits(table, "gone customer")
 
 		s.settle(s.eva, table, "customer", "join", http.StatusUnprocessableEntity)
 		s.settle(s.eva, table, "customer", decision, http.StatusOK)
+		s.is(table, "published")
+		s.has("id", "1 2 3 4")
+		if want := "<nil> <nil> Ana Bia"; decision == "keep" {
+			s.has("customer", want)
+		}
 		s.waits(table)
 		kept := slices.ContainsFunc(s.show(table).Columns, func(column lake.Column) bool { return column.Name == "customer" })
 		if kept != (decision == "keep") {
@@ -118,6 +127,37 @@ func TestAColumnThatGoesAwayStaysEmptyOrLeaves(t *testing.T) {
 		}
 		s.waits(table)
 	}
+}
+
+func TestPeopleAreToldOnceOfWhatStoppedACopy(t *testing.T) {
+	s := open(t, nil)
+	table := s.make(nil) // of Ana, and Eva is not an administrator
+	emails := mailtest.New(s.client)
+	s.later(table, "ALTER TABLE orders ADD COLUMN coupon TEXT")
+	emails.AssertQueuedTimes[mails.Account](0)
+
+	s.later(table, "ALTER TABLE orders DROP COLUMN customer")
+	emails.AssertQueuedTimes[mails.Account](1)
+	emails.AssertQueued(func(m mails.Account, _ mail.QueuedEmail) bool {
+		return strings.Contains(m.Subject, "Orders") && strings.Contains(m.Text[0], "customer") && strings.HasSuffix(m.URL, "/lake/"+table.ULID)
+	})
+	s.later(table, "UPDATE orders SET total = 1")
+	emails.AssertQueuedTimes[mails.Account](1)
+	s.later(table, "ALTER TABLE orders DROP COLUMN total")
+	emails.AssertQueuedTimes[mails.Account](2)
+
+	s.settle(s.ana, table, "customer", "remove", http.StatusOK)
+	emails.AssertQueuedTimes[mails.Account](2)
+	s.settle(s.ana, table, "total", "remove", http.StatusOK)
+	s.is(table, "published")
+
+	// After it worked, the same thing is news again.
+	s.later(table, "ALTER TABLE orders RENAME TO away")
+	emails.AssertQueuedTimes[mails.Account](3)
+	s.later(table, "ALTER TABLE away RENAME TO orders")
+	s.is(table, "published")
+	s.later(table, "ALTER TABLE orders RENAME TO away")
+	emails.AssertQueuedTimes[mails.Account](4)
 }
 
 func TestAColumnWithAnotherNameGoesOn(t *testing.T) {

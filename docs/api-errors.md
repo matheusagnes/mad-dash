@@ -169,7 +169,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `lake.plan_over` | 409 | The plan was decided, its 24 hours are over, or the table that it changes is gone. |
 | `lake.plan_changed` | 409 | The plan is not the one that was read, because something changed since. It was written again: read it and approve that one. |
 | `lake.no_source` | — | In a copy: its data source is in the trash, or got rules for its rows. |
-| `lake.source_changed` | — | In a copy: the key of the table or its date of change is not in the database any more. |
+| `lake.source_changed` | — | In a copy: a column that is copied, or that tells the rows apart, is not in the database any more. Somebody [decides](lake.md#when-your-table-changes) on the page of the table. |
 | `lake.table_gone` | — | In a copy: the table is not in the database any more, or its connection may not read it. |
 | `lake.no_key` | — | In a copy: the table has more than a million rows and no key to read it in parts. |
 | `lake.too_many_rows` | — | In a copy: more rows than `MD_LAKE_MAX_ROWS`. |

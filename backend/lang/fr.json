@@ -142,5 +142,12 @@
     ":count tests of :model failed": ":count tests de :model ont échoué",
     "A number of the model :model is not the one that was expected, or could not be read. Look before you trust the dashboards that use it.": "Un nombre du modèle :model n’est pas celui attendu, ou n’a pas pu être lu. Vérifiez avant de vous fier aux tableaux de bord qui l’utilisent.",
     "You will only get another email about them if they pass again and then fail.": "Vous ne recevrez un autre e-mail à leur sujet que s’ils réussissent à nouveau puis échouent.",
-    "You receive this because you made one of these tests, or because you are an administrator.": "Vous recevez ceci parce que vous avez créé l’un de ces tests ou parce que vous êtes administrateur."
+    "You receive this because you made one of these tests, or because you are an administrator.": "Vous recevez ceci parce que vous avez créé l’un de ces tests ou parce que vous êtes administrateur.",
+    "This table of :organization is not in its database any more.": "Cette table de :organization n’est plus dans sa base de données.",
+    "These columns are gone from the database of :organization, or have another type: :columns.": "Ces colonnes ont disparu de la base de données de :organization ou ont changé de type : :columns.",
+    "The copy of :table stopped": "La copie de :table s’est arrêtée",
+    "Its dashboards still show the rows of the last copy, and no new ones arrive until somebody decides what to do.": "Ses tableaux de bord affichent toujours les lignes de la dernière copie, et aucune nouvelle n’arrive tant que personne ne décide quoi faire.",
+    "You will only get another email about this table if something else changes.": "Vous ne recevrez un autre e-mail sur cette table que si autre chose change.",
+    "Decide what to do": "Décider quoi faire",
+    "You receive this because you chose to copy this table, or because you are an administrator.": "Vous recevez ceci parce que vous avez choisi de copier cette table, ou parce que vous êtes administrateur."
 }

@@ -142,5 +142,12 @@
     ":count tests of :model failed": ":count testes de :model falharam",
     "A number of the model :model is not the one that was expected, or could not be read. Look before you trust the dashboards that use it.": "Um número do modelo :model não é o esperado, ou não pôde ser lido. Confira antes de confiar nos painéis que o usam.",
     "You will only get another email about them if they pass again and then fail.": "Você só recebe outro email sobre eles se voltarem a passar e falharem de novo.",
-    "You receive this because you made one of these tests, or because you are an administrator.": "Você recebe isto porque fez um destes testes ou porque é administrador."
+    "You receive this because you made one of these tests, or because you are an administrator.": "Você recebe isto porque fez um destes testes ou porque é administrador.",
+    "This table of :organization is not in its database any more.": "Esta tabela de :organization não está mais no banco de dados.",
+    "These columns are gone from the database of :organization, or have another type: :columns.": "Estas colunas saíram do banco de dados de :organization ou mudaram de tipo: :columns.",
+    "The copy of :table stopped": "A cópia de :table parou",
+    "Its dashboards still show the rows of the last copy, and no new ones arrive until somebody decides what to do.": "Os painéis dela continuam mostrando as linhas da última cópia, e nenhuma nova chega até alguém decidir o que fazer.",
+    "You will only get another email about this table if something else changes.": "Você só recebe outro email sobre esta tabela se outra coisa mudar.",
+    "Decide what to do": "Decidir o que fazer",
+    "You receive this because you chose to copy this table, or because you are an administrator.": "Você recebe isto porque escolheu copiar esta tabela, ou porque é administrador."
 }

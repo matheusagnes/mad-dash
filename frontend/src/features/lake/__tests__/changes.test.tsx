@@ -50,6 +50,11 @@ beforeAll(async () => {
 });
 
 describe('a column that is another at the origin', () => {
+  it('says that a column stays empty when all of the rows come again', () => {
+    open([change({ kind: 'gone' })], { mode: 'whole' });
+    expect(actions()).toContain('Manter a coluna, vazia');
+  });
+
   it('is nothing to see when none is', () => {
     open([]);
     expect(screen.queryByRole('region')).not.toBeInTheDocument();

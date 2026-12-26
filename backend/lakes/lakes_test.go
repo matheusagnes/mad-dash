@@ -707,17 +707,15 @@ func TestAPartThatFailsIsReadAgain(t *testing.T) {
 
 	s.exec(s.source, "ALTER TABLE away RENAME TO orders")
 	table = s.copy(table, nil)
-	// The column is empty from here on, and whoever reads the table does not notice.
+	// Half of the rows would have the column, and half of them would not.
 	s.exec(s.source, "ALTER TABLE orders DROP COLUMN total")
 	s.wake()
 	s.client.Travel(time.Minute)
 	s.wake()
-	s.is(table, "published")
-	delivery := s.engine.got[len(s.engine.got)-1]
-	if !slices.ContainsFunc(delivery.Columns, func(field lake.Field) bool { return field.Name == "total" }) {
-		t.Errorf("the column went away: %+v", delivery.Columns)
+	s.is(table, "failed lake.source_changed")
+	if len(s.engine.got) != 0 {
+		t.Errorf("it was published: %+v", s.engine.got)
 	}
-	s.has("id", "1 2 3")
 }
 
 func TestTheDateOfChangeGoesAway(t *testing.T) {

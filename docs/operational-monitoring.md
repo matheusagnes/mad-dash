@@ -46,7 +46,7 @@ this page does not connect to customer databases or trigger alert/report deliver
 | --- | --- | --- |
 | Connections | Recorded `offline` or `error` status | No successful `online`/`ok` check in the last 24 hours, missing/future timestamp or unknown status |
 | Local updates | Table materialization in `error`, or its successful run older than the model's configured `max_age_s` | Missing/future run, unknown/malformed state or no successful result |
-| Copies of the lake | The last copy failed, a check is holding it, it is more than 30 minutes late, or a column is gone from the database and nobody decided what to do | Nothing was copied yet; a copy that is going on is shown separately as running |
+| Copies of the lake | The last copy failed, a check is holding it, or it is more than 30 minutes late | Nothing was copied yet; a copy that is going on is shown separately as running |
 | Generated tables | The last time failed | Never made yet; one that is being made is shown separately as running |
 | Tests of the models | The number is not what somebody expects, or could not be read | Nobody looked yet |
 | Alerts and reports | Latest attempt `failed`, `partial`, `skipped` or `unavailable`; `started` older than 15 minutes or with an invalid timestamp; an expected repeat is more than 30 minutes overdue | No recognized latest result, invalid success timestamp or invalid report schedule; a recent `started` attempt is shown separately as running |

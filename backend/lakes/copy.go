@@ -154,7 +154,14 @@ func (c Copy) read(ctx context.Context) (next, error) {
 // workflow to try again.
 func (j *job) fail(err error) error {
 	if reason, ok := errors.AsType[problem](err); ok {
-		return end(j.ctx, j.run, models.LakeFailed, db.Values{"error": string(reason)})
+		if err := end(j.ctx, j.run, models.LakeFailed, db.Values{"error": string(reason)}); err != nil {
+			return err
+		}
+		if err := j.stopped(string(reason)); err != nil {
+			slog.ErrorContext(j.ctx, "Nobody was told that a copy to the lake stopped.", "run", j.run.ULID, "error", err)
+		}
+
+		return nil
 	}
 	if j.ctx.Err() != nil {
 		return err
@@ -414,11 +421,12 @@ func (j *job) columns(oldest time.Duration) (map[string]*transport.Field, error)
 	return columns, nil
 }
 
-// needed are the columns that there is no copy without, by their names in the source.
+// needed are the columns that there is no copy without, by their names in the source. One that is
+// not there any more would be empty in the lake, and nobody chose that.
 func (j *job) needed() []string {
 	var names []string
 	for _, column := range j.table.Columns.V {
-		if j.table.Needs(column.Name) {
+		if j.table.Needs(column.Name) || column.Treatment != lake.LeaveOut && !column.Gone && !j.takesAway() {
 			names = append(names, column.Source())
 		}
 	}
@@ -443,7 +451,7 @@ func (j *job) part(progress *models.LakeProgress) (next, error) {
 	if err != nil {
 		return nothing, err
 	}
-	// A column that went away stays in the lake, and is empty in the rows that come from now on.
+	// The ones that are not there are empty in the rows that come from now on, as somebody chose.
 	there := slices.DeleteFunc(slices.Clone(progress.Columns), func(column lake.Column) bool { return now[column.Source()] == nil })
 	table := j.reading(there)
 	pace, err := Of(j.ctx, j.source.ID)
@@ -679,6 +687,9 @@ func (j *job) publish() (next, error) {
 	}
 	if j.run.Kind != models.LakeChanged && !isPart {
 		values["keys_checked_at"] = now
+	}
+	if !j.takesAway() {
+		values["told"] = nil
 	}
 	if j.table.ForgetPast || j.run.Kind == models.LakeLeft {
 		made, err := retire(j.ctx, j.engine, []int64{j.table.DataSourceID}, nil)

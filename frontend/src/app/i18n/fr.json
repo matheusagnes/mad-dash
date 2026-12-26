@@ -7489,7 +7489,6 @@
         "lake_key_unknown": "La copie est arrêtée : quelqu’un a été effacé du lake avec une APP_KEY que le serveur n’a plus. Mettez la clé précédente dans APP_PREVIOUS_KEYS.",
         "lake_held": "Un contrôle a retenu la copie. Ouvrez la table et décidez si elle est publiée.",
         "lake_late": "La copie a plus de 30 minutes de retard. Vérifiez le planificateur et la file d’attente.",
-        "lake_changed": "La table a perdu une colonne à l’origine. Ouvrez la table et choisissez quoi en faire.",
         "lake_running": "La table est en cours de copie.",
         "lake_empty": "Rien n’a encore été copié.",
         "transform_ok": "La dernière fois a marché.",
@@ -10035,7 +10034,7 @@
       "running": "La table est en cours de copie. Vous pourrez choisir dès que la copie sera terminée.",
       "new": "La colonne {{column}} est nouvelle à l’origine ({{type}}) et n’est pas copiée.",
       "personal": "D’après son nom, elle peut contenir des données personnelles : {{personal}}.",
-      "gone": "La colonne {{column}} n’existe plus à l’origine. Les nouvelles lignes arrivent sans elle.",
+      "gone": "La colonne {{column}} n’existe plus à l’origine, la copie s’est donc arrêtée.",
       "goneNeeded": "La colonne {{column}} n’existe plus à l’origine. La copie en a besoin pour savoir quelles lignes sont nouvelles, elle s’est donc arrêtée.",
       "like": "Elle semble s’appeler maintenant {{like}}.",
       "type": "La colonne {{column}} était de type {{was}} et est maintenant de type {{type}} ({{native}}). Les nouvelles valeurs ne tiennent pas dans la copie, qui s’est donc arrêtée.",
@@ -10049,12 +10048,13 @@
         "VARCHAR": "texte",
         "DATE": "date",
         "TIMESTAMP": "date et heure",
-        "TIMESTAMPTZ": "date et heure avec fuseau horaire"
+        "TIMESTAMP WITH TIME ZONE": "date et heure avec fuseau horaire"
       },
       "decisions": {
         "copy": "La copier aussi",
         "leave_out": "Ne pas copier",
         "keep": "La garder dans le lake",
+        "keepEmpty": "Garder la colonne, vide",
         "remove": "La retirer du lake",
         "join": "C’est la même, renommée",
         "accept": "Accepter le nouveau type"
@@ -10083,7 +10083,7 @@
     "problems": {
       "lake": {
         "no_source": "La connexion d’origine a été supprimée, ou n’autorise plus les copies.",
-        "source_changed": "La table a changé à l’origine : la colonne qui identifie les lignes ou celle de la date de modification n’existe plus.",
+        "source_changed": "La table a changé à l’origine : une colonne utilisée par cette copie n’existe plus.",
         "table_gone": "La table n’existe plus à l’origine, ou cette connexion ne peut plus la lire. Les données déjà dans le lake y restent.",
         "no_key": "La table n’a rien qui identifie ses lignes et elle est trop grande pour être copiée ainsi.",
         "too_many_rows": "La table a plus de lignes que ce serveur n’en copie en une fois. Copiez seulement les changements, ou demandez une limite plus haute.",

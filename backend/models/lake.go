@@ -66,8 +66,10 @@ type LakeTable struct {
 	Fields *db.JSON[[]lake.Field] `json:"-"`
 	// Changes are what is another in the source since the columns were chosen, until somebody
 	// decides about each one.
-	Changes   *db.JSON[[]LakeChange] `json:"-"`
-	LastRunID *int64                 `json:"-"`
+	Changes *db.JSON[[]LakeChange] `json:"-"`
+	// Told are the changes that stopped the copies and that people got an email about.
+	Told      *db.JSON[[]string] `json:"-"`
+	LastRunID *int64             `json:"-"`
 	// ForgetPast is for a column that must not be there any more: the versions from before
 	// still have it.
 	ForgetPast bool `json:"-"`

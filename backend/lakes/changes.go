@@ -138,20 +138,21 @@ func (j *job) notice(now map[string]*transport.Field) error {
 	return model.Update(j.ctx, j.table, db.Values{"changes": noted(found)})
 }
 
+// takesAway is for a run that takes something out of the lake, which waits for nobody.
+func (j *job) takesAway() bool {
+	return j.run.Kind == models.LakeKeys || j.run.Kind == models.LakeLeft
+}
+
 // mustDecide tells whether nothing can be copied before a person says what to do.
 func (j *job) mustDecide() bool {
-	if j.run.Kind == models.LakeKeys || j.run.Kind == models.LakeLeft {
-		return false
-	}
-
-	return slices.ContainsFunc(j.table.Changed(), func(change models.LakeChange) bool { return change.Kind == models.LakeColumnType })
+	return !j.takesAway() && slices.ContainsFunc(j.table.Changed(), func(change models.LakeChange) bool { return change.Kind == models.LakeColumnType })
 }
 
 // What a person may decide about a change.
 const (
 	CopyColumn   = "copy"
 	LeaveColumn  = "leave_out"
-	KeepColumn   = "keep"   // empty from now on
+	KeepColumn   = "keep"   // empty in the rows that come from now on
 	RemoveColumn = "remove" // out of the lake
 	JoinColumn   = "join"   // it is the new one, with another name
 	AcceptType   = "accept"
@@ -226,8 +227,11 @@ func Settle(ctx context.Context, source *models.DataSource, table *models.LakeTa
 
 		return add(ctx, table, tenant.Author(ctx), models.LakeWhole)
 	})
-	if err != nil || !whole {
+	if err != nil {
 		return err
+	}
+	if decision == KeepColumn { // the copies stopped for it
+		return Ask(ctx, table, tenant.Author(ctx), false)
 	}
 
 	return StartWaiting(ctx)

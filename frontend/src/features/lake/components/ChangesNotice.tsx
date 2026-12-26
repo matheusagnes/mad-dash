@@ -90,7 +90,12 @@ export function ChangesNotice({ table }: { table: LakeTable }) {
                       disabled={off}
                       onClick={() => decide(change, decision)}
                     >
-                      {t(`changes.decisions.${decision}`)}
+                      {t(
+                        // Without a date of change every row comes again, and none with a value in it.
+                        decision === 'keep' && table.mode === 'whole'
+                          ? 'changes.decisions.keepEmpty'
+                          : `changes.decisions.${decision}`,
+                      )}
                     </Button>
                   ),
                 )}

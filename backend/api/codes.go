@@ -177,7 +177,7 @@ const (
 
 	// Why a copy to the lake failed.
 	LakeNoSource          = "lake.no_source"      // it is in the trash, or its rows may not be copied
-	LakeSourceChanged     = "lake.source_changed" // its key or its date of change is gone
+	LakeSourceChanged     = "lake.source_changed" // a column that is copied is gone
 	LakeTableGone         = "lake.table_gone"
 	LakeNoKey             = "lake.no_key" // too many rows for a table without one
 	LakeTooManyRows       = "lake.too_many_rows"

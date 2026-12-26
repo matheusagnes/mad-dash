@@ -39,6 +39,7 @@ func lakeTables(ctx context.Context) error {
 			table.Timestamp("published_at").Nullable()
 			table.JSON("fields").Nullable()
 			table.JSON("changes").Nullable()
+			table.JSON("told").Nullable()
 			table.BigInteger("last_run_id").Nullable()
 			table.Boolean("forget_past").Default(false)
 			table.Boolean("generated").Default(false)

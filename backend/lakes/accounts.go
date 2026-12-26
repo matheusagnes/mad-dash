@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 
 	"app/api"
 	"app/engine/lake"
@@ -34,17 +35,35 @@ func AccountGone(ctx context.Context, source int64, name, account string) error 
 	return arrived(ctx, source, name, account, true, func(*models.LakeTable) bool { return true })
 }
 
-// ColumnGone is for a column that is not read any more, and that nobody may find in the lake either.
+// ColumnGone is for a column that somebody chose not to read any more, and that nobody may find in the
+// lake either.
 func ColumnGone(ctx context.Context, source int64, name, column string) error {
-	return arrived(ctx, source, name, "", true, func(table *models.LakeTable) bool {
-		had := columnOf(table, column)
+	tables, err := copies(ctx, source, name)
+	if err != nil {
+		return err
+	}
+	for i := range tables {
+		columns := slices.Clone(tables[i].Columns.V)
+		for at := range columns {
+			columns[at].Gone = columns[at].Gone || columns[at].Source() == column && !tables[i].Needs(columns[at].Name)
+		}
+		if err := model.Update(ctx, &tables[i], db.Values{"columns": db.NewJSON(columns)}); err != nil {
+			return err
+		}
+	}
 
-		return had != nil && had.Treatment != lake.LeaveOut
+	return arrived(ctx, source, name, "", true, func(table *models.LakeTable) bool {
+		return slices.ContainsFunc(copied(table), func(had lake.Column) bool { return had.Source() == column })
 	})
 }
 
+// copies are the tables of the lake that a table of a source is copied to.
+func copies(ctx context.Context, source int64, name string) ([]models.LakeTable, error) {
+	return tenant.Query[models.LakeTable](ctx).WhereEq("data_source_id", source).WhereEq("source_table", name).WhereEq("generated", false).Get(ctx)
+}
+
 func arrived(ctx context.Context, source int64, name, account string, gone bool, is func(*models.LakeTable) bool) error {
-	tables, err := tenant.Query[models.LakeTable](ctx).WhereEq("data_source_id", source).WhereEq("source_table", name).WhereEq("generated", false).Get(ctx)
+	tables, err := copies(ctx, source, name)
 	if err != nil {
 		return err
 	}
