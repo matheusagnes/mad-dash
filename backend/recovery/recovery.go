@@ -45,6 +45,7 @@ var secrets = map[string][]string{
 	"data_sources":          {"password", "credentials", "ssh_password", "ssh_private_key"},
 	"notification_channels": {"config"},
 	"sso_connections":       {"sp_private_key"},
+	"second_factors":        {"secret"},
 	"user_llm_keys":         {"encrypted_key"},
 	"organization_llm_keys": {"encrypted_key"},
 }

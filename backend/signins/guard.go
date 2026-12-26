@@ -28,6 +28,8 @@ type Guard struct {
 	r     *web.Request
 	login string
 	key   string
+	place string
+	since time.Time
 	// Known is true in a browser where the person signed in before.
 	Known bool
 }
@@ -57,11 +59,27 @@ func NewGuard(r *web.Request, email string) Guard {
 		var known device
 		if json.Unmarshal([]byte(content), &known) == nil && known.Login == guard.login && date.Now(r).Before(known.Until) {
 			guard.Known, place = true, "device:"+known.Name
+			guard.since = known.Until.Add(-deviceLasts)
 		}
 	}
+	guard.place = place
 	guard.key = "md-password:" + guard.login + ":" + place
 
 	return guard
+}
+
+// Codes counts the attempts at the second factor, which only come after the right password.
+// Six digits would not last if each network had a count of its own, so every browser that did
+// not pass one since it was turned on shares the same.
+func (g Guard) Codes(on time.Time) Guard {
+	// The database keeps whole seconds.
+	g.Known = g.Known && g.since.After(on.Add(time.Second))
+	if !g.Known {
+		g.place = "elsewhere"
+	}
+	g.key = "md-code:" + g.login + ":" + g.place
+
+	return g
 }
 
 // Attempt has to come before looking at the password, or many at once would pass together.

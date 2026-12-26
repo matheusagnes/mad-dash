@@ -63,7 +63,8 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `validation.failed` | 422 | One or more request fields failed validation; `details` maps each field to its messages. |
 | `widget.invalid_spec` | 422 | The widget spec is structurally invalid for its kind (model / sql / pivot) — e.g. SQL placeholders that do not match the declared params. |
 | `widget.param_not_bindable` | 422 | A dashboard filter is bound to a widget parameter that does not exist or cannot accept the binding. |
-| `auth.too_many_attempts` | 429 | Too many wrong passwords for this address from this network. `details.retryAfterSeconds` says how long to wait. See [accounts](accounts.md#wrong-passwords). |
+| `auth.second_factor_required` | 403 | The organization asks for a second factor and this person signed in with only a password. They turn theirs on in their account, and then everything opens. See [accounts](accounts.md#two-step-sign-in). |
+| `auth.too_many_attempts` | 429 | Too many wrong passwords for this address from this network, or too many wrong codes of its second factor. `details.retryAfterSeconds` says how long to wait. See [accounts](accounts.md#wrong-passwords). |
 | `ai.embed_limit_reached` | 429 | The organization has spent its monthly allowance of embedded-assistant questions (`MD_AI_EMBED_MONTHLY`); `details.limit` and `details.period` say how many and for which month. Unlike a burst rate limit this does not clear on its own — it resets at the start of the next month, or when the cap is raised. The embedded UI renders it as a dedicated "limite atingido" state. |
 | `export.too_many` | 429 | The person already has three files of tables waiting or being made. Wait for one, or delete it. |
 | `rate_limit.exceeded` | 429 | Too many requests against a rate-limited operation; retry after the window resets (`Retry-After` header). |

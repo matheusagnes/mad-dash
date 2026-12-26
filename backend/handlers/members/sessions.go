@@ -81,7 +81,7 @@ func IndexSignIns(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	query := signins.Here(r).With("user")
+	query := signins.Here(r).With("user", "by")
 	if ulid := data.String("member"); ulid != "" {
 		query = query.WhereIn("user_id", db.Table("users").WhereEq("ulid", ulid).Select("id"))
 	}
@@ -89,7 +89,7 @@ func IndexSignIns(r *web.Request) *web.Response {
 	case "ok":
 		query = query.WhereEq("outcome", models.SignedIn)
 	case "refused":
-		query = query.WhereNe("outcome", models.SignedIn)
+		query = query.WhereIn("outcome", models.Refused)
 	}
 	page, err := query.Paginate(r, r.Page(20))
 	if err != nil {

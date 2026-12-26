@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, http } from '@/lib/http';
 
-export type SignInMethod = 'password' | 'oidc' | 'saml' | 'demo';
+export type SignInMethod = 'password' | 'oidc' | 'saml' | 'demo' | 'administrator' | 'server';
 
 export interface Session {
   id: number;
@@ -17,18 +17,29 @@ export interface Session {
 export interface SignIn {
   id: number;
   method: SignInMethod;
-  outcome: 'ok' | 'wrong_password' | 'too_many';
+  outcome:
+    | 'ok'
+    | 'wrong_password'
+    | 'wrong_code'
+    | 'too_many'
+    | 'factor_on'
+    | 'factor_off'
+    | 'factor_reset';
   device: string | null;
   ipAddress: string | null;
   createdAt: string;
   /** Only in the list of the whole team. */
   user?: { ulid: string; name: string; email: string };
+  /** Who did it, when it was not the person. */
+  by?: { ulid: string; name: string; email: string };
 }
 
 export interface Account {
+  method: SignInMethod;
   hasPassword: boolean;
   /** False when there is one, but not in a session that came through an organization's provider. */
   canChangePassword: boolean;
+  secondFactor: { on: boolean; since: string | null; recoveryCodesLeft: number };
 }
 
 export interface SignInPage {
@@ -37,7 +48,7 @@ export interface SignInPage {
   pages: number;
 }
 
-const accountKeys = {
+export const accountKeys = {
   account: ['account'] as const,
   sessions: (of: string | null) => ['account', 'sessions', of] as const,
   signIns: (path: string, page: number) => ['account', 'sign-ins', path, page] as const,

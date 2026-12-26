@@ -13,6 +13,7 @@ import (
 
 	"app/access"
 	"app/api"
+	"app/factors"
 	"app/input"
 	"app/models"
 	"app/passwords"
@@ -124,6 +125,18 @@ func Login(r *web.Request) *web.Response {
 		return web.Fail(api.Fail(http.StatusUnauthorized, api.AuthUnauthenticated, "Invalid credentials."))
 	}
 
+	factor, err := factors.Of(r, user.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if factor != nil {
+		if err := guard.Forget(); err != nil {
+			return web.Fail(err)
+		}
+
+		return askCode(r, &user)
+	}
+
 	return enter(r, guard, &user)
 }
 
@@ -180,10 +193,16 @@ func Me(r *web.Request) *web.Response {
 		models.OrganizationSummary
 		Role    models.Role `json:"role"`
 		Current bool        `json:"current"`
+		// The person has to turn on a second factor before entering.
+		SecondFactorMissing bool `json:"secondFactorMissing,omitzero"`
 	}
 	organizations := make([]organization, len(memberships))
 	for i, m := range memberships {
-		organizations[i] = organization{m.Organization.Summary(), m.Role, current != nil && m.ID == current.ID}
+		missing, err := factors.Missing(r, user, m.Organization)
+		if err != nil {
+			return web.Fail(err)
+		}
+		organizations[i] = organization{m.Organization.Summary(), m.Role, current != nil && m.ID == current.ID, missing}
 	}
 
 	type account struct {

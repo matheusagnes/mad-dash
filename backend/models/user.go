@@ -30,6 +30,7 @@ type User struct {
 	// The next ones are about the session of the request. OnlyIn is the one organization it
 	// works in, or zero for all the ones of the person but EndedIn.
 	SessionID int64   `json:"-" db:"-"`
+	Method    Method  `json:"-" db:"-"`
 	OnlyIn    int64   `json:"-" db:"-"`
 	EndedIn   []int64 `json:"-" db:"-"`
 }

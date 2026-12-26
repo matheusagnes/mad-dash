@@ -3678,7 +3678,8 @@
       "registration_closed": "El registro público está desactivado. Pide una invitación al administrador.",
       "too_many_attempts": "Demasiados intentos. Prueba de nuevo en {{minutes}} min, o usa “Olvidé mi contraseña”.",
       "reset_unavailable": "Este servidor no envía correos. Pide una nueva contraseña al administrador.",
-      "reset_invalid": "Este enlace ya se usó o venció. Pide otro."
+      "reset_invalid": "Este enlace ya se usó o venció. Pide otro.",
+      "second_factor_required": "Esta organización exige la verificación en dos pasos. Activa la tuya para continuar."
     },
     "validation": {
       "failed": "Revisa los campos destacados."
@@ -4911,27 +4912,98 @@
       "allEnded": "Se cerraron las sesiones."
     },
     "signIns": {
-      "title": "Historial de accesos",
-      "hint": "Los accesos a tu cuenta y los intentos fallidos.",
-      "teamHint": "Quién entró en la organización, desde dónde, y los intentos fallidos.",
+      "title": "Historial de entradas y seguridad",
+      "hint": "Las entradas en tu cuenta, los intentos fallidos y los cambios en el segundo paso.",
+      "teamHint": "Quién entró en la organización, desde dónde, los intentos fallidos y los cambios en el segundo paso.",
       "empty": "Aún no hay accesos.",
       "only": "Solo los fallidos",
       "outcomes": {
         "ok": "Entró",
         "wrong_password": "Contraseña incorrecta",
-        "too_many": "Bloqueado por demasiados intentos"
+        "too_many": "Bloqueado por demasiados intentos",
+        "wrong_code": "Código incorrecto",
+        "factor_on": "Activó el segundo paso",
+        "factor_off": "Desactivó el segundo paso",
+        "factor_reset": "Segundo paso restablecido"
       },
       "methods": {
         "password": "contraseña",
         "oidc": "SSO",
         "saml": "SAML",
-        "demo": "demostración"
+        "demo": "demostración",
+        "administrator": "administrador",
+        "server": "en el servidor"
       },
       "previous": "Más recientes",
       "next": "Más antiguos",
-      "page": "Página {{page}} de {{pages}}"
+      "page": "Página {{page}} de {{pages}}",
+      "by": "por {{name}}"
     },
-    "failed": "No se pudo cargar."
+    "failed": "No se pudo cargar.",
+    "factor": {
+      "title": "Verificación en dos pasos",
+      "on": "Activada",
+      "hint": "Además de la contraseña, entrar pide un código que cambia cada 30 segundos en tu teléfono. Quien descubra la contraseña no entra.",
+      "provider": "Entraste a través de tu empresa (SSO), que se encarga del segundo paso. Aquí no se pide ningún código a quien entra por ella.",
+      "start": "Activar",
+      "continue": "Continuar",
+      "scan": "Abre tu aplicación de autenticación (Google Authenticator, Microsoft Authenticator, 1Password u otra) y lee este código con la cámara.",
+      "qr": "Código QR para la aplicación de autenticación",
+      "byHand": "No puedo leer el código",
+      "turnOn": "Activar la verificación",
+      "turnedOn": "Verificación en dos pasos activada.",
+      "turnedOff": "Verificación en dos pasos desactivada.",
+      "code": "Código de la aplicación",
+      "codeHint": "Los 6 números que la aplicación muestra ahora.",
+      "wrongCode": "Este código no es válido. Espera el siguiente en la aplicación e inténtalo de nuevo.",
+      "recoveryCode": "Código de recuperación",
+      "recoveryHint": "Uno de los códigos que guardaste al activar la verificación. Cada uno vale una vez.",
+      "wrongRecovery": "Este código no es válido o ya se usó.",
+      "useRecovery": "Usar un código de recuperación",
+      "useApp": "Usar el código de la aplicación",
+      "codesTitle": "Guarda los códigos de recuperación",
+      "codesHint": "Si pierdes el teléfono, cada uno abre tu cuenta una vez. No se vuelven a mostrar. Guárdalos fuera del teléfono.",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "download": "Descargar",
+      "kept": "Ya los guardé",
+      "since": "Activada el {{at}}",
+      "left_one": "{{count}} código de recuperación restante",
+      "left_other": "{{count}} códigos de recuperación restantes",
+      "renew": "Generar nuevos códigos de recuperación",
+      "renewHint": "Los códigos antiguos dejan de valer.",
+      "turnOff": "Desactivar",
+      "turnOffHint": "Tu cuenta vuelve a abrirse solo con la contraseña.",
+      "loginTitle": "Confirma que eres tú",
+      "loginHint": "Tu cuenta usa la verificación en dos pasos.",
+      "back": "Volver",
+      "expired": "Se acabó el tiempo para ingresar el código. Entra de nuevo.",
+      "requiredTitle": "Activa la verificación en dos pasos",
+      "requiredHint": "{{name}} exige un segundo paso a quien entra con contraseña. Toma un minuto, y después todo se abre normalmente.",
+      "memberOff": "Este miembro no la activó.",
+      "memberProvider": "Entra solo a través de la empresa (SSO), que se encarga del segundo paso.",
+      "keptBecause": {
+        "yourself": "Para desactivar la tuya, usa Mi cuenta.",
+        "owner": "Solo otro propietario puede restablecer la de un propietario.",
+        "elsewhere": "Esta persona también está en otra organización, así que no se puede restablecer aquí. Quien administra el servidor puede hacerlo."
+      },
+      "reset": "Restablecer la verificación",
+      "resetHint": "Úsalo cuando la persona perdió el teléfono y los códigos. Confírmalo antes con ella: la cuenta se abrirá solo con la contraseña. Recibe un aviso, y el historial registra que fuiste tú.",
+      "resetConfirm": "Restablecer",
+      "resetDone": "La verificación se restableció."
+    },
+    "rules": {
+      "title": "Reglas de entrada",
+      "factor": "Exigir verificación en dos pasos",
+      "factorHint": "Quien entra con contraseña debe activar la suya para usar la organización. Quien entra a través de la empresa (SSO) queda fuera: exígela en el proveedor.",
+      "without_one": "{{count}} miembro todavía no la activó.",
+      "without_other": "{{count}} miembros todavía no la activaron.",
+      "confirmTitle": "¿Exigirla a todos ahora?",
+      "confirmHint_one": "{{count}} miembro todavía no la activó. Si eres tú, la próxima pantalla será para activar la tuya. Los dashboards incorporados, los enlaces públicos y los envíos siguen funcionando.",
+      "confirmHint_other": "{{count}} miembros todavía no la activaron y solo verán la pantalla para hacerlo hasta que lo hagan. Los dashboards incorporados, los enlaces públicos y los envíos siguen funcionando.",
+      "confirm": "Exigir",
+      "saved": "Reglas guardadas."
+    }
   },
   "apiKeys": {
     "title": "Claves de API",
@@ -4973,9 +5045,16 @@
     "by": "Creada por {{name}}",
     "revoke": "Revocar",
     "revokeNamed": "Revocar la clave {{name}}",
-    "revokeHint": "Deja de funcionar al instante, y también lo que la usa. Lo que creó permanece.",
+    "revokeHint": "Deja de funcionar al instante, y también lo que la usa. El contenido que creó permanece.",
     "revoked": "Clave revocada.",
-    "account": "Clave de API"
+    "account": "Clave de API",
+    "openedNothing": "No abrió nada que siga disponible.",
+    "openedLinks_one": "{{count}} enlace público creado por ella sigue disponible:",
+    "openedLinks_other": "{{count}} enlaces públicos creados por ella siguen disponibles:",
+    "openedTokens_one": "{{count}} token de embed generado por ella vale hasta el {{at}}.",
+    "openedTokens_other": "{{count}} tokens de embed generados por ella todavía valen, el último hasta el {{at}}.",
+    "withdraw": "Cerrar también lo que abrió",
+    "withdrawHint": "Márcalo si la clave puede estar en manos equivocadas. Si solo vas a reemplazarla, déjalo así: los dashboards abiertos en los portales se detendrían."
   },
   "exports": {
     "open": "Exportar todas las filas…",

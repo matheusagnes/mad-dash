@@ -47,8 +47,13 @@ export interface SsoConfig {
   saml: SamlLoginOption[];
 }
 
+/** What a right password opens: a session, or the question for the code of the second factor. */
+export type LoginAnswer = AuthSession | { challenge: string };
+
 export const authApi = {
-  login: (payload: LoginPayload) => api.post<AuthSession>('/api/v1/auth/login', payload),
+  login: (payload: LoginPayload) => api.post<LoginAnswer>('/api/v1/auth/login', payload),
+  loginCode: (challenge: string, code: string) =>
+    api.post<AuthSession>('/api/v1/auth/login/code', { challenge, code }),
   register: (payload: RegisterPayload) => api.post<AuthSession>('/api/v1/auth/register', payload),
   forgotPassword: (email: string) => api.post<null>('/api/v1/auth/password/forgot', { email }),
   resetPassword: (token: string, password: string) =>

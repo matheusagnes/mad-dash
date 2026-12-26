@@ -288,3 +288,61 @@ func TestAServerShowsADashboardWithItsKey(t *testing.T) {
 		issued(t, client, portal, board, nil)
 	}
 }
+
+type openedByKey struct {
+	PublicLinks      []struct{ Dashboard, Name string }
+	EmbedTokens      int
+	EmbedTokensUntil *string
+}
+
+// What a key opened works without the key, so whoever revokes it is told and may end it.
+func TestRevokingAKeyMayEndWhatItOpened(t *testing.T) {
+	client := tests.New(t, nil)
+	client.Freeze()
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	_, dataset := modeled(t, client, ana, connect(t, client, ana, nil), sales())
+	link := func(token, board string) string {
+		t.Helper()
+		body := client.WithToken(token).PostJSON(dashboards+"/"+board+"/public-link", nil).AssertStatus(http.StatusCreated).Body
+		_, rest, _ := strings.Cut(body, `"token":"`)
+
+		return public + rest[:64]
+	}
+	hers, _ := shown(t, client, ana, dataset)
+	kept := link(ana.Token, hers)
+	herToken, _ := issued(t, client, ana, hers, nil)
+
+	for _, withdraw := range []bool{false, true} {
+		board, _ := shown(t, client, ana, dataset)
+		key := keyOf(t, client, ana, "Portal", models.Editor, nil)
+		page := link(key.Key, board)
+		token, _ := issued(t, client, tests.Person{Token: key.Key}, board, nil)
+		address := apiKeys + "/" + strconv.FormatInt(key.ID, 10)
+
+		opened := data[openedByKey](t, client.WithToken(ana.Token).Get(address+"/opened"))
+		if len(opened.PublicLinks) != 1 || opened.PublicLinks[0].Dashboard != board || opened.EmbedTokens != 1 || opened.EmbedTokensUntil == nil {
+			t.Errorf("it opened %+v", opened)
+		}
+		refused(t, client.WithToken(eva.Token).Get(address+"/opened"), http.StatusForbidden, "auth.forbidden")
+		refused(t, client.WithToken(bia.Token).Get(address+"/opened"), http.StatusNotFound, "resource.not_found")
+		refused(t, client.WithToken(key.Key).Get(address+"/opened"), http.StatusForbidden, "auth.forbidden")
+		refused(t, client.WithToken(bia.Token).Delete(address+"?withdraw=1"), http.StatusNotFound, "resource.not_found")
+		client.Get(page).AssertOK()
+
+		want, how := http.StatusOK, ""
+		if withdraw {
+			want, how = http.StatusNotFound, "?withdraw=1"
+		}
+		client.WithToken(ana.Token).Delete(address + how).AssertNoContent()
+		client.Get(page).AssertStatus(want)
+		if withdraw {
+			want = http.StatusUnauthorized
+		}
+		client.WithToken(token).Get(embed + "/dashboards/" + board).AssertStatus(want)
+		// What a person opened is not of the key.
+		client.Get(kept).AssertOK()
+		client.WithToken(herToken).Get(embed + "/dashboards/" + hers).AssertOK()
+	}
+}

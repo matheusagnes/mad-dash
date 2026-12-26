@@ -3,6 +3,7 @@ import { AuthLayout } from '@/app/layouts/AuthLayout';
 import { RouteFallback } from '@/app/layouts/RouteFallback';
 import { StudioLayout } from '@/app/layouts/StudioLayout';
 import { RequireAuth } from '@/features/auth/RequireAuth';
+import { RequireSecondFactor } from '@/features/second-factor/RequireSecondFactor';
 import { RequireEditor } from '@/features/organizations/RequireEditor';
 
 /**
@@ -80,7 +81,11 @@ export const router = createBrowserRouter([
     HydrateFallback: RouteFallback,
     children: [
       {
-        element: <StudioLayout />,
+        element: (
+          <RequireSecondFactor>
+            <StudioLayout />
+          </RequireSecondFactor>
+        ),
         children: [
           { path: '/', element: <Navigate to="/home" replace /> },
           {

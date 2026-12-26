@@ -114,6 +114,7 @@ The command says what it does:
 | `migrate --force` | prepares the database, or updates it |
 | `mad-dash:healthy` | whether the server of this container answers, which Docker asks |
 | `mad-dash:password EMAIL` | gives an account another password |
+| `mad-dash:reset-second-factor EMAIL` | lets a person who lost their phone sign in with only the password |
 | `mad-dash:sso-disable` | turns off SAML, when a mistake in it leaves people out |
 | `mad-dash:check-recovery /data` | whether a restored copy can be read. [recovery.md](recovery.md) uses it |
 

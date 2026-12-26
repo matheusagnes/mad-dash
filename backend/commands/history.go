@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/console"
 	"go.laravel.com/date"
 
+	"app/factors"
 	"app/history"
 	"app/passwords"
 	"app/services"
@@ -62,6 +63,9 @@ func (p *PruneSignIns) Flags(flags *flag.FlagSet) { p.flags(flags, "MD_SIGN_IN_R
 
 func (p *PruneSignIns) Run(ctx context.Context, c *console.Console) error {
 	if err := p.run(ctx, c, services.From(ctx).Settings.SignInAge, history.SignIns); err != nil || p.dry {
+		return err
+	}
+	if err := factors.PruneUnfinished(ctx); err != nil {
 		return err
 	}
 	if err := passwords.PruneLinks(ctx); err != nil {

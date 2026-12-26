@@ -45,7 +45,7 @@ func User(r *web.Request) (*models.User, error) {
 	if err != nil {
 		return auth.Found(&user, err)
 	}
-	user.SessionID = token.ID
+	user.SessionID, user.Method = token.ID, token.Method
 	if token.OnlyIn != nil {
 		user.OnlyIn = *token.OnlyIn
 	}

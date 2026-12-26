@@ -3678,7 +3678,8 @@
       "registration_closed": "O cadastro público está desativado. Peça um convite ao administrador.",
       "too_many_attempts": "Muitas tentativas. Tente de novo em {{minutes}} min, ou use “Esqueci a senha”.",
       "reset_unavailable": "Este servidor não envia e-mails. Peça uma nova senha ao administrador.",
-      "reset_invalid": "Este link já foi usado ou venceu. Peça outro."
+      "reset_invalid": "Este link já foi usado ou venceu. Peça outro.",
+      "second_factor_required": "Esta organização exige a verificação em duas etapas. Ligue a sua para continuar."
     },
     "validation": {
       "failed": "Verifique os campos destacados."
@@ -4911,27 +4912,98 @@
       "allEnded": "As sessões foram encerradas."
     },
     "signIns": {
-      "title": "Histórico de entradas",
-      "hint": "As entradas na sua conta e as tentativas que falharam.",
-      "teamHint": "Quem entrou na organização, de onde, e as tentativas que falharam.",
+      "title": "Histórico de entradas e segurança",
+      "hint": "As entradas na sua conta, as tentativas que falharam e as mudanças na segunda etapa.",
+      "teamHint": "Quem entrou na organização, de onde, as tentativas que falharam e as mudanças na segunda etapa.",
       "empty": "Nenhuma entrada ainda.",
       "only": "Só as que falharam",
       "outcomes": {
         "ok": "Entrou",
         "wrong_password": "Senha errada",
-        "too_many": "Bloqueada por excesso de tentativas"
+        "too_many": "Bloqueada por excesso de tentativas",
+        "wrong_code": "Código errado",
+        "factor_on": "Ligou a segunda etapa",
+        "factor_off": "Desligou a segunda etapa",
+        "factor_reset": "Segunda etapa zerada"
       },
       "methods": {
         "password": "senha",
         "oidc": "SSO",
         "saml": "SAML",
-        "demo": "demonstração"
+        "demo": "demonstração",
+        "administrator": "administrador",
+        "server": "no servidor"
       },
       "previous": "Mais recentes",
       "next": "Mais antigas",
-      "page": "Página {{page}} de {{pages}}"
+      "page": "Página {{page}} de {{pages}}",
+      "by": "por {{name}}"
     },
-    "failed": "Não foi possível carregar."
+    "failed": "Não foi possível carregar.",
+    "factor": {
+      "title": "Verificação em duas etapas",
+      "on": "Ligada",
+      "hint": "Além da senha, entrar pede um código que muda a cada 30 segundos no seu celular. Quem descobrir a senha não entra.",
+      "provider": "Você entrou pela sua empresa (SSO), que cuida da segunda etapa. Aqui nenhum código é pedido a quem entra por ela.",
+      "start": "Ligar",
+      "continue": "Continuar",
+      "scan": "Abra o seu aplicativo de autenticação (Google Authenticator, Microsoft Authenticator, 1Password ou outro) e leia este código com a câmera.",
+      "qr": "Código QR para o aplicativo de autenticação",
+      "byHand": "Não consigo ler o código",
+      "turnOn": "Ligar a verificação",
+      "turnedOn": "Verificação em duas etapas ligada.",
+      "turnedOff": "Verificação em duas etapas desligada.",
+      "code": "Código do aplicativo",
+      "codeHint": "Os 6 números que o aplicativo mostra agora.",
+      "wrongCode": "Este código não vale. Espere o próximo aparecer no aplicativo e tente de novo.",
+      "recoveryCode": "Código de recuperação",
+      "recoveryHint": "Um dos códigos que você guardou ao ligar a verificação. Cada um vale uma vez.",
+      "wrongRecovery": "Este código não vale ou já foi usado.",
+      "useRecovery": "Usar um código de recuperação",
+      "useApp": "Usar o código do aplicativo",
+      "codesTitle": "Guarde os códigos de recuperação",
+      "codesHint": "Se você perder o celular, cada um deles abre a sua conta uma vez. Eles não aparecem de novo. Guarde-os fora do celular.",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "download": "Baixar",
+      "kept": "Já guardei",
+      "since": "Ligada em {{at}}",
+      "left_one": "{{count}} código de recuperação restante",
+      "left_other": "{{count}} códigos de recuperação restantes",
+      "renew": "Gerar novos códigos de recuperação",
+      "renewHint": "Os códigos antigos param de valer.",
+      "turnOff": "Desligar",
+      "turnOffHint": "A sua conta volta a abrir só com a senha.",
+      "loginTitle": "Confirme que é você",
+      "loginHint": "A sua conta usa a verificação em duas etapas.",
+      "back": "Voltar",
+      "expired": "O tempo para informar o código acabou. Entre de novo.",
+      "requiredTitle": "Ligue a verificação em duas etapas",
+      "requiredHint": "{{name}} exige um segundo passo de quem entra com senha. Leva um minuto, e depois tudo abre normalmente.",
+      "memberOff": "Este membro não ligou.",
+      "memberProvider": "Entra só pela empresa (SSO), que cuida da segunda etapa.",
+      "keptBecause": {
+        "yourself": "Para desligar a sua, use Minha conta.",
+        "owner": "Só outro dono pode zerar a de um dono.",
+        "elsewhere": "Esta pessoa também está em outra organização, então não dá para zerar por aqui. Quem cuida do servidor pode."
+      },
+      "reset": "Zerar a verificação",
+      "resetHint": "Use quando a pessoa perdeu o celular e os códigos. Confirme com ela antes: a conta passa a abrir só com a senha. Ela recebe um aviso, e o histórico registra que foi você.",
+      "resetConfirm": "Zerar",
+      "resetDone": "A verificação foi zerada."
+    },
+    "rules": {
+      "title": "Regras de entrada",
+      "factor": "Exigir verificação em duas etapas",
+      "factorHint": "Quem entra com senha precisa ligar a sua para usar a organização. Quem entra pela empresa (SSO) fica de fora: exija no provedor.",
+      "without_one": "{{count}} membro ainda não ligou.",
+      "without_other": "{{count}} membros ainda não ligaram.",
+      "confirmTitle": "Exigir de todos agora?",
+      "confirmHint_one": "{{count}} membro ainda não ligou. Se for você, a próxima tela será a de ligar a sua. Dashboards incorporados, links públicos e envios continuam funcionando.",
+      "confirmHint_other": "{{count}} membros ainda não ligaram e só verão a tela de ligar até fazerem isso. Dashboards incorporados, links públicos e envios continuam funcionando.",
+      "confirm": "Exigir",
+      "saved": "Regras salvas."
+    }
   },
   "apiKeys": {
     "title": "Chaves de API",
@@ -4973,9 +5045,16 @@
     "by": "Criada por {{name}}",
     "revoke": "Revogar",
     "revokeNamed": "Revogar a chave {{name}}",
-    "revokeHint": "Ela para de funcionar na hora, e o que a usa também. O que ela criou continua aqui.",
+    "revokeHint": "Ela para de funcionar na hora, e o que a usa também. O conteúdo que ela criou continua aqui.",
     "revoked": "Chave revogada.",
-    "account": "Chave de API"
+    "account": "Chave de API",
+    "openedNothing": "Ela não abriu nada que continue no ar.",
+    "openedLinks_one": "{{count}} link público criado por ela continua no ar:",
+    "openedLinks_other": "{{count}} links públicos criados por ela continuam no ar:",
+    "openedTokens_one": "{{count}} token de embed gerado por ela vale até {{at}}.",
+    "openedTokens_other": "{{count}} tokens de embed gerados por ela ainda valem, o último até {{at}}.",
+    "withdraw": "Encerrar também o que ela abriu",
+    "withdrawHint": "Marque se a chave pode ter caído em mãos erradas. Se só vai trocá-la por outra, deixe como está: os dashboards abertos nos portais parariam."
   },
   "exports": {
     "open": "Exportar todas as linhas…",

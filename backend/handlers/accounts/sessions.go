@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/factors"
 	"app/models"
 	"app/signins"
 	"app/tokens"
@@ -14,11 +15,28 @@ import (
 // ShowAccount says what the person may do to their account in this session.
 func ShowAccount(r *web.Request) *web.Response {
 	user := r.User[models.User]()
+	factor, err := factors.Of(r, user.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var second struct {
+		On                bool    `json:"on"`
+		Since             *string `json:"since"`
+		RecoveryCodesLeft int     `json:"recoveryCodesLeft"`
+	}
+	if factor != nil {
+		second.On, second.Since = true, api.Time(factor.ConfirmedAt)
+		if second.RecoveryCodesLeft, err = factors.Left(r, factor); err != nil {
+			return web.Fail(err)
+		}
+	}
 
 	return api.OK(struct {
-		HasPassword       bool `json:"hasPassword"`
-		CanChangePassword bool `json:"canChangePassword"`
-	}{user.HasPassword(), user.HasPassword() && user.OnlyIn == 0})
+		Method            models.Method `json:"method"`
+		HasPassword       bool          `json:"hasPassword"`
+		CanChangePassword bool          `json:"canChangePassword"`
+		SecondFactor      any           `json:"secondFactor"`
+	}{user.Method, user.HasPassword(), mayDecide(user), second})
 }
 
 func IndexSessions(r *web.Request) *web.Response {

@@ -39,6 +39,7 @@ type Attempt struct {
 	IPAddress *string        `json:"ipAddress"`
 	CreatedAt *string        `json:"createdAt"`
 	User      *Person        `json:"user,omitzero"`
+	By        *Person        `json:"by,omitzero"`
 }
 
 type Person struct {
@@ -47,13 +48,16 @@ type Person struct {
 	Email string `json:"email"`
 }
 
-// Shown says who each attempt was of when the users were loaded.
+// Shown says who each attempt was of, and who else did it, when they were loaded.
 func Shown(attempts []models.SignIn) []Attempt {
 	shown := make([]Attempt, len(attempts))
 	for i, one := range attempts {
 		shown[i] = Attempt{ID: one.ID, Method: one.Method, Outcome: one.Outcome, Device: one.Device, IPAddress: one.IPAddress, CreatedAt: api.Time(&one.CreatedAt)}
 		if one.User != nil {
 			shown[i].User = &Person{one.User.ULID, one.User.Name, one.User.Email}
+		}
+		if one.By != nil {
+			shown[i].By = &Person{one.By.ULID, one.By.Name, one.By.Email}
 		}
 	}
 
