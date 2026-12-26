@@ -146,12 +146,12 @@ export function EChart({
     });
     ro.observe(el);
 
-    // Host theme changed (dark/light toggle) → re-resolve tokens and re-apply.
+    // Host theme changed (dark/light toggle, or the colors of the organization) → re-resolve tokens and re-apply.
     const updatePreferences = () => {
       chart.setOption(readerOption(blockRef.current, markersRef.current), { notMerge: true });
     };
     const mo = new MutationObserver(updatePreferences);
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'style'] });
     const motion = window.matchMedia?.(REDUCED_MOTION);
     motion?.addEventListener('change', updatePreferences);
 
@@ -177,7 +177,7 @@ export function EChart({
       style={{
         width: '100%',
         height: '100%',
-        minHeight: heightFor(block.type),
+        minHeight: heightFor(block),
         // Positioning context for the event card. ECharts renders into this
         // same node; the card is appended beside its SVG and never affects
         // the layout the chart measures.

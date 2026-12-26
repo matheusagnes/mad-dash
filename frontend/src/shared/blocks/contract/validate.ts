@@ -8,6 +8,7 @@ import { parsePeriodGoal } from '../period-goal';
 
 import type {
   AreaSeries,
+  Axes,
   BadgeItem,
   BarDatum,
   BarsSeries,
@@ -16,27 +17,38 @@ import type {
   Comparison,
   BlockFormat,
   BlockSource,
+  Box,
+  CalendarDay,
   CalloutIntent,
   ConfirmBlock,
   DetailItem,
   DonutDatum,
   DrillKeyRecord,
   FunnelStep,
+  GanttTask,
   GaugeZone,
   Kpi,
   LineSeries,
   ListItem,
+  Look,
   MapBrDatum,
+  Notice,
   PivotBlock,
   PivotMeasure,
   PivotRowSubtotal,
   ProgressItem,
+  SankeyLink,
   ScatterPoint,
+  Shown,
   StageAnnotation,
   StageStep,
   TableColumn,
+  Target,
   TimelineItem,
   Tone,
+  TreeNode,
+  TrendLine,
+  WaterfallStep,
 } from '../types';
 
 const TONES: Tone[] = ['pos', 'warn', 'neg', 'neutral'];
@@ -76,7 +88,19 @@ function cssColor(x: unknown): string | undefined {
   const c = x.trim();
   return CSS_COLOR.test(c) ? c : undefined;
 }
-const FORMAT_KINDS = ['number', 'currency', 'percent', 'url', 'email'];
+const FORMAT_KINDS = ['number', 'currency', 'percent', 'duration', 'date', 'url', 'email'];
+const TIME_UNITS = ['milliseconds', 'seconds', 'minutes', 'hours', 'days'] as const;
+const DATE_STYLES = [
+  'short',
+  'medium',
+  'long',
+  'weekday',
+  'day_month',
+  'month',
+  'month_long',
+  'quarter',
+  'year',
+] as const;
 /**
  * Presentation descriptor — mirror of engine/block.
  * An unknown/absent kind drops the WHOLE descriptor (a hint no renderer
@@ -100,7 +124,153 @@ function blockFormat(x: unknown): BlockFormat | undefined {
     compact: x.compact === true ? true : undefined,
     noSum: x.noSum === true ? true : undefined,
     signed: x.signed === true ? true : undefined,
+    prefix: str(x.prefix),
+    suffix: str(x.suffix),
+    scale: num(x.scale),
+    unit: oneOf(x.unit, TIME_UNITS),
+    date: oneOf(x.date, DATE_STYLES),
   };
+}
+function formats(x: unknown, length: number): Array<BlockFormat | null> | undefined {
+  const list = arr(x).map((f) => blockFormat(f) ?? null);
+  return list.length === length && list.some(Boolean) ? list : undefined;
+}
+const LEGENDS = ['auto', 'bottom', 'right', 'off'] as const;
+function shown(raw: Record<string, unknown>): Shown {
+  return {
+    legend: oneOf(raw.legend, LEGENDS),
+    showValues: raw.showValues === true ? true : undefined,
+  };
+}
+function axes(x: unknown): Axes | undefined {
+  if (!isObj(x)) return undefined;
+  return {
+    x: str(x.x),
+    y: str(x.y),
+    min: num(x.min),
+    max: num(x.max),
+    zero: x.zero === false ? false : undefined,
+    log: x.log === true ? true : undefined,
+    ticks: num(x.ticks),
+  };
+}
+/** All of them numbers, or undefined: one left out would move the others. */
+function numbers(x: unknown, length?: number): number[] | undefined {
+  if (!Array.isArray(x) || (length !== undefined && x.length !== length)) return undefined;
+  return x.every((n): n is number => typeof n === 'number' && Number.isFinite(n)) ? x : undefined;
+}
+function targets(x: unknown): Target[] | undefined {
+  const list = arr(x).flatMap((g): Target[] => {
+    if (!isObj(g)) return [];
+    const value = num(g.value);
+    const values = numbers(g.values);
+    if (value === undefined && values === undefined) return [];
+    return [
+      {
+        label: str(g.label),
+        value,
+        values,
+        missing: places(g.missing, values?.length ?? 0),
+        format: blockFormat(g.format),
+      },
+    ];
+  });
+  return list.length > 0 ? list : undefined;
+}
+function guides(raw: Record<string, unknown>) {
+  const trendLines = arr(raw.trendLines).flatMap((l): TrendLine[] => {
+    const points = isObj(l) ? numbers(l.points) : undefined;
+    return isObj(l) && points
+      ? [{ name: str(l.name) ?? '', color: cssColor(l.color), points }]
+      : [];
+  });
+  return {
+    ...shown(raw),
+    axes: axes(raw.axes),
+    goals: targets(raw.goals),
+    trendLines: trendLines.length > 0 ? trendLines : undefined,
+  };
+}
+function look(x: unknown): Look | null {
+  if (!isObj(x)) return null;
+  const strength = num(x.strength);
+  const bar = numbers(x.bar, 2);
+  const out: Look = {
+    tone: tone(x.tone),
+    label: str(x.label),
+    strength: strength === undefined ? undefined : Math.min(1, Math.max(0, strength)),
+    bar: bar && [bar[0]!, bar[1]!],
+  };
+  return out.tone || out.strength !== undefined || out.bar ? out : null;
+}
+/** One entry for each place, or undefined when they do not match. */
+function matrix<T>(
+  x: unknown,
+  rows: number,
+  columns: number,
+  each: (v: unknown) => T,
+): T[][] | undefined {
+  const all = arr(x).map((row) => arr(row).map(each));
+  return all.length === rows && all.every((row) => row.length === columns) ? all : undefined;
+}
+function notices(x: unknown): Notice[] | undefined {
+  const list = arr(x).flatMap((n): Notice[] => {
+    const reason = isObj(n) ? str(n.reason) : undefined;
+    return isObj(n) && reason
+      ? [{ reason, count: num(n.count), examples: strings(n.examples) }]
+      : [];
+  });
+  return list.length > 0 ? list : undefined;
+}
+function strings(x: unknown): string[] {
+  return arr(x).filter((s): s is string => typeof s === 'string');
+}
+function key(x: unknown): DrillKeyRecord | undefined {
+  const k = drillKeyRecord(x);
+  return Object.keys(k).length ? k : undefined;
+}
+const DAY = /^\d{4}-\d{2}-\d{2}/;
+function day(x: unknown): string | undefined {
+  return typeof x === 'string' && DAY.test(x) ? x.slice(0, 10) : undefined;
+}
+function treeNodes(x: unknown, depth = 0): TreeNode[] {
+  return arr(x).flatMap((n): TreeNode[] => {
+    if (!isObj(n)) return [];
+    const label = str(n.label);
+    const value = num(n.value);
+    if (label === undefined || value === undefined) return [];
+    const children = depth < 5 ? treeNodes(n.children, depth + 1) : [];
+    return [
+      {
+        label,
+        value,
+        color: cssColor(n.color),
+        children: children.length > 0 ? children : undefined,
+        k: key(n.k),
+      },
+    ];
+  });
+}
+/** The series of a chart of bars, whose names and colors are always there. */
+function barsSeries(x: unknown): BarsSeries[] {
+  return arr(x).flatMap((s): BarsSeries[] => {
+    if (!isObj(s)) return [];
+    const name = str(s.name);
+    const values = arr(s.values)
+      .map(num)
+      .filter((n): n is number => n !== undefined);
+    if (name === undefined || values.length === 0) return [];
+    return [
+      {
+        name,
+        color: str(s.color) ?? categoryColor(name),
+        values,
+        missing: places(s.missing, values.length),
+        shares: numbers(s.shares, values.length),
+        format: blockFormat(s.format),
+      },
+    ];
+  });
 }
 /** Indexes of a list, or undefined when there are none. */
 function places(x: unknown, length: number): number[] | undefined {
@@ -122,6 +292,8 @@ function comparisons(x: unknown): Comparison[] | undefined {
         format: blockFormat(item.format),
         dir: oneOf(item.dir, ['up', 'down'] as const),
         tone: item.tone === undefined ? undefined : tone(item.tone),
+        goal: item.goal === true ? true : undefined,
+        reached: num(item.reached),
       },
     ];
   });
@@ -204,6 +376,10 @@ function withMeta(raw: Record<string, unknown>, block: Block): Block {
     if (tool !== undefined) {
       out.source = { tool, args: isObj(s.args) ? (s.args as Record<string, unknown>) : {} };
     }
+  }
+  if (block.type !== 'badges' && block.type !== 'callout') {
+    block.labelFormat = blockFormat(raw.labelFormat);
+    block.notices = notices(raw.notices);
   }
   const events = blockEvents(raw.events);
   if (events !== undefined) {
@@ -377,6 +553,9 @@ export function validatePivot(raw: Record<string, unknown>): PivotBlock | null {
     // stringified raw values, so paths + these names are all a click needs.
     kRowKeys: keyTuple(raw.kRowKeys, rowFields.length),
     kColKeys: keyTuple(raw.kColKeys, colFields.length),
+    rowFormats: formats(raw.rowFormats, rowFields.length),
+    colFormats: formats(raw.colFormats, colFields.length),
+    looks: matrix(raw.looks, rowHeaders.length, width, look),
   };
 }
 
@@ -400,6 +579,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             info: str(it.info),
             color: cssColor(it.color),
             comparisons: comparisons(it.comparisons),
+            look: look(it.look) ?? undefined,
           };
         })
         .filter((x): x is Kpi => x !== null);
@@ -433,6 +613,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             format: blockFormat(raw.format),
             horizontal: raw.horizontal === true,
             data,
+            ...guides(raw),
           }
         : null;
     }
@@ -463,6 +644,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
       return xLabels.length && series.length
         ? {
             type: 'line',
+            ...guides(raw),
             title: str(raw.title),
             unit: str(raw.unit),
             xLabels,
@@ -472,7 +654,8 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
         : null;
     }
 
-    case 'donut': {
+    case 'donut':
+    case 'pie': {
       const data = arr(raw.data)
         .map((d): DonutDatum | null => {
           if (!isObj(d)) return null;
@@ -485,7 +668,8 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
         .filter((x): x is DonutDatum => x !== null);
       return data.length
         ? {
-            type: 'donut',
+            type: raw.type,
+            ...shown(raw),
             title: str(raw.title),
             centerValue: str(raw.centerValue),
             centerLabel: str(raw.centerLabel),
@@ -547,6 +731,11 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
           .filter(isObj)
           .map((row) => ({ group: str(row.group) ?? '', values: numbersByKey(row.values) ?? {} })),
         sums: numbersByKey(raw.sums),
+        looks: arr(raw.looks).flatMap((l) => {
+          const col = isObj(l) ? str(l.col) : undefined;
+          const cells = isObj(l) ? arr(l.cells).map(look) : [];
+          return col !== undefined && cells.length === rows.length ? [{ col, cells }] : [];
+        }),
         // Block-level drill keys aligned with rows (a per-row `k` would
         // collide with a result column named "k").
         k: drillKeyList(raw.k, rows.length),
@@ -615,6 +804,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             color: str(s.color) ?? categoryColor(name),
             points,
             missing: places(s.missing, points.length),
+            shares: numbers(s.shares, points.length),
             format: blockFormat(s.format),
           };
         })
@@ -622,6 +812,8 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
       return xLabels.length && series.length
         ? {
             type: 'area',
+            percent: raw.percent === true ? true : undefined,
+            ...guides(raw),
             title: str(raw.title),
             unit: str(raw.unit),
             xLabels,
@@ -737,6 +929,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             unit: str(raw.unit),
             format: blockFormat(raw.format),
             steps,
+            ...shown(raw),
           }
         : null;
     }
@@ -796,26 +989,12 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
       const categories = arr(raw.categories)
         .map(str)
         .filter((s): s is string => s !== undefined);
-      const series = arr(raw.series)
-        .map((s): BarsSeries | null => {
-          if (!isObj(s)) return null;
-          const name = str(s.name);
-          const values = arr(s.values)
-            .map(num)
-            .filter((n): n is number => n !== undefined);
-          if (name === undefined || values.length === 0) return null;
-          return {
-            name,
-            color: str(s.color) ?? categoryColor(name),
-            values,
-            missing: places(s.missing, values.length),
-            format: blockFormat(s.format),
-          };
-        })
-        .filter((x): x is BarsSeries => x !== null);
+      const series = barsSeries(raw.series);
       return categories.length && series.length
         ? {
             type: 'bars',
+            percent: raw.percent === true ? true : undefined,
+            ...guides(raw),
             title: str(raw.title),
             unit: str(raw.unit),
             stacked: raw.stacked === true,
@@ -828,6 +1007,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
     }
 
     case 'scatter': {
+      const ends = matrix(raw.trendLine, 2, 2, (v) => num(v) ?? 0);
       const points = arr(raw.points)
         .map((p): ScatterPoint | null => {
           if (!isObj(p)) return null;
@@ -845,6 +1025,9 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             yLabel: str(raw.yLabel),
             pointSize: num(raw.pointSize),
             points,
+            axes: axes(raw.axes),
+            goals: targets(raw.goals),
+            trendLine: ends && [ends[0] as [number, number], ends[1] as [number, number]],
           }
         : null;
     }
@@ -856,14 +1039,186 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
       const yLabels = arr(raw.yLabels)
         .map(str)
         .filter((s): s is string => s !== undefined);
-      const values = arr(raw.values).map((row) => arr(row).map((v) => num(v) ?? 0));
-      const ok =
-        xLabels.length > 0 &&
-        yLabels.length > 0 &&
-        values.length === yLabels.length &&
-        values.every((row) => row.length === xLabels.length);
-      return ok
-        ? { type: 'heatmap', title: str(raw.title), unit: str(raw.unit), xLabels, yLabels, values }
+      const values = matrix(raw.values, yLabels.length, xLabels.length, (v) => num(v) ?? null);
+      return xLabels.length > 0 && yLabels.length > 0 && values
+        ? {
+            type: 'heatmap',
+            title: str(raw.title),
+            unit: str(raw.unit),
+            format: blockFormat(raw.format),
+            yFormat: blockFormat(raw.yFormat),
+            xKey: str(raw.xKey),
+            yKey: str(raw.yKey),
+            xLabels,
+            yLabels,
+            values,
+            shades:
+              matrix(raw.shades, yLabels.length, xLabels.length, look) ??
+              values.map((row) => row.map(() => null)),
+            ...shown(raw),
+          }
+        : null;
+    }
+
+    case 'calendar': {
+      const days = arr(raw.days).flatMap((d): CalendarDay[] => {
+        const date = isObj(d) ? day(d.date) : undefined;
+        const value = isObj(d) ? num(d.value) : undefined;
+        return isObj(d) && date !== undefined && value !== undefined
+          ? [{ date, value, shade: look(d.shade) ?? undefined, k: key(d.k) }]
+          : [];
+      });
+      return days.length
+        ? {
+            type: 'calendar',
+            title: str(raw.title),
+            unit: str(raw.unit),
+            format: blockFormat(raw.format),
+            days,
+          }
+        : null;
+    }
+
+    case 'waterfall': {
+      const steps = arr(raw.steps).flatMap((x): WaterfallStep[] => {
+        if (!isObj(x)) return [];
+        const label = str(x.label);
+        const [value, from, to] = [num(x.value), num(x.from), num(x.to)];
+        if (label === undefined || value === undefined || from === undefined || to === undefined) {
+          return [];
+        }
+        return [
+          {
+            label,
+            value,
+            from,
+            to,
+            tone: tone(x.tone) ?? 'neutral',
+            k: key(x.k),
+          },
+        ];
+      });
+      const total = num(raw.total);
+      return steps.length && total !== undefined
+        ? {
+            type: 'waterfall',
+            title: str(raw.title),
+            unit: str(raw.unit),
+            format: blockFormat(raw.format),
+            axes: axes(raw.axes),
+            steps,
+            total,
+            totalLabel: str(raw.totalLabel),
+            ...shown(raw),
+          }
+        : null;
+    }
+
+    case 'radar': {
+      const categories = strings(raw.categories);
+      const series = barsSeries(raw.series).filter((x) => x.values.length === categories.length);
+      const max = num(raw.max);
+      return categories.length && series.length && max !== undefined && max > 0
+        ? {
+            type: 'radar',
+            title: str(raw.title),
+            unit: str(raw.unit),
+            categories,
+            series,
+            max,
+            ...shown(raw),
+          }
+        : null;
+    }
+
+    case 'treemap':
+    case 'sunburst': {
+      const nodes = treeNodes(raw.nodes);
+      return nodes.length
+        ? {
+            type: raw.type,
+            title: str(raw.title),
+            unit: str(raw.unit),
+            format: blockFormat(raw.format),
+            nodes,
+            ...shown(raw),
+          }
+        : null;
+    }
+
+    case 'sankey': {
+      const links = arr(raw.links).flatMap((l): SankeyLink[] => {
+        if (!isObj(l)) return [];
+        const [from, to, value] = [str(l.from), str(l.to), num(l.value)];
+        return from !== undefined && to !== undefined && value !== undefined
+          ? [{ from, to, value, k: key(l.k) }]
+          : [];
+      });
+      return links.length
+        ? {
+            type: 'sankey',
+            title: str(raw.title),
+            unit: str(raw.unit),
+            format: blockFormat(raw.format),
+            links,
+          }
+        : null;
+    }
+
+    case 'boxplot': {
+      const boxes = arr(raw.boxes).flatMap((b): Box[] => {
+        if (!isObj(b)) return [];
+        const label = str(b.label);
+        const five = numbers([b.low, b.q1, b.median, b.q3, b.high], 5);
+        if (label === undefined || !five) return [];
+        const [low, q1, median, q3, high] = five as [number, number, number, number, number];
+        return [
+          {
+            label,
+            count: num(b.count) ?? 0,
+            low,
+            q1,
+            median,
+            q3,
+            high,
+            outliers: numbers(b.outliers),
+            k: key(b.k),
+          },
+        ];
+      });
+      return boxes.length
+        ? {
+            type: 'boxplot',
+            title: str(raw.title),
+            unit: str(raw.unit),
+            format: blockFormat(raw.format),
+            axes: axes(raw.axes),
+            boxes,
+          }
+        : null;
+    }
+
+    case 'gantt': {
+      const tasks = arr(raw.tasks).flatMap((x): GanttTask[] => {
+        if (!isObj(x)) return [];
+        const label = str(x.label);
+        const start = day(x.start);
+        return label !== undefined && start !== undefined
+          ? [
+              {
+                label,
+                start,
+                end: day(x.end),
+                group: str(x.group),
+                color: cssColor(x.color),
+                k: key(x.k),
+              },
+            ]
+          : [];
+      });
+      const [from, to] = [day(raw.from), day(raw.to)];
+      return tasks.length && from !== undefined && to !== undefined
+        ? { type: 'gantt', title: str(raw.title), from, to, tasks }
         : null;
     }
 
@@ -871,23 +1226,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
       const categories = arr(raw.categories)
         .map(str)
         .filter((s): s is string => s !== undefined);
-      const bars = arr(raw.bars)
-        .map((s): BarsSeries | null => {
-          if (!isObj(s)) return null;
-          const name = str(s.name);
-          const values = arr(s.values)
-            .map(num)
-            .filter((n): n is number => n !== undefined);
-          if (name === undefined || values.length === 0) return null;
-          return {
-            name,
-            color: str(s.color) ?? categoryColor(name),
-            values,
-            missing: places(s.missing, values.length),
-            format: blockFormat(s.format),
-          };
-        })
-        .filter((x): x is BarsSeries => x !== null);
+      const bars = barsSeries(raw.bars);
       const lines = arr(raw.lines)
         .map((s): LineSeries | null => {
           if (!isObj(s)) return null;
@@ -909,6 +1248,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
       return categories.length && bars.length && lines.length
         ? {
             type: 'combo',
+            ...guides(raw),
             title: str(raw.title),
             unit: str(raw.unit),
             categories,
@@ -952,6 +1292,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
         variant: oneOf(raw.variant, ['plain', 'kpi'] as const),
         spark: oneOf(raw.spark, ['line', 'area', 'none'] as const),
         comparisons: comparisons(raw.comparisons),
+        look: look(raw.look) ?? undefined,
       };
     }
 
@@ -962,11 +1303,17 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
           const uf = str(d.uf)?.toUpperCase().trim();
           const value = num(d.value);
           if (uf === undefined || uf.length !== 2 || value === undefined) return null;
-          return { uf, value };
+          return { uf, value, shade: look(d.shade) ?? undefined, k: key(d.k) };
         })
         .filter((v): v is MapBrDatum => v !== null);
       return data.length
-        ? { type: 'map_br', title: str(raw.title), unit: str(raw.unit), data }
+        ? {
+            type: 'map_br',
+            title: str(raw.title),
+            unit: str(raw.unit),
+            format: blockFormat(raw.format),
+            data,
+          }
         : null;
     }
 

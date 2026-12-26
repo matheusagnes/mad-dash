@@ -1,0 +1,283 @@
+/* The looks of the numbers, and the charts that are not drawn by ECharts. One file for the
+   studio, the embed and the public page: only their tokens differ. */
+
+.look-pos {
+  --look-color: var(--pos);
+}
+.look-warn {
+  --look-color: var(--warn);
+}
+.look-neg {
+  --look-color: var(--neg);
+}
+.look-neutral {
+  --look-color: var(--muted);
+}
+.look-size {
+  --look-color: var(--c-1);
+}
+/* An image, and not a color: the row under the pointer changes the color of its cells. */
+.look.look.look {
+  --look-back: color-mix(in srgb, var(--look-color) var(--look-mix, 14%), transparent);
+  background-image: linear-gradient(var(--look-back), var(--look-back));
+}
+.look-bar.look-bar {
+  position: relative;
+}
+.look-bar::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  left: calc(8px + (100% - 16px) * var(--look-from));
+  width: calc((100% - 16px) * var(--look-long));
+  min-width: 1px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--look-color);
+}
+.look-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.look-sign {
+  display: inline-flex;
+  color: var(--look-color);
+}
+.look-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.look-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--look-color) 14%, transparent);
+}
+.look-chip svg {
+  color: var(--look-color);
+}
+
+.block-noticed {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.block-noticed > .block {
+  flex: 1;
+  min-height: 0;
+}
+.block-notices {
+  list-style: none;
+  margin: 0;
+  padding: 6px 12px 8px;
+  display: grid;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.block-notices li {
+  display: flex;
+  gap: 5px;
+}
+.block-notices svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.scale-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 12px 8px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.scale-ramp {
+  width: 96px;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--c-1) 12%, var(--surface)),
+    var(--c-1)
+  );
+}
+.scale-from-pos {
+  --scale-from: var(--pos);
+}
+.scale-from-neg {
+  --scale-from: var(--neg);
+}
+.scale-to-pos {
+  --scale-to: var(--pos);
+}
+.scale-to-neg {
+  --scale-to: var(--neg);
+}
+.scale-both {
+  background: linear-gradient(to right, var(--scale-from), var(--surface), var(--scale-to));
+}
+.scale-none {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 6px;
+}
+.scale-gap {
+  width: 12px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px dashed var(--muted);
+}
+
+.brazil {
+  display: block;
+  width: 100%;
+  flex: 1;
+  min-height: 260px;
+  max-height: 640px;
+  padding: 4px 8px;
+  box-sizing: border-box;
+}
+.brazil-state {
+  fill: color-mix(in srgb, var(--look-color) var(--look-mix), var(--surface));
+  stroke: var(--muted);
+  stroke-width: 0.7;
+}
+.brazil-none {
+  fill: var(--surface-2);
+  stroke-dasharray: 3 2;
+}
+.brazil-click {
+  cursor: pointer;
+}
+.brazil-state:hover,
+.brazil-state:focus-visible {
+  stroke: var(--ink);
+  stroke-width: 2;
+  outline: none;
+}
+.brazil-name {
+  pointer-events: none;
+  text-anchor: middle;
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink);
+  stroke: var(--surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.brazil-name tspan {
+  font-weight: 500;
+  font-size: 12px;
+}
+
+.gantt-groups {
+  list-style: none;
+  margin: 0;
+  padding: 6px 12px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+.gantt-groups span {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.gantt-scroll {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  padding: 6px 12px 10px;
+}
+.gantt {
+  --gantt-label: clamp(88px, 28%, 220px);
+  min-width: 420px;
+  font-size: 12px;
+}
+.gantt-head {
+  position: relative;
+  height: 18px;
+  margin-left: var(--gantt-label);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.gantt-head span {
+  position: absolute;
+  white-space: nowrap;
+}
+.gantt-tasks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.gantt-tasks li {
+  display: flex;
+  border-top: 1px solid var(--grid);
+}
+.gantt-label {
+  flex: none;
+  width: var(--gantt-label);
+  box-sizing: border-box;
+  padding: 7px 10px 7px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.gantt-track {
+  position: relative;
+  flex: 1;
+}
+.gantt-track i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--grid);
+}
+.gantt-bar {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  box-sizing: border-box;
+  min-width: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--gantt-color);
+}
+/* It has no last day: the end fades instead of saying one. */
+.gantt-open {
+  background: linear-gradient(
+    to right,
+    var(--gantt-color) 60%,
+    color-mix(in srgb, var(--gantt-color) 25%, transparent)
+  );
+}
+button.gantt-bar {
+  cursor: pointer;
+}
+button.gantt-bar:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}

@@ -8,7 +8,8 @@ import { dataActionLabel, tableRegionLabel } from './accessibility';
 import type { BadgeItem, TableBlock, TableColumn } from './types';
 import { Icon } from './Icon';
 import { Badge } from './Badge';
-import { formatNumber, safeLinkHref } from './format';
+import { formatLabel, formatNumber, safeLinkHref } from './format';
+import { Looked, lookProps } from './Look';
 
 type Row = Record<string, string | number | BadgeItem>;
 
@@ -41,7 +42,13 @@ function Cell({ c, v }: { c: TableColumn; v: Row[string] }) {
     );
   }
 
-  return <>{typeof v === 'number' ? formatNumber(v, c.format) : (v as string)}</>;
+  return <>{written(v, c)}</>;
+}
+
+function written(v: Row[string], c: TableColumn): string {
+  if (typeof v === 'object' && v !== null) return v.label;
+  if (typeof v === 'number' && c.format?.kind !== 'date') return formatNumber(v, c.format);
+  return formatLabel(String(v ?? ''), c.format);
 }
 
 function cellCls(c: TableColumn): string {
@@ -156,6 +163,7 @@ export function DataTable({
     });
   }
 
+  const looks = new Map(block.looks?.map((l) => [l.col, l.cells]));
   const bodyRow = (row: Row, key: string | number, index: number) => (
     <tr
       key={key}
@@ -165,39 +173,28 @@ export function DataTable({
       {cols.map((c, ci) => {
         const v = row[c.key];
         const isLink = c.format?.kind === 'url' || c.format?.kind === 'email';
-        const label =
-          typeof v === 'object' && v !== null
-            ? v.label
-            : typeof v === 'number'
-              ? formatNumber(v, c.format)
-              : String(v ?? '');
-        const action =
-          ci === 0 && onRowClick ? (
-            <button
-              type="button"
-              className="data-action"
-              aria-label={dataActionLabel(
-                [grouped ? String(row[block.groupBy!] ?? '') : '', c.label, label],
-                index + 1,
-              )}
-              onClick={(event) => {
-                event.stopPropagation();
-                onRowClick(index);
-              }}
-            >
-              {isLink ? <Icon name="search" size={14} /> : <Cell c={c} v={v} />}
-            </button>
-          ) : null;
+        const look = looks.get(c.key)?.[index];
+        const { cls, style } = lookProps(look);
+        const action = ci === 0 && onRowClick ? (
+          <button
+            type="button"
+            className="data-action"
+            aria-label={dataActionLabel([grouped ? String(row[block.groupBy!] ?? '') : '', c.label, written(v, c)], index + 1)}
+            onClick={(event) => { event.stopPropagation(); onRowClick(index); }}
+          >
+            {isLink ? <Icon name="search" size={14} /> : <Cell c={c} v={v} />}
+          </button>
+        ) : null;
         return (
-          <td key={ci} className={cellCls(c)} data-value={typeof v === 'number' ? v : undefined}>
-            {action && !isLink ? (
-              action
-            ) : (
-              <>
-                <Cell c={c} v={v} />
-                {action}
-              </>
-            )}
+          <td
+            key={ci}
+            className={cellCls(c) + cls}
+            style={style}
+            data-value={typeof v === 'number' ? v : undefined}
+          >
+            <Looked look={look}>
+              {action && !isLink ? action : <><Cell c={c} v={v} />{action}</>}
+            </Looked>
           </td>
         );
       })}

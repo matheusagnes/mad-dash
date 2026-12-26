@@ -9,19 +9,32 @@ import type {
   AreaBlock,
   BarBlock,
   BarsBlock,
-  Block,
   ComboBlock,
   DonutBlock,
   FunnelBlock,
-  BlockFormat,
   GaugeBlock,
-  HeatmapBlock,
   ScatterBlock,
   LineBlock,
+  Block,
 } from '../types';
-import { gaps } from '../gaps';
+import { formatLabel, formatNumber } from '../format';
 import { markerLabel, overflowLabel, type EventMarker } from '../annotations';
-import { baseOption, fmtBR, resolveColor, resolveTheme, type ResolvedTheme } from './theme';
+import {
+  catAxis,
+  frame,
+  goalMark,
+  guideSeries,
+  inkOn,
+  money,
+  shared,
+  sharedFormat,
+  valAxis,
+  valueLabel,
+  zoom,
+  ZOOM_ROOM,
+} from './parts';
+import { shapeToOption, type ShapeBlock } from './shapes';
+import { baseOption, escaped, fmtBR, resolveColor, resolveTheme, type ResolvedTheme } from './theme';
 
 export type EChartableBlock =
   | BarBlock
@@ -32,85 +45,25 @@ export type EChartableBlock =
   | GaugeBlock
   | FunnelBlock
   | ScatterBlock
-  | HeatmapBlock
-  | ComboBlock;
+  | ComboBlock
+  | ShapeBlock;
 
-export const ECHARTABLE = new Set([
-  'bar', 'bars', 'line', 'area', 'donut', 'gauge', 'funnel', 'scatter', 'heatmap', 'combo',
+const ECHARTABLE = new Set([
+  'bar', 'bars', 'line', 'area', 'donut', 'pie', 'gauge', 'funnel', 'scatter', 'combo',
+  'heatmap', 'calendar', 'waterfall', 'radar', 'treemap', 'sunburst', 'sankey', 'boxplot',
 ]);
 
-/** Suggested height per type (the dashboard card stretches via ResizeObserver). */
-export function heightFor(type: string): number {
-  switch (type) {
+/** The least height of a chart (the dashboard card stretches it). */
+export function heightFor(block: EChartableBlock): number {
+  switch (block.type) {
     case 'donut': return 240;
     case 'gauge': return 220;
-    case 'heatmap': return 260;
+    case 'calendar': return 30 + 140 * new Set(block.days.map((d) => d.date.slice(0, 4))).size;
+    case 'sankey':
+    case 'radar':
+    case 'sunburst': return 300;
     default: return 260;
   }
-}
-
-const axisBase = (t: ResolvedTheme) => ({
-  axisLine: { show: false },
-  axisTick: { show: false },
-  axisLabel: { color: t.muted, fontSize: 11, hideOverlap: true },
-  splitLine: { lineStyle: { color: t.grid } },
-});
-
-const gridBase = { left: 8, right: 12, top: 30, bottom: 4, containLabel: true };
-
-const catAxis = (t: ResolvedTheme, labels: string[], horizontal = false) => ({
-  type: 'category' as const,
-  data: labels,
-  ...axisBase(t),
-  splitLine: { show: false },
-  axisLabel: {
-    color: t.muted,
-    fontSize: 11,
-    hideOverlap: true,
-    interval: horizontal ? 0 : 'auto',
-    width: 96,
-    overflow: 'truncate' as const,
-  },
-});
-
-const valAxis = (t: ResolvedTheme, format?: BlockFormat) => ({
-  type: 'value' as const,
-  ...axisBase(t),
-  axisLabel: { color: t.muted, fontSize: 10.5, formatter: (v: number) => fmtBR(v, format) },
-});
-
-const legendBase = (t: ResolvedTheme) => ({
-  top: 0,
-  left: 0,
-  itemWidth: 10,
-  itemHeight: 10,
-  icon: 'roundRect',
-  textStyle: { color: t.ink2, fontSize: 11.5 },
-});
-
-/**
- * Tooltip/label value formatter. A `format` descriptor renders the value
- * itself (currency symbol, percent, decimals); `unit` remains the free-text
- * suffix it always was, and is suppressed for currencies so "R$ 12 USD"
- * cannot happen.
- */
-const money = (unit?: string, format?: BlockFormat) => (v: number) => {
-  const text = fmtBR(v, format);
-  return unit && format?.kind !== 'currency' ? `${text} ${unit}` : text;
-};
-
-/** The one descriptor a multi-series chart can put on a shared value axis:
- *  only when every series agrees, otherwise the axis stays neutral. */
-function sharedFormat(series: Array<{ format?: BlockFormat }>): BlockFormat | undefined {
-  const first = series[0]?.format;
-  if (!first) return undefined;
-  const same = series.every(
-    (s) =>
-      s.format?.kind === first.kind &&
-      s.format?.currency === first.currency &&
-      s.format?.decimals === first.decimals,
-  );
-  return same ? first : undefined;
 }
 
 /** Data item of one event markLine; `mi` routes a click back to the marker. */
@@ -145,7 +98,8 @@ function eventMarkLine(
   const data: MarkLineItem[] = markers.map((marker, mi) => {
     const color = resolveColor(marker.color, t.muted);
     return {
-      xAxis: labels[marker.x] ?? marker.x,
+      // Two dates may be written the same way, as the same day of two years.
+      xAxis: labels.indexOf(labels[marker.x] ?? '') === marker.x ? labels[marker.x] : marker.x,
       mi,
       lineStyle: { color, width: 1.2, type: 'dashed' as const, opacity: 0.9 },
       label: {
@@ -189,6 +143,11 @@ function axisLabelsOf(block: EChartableBlock): string[] {
   }
 }
 
+/** Dates are drawn as the reader writes them. */
+function labelsOf(block: EChartableBlock): string[] {
+  return axisLabelsOf(block).map((label) => formatLabel(label, block.labelFormat));
+}
+
 export function blockToOption(
   block: EChartableBlock,
   /** Collapsed event markers to draw (see shared/blocks/annotations.ts). */
@@ -196,132 +155,177 @@ export function blockToOption(
 ): Record<string, unknown> {
   const t = resolveTheme();
   const base = baseOption(t);
+  const tooltip = base.tooltip as object;
   const col = (c: string | undefined, name: string) => resolveColor(c ?? categoryColor(name), t.palette[0]);
-  const markLine = eventMarkLine(markers, axisLabelsOf(block), t);
-  // Markers hang their label off the TOP of the rule; without extra headroom
-  // the first one would sit on the legend.
-  const grid = markLine ? { ...gridBase, top: 30 + 16 } : gridBase;
+  const labels = labelsOf(block);
+  const markLine = eventMarkLine(markers, labels, t);
   /** Attaches the markLine to the FIRST series — one per chart, not per series. */
   const withMarkLine = <T extends Array<Record<string, unknown>>>(series: T): T => {
     if (markLine && series.length > 0) series[0] = { ...series[0], markLine };
     return series;
   };
+  // Markers hang their label off the TOP of the rule; without extra headroom
+  // the first one would sit on the legend.
+  const headroom = markLine ? 16 : 0;
 
   switch (block.type) {
     case 'bar': {
       const horizontal = block.horizontal === true;
-      const labels = block.data.map((d) => d.label);
       const values = block.data.map((d) => ({
         value: d.value,
         itemStyle: { color: col(d.color, d.label), borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] },
       }));
+      const say = money(block.unit, block.format);
+      const { grid } = frame(t, { legend: 'off', axes: block.axes }, { top: 18 + headroom });
       return {
         ...base,
-        tooltip: { ...(base.tooltip as object), trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: money(block.unit, block.format) },
+        tooltip: { ...tooltip, trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: say },
         grid,
-        [horizontal ? 'yAxis' : 'xAxis']: { ...catAxis(t, labels, horizontal), inverse: horizontal },
-        [horizontal ? 'xAxis' : 'yAxis']: valAxis(t, block.format),
-        series: withMarkLine([{
-          type: 'bar',
-          data: values,
-          barMaxWidth: 38,
-          label: { show: block.data.length <= 14, position: horizontal ? 'right' : 'top', color: t.ink2, fontSize: 10.5, formatter: ({ value }: { value: number }) => fmtBR(value, block.format) },
-        }]),
+        [horizontal ? 'yAxis' : 'xAxis']: { ...catAxis(t, labels, horizontal, block.axes), inverse: horizontal },
+        [horizontal ? 'xAxis' : 'yAxis']: valAxis(t, block.format, block.axes),
+        series: withMarkLine([
+          {
+            type: 'bar',
+            data: values,
+            barMaxWidth: 38,
+            label: { show: block.showValues === true || block.data.length <= 14, position: horizontal ? 'right' : 'top', color: t.ink2, fontSize: 10.5, formatter: ({ value }: { value: number }) => fmtBR(value, block.format) },
+            labelLayout: { hideOverlap: true },
+          },
+          ...guideSeries(t, block, labels.length, { horizontal, format: block.format }),
+        ]),
       };
     }
 
     case 'bars': {
       const horizontal = block.horizontal === true;
+      const format = block.percent ? PERCENT : sharedFormat(block.series);
+      const zooms = horizontal ? undefined : zoom(t, labels, block.categories);
+      const { legend, grid } = frame(t, block, { top: headroom, bottom: zooms ? ZOOM_ROOM : 0 });
+      const stacked = block.stacked || block.percent;
       return {
         ...base,
-        tooltip: { ...(base.tooltip as object), trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: money(block.unit, sharedFormat(block.series)) },
-        legend: legendBase(t),
-        grid: { ...grid, top: grid.top + 4 },
-        [horizontal ? 'yAxis' : 'xAxis']: { ...catAxis(t, block.categories, horizontal), inverse: horizontal },
-        [horizontal ? 'xAxis' : 'yAxis']: valAxis(t, sharedFormat(block.series)),
-        series: withMarkLine(block.series.map((s) => ({
-          name: s.name,
-          type: 'bar',
-          stack: block.stacked ? 'total' : undefined,
-          data: gaps(s.values, s.missing),
-          barMaxWidth: 34,
-          itemStyle: { color: col(s.color, s.name), borderRadius: block.stacked ? 0 : 3 },
-        }))),
+        tooltip: { ...tooltip, trigger: 'axis', axisPointer: { type: 'shadow' } },
+        legend,
+        grid,
+        dataZoom: zooms,
+        [horizontal ? 'yAxis' : 'xAxis']: { ...catAxis(t, labels, horizontal, block.axes), inverse: horizontal },
+        [horizontal ? 'xAxis' : 'yAxis']: { ...valAxis(t, format, block.axes), ...(block.percent && WHOLE) },
+        series: withMarkLine([
+          ...block.series.map((s) => {
+            const { data, tooltip, text } = shared(s, s.values, block.percent, block.unit);
+            const color = col(s.color, s.name);
+            return {
+              name: s.name,
+              type: 'bar',
+              stack: stacked ? 'total' : undefined,
+              data,
+              tooltip,
+              barMaxWidth: 34,
+              itemStyle: { color, borderRadius: stacked ? 0 : 3 },
+              ...inside(valueLabel(t, block.showValues, stacked ? 'inside' : horizontal ? 'right' : 'top', text), color),
+            };
+          }),
+          ...guideSeries(t, block, labels.length, { horizontal, format }),
+        ]),
       };
     }
 
     case 'line':
     case 'area': {
       const isArea = block.type === 'area';
+      const percent = isArea && block.percent;
+      const format = percent ? PERCENT : sharedFormat(block.series);
+      const zooms = zoom(t, labels, block.xLabels);
+      const { legend, grid } = frame(t, block, { top: headroom, bottom: zooms ? ZOOM_ROOM : 0 });
       return {
         ...base,
-        tooltip: { ...(base.tooltip as object), trigger: 'axis', valueFormatter: money(block.unit, sharedFormat(block.series)) },
-        legend: legendBase(t),
-        grid: { ...grid, top: grid.top + 4 },
-        xAxis: { ...catAxis(t, block.xLabels), boundaryGap: isArea },
-        yAxis: valAxis(t),
-        series: withMarkLine(block.series.map((s) => {
-          const c = col(s.color, s.name);
-          const wantsArea = isArea || ('area' in s && s.area === true);
-          return {
-            name: s.name,
-            type: 'line',
-            data: gaps(s.points, s.missing),
-            smooth: 0.25,
-            symbolSize: 6,
-            showSymbol: block.xLabels.length <= 20,
-            stack: isArea ? 'total' : undefined,
-            lineStyle: { width: 2.4, color: c, type: !isArea && 'dashed' in s && s.dashed ? 'dashed' : 'solid' },
-            itemStyle: { color: c },
-            areaStyle: wantsArea ? { opacity: isArea ? 0.55 : 0.16, color: c } : undefined,
-          };
-        })),
+        tooltip: { ...tooltip, trigger: 'axis' },
+        legend,
+        grid,
+        dataZoom: zooms,
+        xAxis: { ...catAxis(t, labels, false, block.axes), boundaryGap: isArea },
+        yAxis: { ...valAxis(t, format, block.axes), ...(percent && WHOLE) },
+        series: withMarkLine([
+          ...block.series.map((s) => {
+            const c = col(s.color, s.name);
+            const wantsArea = isArea || ('area' in s && s.area === true);
+            const { data, tooltip, text } = shared('shares' in s ? s : { ...s, shares: undefined }, s.points, percent, block.unit);
+            return {
+              name: s.name,
+              type: 'line',
+              data,
+              tooltip,
+              smooth: 0.25,
+              symbolSize: 6,
+              showSymbol: block.xLabels.length <= 20,
+              stack: isArea ? 'total' : undefined,
+              lineStyle: { width: 2.4, color: c, type: !isArea && 'dashed' in s && s.dashed ? 'dashed' : 'solid' },
+              itemStyle: { color: c },
+              areaStyle: wantsArea ? { opacity: isArea ? 0.55 : 0.16, color: c } : undefined,
+              ...valueLabel(t, block.showValues, 'top', text),
+            };
+          }),
+          ...guideSeries(t, block, labels.length, { format }),
+        ]),
       };
     }
 
-    case 'donut': {
+    case 'donut':
+    case 'pie': {
       const total = block.data.reduce((a, d) => a + d.value, 0) || 1;
+      const place = block.legend ?? 'auto';
+      const isPie = block.type === 'pie';
+      const names = block.data.map((d) => formatLabel(d.label, block.labelFormat));
+      const share = (value: number) => formatNumber(value / total, { kind: 'percent' });
+      const { legend } = frame(t, { legend: place === 'auto' ? 'right' : place });
+      // 72%/33%: with 82%/31% the ring touched the left edge on a wide
+      // dashboard card (~2px left over) and looked "clipped".
+      const center = place === 'auto' || place === 'right' ? ['33%', '50%'] : ['50%', place === 'bottom' ? '45%' : '50%'];
+      const title = [block.centerValue ?? '', block.centerLabel ?? ''].filter(Boolean).join('\n');
+      const slices = {
+        type: 'pie',
+        radius: isPie ? '72%' : ['52%', '72%'],
+        center,
+        avoidLabelOverlap: true,
+        itemStyle: { borderColor: t.surface, borderWidth: 2 },
+        label: block.showValues
+          ? { show: true, color: t.ink2, fontSize: 11, formatter: ({ name, value }: { name: string; value: number }) => `${name}\n${fmtBR(value, block.format)}` }
+          : { show: false },
+        labelLine: { show: block.showValues === true, lineStyle: { color: t.muted } },
+        emphasis: { scaleSize: 4 },
+        data: block.data.map((d, i) => ({ name: names[i], value: d.value, itemStyle: { color: col(d.color, d.label) } })),
+      };
       return {
         ...base,
         tooltip: {
-          ...(base.tooltip as object),
+          ...tooltip,
           trigger: 'item',
-          formatter: ({ name, value, percent }: { name: string; value: number; percent: number }) =>
-            `${name}<br/><b>${fmtBR(value, block.format)}</b> (${percent.toFixed(1).replace('.', ',')}%)`,
+          formatter: ({ name, value }: { name: string; value: number }) =>
+            `${escaped(name)}<br/><b>${fmtBR(value, block.format)}</b> (${share(value)})`,
         },
         legend: {
-          orient: 'vertical',
-          right: 0,
-          top: 'middle',
-          itemWidth: 10,
-          itemHeight: 10,
+          ...legend,
+          data: names,
           icon: 'circle',
-          textStyle: { color: t.ink2, fontSize: 11.5, width: 150, overflow: 'truncate' },
           formatter: (name: string) => {
-            const d = block.data.find((x) => x.label === name);
+            const d = block.data[names.indexOf(name)];
             return d ? `${name}  ${Math.round((d.value / total) * 100)}%` : name;
           },
         },
-        series: [{
-          type: 'pie',
-          // 72%/33%: with 82%/31% the ring touched the left edge on a wide
-          // dashboard card (~2px left over) and looked "clipped".
-          radius: ['52%', '72%'],
-          center: ['33%', '50%'],
-          avoidLabelOverlap: true,
-          itemStyle: { borderColor: t.surface, borderWidth: 2 },
-          label: {
-            show: !!(block.centerValue || block.centerLabel),
-            position: 'center',
-            formatter: [block.centerValue ?? '', block.centerLabel ?? ''].filter(Boolean).join('\n'),
-            color: t.ink,
-            fontSize: 15,
-            fontWeight: 700,
-            lineHeight: 19,
-          },
-          emphasis: { scaleSize: 4 },
-          data: block.data.map((d) => ({ name: d.label, value: d.value, itemStyle: { color: col(d.color, d.label) } })),
-        }],
+        series: [
+          slices,
+          ...(title && !isPie
+            ? [{
+                type: 'pie',
+                radius: [0, 0],
+                center,
+                silent: true,
+                tooltip: { show: false },
+                label: { show: true, position: 'center', formatter: title, color: t.ink, fontSize: 15, fontWeight: 700, lineHeight: 19 },
+                data: [{ value: 1, name: '' }],
+              }]
+            : []),
+        ],
       };
     }
 
@@ -329,9 +333,8 @@ export function blockToOption(
       const min = block.min ?? 0;
       const max = block.max || 100;
       const zones = (block.zones ?? []).slice(0, 5);
-      const toneColor: Record<string, number> = { pos: 3, warn: 4, neg: 5, neutral: 0 };
       const axisColor: Array<[number, string]> = zones.length
-        ? zones.map((z) => [Math.min(1, (z.upTo - min) / (max - min || 1)), t.palette[toneColor[z.tone] ?? 0]] as [number, string])
+        ? zones.map((z) => [Math.min(1, (z.upTo - min) / (max - min || 1)), t.tones[z.tone]] as [number, string])
         : [[1, t.palette[0]]];
       if (zones.length && axisColor[axisColor.length - 1][0] < 1) axisColor.push([1, t.grid]);
       return {
@@ -376,9 +379,12 @@ export function blockToOption(
           sort: 'none',
           gap: 3,
           minSize: '12%',
-          label: { position: 'inside', color: '#fff', fontSize: 11.5, formatter: ({ name, value }: { name: string; value: number }) => `${name}  ${fmtBR(value, block.format)}` },
+          label: { position: 'inside', fontSize: 11.5, formatter: ({ name, value }: { name: string; value: number }) => `${name}  ${fmtBR(value, block.format)}` },
           itemStyle: { borderWidth: 0 },
-          data: block.steps.map((s) => ({ name: s.label, value: s.value, itemStyle: { color: col(s.color, s.label) } })),
+          data: block.steps.map((s) => {
+            const color = col(s.color, s.label);
+            return { name: formatLabel(s.label, block.labelFormat), value: s.value, itemStyle: { color }, label: { color: inkOn(color) } };
+          }),
         }],
       };
 
@@ -391,17 +397,23 @@ export function blockToOption(
       const bpx = block.pointSize && block.pointSize > 0 ? block.pointSize : 8;
       const sizeOf = (p: (typeof block.points)[number]) =>
         bubbles ? bpx + ((p.size ?? 0) / sMax) * bpx * 2 : bpx;
+      const xTitle = block.axes?.x ?? block.xLabel;
+      const yTitle = block.axes?.y ?? block.yLabel;
+      const axes = { ...block.axes, x: xTitle, y: yTitle };
+      const { grid } = frame(t, { legend: 'off', axes }, { top: 4 });
+      const goals = (block.goals ?? []).filter((goal) => goal.value !== undefined);
       return {
         ...base,
         tooltip: {
-          ...(base.tooltip as object),
+          ...tooltip,
           trigger: 'item',
           formatter: ({ data }: { data: { name?: string; value: [number, number] } }) =>
-            `${data.name ?? ''}<br/>${block.xLabel ?? 'x'}: <b>${fmtBR(data.value[0])}</b><br/>${block.yLabel ?? 'y'}: <b>${fmtBR(data.value[1])}</b>`,
+            `${escaped(data.name ?? '')}<br/>${escaped(xTitle ?? 'x')}: <b>${fmtBR(data.value[0])}</b><br/>${escaped(yTitle ?? 'y')}: <b>${fmtBR(data.value[1])}</b>`,
         },
-        grid: { ...gridBase, top: 16 },
-        xAxis: { ...valAxis(t), name: block.xLabel, nameTextStyle: { color: t.muted, fontSize: 10.5 } },
-        yAxis: { ...valAxis(t), name: block.yLabel, nameTextStyle: { color: t.muted, fontSize: 10.5 } },
+        grid,
+        // The range, the zero and the logarithm are of the vertical axis, as in the other charts.
+        xAxis: { ...valAxis(t, undefined, { y: xTitle }), scale: axes.zero === false },
+        yAxis: valAxis(t, undefined, axes),
         series: [{
           type: 'scatter',
           data: block.points.map((p) => ({
@@ -413,74 +425,92 @@ export function blockToOption(
           })),
           itemStyle: { color: t.palette[0], opacity: 0.78 },
           emphasis: { itemStyle: { opacity: 1 } },
-        }],
-      };
-    }
-
-    case 'heatmap': {
-      const flat = block.values.flat();
-      const max = Math.max(...flat) || 1;
-      const data: Array<[number, number, number]> = [];
-      block.yLabels.forEach((_, y) => block.xLabels.forEach((__, x) => data.push([x, y, block.values[y]?.[x] ?? 0])));
-      return {
-        ...base,
-        tooltip: {
-          ...(base.tooltip as object),
-          formatter: ({ data: d }: { data: [number, number, number] }) =>
-            `${block.yLabels[d[1]]} × ${block.xLabels[d[0]]}<br/><b>${fmtBR(d[2])}</b>${block.unit ? ` ${block.unit}` : ''}`,
         },
-        grid: { ...gridBase, top: 8, right: 8 },
-        xAxis: { ...catAxis(t, block.xLabels), splitArea: { show: true } },
-        yAxis: { ...catAxis(t, block.yLabels), splitArea: { show: true } },
-        visualMap: {
-          min: 0,
-          max,
-          show: false,
-          inRange: { color: [t.grid, t.palette[0]] },
-        },
-        series: [{
-          type: 'heatmap',
-          data,
-          label: { show: block.xLabels.length * block.yLabels.length <= 96, color: t.ink2, fontSize: 10, formatter: ({ data: d }: { data: [number, number, number] }) => fmtBR(d[2]) },
-          itemStyle: { borderColor: t.surface, borderWidth: 2, borderRadius: 3 },
-        }],
+        ...(block.trendLine
+          ? [{
+              type: 'line',
+              data: block.trendLine,
+              symbol: 'none',
+              silent: true,
+              lineStyle: { color: t.ink2, width: 1.8, type: [2, 4], cap: 'round' },
+            }]
+          : []),
+        ...goals.map((goal) => ({
+          type: 'line',
+          // Not seen: it is what makes the axis reach the goal.
+          data: [[Math.min(...block.points.map((p) => p.x)), goal.value]],
+          symbol: 'none',
+          silent: true,
+          markLine: goalMark(t, goal, 'yAxis'),
+        }))],
       };
     }
 
     case 'combo': {
       const dual = block.dualAxis === true;
+      const all = sharedFormat([...block.bars, ...block.lines]);
+      const left = dual ? sharedFormat(block.bars) : all;
+      const zooms = zoom(t, labels, block.categories);
+      const { legend, grid } = frame(t, block, { top: headroom, bottom: zooms ? ZOOM_ROOM : 0 });
       return {
         ...base,
-        tooltip: { ...(base.tooltip as object), trigger: 'axis', valueFormatter: money(block.unit, sharedFormat([...block.bars, ...block.lines])) },
-        legend: legendBase(t),
-        grid: { ...grid, top: grid.top + 4, right: dual ? 8 : 12 },
-        xAxis: catAxis(t, block.categories),
+        tooltip: { ...tooltip, trigger: 'axis' },
+        legend,
+        grid,
+        dataZoom: zooms,
+        xAxis: catAxis(t, labels, false, block.axes),
         // Dual axis: each well keeps its own intent (bars in BRL, lines in %).
         yAxis: dual
-          ? [valAxis(t, sharedFormat(block.bars)), { ...valAxis(t, sharedFormat(block.lines)), splitLine: { show: false } }]
-          : valAxis(t, sharedFormat([...block.bars, ...block.lines])),
+          ? [valAxis(t, left, block.axes), { ...valAxis(t, sharedFormat(block.lines)), splitLine: { show: false } }]
+          : valAxis(t, left, block.axes),
         series: withMarkLine([
-          ...block.bars.map((s) => ({
-            name: s.name,
-            type: 'bar' as const,
-            data: gaps(s.values, s.missing),
-            barMaxWidth: 30,
-            itemStyle: { color: col(s.color, s.name), borderRadius: 3 },
-          })),
-          ...block.lines.map((s) => ({
-            name: s.name,
-            type: 'line' as const,
-            yAxisIndex: dual ? 1 : 0,
-            data: gaps(s.points, s.missing),
-            smooth: 0.25,
-            symbolSize: 7,
-            lineStyle: { width: 2.6, color: col(s.color, s.name), type: s.dashed ? ('dashed' as const) : ('solid' as const) },
-            itemStyle: { color: col(s.color, s.name) },
-          })),
+          ...block.bars.map((s) => {
+            const { data, tooltip, text } = shared(s, s.values, false, block.unit);
+            return {
+              name: s.name,
+              type: 'bar' as const,
+              data,
+              tooltip,
+              barMaxWidth: 30,
+              itemStyle: { color: col(s.color, s.name), borderRadius: 3 },
+              ...valueLabel(t, block.showValues, 'top', text),
+            };
+          }),
+          ...block.lines.map((s) => {
+            const { data, tooltip, text } = shared({ ...s, shares: undefined }, s.points, false, block.unit);
+            return {
+              name: s.name,
+              type: 'line' as const,
+              yAxisIndex: dual ? 1 : 0,
+              data,
+              tooltip,
+              smooth: 0.25,
+              symbolSize: 7,
+              lineStyle: { width: 2.6, color: col(s.color, s.name), type: s.dashed ? ('dashed' as const) : ('solid' as const) },
+              itemStyle: { color: col(s.color, s.name) },
+              ...valueLabel(t, block.showValues, 'top', text),
+            };
+          }),
+          ...guideSeries(t, block, labels.length, { format: left }),
         ] as Array<Record<string, unknown>>),
       };
     }
+
+    default:
+      return shapeToOption(block, t, base);
   }
+}
+
+const PERCENT = { kind: 'percent' } as const;
+/** All of 100%, and nothing after it. */
+const WHOLE = { min: 0, max: 1 };
+
+/** A label inside a bar is read over its color. */
+function inside(option: Record<string, unknown>, color: string): Record<string, unknown> {
+  const label = option.label as Record<string, unknown> | undefined;
+  return label?.position === 'inside'
+    ? { ...option, label: { ...label, color: inkOn(color) } }
+    : option;
 }
 
 export function isEChartable(block: Block): block is EChartableBlock {

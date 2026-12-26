@@ -160,7 +160,7 @@ export function ResultStage({
         {block !== null ? (
           <BlockRenderer
             block={block}
-            onDataClick={(p) => onClick({ kind: 'chart', dataIndex: p.dataIndex })}
+            onDataClick={(p) => onClick({ kind: 'chart', dataIndex: p.dataIndex, data: p.data })}
             onTableRowClick={(rowIndex) => onClick({ kind: 'table', rowIndex })}
             onPivotCellClick={(info) =>
               onClick({ kind: 'pivot', rowPath: info.rowPath, colPath: info.colPath })
