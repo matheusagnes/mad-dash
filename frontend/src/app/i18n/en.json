@@ -2049,26 +2049,35 @@
       "action": "Replace",
       "moves": "It changes {{models}} models, {{cards}} cards and {{dashboards}} published dashboards.",
       "nothingBreaks": "The other connection has every table and column that they use.",
-      "breaks_one": "{{count}} would stop working",
-      "breaks_other": "{{count}} would stop working",
-      "known": "I know that these stop working until somebody mends them",
+      "breaks_one": "{{count}} problem",
+      "breaks_other": "{{count}} problems",
+      "known": "I saw the problems and want to replace it anyway",
       "doneTitle": "Connection replaced",
       "done": "What read {{from}} reads {{to}} now. The connection before is still there, and you can delete it.",
       "problems": {
         "missing_tables": "Tables that are not there: {{names}}",
         "missing_columns": "Columns that are not there: {{names}}",
         "other_sql": "It is written for the other kind of database",
-        "unreadable": "What is stored of it cannot be read"
+        "unreadable": "What is stored of it cannot be read",
+        "shows_hidden": "Columns that are hidden here and not there: {{names}}",
+        "shows_hidden_whole": "The table is hidden here and not there"
       },
       "warnings": {
         "opens_content": "This connection is only for some people, and the other one is for everybody: more people will read these numbers.",
         "closes_content": "The other connection is only for some people: the rest stop seeing these numbers.",
-        "leaves_names": "The names and hidden columns of the tables stay with the connection before. Set them again on the other one."
+        "leaves_names": "The names of tables and columns stay with the connection before. Set them again on the other one."
       },
       "reasons": {
         "same_source": "It already reads from this connection.",
-        "unprotected": "This connection has rules about rows and the other one has none, so people would read more than they may. Protect the other one first.",
+        "unprotected": "People would read more than they may in the other connection. Change its rules about rows first.",
         "review_stale": "Something changed since you checked. Check again."
+      },
+      "access": {
+        "title": "The rules about rows of the other connection are not the same:",
+        "closed": "It has no rule there: only administrators will read this table.",
+        "more_rows": "Some people would see rows that they do not see today.",
+        "more_columns": "Some people would see columns that they do not see today: {{names}}",
+        "stops": "Change the rules of the other connection before you replace this one."
       }
     },
     "diagram": {

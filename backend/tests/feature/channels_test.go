@@ -20,11 +20,13 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mailtest"
+	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
 	"app/exports"
 	"app/models"
 	"app/tests"
+	"app/webhooks"
 )
 
 // The customers of the test. The names that start with qx are for nobody but Ana. Eva reads
@@ -89,6 +91,9 @@ type market struct {
 
 func TestNoChannelGivesWhatARuleHides(t *testing.T) {
 	m := openMarket(t, nil)
+	// It hears of all that the other parts do.
+	system := listen(t)
+	hook := system.tell(t, m.client, m.ana.Token, webhooks.Events...)
 
 	t.Run("reads", m.reads)
 	t.Run("questions", m.questions)
@@ -98,6 +103,51 @@ func TestNoChannelGivesWhatARuleHides(t *testing.T) {
 	t.Run("deliveries", m.deliveries)
 	t.Run("files", m.files)
 	t.Run("outside", m.outside)
+	t.Run("webhooks", func(t *testing.T) { m.webhooks(t, system, hook) })
+}
+
+var anyULID = regexp.MustCompile(`[0-9A-HJKMNP-TV-Z]{26}`)
+
+// webhooks go to another system, where nobody knows who reads them: no message may have what a
+// rule hides from anybody, not even when it was Ana who did it. What is stored is what is sent.
+func (m *market) webhooks(t *testing.T, system *listener, hook madeHook) {
+	hidden := slices.Concat(secrets, ofSouth, ofNorth)
+	clean := func(what, body string) {
+		t.Helper()
+		body = strings.ToLower(anyULID.ReplaceAllString(body, "")) // which could have any number
+		for _, word := range hidden {
+			if at := strings.Index(body, word); at >= 0 {
+				t.Errorf("%s has %q: …%s…", what, word, body[max(0, at-160):min(len(body), at+80)])
+
+				return
+			}
+		}
+	}
+	heard := map[string]bool{}
+	for _, one := range system.all() {
+		heard[one.Event] = true
+		clean("a message about "+one.Event, one.body)
+	}
+	stored, err := model.Query[models.WebhookDelivery]().Get(m.client.Context())
+	if err != nil || len(stored) == 0 {
+		t.Fatalf("%d messages are stored (%v)", len(stored), err)
+	}
+	for i := range stored {
+		clean("the stored message about "+stored[i].Event, stored[i].Body)
+	}
+	for _, event := range []string{
+		webhooks.DashboardPublished, webhooks.DashboardViewed, webhooks.FileReady, webhooks.FileDownloaded, webhooks.SubscriptionSent, webhooks.AlertTriggered,
+	} {
+		if !heard[event] {
+			t.Errorf("nothing was told of %s, so the test proves nothing about it", event)
+		}
+	}
+	for _, address := range []string{hooks + "/" + hook.ULID, hooks + "/" + hook.ULID + "/deliveries"} {
+		clean(address, m.client.WithToken(m.ana.Token).Get(address).AssertOK().Body)
+		for _, person := range []tests.Person{m.eva, m.leo} {
+			refused(t, m.client.WithToken(person.Token).Get(address), http.StatusForbidden, "auth.forbidden")
+		}
+	}
 }
 
 func openMarket(t *testing.T, more map[string]string) *market {
@@ -295,6 +345,7 @@ var quiet = strings.Fields(`
 	/api/v1/auth/saml/{connection}/login /api/v1/auth/saml/{connection}/metadata
 	/api/v1/auth/social/{provider}/callback /api/v1/auth/social/{provider}/redirect /api/v1/invitations/{token}
 	/api/v1/me/llm-keys/{provider}/models /api/v1/mcp/tokens/{id}/logs /api/v1/organizations/current/api-keys/{id}/opened
+	/api/v1/organizations/current/api-keys/{id}/usage /api/v1/webhooks/{ulid} /api/v1/webhooks/{ulid}/deliveries
 	/api/v1/organizations/members/{userUlid}/attributes /api/v1/organizations/members/{userUlid}/second-factor
 	/api/v1/organizations/members/{userUlid}/sessions
 	/api/v1/collections/{ulid} /api/v1/collections/{ulid}/access /api/v1/governance/verifications/{type}/{ulid}
@@ -513,6 +564,8 @@ var writes = strings.Fields(`
 	POST /api/v1/organizations/current/invitations/{ulid}/resend PUT /api/v1/organizations/current/sign-in-rules
 	POST /api/v1/organizations/members PATCH /api/v1/organizations/members/{userUlid}
 	PUT /api/v1/organizations/members/{userUlid}/attributes PUT /api/v1/organizations/members/{userUlid}/operational-monitoring
+	POST /api/v1/webhooks PATCH /api/v1/webhooks/{ulid} POST /api/v1/webhooks/{ulid}/secret POST /api/v1/webhooks/{ulid}/test
+	POST /api/v1/webhooks/{ulid}/deliveries/{delivery}/resend
 	POST /api/v1/organizations/switch PUT /api/v1/sso/connection POST /api/v1/sso/connection/keypair
 	POST /api/v1/sso/connection/metadata POST /api/v1/sso/connection/test POST /api/v1/sso/scim/tokens
 

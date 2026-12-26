@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
@@ -26,8 +27,11 @@ import (
 const contentCode = "/api/v1/content-code/"
 
 type contentPlan struct {
-	contentcode.Plan
-	Commit string `json:"commit"`
+	Entries           []struct{ Kind, Key, Status string }
+	Counts            map[string]int
+	CanApply, Applied bool
+	Published         int
+	Review, Commit    string
 }
 
 // written makes one thing of each kind and gives them as files.
@@ -42,7 +46,7 @@ func written(t *testing.T, client *laraveltest.Client, as tests.Person, source m
 	owner.PostJSON("/api/v1/snippets", map[string]any{"name": "recent", "sql": "total > 1"}).AssertStatus(http.StatusCreated)
 	owner.PostJSON("/api/v1/glossary", map[string]any{"name": "Revenue", "definition": "What was paid.\nWithout taxes."}).AssertStatus(http.StatusCreated)
 	line := ulidOf(t, owner.PostJSON("/api/v1/timelines", map[string]any{"name": "Prices", "icon": "flag", "color": "#112233"}).AssertStatus(http.StatusCreated).Body)
-	owner.PostJSON("/api/v1/timelines/"+line+"/events", map[string]any{"title": "New prices", "occurredAt": "2026-02-03", "allDay": true}).AssertStatus(http.StatusCreated)
+	owner.PostJSON("/api/v1/timelines/"+line+"/events", map[string]any{"title": "New prices", "at": "2026-02-03", "allDay": true}).AssertStatus(http.StatusCreated)
 	owner.PostJSON(board+"/publish", nil).AssertOK()
 
 	return asFiles(t, client, as)
@@ -101,7 +105,7 @@ func TestTheContentGoesToAnotherOrganization(t *testing.T) {
 	other := client.WithToken(bia.Token)
 	applied := data[contentPlan](t, other.PostJSON(contentCode+"import", map[string]any{"files": files, "review": plan.Review, "publish": true}).AssertOK())
 	if !applied.Applied || applied.Published != 1 {
-		t.Errorf("got %+v", applied.Plan)
+		t.Errorf("got %+v", applied)
 	}
 	if copied := asFiles(t, client, bia); !stdmaps.Equal(copied, files) {
 		for name := range files {
@@ -323,8 +327,10 @@ func TestTheContentOfARepository(t *testing.T) {
 		{"url": "file:///etc"}, {"url": "ssh://git@example.com/a"}, {"url": strings.Replace(server.url, "http://", "http://me:right@", 1)},
 		{"branch": "--upload-pack=x"}, {"branch": "a..b"}, {"folder": "../x"}, {"folder": "/etc"}, {"folder": "a/.git"},
 	} {
+		client.Travel(time.Minute) // there is a limit of requests
 		owner.PutJSON(repository, settings(wrong)).AssertStatus(http.StatusUnprocessableEntity)
 	}
+	client.Travel(time.Minute)
 	contains(t, owner.Get(repository).AssertOK().Body, `"data":null`)
 
 	saved := owner.PutJSON(repository, settings(nil)).AssertOK().Body

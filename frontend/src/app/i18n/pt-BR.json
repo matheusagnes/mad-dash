@@ -2049,26 +2049,35 @@
       "action": "Trocar",
       "moves": "Muda {{models}} modelos, {{cards}} cartões e {{dashboards}} dashboards publicados.",
       "nothingBreaks": "A outra conexão tem todas as tabelas e colunas que eles usam.",
-      "breaks_one": "{{count}} deixaria de funcionar",
-      "breaks_other": "{{count}} deixariam de funcionar",
-      "known": "Sei que esses param de funcionar até alguém consertar",
+      "breaks_one": "{{count}} problema",
+      "breaks_other": "{{count}} problemas",
+      "known": "Vi os problemas e quero trocar mesmo assim",
       "doneTitle": "Conexão trocada",
       "done": "O que lia {{from}} agora lê {{to}}. A conexão antiga continua lá, e você pode excluir.",
       "problems": {
         "missing_tables": "Tabelas que não existem lá: {{names}}",
         "missing_columns": "Colunas que não existem lá: {{names}}",
         "other_sql": "Está escrito para o outro tipo de banco",
-        "unreadable": "O que está guardado dele não pode ser lido"
+        "unreadable": "O que está guardado dele não pode ser lido",
+        "shows_hidden": "Colunas escondidas aqui e à mostra lá: {{names}}",
+        "shows_hidden_whole": "A tabela está escondida aqui e à mostra lá"
       },
       "warnings": {
         "opens_content": "Esta conexão é só para algumas pessoas, e a outra é para todos: mais gente vai ler esses números.",
         "closes_content": "A outra conexão é só para algumas pessoas: as demais param de ver esses números.",
-        "leaves_names": "Os nomes e as colunas escondidas das tabelas ficam na conexão antiga. Ajuste de novo na outra."
+        "leaves_names": "Os nomes das tabelas e colunas ficam na conexão antiga. Ajuste de novo na outra."
       },
       "reasons": {
         "same_source": "Já lê desta conexão.",
-        "unprotected": "Esta conexão tem regras de linhas e a outra não, então as pessoas leriam mais do que podem. Proteja a outra primeiro.",
+        "unprotected": "Na outra conexão as pessoas leriam mais do que podem. Ajuste as regras de linhas dela primeiro.",
         "review_stale": "Algo mudou desde que você conferiu. Confira de novo."
+      },
+      "access": {
+        "title": "As regras de linhas da outra conexão não são as mesmas:",
+        "closed": "Não tem regra lá: só administradores vão ler esta tabela.",
+        "more_rows": "Algumas pessoas passariam a ver linhas que hoje não veem.",
+        "more_columns": "Algumas pessoas passariam a ver colunas que hoje não veem: {{names}}",
+        "stops": "Ajuste as regras da outra conexão antes de trocar."
       }
     },
     "diagram": {

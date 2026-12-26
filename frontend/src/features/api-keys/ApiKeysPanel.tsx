@@ -87,22 +87,24 @@ export function ApiKeysPanel() {
                       .join('')}
                   </p>
                 </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  aria-label={t('usageNamed', { name: key.name })}
-                  onClick={() => setReading(key)}
-                >
-                  {t('usage')}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  aria-label={t('revokeNamed', { name: key.name })}
-                  onClick={() => setRevoking(key)}
-                >
-                  {t('revoke')}
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-label={t('usageNamed', { name: key.name })}
+                    onClick={() => setReading(key)}
+                  >
+                    {t('usage')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-label={t('revokeNamed', { name: key.name })}
+                    onClick={() => setRevoking(key)}
+                  >
+                    {t('revoke')}
+                  </Button>
+                </div>
               </li>
             );
           })}

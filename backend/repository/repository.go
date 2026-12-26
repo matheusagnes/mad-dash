@@ -30,12 +30,12 @@ import (
 	"github.com/go-git/go-git/v5/plumbing/transport"
 	"github.com/go-git/go-git/v5/plumbing/transport/client"
 	githttp "github.com/go-git/go-git/v5/plumbing/transport/http"
-	"github.com/go-git/go-git/v5/storage"
 	"github.com/go-git/go-git/v5/storage/filesystem"
 
 	"app/api"
 	"app/engine/modelcode"
 	"app/engine/network"
+	"app/tenant"
 )
 
 const (
@@ -46,9 +46,6 @@ const (
 	// longestFile is more than any file of the content may have.
 	longestFile = 1 << 20
 )
-
-// atOnce keeps a few large repositories from filling the disk and the memory.
-var atOnce = make(chan struct{}, 2)
 
 type guardKey struct{}
 
@@ -109,34 +106,34 @@ func refuse(field, message string) error {
 type Checkout struct {
 	Commit  string
 	at      Address
-	stored  storage.Storer
+	stored  *store
 	git     *git.Repository
 	tree    plumbing.Hash
 	managed modelcode.Set
 	folder  string // on the disk
 	guard   *network.Guard
+	end     func() // of its turn
 }
 
 func (c *Checkout) Close() {
 	os.RemoveAll(c.folder)
-	<-atOnce
+	c.end()
 }
 
 // Open reads the last commit of the branch, and none before it.
 func Open(ctx context.Context, guard *network.Guard, at Address, managed modelcode.Set) (*Checkout, error) {
-	select {
-	case atOnce <- struct{}{}:
-	case <-ctx.Done():
-		return nil, ctx.Err()
+	end, err := atOnce.take(ctx, tenant.Organization(ctx).ID)
+	if err != nil {
+		return nil, err
 	}
 	folder, err := os.MkdirTemp("", "mad-dash-git-*")
 	if err != nil {
-		<-atOnce
+		end()
 
 		return nil, err
 	}
-	c := &Checkout{at: at, managed: managed, folder: folder, guard: guard}
-	c.stored = filesystem.NewStorage(osfs.New(folder), cache.NewObjectLRU(8*cache.MiByte))
+	c := &Checkout{at: at, managed: managed, folder: folder, guard: guard, end: end}
+	c.stored = &store{Storage: filesystem.NewStorage(osfs.New(folder), cache.NewObjectLRU(8*cache.MiByte)), folder: folder}
 	if err := c.fetch(ctx); err != nil {
 		c.Close()
 
@@ -153,6 +150,9 @@ func (c *Checkout) fetch(ctx context.Context) error {
 	found, err := git.CloneContext(ctx, c.stored, nil, &git.CloneOptions{
 		URL: c.at.URL, Auth: c.at.auth(), ReferenceName: name, SingleBranch: true, Depth: 1, Tags: git.NoTags,
 	})
+	if c.stored.refuse {
+		return refuse("url", "The repository is too large. Keep the content in one of its own.")
+	}
 	if err != nil {
 		return explain(err)
 	}

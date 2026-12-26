@@ -126,11 +126,15 @@ func saveWidget(ctx context.Context, w, edited *models.Widget, restored *int64) 
 	}
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
-		if err := model.Update(ctx, w, db.Values{
+		values := db.Values{
 			"name": edited.Name, "description": edited.Description, "collection_id": edited.CollectionID, "owner_id": edited.OwnerID,
-			"kind": edited.Kind, "spec": edited.Spec, "spec_hash": edited.SpecHash,
-			"dataset_id": edited.DatasetID, "data_source_id": edited.DataSourceID,
-		}); err != nil || changes == nil {
+			"kind": edited.Kind, "spec": edited.Spec, "spec_hash": edited.SpecHash, "dataset_id": edited.DatasetID,
+		}
+		if edited.DataSourceID != w.DataSourceID {
+			// Only then: everything may have moved to another connection since the card was read.
+			values["data_source_id"] = edited.DataSourceID
+		}
+		if err := model.Update(ctx, w, values); err != nil || changes == nil {
 			return err
 		}
 

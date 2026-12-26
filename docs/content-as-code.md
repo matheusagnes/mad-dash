@@ -83,6 +83,10 @@ repository: hooks, filters, submodules and links to other files mean nothing to 
 encrypted, is never shown again, and is not used with another server. With
 [`MD_BLOCK_PRIVATE_NETWORKS`](configuration.md), a repository of the internal network is refused.
 
+A repository is for content: one that arrives with more than 64 MB, that opens to more than 512 MB,
+or that has a file of more than 32 MB or more than 250,000 objects is refused. Each organization
+reads one at a time.
+
 Nothing is brought in by itself. For that, use the pipeline of the repository:
 
 ```bash
@@ -137,6 +141,16 @@ and card that reads it begins to read the other one, and the published dashboard
 again with it. Before that, you see what would stop working: tables and columns that are not there,
 and SQL that is not written for the other kind of database.
 
-A connection with [rules about rows](studio-row-security.md) is not replaced by one without them:
-people would read more than they may. The names and hidden columns of the tables stay with the old
-connection.
+A connection with [rules about rows](studio-row-security.md) is not replaced by one that shows
+more. The rules of both are compared table by table:
+
+| In the other connection | What happens |
+|---|---|
+| The table has no rule | Only administrators read it there. The plan says so, and you may go on |
+| Somebody would see more rows, or a column that a rule keeps from them | Nothing moves until you change the rules of the other connection |
+| It has no rules at all | The same |
+
+Tables and columns that somebody hid here and that show there are among the problems. The names
+of tables and columns stay with the old connection.
+
+What people save while the content moves is kept: everything waits for its turn.

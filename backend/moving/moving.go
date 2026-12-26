@@ -3,6 +3,7 @@
 package moving
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -25,6 +26,7 @@ import (
 	"app/engine/transport"
 	"app/engine/widget"
 	"app/models"
+	"app/rowaccess"
 	"app/semantic"
 	"app/services"
 	"app/tenant"
@@ -36,7 +38,12 @@ const (
 	MissingColumns = "missing_columns"
 	OtherSQL       = "other_sql" // it is not written for the other database
 	Unreadable     = "unreadable"
+	// ShowsHidden is about a table: somebody hid it, or some of its columns, only here.
+	ShowsHidden = "shows_hidden"
 )
+
+// TableKind is of a Problem that is about a table, which has no ULID.
+const TableKind models.Kind = "table"
 
 // Warnings, that are about the whole.
 const (
@@ -44,11 +51,12 @@ const (
 	OpensContent = "opens_content"
 	// ClosesContent is the other way around.
 	ClosesContent = "closes_content"
-	// LeavesNames says that the names and the hidden columns stay with the connection of before.
+	// LeavesNames says that the names of tables and columns stay with the connection of before.
 	LeavesNames = "leaves_names"
 )
 
-// Problem is a model or a card that would stop working. Missing has no SQL, only names.
+// Problem is a model or a card that would stop working, or a table that would show too much.
+// Missing has no SQL, only names.
 type Problem struct {
 	Kind    models.Kind `json:"kind"`
 	ULID    string      `json:"ulid"`
@@ -63,6 +71,7 @@ type Plan struct {
 	Dashboards int       `json:"dashboards"` // published ones, that change for who reads them
 	Problems   []Problem `json:"problems"`
 	Warnings   []string  `json:"warnings"`
+	Access     []Access  `json:"access"`
 	// Review is another one when any of this is not the same.
 	Review string `json:"review"`
 }
@@ -78,12 +87,26 @@ type work struct {
 
 // NewPlan reads the tables of the other connection, and changes nothing.
 func NewPlan(ctx context.Context, from, to *models.DataSource) (*Plan, error) {
-	w, err := prepare(ctx, from, to)
+	tables, err := tablesOf(ctx, to)
+	if err != nil {
+		return nil, err
+	}
+	w, err := prepare(ctx, from, to, tables)
 	if err != nil {
 		return nil, err
 	}
 
 	return w.plan, nil
+}
+
+// tablesOf asks the database for its tables, with their columns in lower case.
+func tablesOf(ctx context.Context, source *models.DataSource) (map[string]map[string]bool, error) {
+	described, err := services.From(ctx).Databases.Schema(ctx, source, true)
+	if err != nil {
+		return nil, err
+	}
+
+	return columnsOf(described.Schema), nil
 }
 
 // Reads is what asks something of a connection.
@@ -118,7 +141,7 @@ func refuse(reason, message string) error {
 	return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, message, map[string]any{"reason": reason})
 }
 
-func prepare(ctx context.Context, from, to *models.DataSource) (*work, error) {
+func prepare(ctx context.Context, from, to *models.DataSource, tables map[string]map[string]bool) (*work, error) {
 	if from.ID == to.ID {
 		return nil, refuse("same_source", "It already reads from this connection.")
 	}
@@ -126,17 +149,13 @@ func prepare(ctx context.Context, from, to *models.DataSource) (*work, error) {
 		// Whoever only reads some rows of one would read every row of the other.
 		return nil, refuse("unprotected", "The other connection has no rules about rows, and this one has. Protect it first.")
 	}
-	w := &work{from: from, to: to, plan: &Plan{Problems: []Problem{}, Warnings: []string{}}}
-	described, err := services.From(ctx).Databases.Schema(ctx, to, true)
-	if err != nil {
-		return nil, err
-	}
-	w.tables = columnsOf(described.Schema)
+	w := &work{from: from, to: to, plan: &Plan{Problems: []Problem{}, Warnings: []string{}, Access: []Access{}}, tables: tables}
+	var err error
 	// What is in the trash moves too: it may come back.
-	if w.datasets, err = tenant.WithTrash[models.Dataset](ctx).WhereEq("data_source_id", from.ID).OrderBy("id").Get(ctx); err != nil {
+	if w.datasets, err = tenant.WithTrash[models.Dataset](ctx).WhereEq("data_source_id", from.ID).OrderBy("id").LockForUpdate().Get(ctx); err != nil {
 		return nil, err
 	}
-	if w.widgets, err = tenant.WithTrash[models.Widget](ctx).WhereEq("data_source_id", from.ID).OrderBy("id").Get(ctx); err != nil {
+	if w.widgets, err = tenant.WithTrash[models.Widget](ctx).WhereEq("data_source_id", from.ID).OrderBy("id").LockForUpdate().Get(ctx); err != nil {
 		return nil, err
 	}
 	published, err := tenant.WithTrash[models.Dashboard](ctx).WhereNotNull("published_version_id").OrderBy("id").Get(ctx)
@@ -151,7 +170,7 @@ func prepare(ctx context.Context, from, to *models.DataSource) (*work, error) {
 			w.plan.Dashboards++
 		}
 	}
-	if err := w.look(); err != nil {
+	if err := errors.Join(w.look(), w.compareCatalog(ctx), w.compareRules(ctx)); err != nil {
 		return nil, err
 	}
 
@@ -326,42 +345,85 @@ func (w *work) columns(schema, name string) map[string]bool {
 
 // Apply moves everything, or nothing. With problems, somebody has to say that they are known.
 func Apply(ctx context.Context, from, to *models.DataSource, review string, broken bool) (*Plan, error) {
-	w, err := prepare(ctx, from, to)
+	// A slow database must not keep everybody else waiting for the lock.
+	tables, err := tablesOf(ctx, to)
 	if err != nil {
 		return nil, err
 	}
-	if w.plan.Review != review {
-		return nil, api.Fail(http.StatusConflict, api.VersionConflict, "Something changed since the plan was made. Read it again.", map[string]string{"reason": "review_stale"})
+	stale := func() error {
+		return api.Fail(http.StatusConflict, api.VersionConflict, "Something changed since the plan was made. Read it again.", map[string]string{"reason": "review_stale"})
 	}
-	if len(w.plan.Problems) > 0 && !broken {
-		return nil, refuse("problems", "Something would stop working. Read the plan, and say that you know it.")
-	}
+	var plan *Plan
 	err = db.Transaction(ctx, func(ctx context.Context) error {
 		if err := tenant.Lock(ctx); err != nil {
 			return err
 		}
-		for i := range w.datasets {
-			if err := semantic.Move(ctx, &w.datasets[i], to.ID); err != nil {
-				return err
-			}
+		// Everything is read again here, so that nothing that somebody saved in between is lost.
+		now, err := tenant.Query[models.DataSource](ctx).WhereIn("id", []int64{from.ID, to.ID}).LockForUpdate().Get(ctx)
+		if err != nil {
+			return err
 		}
-		for i := range w.widgets {
-			edited := w.widgets[i]
-			edited.DataSourceID = to.ID
-			if err := boards.SaveWidget(ctx, &w.widgets[i], &edited); err != nil {
-				return err
-			}
+		if len(now) != 2 && from.ID != to.ID {
+			return stale()
 		}
-		for i := range w.boards {
-			if err := boards.Repoint(ctx, &w.boards[i], from, to); err != nil {
+		for i := range now {
+			if now[i].ID == from.ID {
+				from = &now[i]
+
+				continue
+			}
+			was, err := rowaccess.Fingerprint(to)
+			if err != nil {
 				return err
 			}
+			if is, err := rowaccess.Fingerprint(&now[i]); err != nil || is != was {
+				return cmp.Or(err, stale()) // the tables are the ones of another database
+			}
+			to = &now[i]
+		}
+		w, err := prepare(ctx, from, to, tables)
+		if err != nil {
+			return err
+		}
+		plan = w.plan
+		switch {
+		case plan.Review != review:
+			return stale()
+		case plan.opens():
+			return refuse("unprotected", "Somebody would read more in the other connection. Change its rules first.")
+		case len(plan.Problems) > 0 && !broken:
+			return refuse("problems", "Something would stop working. Read the plan, and say that you know it.")
 		}
 
-		return audit.Record(ctx, models.SourceReplaced, audit.OfDataSource(from), audit.Details{
-			"to": to.Name, "models": w.plan.Models, "cards": w.plan.Cards, "published": w.plan.Dashboards,
-		})
+		return w.move(ctx)
 	})
+	if err != nil {
+		return nil, err
+	}
 
-	return w.plan, err
+	return plan, nil
+}
+
+func (w *work) move(ctx context.Context) error {
+	for i := range w.datasets {
+		if err := semantic.Move(ctx, &w.datasets[i], w.to.ID); err != nil {
+			return err
+		}
+	}
+	for i := range w.widgets {
+		edited := w.widgets[i]
+		edited.DataSourceID = w.to.ID
+		if err := boards.SaveWidget(ctx, &w.widgets[i], &edited); err != nil {
+			return err
+		}
+	}
+	for i := range w.boards {
+		if err := boards.Repoint(ctx, &w.boards[i], w.from, w.to); err != nil {
+			return err
+		}
+	}
+
+	return audit.Record(ctx, models.SourceReplaced, audit.OfDataSource(w.from), audit.Details{
+		"to": w.to.Name, "models": w.plan.Models, "cards": w.plan.Cards, "published": w.plan.Dashboards,
+	})
 }
