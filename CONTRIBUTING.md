@@ -99,10 +99,11 @@ deliberate — they are the only ones that need a resource CI does not have:
 | `MD_TEST_POSTGRES` | the application on PostgreSQL, and the connector |
 | `MD_TEST_MYSQL`, `MD_TEST_MARIADB`, `MD_TEST_CLICKHOUSE` | the connectors and the SQL that is made for them. CI has them all |
 | `MD_TEST_ORACLE`, `MD_TEST_ORACLE23`, `MD_TEST_FIREBIRD25`, `MD_TEST_FIREBIRD`, `MD_TEST_FIREBIRD5` | the same for an old and a new version of each. CI has them in a [workflow of their own](.github/workflows/databases.yml), which a draft only runs with the label `databases` |
+| `MD_TEST_TRINO`, `MD_TEST_SPARK`, `MD_TEST_REDSHIFT` | the same, in that workflow too. Redshift is a PostgreSQL with `backend/engine/dbtest/redshift.sql` in it, for there is no image of the real one |
 | `MD_TEST_SQLSERVER` | the same for SQL Server, which CI does not have |
 
-Each one is `scheme://user:password@host:port/database`. BigQuery and Snowflake are servers
-inside the tests.
+Each one is `scheme://user:password@host:port/database`. BigQuery, Snowflake, Athena and
+Databricks are servers inside the tests.
 
 Everything else must run everywhere. **Do not add a new skip** to get a suite green;
 if a test needs a resource, gate it on an env var and add the row above.

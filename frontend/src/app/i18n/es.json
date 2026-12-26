@@ -2297,7 +2297,18 @@
       "sslKey": "Clave privada del cliente",
       "nameType": "Tipo de nombre",
       "firebirdPath": "Ruta o alias de la base",
-      "charset": "Caracteres"
+      "charset": "Caracteres",
+      "catalog": "Catálogo",
+      "region": "Región de AWS",
+      "workgroup": "Workgroup",
+      "results": "Carpeta de resultados en S3",
+      "accessKey": "ID de la clave de acceso",
+      "secretKey": "Clave secreta",
+      "workspace": "Dirección del workspace",
+      "sqlWarehouse": "ID del SQL warehouse",
+      "clientId": "Client ID",
+      "token": "Token o secreto",
+      "tls": "Usar TLS"
     },
     "test": "Probar conexión",
     "testing": "Probando…",
@@ -2319,6 +2330,11 @@
       "snowflake": "Snowflake",
       "oracle": "Oracle",
       "firebird": "Firebird",
+      "redshift": "Amazon Redshift",
+      "trino": "Trino / Starburst",
+      "athena": "Amazon Athena",
+      "databricks": "Databricks",
+      "spark": "Apache Spark",
       "lake": "Lake"
     },
     "status": {
@@ -2390,7 +2406,16 @@
       "firebirdPathHint": "Como el servidor de Firebird ve el archivo, o su alias en databases.conf (aliases.conf en 2.5).",
       "firebirdRoleHint": "Solo si los permisos de lectura vienen de un rol (ROLE). En blanco, ninguno.",
       "charsetAuto": "Automático",
-      "charsetHint": "Automático le pregunta a la base. Elige Windows-1252 si los acentos aparecen cambiados."
+      "charsetHint": "Automático le pregunta a la base. Elige Windows-1252 si los acentos aparecen cambiados.",
+      "trinoSchemaHint": "Dónde están las tablas. En blanco, vale el esquema default.",
+      "trinoOptionsHint": "A Trino y Starburst se accede por HTTP, y solo reciben contraseña con HTTPS. Desactívalo solo en una red de confianza, para un usuario sin contraseña.",
+      "workgroupHint": "Limita cuántos datos lee cada consulta. En blanco, vale primary.",
+      "resultsHint": "Solo hace falta cuando el workgroup no tiene una.",
+      "athenaHint": "Athena cobra por los datos que lee cada consulta. Define en el workgroup un límite por consulta. mad-dash solo envía consultas de lectura.",
+      "sqlWarehouseHint": "Está en los detalles de conexión del warehouse, al final de la ruta HTTP.",
+      "clientIdHint": "Solo para una entidad de servicio. En blanco, el token es de una persona.",
+      "databricksHint": "Necesita Unity Catalog y un SQL warehouse, que se enciende cuando alguien consulta. mad-dash solo envía consultas de lectura.",
+      "sparkOptionsHint": "Sin TLS, el usuario y la contraseña cruzan la red sin protección. Úsalo así solo en una red de confianza o por un túnel SSH."
     },
     "validation": {
       "nameRequired": "Ingresa un nombre",
@@ -2415,7 +2440,13 @@
       "ssl_key_misplaced": "Hay una clave privada en el campo de un certificado. Tiene un campo propio, donde nunca se vuelve a mostrar.",
       "ssl_key_missing": "Indique la clave privada del certificado.",
       "ssl_key_password": "Esta clave tiene contraseña. Quítela de la clave y envíela de nuevo.",
-      "ssl_pair": "El certificado del cliente y esta clave no forman un par en formato PEM."
+      "ssl_pair": "El certificado del cliente y esta clave no forman un par en formato PEM.",
+      "regionRequired": "Escribe la región",
+      "accessKeyRequired": "Escribe el ID de la clave de acceso",
+      "secretRequired": "Escribe la clave secreta",
+      "workspaceRequired": "Escribe la dirección del workspace",
+      "warehouseRequired": "Escribe el ID del SQL warehouse",
+      "tokenRequired": "Escribe el token"
     },
     "testHint": "Ejecuta DNS, TCP, conexión y una consulta trivial en la base de datos.",
     "testSteps": {

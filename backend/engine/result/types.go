@@ -39,6 +39,34 @@ var types = map[string]map[string]Type{
 		Bytes:    "BYTEA",
 		String:   "TIME TIMETZ INTERVAL UUID TEXT VARCHAR BPCHAR NAME XML BIT VARBIT",
 	}),
+	// The names of the types in PostgreSQL, and the ones of its catalog.
+	"redshift": names(map[Type]string{
+		Number:   "INT2 INT4 INT8 FLOAT4 FLOAT8 NUMERIC OID SMALLINT INTEGER BIGINT DECIMAL REAL DOUBLE",
+		Boolean:  "BOOL BOOLEAN",
+		Date:     "DATE",
+		Datetime: "TIMESTAMP TIMESTAMPTZ",
+		JSON:     "SUPER",
+		Bytes:    "VARBYTE GEOMETRY GEOGRAPHY HLLSKETCH",
+		String:   "TIME TIMETZ INTERVAL TEXT VARCHAR BPCHAR NAME CHAR CHARACTER",
+	}),
+	"trino": names(map[Type]string{
+		Number:   "TINYINT SMALLINT INTEGER BIGINT REAL DOUBLE DECIMAL NUMBER",
+		Boolean:  "BOOLEAN",
+		Date:     "DATE",
+		Datetime: "TIMESTAMP",
+		JSON:     "JSON ROW MAP",
+		Bytes:    "VARBINARY HYPERLOGLOG P4HYPERLOGLOG TDIGEST QDIGEST GEOMETRY SPHERICALGEOGRAPHY",
+		String:   "VARCHAR CHAR TIME INTERVAL UUID IPADDRESS ARRAY",
+	}),
+	"spark": names(map[Type]string{
+		Number:   "TINYINT SMALLINT INT BIGINT FLOAT DOUBLE DECIMAL BYTE SHORT INTEGER LONG REAL",
+		Boolean:  "BOOLEAN",
+		Date:     "DATE",
+		Datetime: "TIMESTAMP TIMESTAMP_NTZ TIMESTAMP_LTZ TIMESTAMPLOCALTZ",
+		JSON:     "STRUCT MAP VARIANT USER_DEFINED",
+		Bytes:    "BINARY GEOMETRY GEOGRAPHY",
+		String:   "STRING VARCHAR CHAR INTERVAL INTERVAL_YEAR_MONTH INTERVAL_DAY_TIME ARRAY NULL VOID",
+	}),
 	"mysql": names(map[Type]string{
 		Number:   "TINYINT SMALLINT MEDIUMINT INT BIGINT YEAR FLOAT DOUBLE DECIMAL",
 		Boolean:  "BIT",
@@ -125,6 +153,10 @@ var (
 func TypeOf(engine, name string) Type {
 	name = strings.ToUpper(strings.TrimSpace(name))
 	switch engine {
+	case "athena":
+		engine = "trino"
+	case "databricks":
+		engine = "spark"
 	case "sqlite":
 		return declared(name)
 	case "mysql":

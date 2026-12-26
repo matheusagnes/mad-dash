@@ -44,10 +44,14 @@ func (d Dialect) Split(sql string) ([]Piece, error) {
 		switch c := sql[i]; {
 		case strings.HasPrefix(rest, "/*"):
 			kind = Comment
-			end, err = blockComment(sql, i)
+			if end, err = blockComment(sql, i); err == nil && d.lakehouse && strings.HasPrefix(rest, "/*+") && strings.ContainsAny(sql[i:end], d.quotes) {
+				err = refuse("ambiguous_comment", "A hint cannot have quotes.")
+			}
 		case d.opensLineComment(rest):
 			kind = Comment
-			end, err = lineComment(sql, i)
+			if end, err = lineComment(sql, i); err == nil && d.lakehouse && strings.HasSuffix(strings.TrimSuffix(sql[i:end], "\r"), `\`) {
+				err = refuse("ambiguous_comment", "A comment cannot end in a backslash.")
+			}
 		case strings.IndexByte(d.quotes, c) >= 0:
 			kind = Quoted
 			escapeString = escapeString && c == '\''
@@ -78,6 +82,9 @@ func (d Dialect) Split(sql string) ([]Piece, error) {
 				case "q", "nq":
 					return nil, refuse("ambiguous_literal", "Strings written as q'...' are not allowed. Write a quote twice instead.")
 				}
+			}
+			if d.lakehouse && strings.EqualFold(strings.TrimLeft(sql[i:end], "0123456789"), "r") && (strings.HasPrefix(sql[end:], "'") || strings.HasPrefix(sql[end:], `"`)) {
+				return nil, refuse("ambiguous_literal", "Strings written as r'...' are not allowed. Write a backslash twice instead.")
 			}
 			// Before version 15, 1e'...' is the number 1 and an escape string.
 			opensEscape := d.escapeStrings && strings.EqualFold(strings.TrimLeft(sql[i:end], "0123456789"), "e") && strings.HasPrefix(sql[end:], "'")

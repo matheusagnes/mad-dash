@@ -3,7 +3,9 @@ module app
 go 1.27.5
 
 require (
+	github.com/apache/thrift v0.22.0
 	github.com/beevik/etree v1.8.1
+	github.com/beltran/gohive v1.8.1
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/dop251/goja v0.0.0-20261224144934-61795315d335
 	github.com/fxamacker/cbor/v2 v2.9.4

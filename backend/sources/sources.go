@@ -210,6 +210,7 @@ func address(source *models.DataSource) transport.Source {
 		Username: text(source.Username), ReadOnly: source.ReadOnly,
 		Project: option(source, "project_id"), Location: option(source, "location"),
 		Identity: option(source, identityOption), Schema: option(source, "schema"), Warehouse: option(source, "warehouse"), Role: option(source, "role"),
+		Results: option(source, "results"),
 	}
 	switch source.Engine {
 	case transport.SQLite:
@@ -229,15 +230,11 @@ func address(source *models.DataSource) transport.Source {
 	case transport.SQLServer:
 		to.PlainText = !flag(source.Option("encrypt"), true)
 		to.AnyCertificate = flag(source.Option("trust_server_certificate"), false)
-	case transport.ClickHouse:
+	case transport.ClickHouse, transport.Trino, transport.Spark:
 		to.PlainText = !flag(source.Option("secure"), false)
 	}
-	switch source.Engine {
-	case transport.SQLite, transport.BigQuery, transport.Snowflake: // nothing to go through
-	default:
-		if source.Mode == "ssh" {
-			to.SSH = &transport.SSH{Host: text(source.SSHHost), Port: int(number(source.SSHPort)), User: text(source.SSHUser)}
-		}
+	if source.Mode == "ssh" && transport.Tunnels(source.Engine) {
+		to.SSH = &transport.SSH{Host: text(source.SSHHost), Port: int(number(source.SSHPort)), User: text(source.SSHUser)}
 	}
 
 	return to
@@ -246,7 +243,7 @@ func address(source *models.DataSource) transport.Source {
 // HasSSLModes tells whether a source takes ssl_mode, ssl_ca and ssl_cert in its options, and
 // the private key of the last one as its credentials.
 func HasSSLModes(source *models.DataSource) bool {
-	return slices.Contains([]string{transport.Postgres, transport.MySQL, transport.Oracle}, source.Engine)
+	return slices.Contains([]string{transport.Postgres, transport.Redshift, transport.MySQL, transport.Oracle}, source.Engine)
 }
 
 // Open reads a stored secret. Nil and empty are no secret.

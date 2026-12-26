@@ -48,6 +48,13 @@ var All = []Database{
 		Boolean: "boolean", Datetime: "DateTime64(6, 'UTC')", Moment: "DateTime64(6, 'UTC')", Tolerance: 1e-9},
 	{Name: "sqlserver", Engine: sqlgen.SQLServer, Variable: "MD_TEST_SQLSERVER",
 		Boolean: "bit", Datetime: "datetime2", Moment: "datetime2", Tolerance: 1e-5},
+	// A PostgreSQL with redshift.sql in it, or a real one.
+	{Name: "redshift", Engine: sqlgen.Redshift, Variable: "MD_TEST_REDSHIFT",
+		Boolean: "boolean", Datetime: "timestamp", Moment: "timestamptz", Tolerance: 1e-9},
+	{Name: "trino", Engine: sqlgen.Trino, Variable: "MD_TEST_TRINO",
+		Boolean: "boolean", Datetime: "timestamp(6)", Moment: "timestamp(6) with time zone", Tolerance: 1e-9},
+	{Name: "spark", Engine: sqlgen.Spark, Variable: "MD_TEST_SPARK", Storage: " USING parquet",
+		Boolean: "boolean", Datetime: "timestamp", Moment: "timestamp", Tolerance: 1e-9},
 	// The oldest and the newest of each, because an ERP stays for many years in the one it has.
 	{Name: "oracle", Engine: sqlgen.Oracle, Variable: "MD_TEST_ORACLE",
 		Boolean: "number(1)", Datetime: "timestamp", Moment: "timestamp with time zone", Tolerance: 1e-9},
@@ -130,7 +137,6 @@ func (d Database) Table(t *testing.T, pools *transport.Pools, source transport.S
 			t.Errorf("the table %s stays behind: %v", name, err)
 		}
 	})
-	marks := "(?" + strings.Repeat(", ?", len(rows[0])-1) + ")"
 	if d.upper() {
 		// Every column takes null there, and a statement has the values of one row.
 		names := columnNames(columns)
@@ -138,7 +144,7 @@ func (d Database) Table(t *testing.T, pools *transport.Pools, source transport.S
 			names[i] = `"` + names[i] + `" ` + kind
 		}
 		run(t.Context(), `CREATE TABLE "`+name+`" (`+strings.Join(names, ", ")+")")
-		insert := `INSERT INTO "` + name + `" VALUES ` + marks
+		insert := `INSERT INTO "` + name + `" VALUES (?` + strings.Repeat(", ?", len(rows[0])-1) + ")"
 		if d.Engine == sqlgen.Oracle { // its driver takes the values of the bare statement for lists of them
 			insert = "BEGIN " + insert + "; END;"
 		}
@@ -151,9 +157,20 @@ func (d Database) Table(t *testing.T, pools *transport.Pools, source transport.S
 
 		return
 	}
+	if d.strict() { // which take no such words
+		columns = strings.NewReplacer(" null", "", "numeric(", "decimal(").Replace(columns)
+	}
 	run(t.Context(), "CREATE TABLE "+name+" ("+columns+")"+d.Storage)
 	for part := range slices.Chunk(rows, 50) {
-		run(t.Context(), "INSERT INTO "+name+" VALUES "+marks+strings.Repeat(", "+marks, len(part)-1), slices.Concat(part...)...)
+		written := make([]string, len(part))
+		for i, row := range part {
+			marks := make([]string, len(row))
+			for j, value := range row {
+				marks[j] = d.mark(value)
+			}
+			written[i] = "(" + strings.Join(marks, ", ") + ")"
+		}
+		run(t.Context(), "INSERT INTO "+name+" VALUES "+strings.Join(written, ", "), slices.Concat(part...)...)
 	}
 }
 
@@ -178,6 +195,23 @@ func columnNames(columns string) []string {
 // upper: names are kept in upper case, so the ones of the tests are in quotes to stay as the
 // models have them.
 func (d Database) upper() bool { return d.Engine == sqlgen.Oracle || d.Engine == sqlgen.Firebird }
+
+// strict: a text is never stored as a date, and a column does not say that it takes null.
+func (d Database) strict() bool { return d.Engine == sqlgen.Trino || d.Engine == sqlgen.Spark }
+
+// mark is where a value goes.
+func (d Database) mark(value any) string {
+	if text, ok := value.(string); ok && d.strict() {
+		if _, err := time.Parse(time.DateOnly, text); err == nil {
+			return "cast(? as date)"
+		}
+		if _, err := time.Parse(time.DateTime, text); err == nil {
+			return "cast(? as " + d.Datetime + ")"
+		}
+	}
+
+	return "?"
+}
 
 // withoutFractions is a row for the DATE of Oracle, which has whole seconds.
 func withoutFractions(row []any) []any {
@@ -271,12 +305,14 @@ func (d Database) Native(query string, args []any) (string, []any) {
 		mark := "?"
 		named[i] = arg
 		switch d.Engine {
-		case sqlgen.PostgreSQL:
+		case sqlgen.PostgreSQL, sqlgen.Redshift:
 			mark = fmt.Sprintf("$%d", i+1)
 		case sqlgen.SQLServer:
 			mark = fmt.Sprintf("@p%d", i+1)
 		case sqlgen.Oracle:
 			mark = fmt.Sprintf(":%d", i+1)
+		case sqlgen.Spark, sqlgen.Databricks:
+			mark = fmt.Sprintf(":md_p%d", i+1)
 		case sqlgen.ClickHouse:
 			kind, text := "Nullable(String)", fmt.Sprint(arg)
 			switch arg := arg.(type) {

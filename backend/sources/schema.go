@@ -162,7 +162,13 @@ func (d *Databases) DefaultSchema(ctx context.Context, source *models.DataSource
 		return text(source.Database), nil
 	case transport.Snowflake:
 		return cmp.Or(option(source, "schema"), "PUBLIC"), nil
-	case transport.Postgres:
+	case transport.Athena:
+		return strings.ToLower(text(source.Database)), nil
+	case transport.Spark:
+		return strings.ToLower(cmp.Or(text(source.Database), "default")), nil
+	case transport.Trino, transport.Databricks:
+		return strings.ToLower(cmp.Or(option(source, "schema"), "default")), nil
+	case transport.Postgres, transport.Redshift:
 		question = "SELECT current_schema()"
 	case transport.MySQL:
 		question = "SELECT DATABASE()"

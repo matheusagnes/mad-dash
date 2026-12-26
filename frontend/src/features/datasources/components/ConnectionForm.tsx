@@ -3,8 +3,8 @@
  *
  * - Engine segmented control drives the conditional fields: sqlite shows only
  *   the file path; mysql/pgsql/sqlsrv/clickhouse show host/port/credentials and
- *   the SSH tunnel accordion, sqlsrv adds its two TLS switches and clickhouse
- *   its `secure` (https) switch. Switching engine re-seeds the port with the
+ *   the SSH tunnel accordion, sqlsrv adds its two TLS switches and clickhouse and trino
+ *   their `secure` (https) switch. Switching engine re-seeds the port with the
  *   engine default when the user hasn't customized it — and so does toggling
  *   `secure`, whose whole effect on the connection is 8123 → 8443.
  * - The SSH accordion IS the mode toggle: open = mode 'ssh', closed = 'direct'.
@@ -42,6 +42,7 @@ import { Input } from '@/shared/ui/input';
 import { Switch } from '@/shared/ui/switch';
 import { toast } from '@/shared/ui/sonner';
 import { useCreateDatasource, useUpdateDatasource } from '../queries';
+import { CloudFields } from './CloudFields';
 import { EngineFields } from './EngineFields';
 import { IdentityField } from './IdentityField';
 import { SslFields } from './SslFields';
@@ -50,6 +51,7 @@ import {
   connectionFormSchema,
   defaultPortFor,
   emptyConnectionValues,
+  HTTPS_PORTS,
   isDefaultPort,
   toDatasourcePayload,
   valuesFromDatasource,
@@ -85,6 +87,11 @@ const SSL_PROBLEMS: Record<string, 'sslMode' | 'sslCa' | 'sslCert' | 'credential
   ssl_pair: 'credentials',
 };
 
+const SECURE_HINTS = {
+  trino: 'form.trinoOptionsHint',
+  spark: 'form.sparkOptionsHint',
+} as Partial<Record<Engine, 'form.trinoOptionsHint' | 'form.sparkOptionsHint'>>;
+
 export function ConnectionForm({ dataSource, customer = '', onSaved }: ConnectionFormProps) {
   const { t } = useTranslation('connections');
   const { t: tErrors } = useTranslation('errors');
@@ -95,8 +102,13 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
   const schema = useMemo(
     // On edit a blank credential means "keep the stored one", exactly like a
     // blank password — so it is only REQUIRED when nothing is stored yet.
-    () => connectionFormSchema(t, dataSource?.hasCredentials === true),
-    [t, dataSource?.hasCredentials],
+    () =>
+      connectionFormSchema(
+        t,
+        dataSource?.hasCredentials === true,
+        dataSource?.hasPassword === true,
+      ),
+    [t, dataSource?.hasCredentials, dataSource?.hasPassword],
   );
 
   const form = useForm<ConnectionFormValues>({
@@ -114,9 +126,9 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
 
   const isSqlite = engine === 'sqlite';
   const isSqlSrv = engine === 'sqlsrv';
-  const isClickHouse = engine === 'clickhouse';
-  // The two cloud warehouses replace the whole host/credentials/SSH block.
+  // The services of a cloud replace the whole host/credentials/SSH block.
   const isWarehouse = isWarehouseEngine(engine);
+  const databaseLabel = { firebird: 'fields.firebirdPath', trino: 'fields.catalog' } as const;
   const passwordSaved = isEdit && dataSource.hasPassword && password === '';
   const sshKeySaved = isEdit && dataSource.hasSshKey && sshPrivateKey === '';
 
@@ -127,6 +139,8 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
     // Re-seed the port with the engine default unless the user customized it
     // (any engine default counts as untouched — covers round-trips via sqlite).
     const port = form.getValues('port');
+    // Trino only takes a password over https.
+    form.setValue('secure', next === 'trino');
     if (next !== 'sqlite' && (port === '' || isDefaultPort(port))) {
       form.setValue('port', defaultPortFor(next, form.getValues('secure')));
     }
@@ -142,7 +156,7 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
     form.setValue('secure', next, { shouldDirty: true });
     const port = form.getValues('port');
     if (port === '' || isDefaultPort(port)) {
-      form.setValue('port', defaultPortFor('clickhouse', next));
+      form.setValue('port', defaultPortFor(engine, next));
     }
   };
 
@@ -251,7 +265,12 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
 
         <IdentityField form={form} />
 
-        {isWarehouse && <WarehouseFields form={form} dataSource={dataSource} />}
+        {isWarehouse &&
+          (engine === 'athena' || engine === 'databricks' ? (
+            <CloudFields form={form} engine={engine} dataSource={dataSource} />
+          ) : (
+            <WarehouseFields form={form} dataSource={dataSource} />
+          ))}
 
         {!isWarehouse &&
           (isSqlite ? (
@@ -311,7 +330,11 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>
-                        {t(engine === 'firebird' ? 'fields.firebirdPath' : 'fields.database')}
+                        {t(
+                          engine === 'firebird' || engine === 'trino'
+                            ? databaseLabel[engine]
+                            : 'fields.database',
+                        )}
                       </FormLabel>
                       <FormControl>
                         <Input
@@ -411,9 +434,11 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
                 </div>
               )}
 
-              {isClickHouse && (
+              {HTTPS_PORTS[engine] && (
                 <div className="flex flex-col gap-3 rounded-md border border-border p-3">
-                  <p className="text-xs text-muted-foreground">{t('form.clickhouseOptionsHint')}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {t(SECURE_HINTS[engine] ?? 'form.clickhouseOptionsHint')}
+                  </p>
                   <FormField
                     control={form.control}
                     name="secure"
@@ -421,13 +446,13 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
                       <FormItem className="flex-row items-center gap-2 space-y-0">
                         <FormControl>
                           <Checkbox
-                            id="clickhouse-secure"
+                            id="connection-secure"
                             checked={field.value}
                             onCheckedChange={(checked) => selectSecure(checked === true)}
                           />
                         </FormControl>
-                        <FormLabel htmlFor="clickhouse-secure" className="font-normal">
-                          {t('fields.secure')}
+                        <FormLabel htmlFor="connection-secure" className="font-normal">
+                          {t(engine === 'spark' ? 'fields.tls' : 'fields.secure')}
                         </FormLabel>
                       </FormItem>
                     )}

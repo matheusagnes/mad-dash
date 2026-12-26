@@ -2297,7 +2297,18 @@
       "sslKey": "Clé privée du client",
       "nameType": "Type de nom",
       "firebirdPath": "Chemin ou alias de la base",
-      "charset": "Jeu de caractères"
+      "charset": "Jeu de caractères",
+      "catalog": "Catalogue",
+      "region": "Région AWS",
+      "workgroup": "Groupe de travail",
+      "results": "Dossier S3 des résultats",
+      "accessKey": "ID de la clé d’accès",
+      "secretKey": "Clé d’accès secrète",
+      "workspace": "Adresse de l’espace de travail",
+      "sqlWarehouse": "ID du SQL warehouse",
+      "clientId": "ID client",
+      "token": "Jeton ou secret",
+      "tls": "Utiliser TLS"
     },
     "test": "Tester la connexion",
     "testing": "Test en cours…",
@@ -2319,6 +2330,11 @@
       "snowflake": "Snowflake",
       "oracle": "Oracle",
       "firebird": "Firebird",
+      "redshift": "Amazon Redshift",
+      "trino": "Trino / Starburst",
+      "athena": "Amazon Athena",
+      "databricks": "Databricks",
+      "spark": "Apache Spark",
       "lake": "Lake"
     },
     "status": {
@@ -2390,7 +2406,16 @@
       "firebirdPathHint": "Le fichier tel que le serveur Firebird le voit, ou son alias dans databases.conf (aliases.conf en 2.5).",
       "firebirdRoleHint": "Seulement si les droits de lecture viennent d’un rôle (ROLE). Vide, aucun.",
       "charsetAuto": "Automatique",
-      "charsetHint": "Automatique le demande à la base. Choisissez Windows-1252 si les accents sont remplacés par d’autres caractères."
+      "charsetHint": "Automatique le demande à la base. Choisissez Windows-1252 si les accents sont remplacés par d’autres caractères.",
+      "trinoSchemaHint": "Là où se trouvent les tables. Vide, c’est le schéma nommé default.",
+      "trinoOptionsHint": "Trino et Starburst répondent en HTTP et ne reçoivent un mot de passe qu’avec HTTPS. Ne le désactivez que dans un réseau de confiance, pour un utilisateur sans mot de passe.",
+      "workgroupHint": "Il limite la quantité de données que chaque requête lit. Vide, c’est primary.",
+      "resultsHint": "Nécessaire seulement si le groupe de travail n’en a pas.",
+      "athenaHint": "Athena facture les données que chaque requête lit. Fixez une limite par requête dans le groupe de travail. mad-dash n’envoie que des requêtes de lecture.",
+      "sqlWarehouseHint": "Il est dans les détails de connexion du warehouse, à la fin du chemin HTTP.",
+      "clientIdHint": "Seulement pour un principal de service. Vide, le jeton est celui d’une personne.",
+      "databricksHint": "Il faut Unity Catalog et un SQL warehouse, qui démarre quand quelqu’un interroge. mad-dash n’envoie que des requêtes de lecture.",
+      "sparkOptionsHint": "Sans TLS, l’utilisateur et le mot de passe traversent le réseau sans protection. À n’utiliser que dans un réseau de confiance ou par un tunnel SSH."
     },
     "validation": {
       "nameRequired": "Saisissez un nom",
@@ -2415,7 +2440,13 @@
       "ssl_key_misplaced": "Il y a une clé privée dans le champ d’un certificat. Elle a son propre champ, où elle n’est plus jamais affichée.",
       "ssl_key_missing": "Indiquez la clé privée du certificat.",
       "ssl_key_password": "Cette clé a un mot de passe. Retirez-le de la clé et envoyez-la à nouveau.",
-      "ssl_pair": "Le certificat client et cette clé ne forment pas une paire au format PEM."
+      "ssl_pair": "Le certificat client et cette clé ne forment pas une paire au format PEM.",
+      "regionRequired": "Saisissez la région",
+      "accessKeyRequired": "Saisissez l’ID de la clé d’accès",
+      "secretRequired": "Saisissez la clé d’accès secrète",
+      "workspaceRequired": "Saisissez l’adresse de l’espace de travail",
+      "warehouseRequired": "Saisissez l’ID du SQL warehouse",
+      "tokenRequired": "Saisissez le jeton"
     },
     "testHint": "Exécute DNS, TCP, la négociation et une requête simple sur la base.",
     "testSteps": {

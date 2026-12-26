@@ -1,6 +1,7 @@
 # Connectors
 
-mad-dash connects to nine engines. ClickHouse, BigQuery and Snowflake are reached over HTTP;
+mad-dash connects to fourteen engines. ClickHouse, Trino, BigQuery, Snowflake, Athena and Databricks
+are reached over HTTP;
 the others speak the protocol of their database, with drivers written in Go: there is no
 client of the database to install. Everything above the transport —
 the semantic layer, the SQL guard, the row caps, the audit log — is identical for
@@ -15,17 +16,22 @@ all of them.
 | Oracle | its protocol | yes | `SET TRANSACTION READ ONLY` + statement guard |
 | Firebird | its protocol | yes | a read-only transaction + statement guard |
 | ClickHouse | HTTP interface | yes | `readonly=1` on every request + statement guard |
+| Redshift | the protocol of PostgreSQL | yes | `SET TRANSACTION READ ONLY` + statement guard |
+| **Trino**, Starburst | HTTP | yes | **statement guard only** + the rights of your user |
+| **Spark** | its Thrift server | yes | **statement guard only** + the rights of your user |
 | **BigQuery** | REST (Jobs API) | — | **statement guard only** + your IAM roles |
 | **Snowflake** | SQL REST API v2 | — | **statement guard only** + your Snowflake role |
+| **Athena** | its API in AWS | — | **statement guard only** + your IAM policy |
+| **Databricks** | SQL Statement Execution API | — | **statement guard only** + your grants |
 
-The two rows in bold are why this page exists.
+The rows in bold are why this page exists.
 
 ---
 
 ## The read-only guarantee, and where it comes from
 
 Every other connector has a **server-side switch** that makes a write physically
-impossible, and mad-dash sets it. BigQuery and Snowflake have no equivalent:
+impossible, and mad-dash sets it. BigQuery, Snowflake, Trino, Athena, Databricks and Spark have no equivalent:
 there is no read-only session, no read-only job flag, no read-only transaction
 mode. If the credentials may write, a statement that writes will write.
 
@@ -385,6 +391,148 @@ too. Generators are out of transactions, so the guard refuses `GEN_ID` and `NEXT
 - A calculated number is a double, with 15 digits: until version 4 its decimals only had 18.
 - Names that were created without quotes are in upper case, and are shown so.
 - There is no schema and no query plan.
+
+---
+
+## Redshift
+
+It takes the protocol of PostgreSQL, so the connection is the same: host, port (5439), database,
+user, password and SSL. Serverless workgroups work with their endpoint.
+
+> The tests have no real Redshift to ask, because it only exists as a service. They run its SQL on
+> a PostgreSQL that has its functions, which proves the numbers and not the server.
+
+### Known divergences
+
+- **Numbers with decimals** in a calculation have up to 8 of them, and the median and the
+  percentiles come from windows, because `PERCENTILE_CONT` does not go with other totals.
+- **`SUPER` columns** are read as JSON.
+- Rows are counted by the last `ANALYZE`.
+- Keys are the ones that were declared, which Redshift does not check.
+
+---
+
+## Trino
+
+Also for Starburst. It has no tables of its own: a **catalog** is a connection to something else,
+and mad-dash reads one catalog. A question may join tables of others, by their complete name.
+
+### Connection fields
+
+| Field | Maps to | Notes |
+|---|---|---|
+| Catálogo | `database` | |
+| Schema | `options.schema` | where the tables are. Blank is `default` |
+| Usar HTTPS | `options.secure` | a password is only sent over HTTPS |
+
+Users enter with a name and a password. Certificates, Kerberos and OAuth are not supported.
+
+### A user that only reads
+
+There is no session that only reads. The guard refuses everything that is not a query, functions
+written inside of one, and the table functions `query`, `raw_query` and `procedure`, which send a text of
+their own to the database behind the catalog. Give the user only the right to read, in the file of
+rules of the server:
+
+```json
+{ "tables": [{ "user": "mad_dash", "privileges": ["SELECT"] }] }
+```
+
+### Known divergences
+
+- **Calculations are in double precision**, because the product of two decimals may have more
+  digits than Trino allows.
+- A date is never compared with a text. mad-dash writes the type, and a SQL widget has to do it:
+  `day > date '2026-01-01'`.
+- There are no keys, indexes nor numbers of rows in the list of tables.
+- `LIMIT` goes after `OFFSET`.
+
+---
+
+## Athena
+
+> The tests have no real Athena, Databricks nor Snowflake to ask, because they only exist as services.
+> They talk to a server inside the test, which answers as the documentation says. The SQL of Athena is
+> the one of Trino, and the one of Databricks is the one of Spark, and both are asked to real servers.
+
+### Connection fields
+
+| Field | Maps to | Notes |
+|---|---|---|
+| Região da AWS | `options.location` | such as `sa-east-1` |
+| Banco de dados | `database` | of the catalog of AWS Glue |
+| Workgroup | `options.warehouse` | blank is `primary` |
+| Pasta dos resultados no S3 | `options.results` | only when the workgroup has none |
+| ID da chave de acesso | `username` | |
+| Chave secreta | `password` | it signs each request, and is never sent |
+
+### Costs and rights
+
+Athena charges for the data that each query reads, and mad-dash has no way to say how much one may
+read. **Set a limit of data per query in the workgroup.** Give the user of the key the actions
+`athena:StartQueryExecution`, `athena:GetQueryExecution`, `athena:GetQueryResults` and
+`athena:StopQueryExecution` in that workgroup, the ones that read the tables (`glue:GetDatabase`,
+`glue:GetTables`, `glue:GetTable`, `glue:GetPartitions` and `s3:GetObject`, `s3:ListBucket` and
+`s3:GetBucketLocation` of the data), and `s3:PutObject` only in the folder of the results.
+
+### Known divergences
+
+- The ones of Trino, below its name.
+- A text in a filter or in a parameter has up to 1,022 letters.
+- Each question is a job that waits in line, so the smallest one takes about a second.
+
+---
+
+## Databricks
+
+It needs Unity Catalog and a SQL warehouse, which starts when somebody asks and may take minutes
+to do so the first time.
+
+### Connection fields
+
+| Field | Maps to | Notes |
+|---|---|---|
+| Endereço do workspace | `host` | such as `adb-123.4.azuredatabricks.net` |
+| ID do SQL warehouse | `options.warehouse` | the end of the HTTP path in its connection details |
+| Catálogo | `database` | |
+| Schema | `options.schema` | blank is `default` |
+| Client ID | `username` | of a service principal. Blank when the token is of a person |
+| Token ou segredo | `password` | |
+
+Prefer a service principal with `CAN USE` on the warehouse and only these rights:
+
+```sql
+GRANT USE CATALOG ON CATALOG main TO `mad-dash`;
+GRANT USE SCHEMA, SELECT ON SCHEMA main.sales TO `mad-dash`;
+```
+
+The guard refuses the functions that read files, call other servers or models and show secrets, and
+tables that are a path, such as ``delta.`/folder` ``. A schema with the name of a format of files,
+such as `delta` or `json`, has to be written with its catalog before it.
+
+The warehouse has to be in UTC, which is how it comes. The test of the connection says so when it is
+not.
+
+---
+
+## Spark
+
+mad-dash talks to the Thrift server of Spark, the one that `start-thriftserver.sh` starts. The tests ask version 4.0. It enters
+with a name and a password, with TLS or without it. Kerberos and HTTP as its transport are not supported.
+
+### A user that only reads
+
+There is no session that only reads, and the server that comes with Spark lets anybody in who can reach
+it, with any password. Leave it in a private network, behind the authentication that you have, and with a
+user that only reads the files. The guard refuses what is not a query, and the same functions and paths as in
+Databricks. The session does not take a name such as ``csv.`file` `` for a file either.
+
+### Known divergences of Databricks and Spark
+
+- **Calculations are in double precision**, because more than 38 digits are cut.
+- A moment is shown in UTC, and a date is not compared with a text: write `day > date '2026-01-01'`.
+- There are no keys, indexes nor numbers of rows in the list of tables.
+- A list, a map and a structure are read as JSON.
 
 ---
 

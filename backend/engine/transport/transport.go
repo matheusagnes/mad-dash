@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -27,33 +28,39 @@ const (
 	Snowflake  = "snowflake"
 	Oracle     = "oracle"
 	Firebird   = "firebird"
+	Redshift   = "redshift"
+	Trino      = "trino"
+	Athena     = "athena"
+	Databricks = "databricks"
+	Spark      = "spark"
 	Lake       = "lake" // the copies that the product keeps
 )
 
 // Source is where a database is and how to enter.
 type Source struct {
 	Engine   string
-	Host     string // the account for Snowflake, the socket for the lake
+	Host     string // the account for Snowflake, the workspace for Databricks, the socket for the lake
 	Port     int
-	Database string // the path of the file for SQLite and Firebird, the dataset for BigQuery, the service for Oracle, the organization for the lake
+	Database string // the path of the file for SQLite and Firebird, the dataset for BigQuery, the service for Oracle, the catalog for Trino and Databricks, the organization for the lake
 	SID      bool   // the database of Oracle has the old kind of name
-	Username string
+	Username string // the access key for Athena, and the service principal for Databricks, or empty with the token of a person
 	Password string // of the private key for Snowflake
 
 	// Identity is the cloud that vouches for this server, with no password, or empty.
 	Identity string
 
-	// ReadOnly makes the database itself refuse to write, whatever the query says. Four
+	// ReadOnly makes the database itself refuse to write, whatever the query says. Some
 	// cannot, and need the guard and a login without the right to write: in SQL Server
 	// what a query writes is undone, unless the query commits. Oracle refuses to change rows,
-	// and the guard is asked here about the rest. BigQuery and Snowflake have nothing of the kind.
+	// and the guard is asked here about the rest. BigQuery, Snowflake, Trino, Athena, Databricks
+	// and Spark have nothing of the kind.
 	ReadOnly bool
 
-	// PlainText and AnyCertificate are for SQL Server, and the first for ClickHouse too.
+	// PlainText and AnyCertificate are for SQL Server, and the first for ClickHouse, Trino and Spark too.
 	// They are encrypted and checked unless told otherwise.
 	PlainText      bool
 	AnyCertificate bool
-	TLS            TLS // for PostgreSQL, MySQL and Oracle
+	TLS            TLS // for PostgreSQL, Redshift, MySQL and Oracle
 
 	SSH *SSH
 
@@ -62,12 +69,13 @@ type Source struct {
 	Credentials string
 
 	Project  string // who pays in BigQuery: the project of the key file when empty
-	Location string // of the dataset in BigQuery
+	Location string // of the dataset in BigQuery, and the region of Athena
 	MaxBytes int64  // what one query may read in BigQuery, which charges for it
 
 	Charset   string // in Firebird: one of FirebirdCharsets, and empty to ask the database
-	Schema    string // in Snowflake: PUBLIC when empty. In Oracle: the one of the user
-	Warehouse string // in Snowflake
+	Schema    string // PUBLIC in Snowflake when empty, "default" in Trino and Databricks, and the one of the user in Oracle
+	Warehouse string // in Snowflake and Databricks, and the workgroup of Athena
+	Results   string // where in S3 Athena leaves its answers, when the workgroup does not say
 	Role      string // in Snowflake and Firebird
 }
 
@@ -96,7 +104,7 @@ type Settings struct {
 	Allow func(ctx context.Context, source Source) error
 	// Enter gives what goes in the place of the password for a source with an Identity.
 	Enter func(ctx context.Context, source Source) (token string, lasts time.Duration, err error)
-	// Rows is where ClickHouse, BigQuery and Snowflake stop sending. It is a second limit:
+	// Rows is where the databases that answer over HTTP stop sending. It is a second limit:
 	// each query has its own.
 	Rows int
 	Size
@@ -235,8 +243,8 @@ func NewPools(settings Settings) *Pools {
 }
 
 // Run sends one statement. Its placeholders are the ones of the database: $1 in
-// PostgreSQL, @p1 in SQL Server, :1 in Oracle, {name:Type} with a sql.NamedArg in ClickHouse, ? in the
-// others.
+// PostgreSQL and Redshift, @p1 in SQL Server, :1 in Oracle, :md_p1 in Databricks and Spark,
+// {name:Type} with a sql.NamedArg in ClickHouse, ? in the others.
 func (p *Pools) Run(ctx context.Context, source Source, query string, args ...any) (*Result, error) {
 	return p.run(ctx, source, query, args, p.settings.Rows)
 }
@@ -406,7 +414,7 @@ func (p *Pools) drop(key [sha256.Size]byte, open *pool) {
 func (p *Pools) connect(source Source) (*pool, error) {
 	settings, open := p.settings, &pool{}
 	if source.SSH != nil {
-		if source.Engine == SQLite || source.Engine == BigQuery || source.Engine == Snowflake || source.Engine == Lake {
+		if !Tunnels(source.Engine) {
 			return nil, fmt.Errorf("transport: %s cannot be behind an SSH tunnel", source.Engine)
 		}
 		open.tunnel = &tunnel{server: *source.SSH, timeout: settings.Tunnel, dial: settings.Dial}
@@ -416,7 +424,7 @@ func (p *Pools) connect(source Source) (*pool, error) {
 
 	var err error
 	switch source.Engine {
-	case Postgres:
+	case Postgres, Redshift:
 		open.engine, err = openPostgres(source, settings)
 	case MySQL:
 		open.engine, err = openMySQL(source, settings)
@@ -434,6 +442,14 @@ func (p *Pools) connect(source Source) (*pool, error) {
 		open.engine, err = openOracle(source, settings)
 	case Firebird:
 		open.engine, err = openFirebird(source, settings)
+	case Trino:
+		open.engine, err = openTrino(source, settings)
+	case Athena:
+		open.engine, err = openAthena(source, settings)
+	case Databricks:
+		open.engine, err = openDatabricks(source, settings)
+	case Spark:
+		open.engine, err = openSpark(source, settings)
 	case Lake:
 		open.engine, err = openLake(source, settings)
 	default:
@@ -450,7 +466,13 @@ func (s Source) address(port int) string {
 }
 
 // Ports are the ones a server listens on when nobody says another.
-var Ports = map[string]int{Postgres: 5432, MySQL: 3306, SQLServer: 1433, ClickHouse: 8443, Oracle: 1521, Firebird: 3050}
+var Ports = map[string]int{Postgres: 5432, MySQL: 3306, SQLServer: 1433, ClickHouse: 8443, Oracle: 1521, Firebird: 3050, Redshift: 5439, Trino: 8443, Spark: 10000}
+
+// Tunnels tells whether an engine can be behind an SSH server. A file has no address, and the
+// services of a cloud are reached by a name that their certificate has.
+func Tunnels(engine string) bool {
+	return !slices.Contains([]string{SQLite, BigQuery, Snowflake, Athena, Databricks, Lake}, engine)
+}
 
 // Address is the host and port a connection goes to first, or empty for a file and a socket.
 func (s Source) Address() string {
@@ -463,8 +485,14 @@ func (s Source) Address() string {
 		return "bigquery.googleapis.com:443"
 	case s.Engine == Snowflake:
 		return snowflakeAccount(s.Host) + snowflakeSuffix + ":443"
+	case s.Engine == Athena:
+		return s.athenaHost() + ":443"
+	case s.Engine == Databricks:
+		return databricksWorkspace(s.Host) + ":443"
 	case s.Engine == ClickHouse && s.PlainText:
 		return s.address(8123)
+	case s.Engine == Trino && s.PlainText:
+		return s.address(8080)
 	}
 
 	return s.address(Ports[s.Engine])
