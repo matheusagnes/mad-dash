@@ -5,8 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { downloadBlob } from '@/lib/download';
 import { ApiError } from '@/lib/http';
 import { exportFileName } from '@/shared/export/filename';
-import { FileFailed, followFile } from '@/shared/export/follow';
-import type { FilterValues } from '@/shared/filters/filters';
+import { type AsSeen, FileFailed, followFile } from '@/shared/export/follow';
 import { toast } from '@/shared/ui/sonner';
 import { type DashboardFormat, exportsApi } from './api';
 import { exportsKey } from './queries';
@@ -30,14 +29,14 @@ export function useDashboardFile(dashUlid: string) {
   // Who leaves finds the file in the list of exports, so it is not thrown away.
   useEffect(() => () => waiting.current?.abort('left'), [dashUlid]);
 
-  const start = async (format: DashboardFormat, filters: FilterValues) => {
+  const start = async (format: DashboardFormat, seen: AsSeen) => {
     if (waiting.current) return;
     const kind = KINDS[format];
     const { signal } = (waiting.current = new AbortController());
     setProgress({ kind, done: 0, total: 0 });
     let ulid: string | undefined;
     try {
-      const asked = await exportsApi.createOfDashboard(dashUlid, format, filters, i18n.language);
+      const asked = await exportsApi.createOfDashboard(dashUlid, format, seen, i18n.language);
       ulid = asked.ulid;
       void client.invalidateQueries({ queryKey: exportsKey });
       const file = await followFile(
