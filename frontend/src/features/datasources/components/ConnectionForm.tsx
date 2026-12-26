@@ -41,6 +41,7 @@ import { Input } from '@/shared/ui/input';
 import { Switch } from '@/shared/ui/switch';
 import { toast } from '@/shared/ui/sonner';
 import { useCreateDatasource, useUpdateDatasource } from '../queries';
+import { EngineFields } from './EngineFields';
 import { SslFields } from './SslFields';
 import { WarehouseFields } from './WarehouseFields';
 import {
@@ -56,6 +57,7 @@ import {
   DATA_SOURCE_ENGINES,
   hasSslModes,
   isWarehouseEngine,
+  sslModesOf,
   type DataSource,
   type Engine,
 } from '../types';
@@ -122,6 +124,7 @@ export function ConnectionForm({ dataSource, onSaved }: ConnectionFormProps) {
     if (next !== 'sqlite' && (port === '' || isDefaultPort(port))) {
       form.setValue('port', defaultPortFor(next, form.getValues('secure')));
     }
+    if (!sslModesOf(next).includes(form.getValues('sslMode'))) form.setValue('sslMode', 'disable');
     form.clearErrors();
   };
 
@@ -282,10 +285,18 @@ export function ConnectionForm({ dataSource, onSaved }: ConnectionFormProps) {
                   name="database"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('fields.database')}</FormLabel>
+                      <FormLabel>
+                        {t(engine === 'firebird' ? 'fields.firebirdPath' : 'fields.database')}
+                      </FormLabel>
                       <FormControl>
-                        <Input {...field} />
+                        <Input
+                          placeholder={engine === 'firebird' ? '/dados/erp.fdb' : undefined}
+                          {...field}
+                        />
                       </FormControl>
+                      {engine === 'firebird' && (
+                        <FormDescription>{t('form.firebirdPathHint')}</FormDescription>
+                      )}
                       <FormMessage />
                     </FormItem>
                   )}
@@ -324,6 +335,8 @@ export function ConnectionForm({ dataSource, onSaved }: ConnectionFormProps) {
                   </FormItem>
                 )}
               />
+
+              <EngineFields form={form} engine={engine} />
 
               {hasSslModes(engine) && <SslFields form={form} dataSource={dataSource} />}
 

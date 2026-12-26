@@ -1899,7 +1899,9 @@
       "sslMode": "SSL",
       "sslCa": "Authority certificate (CA)",
       "sslCert": "Client certificate (optional)",
-      "sslKey": "Client private key"
+      "sslKey": "Client private key",
+      "nameType": "Kind of name",
+      "firebirdPath": "Path or alias of the database"
     },
     "test": "Test connection",
     "testing": "Testing…",
@@ -1918,7 +1920,9 @@
       "sqlsrv": "SQL Server",
       "clickhouse": "ClickHouse",
       "bigquery": "BigQuery",
-      "snowflake": "Snowflake"
+      "snowflake": "Snowflake",
+      "oracle": "Oracle",
+      "firebird": "Firebird"
     },
     "status": {
       "online": "Online",
@@ -1977,7 +1981,13 @@
       "sslFile": "Upload file",
       "sslCaHint": "Leave it blank to trust the authorities known to the mad-dash server. Cloud providers usually have a file of their own to download.",
       "sslCertHint": "Only if the database asks clients to identify themselves with a certificate.",
-      "sslKeyHint": "Without a password. It is stored encrypted and never shown again."
+      "sslKeyHint": "Without a password. It is stored encrypted and never shown again.",
+      "oracleService": "Service name",
+      "oracleSid": "SID",
+      "nameTypeHint": "Old databases usually have a SID.",
+      "oracleSchemaHint": "Who owns the tables. When blank, the schema of the user itself.",
+      "firebirdPathHint": "As the Firebird server sees the file, or its alias in databases.conf (aliases.conf in 2.5).",
+      "firebirdRoleHint": "Only if the right to read comes from a role. When blank, none."
     },
     "validation": {
       "nameRequired": "Enter a name",

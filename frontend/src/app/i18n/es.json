@@ -1899,7 +1899,9 @@
       "sslMode": "SSL",
       "sslCa": "Certificado de la autoridad (CA)",
       "sslCert": "Certificado del cliente (opcional)",
-      "sslKey": "Clave privada del cliente"
+      "sslKey": "Clave privada del cliente",
+      "nameType": "Tipo de nombre",
+      "firebirdPath": "Ruta o alias de la base"
     },
     "test": "Probar conexión",
     "testing": "Probando…",
@@ -1918,7 +1920,9 @@
       "sqlsrv": "SQL Server",
       "clickhouse": "ClickHouse",
       "bigquery": "BigQuery",
-      "snowflake": "Snowflake"
+      "snowflake": "Snowflake",
+      "oracle": "Oracle",
+      "firebird": "Firebird"
     },
     "status": {
       "online": "Online",
@@ -1977,7 +1981,13 @@
       "sslFile": "Subir archivo",
       "sslCaHint": "En blanco, valen las autoridades que conoce el servidor de mad-dash. Los proveedores de nube suelen tener un archivo propio para descargar.",
       "sslCertHint": "Solo si la base exige que el cliente se identifique con un certificado.",
-      "sslKeyHint": "Sin contraseña. Se guarda cifrada y nunca se vuelve a mostrar."
+      "sslKeyHint": "Sin contraseña. Se guarda cifrada y nunca se vuelve a mostrar.",
+      "oracleService": "Servicio (service name)",
+      "oracleSid": "SID",
+      "nameTypeHint": "Las bases antiguas suelen usar SID.",
+      "oracleSchemaHint": "De quién son las tablas. En blanco, vale el esquema del propio usuario.",
+      "firebirdPathHint": "Como el servidor de Firebird ve el archivo, o su alias en databases.conf (aliases.conf en 2.5).",
+      "firebirdRoleHint": "Solo si los permisos de lectura vienen de un rol (ROLE). En blanco, ninguno."
     },
     "validation": {
       "nameRequired": "Ingresa un nombre",

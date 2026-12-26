@@ -1,0 +1,74 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
+import { beforeAll, describe, expect, it } from 'vitest';
+import i18n from '@/app/i18n';
+import { setupTestServer } from '@/test/msw';
+import { ConnectionForm } from '../components/ConnectionForm';
+import { makeDatasource } from './fixtures';
+import { renderWithProviders } from './test-utils';
+
+const server = setupTestServer();
+
+beforeAll(async () => {
+  await i18n.changeLanguage('pt-BR');
+});
+
+function takesTheConnection() {
+  const sent: { body?: Record<string, unknown> } = {};
+  server.use(
+    http.post('*/api/v1/datasources', async ({ request }) => {
+      sent.body = (await request.json()) as Record<string, unknown>;
+      return HttpResponse.json({ data: makeDatasource() }, { status: 201 });
+    }),
+  );
+  return sent;
+}
+
+describe('ConnectionForm — Oracle and Firebird', () => {
+  it('sends the kind of name and the schema of Oracle, without encryption by default', async () => {
+    const user = userEvent.setup();
+    const sent = takesTheConnection();
+    renderWithProviders(<ConnectionForm />);
+
+    await user.click(screen.getByRole('radio', { name: 'Oracle' }));
+    expect(screen.getByLabelText('Porta')).toHaveValue('1521');
+    await user.type(screen.getByLabelText('Nome'), 'ERP');
+    await user.type(screen.getByLabelText('Host'), 'erp.acme.com');
+    await user.type(screen.getByLabelText('Banco de dados'), 'ORCL');
+    await user.type(screen.getByLabelText('Usuário'), 'leitura');
+    await user.type(screen.getByLabelText('Schema'), 'TOTVS');
+    await user.click(screen.getByRole('button', { name: /Criar/ }));
+
+    await waitFor(() => expect(sent.body).toBeDefined());
+    expect(sent.body).toMatchObject({
+      engine: 'oracle',
+      port: 1521,
+      database: 'ORCL',
+      options: { name_type: 'service', schema: 'TOTVS', ssl_mode: 'disable' },
+    });
+  });
+
+  it('asks where the file of Firebird is and which role to use', async () => {
+    const user = userEvent.setup();
+    const sent = takesTheConnection();
+    renderWithProviders(<ConnectionForm />);
+
+    await user.click(screen.getByRole('radio', { name: 'Firebird' }));
+    expect(screen.getByLabelText('Porta')).toHaveValue('3050');
+    await user.type(screen.getByLabelText('Nome'), 'ERP');
+    await user.type(screen.getByLabelText('Host'), 'erp.acme.com');
+    await user.type(screen.getByLabelText('Caminho ou apelido do banco'), 'C:\\dados\\erp.fdb');
+    await user.type(screen.getByLabelText('Usuário'), 'leitura');
+    await user.type(screen.getByLabelText('Role'), 'RELATORIOS');
+    await user.click(screen.getByRole('button', { name: /Criar/ }));
+
+    await waitFor(() => expect(sent.body).toBeDefined());
+    expect(sent.body).toMatchObject({
+      engine: 'firebird',
+      port: 3050,
+      database: 'C:\\dados\\erp.fdb',
+      options: { role: 'RELATORIOS' },
+    });
+  });
+});

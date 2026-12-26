@@ -16,6 +16,8 @@ export const DATA_SOURCE_ENGINES = [
   'clickhouse',
   'bigquery',
   'snowflake',
+  'oracle',
+  'firebird',
 ] as const;
 export type Engine = (typeof DATA_SOURCE_ENGINES)[number];
 
@@ -32,11 +34,16 @@ export function isWarehouseEngine(engine: Engine): boolean {
   return (WAREHOUSE_ENGINES as readonly string[]).includes(engine);
 }
 
-/** Of PostgreSQL and MySQL, from the weakest to the strongest. */
+/** Of PostgreSQL, MySQL and Oracle, from the weakest to the strongest. */
 export const SSL_MODES = ['disable', 'prefer', 'require', 'verify-ca', 'verify-full'] as const;
 export type SslMode = (typeof SSL_MODES)[number];
 
-export const hasSslModes = (engine: Engine) => engine === 'pgsql' || engine === 'mysql';
+export const hasSslModes = (engine: Engine) =>
+  engine === 'pgsql' || engine === 'mysql' || engine === 'oracle';
+
+/** Oracle encrypts on another port, so there is nothing to prefer on this one. */
+export const sslModesOf = (engine: Engine) =>
+  engine === 'oracle' ? SSL_MODES.filter((mode) => mode !== 'prefer') : SSL_MODES;
 
 /** Which certificates a mode has a use for. */
 export const sslUses = (mode: SslMode) => ({
@@ -58,6 +65,9 @@ export const sslUses = (mode: SslMode) => ({
  *   instance default.
  * - snowflake: `schema`, `warehouse` and `role`. Unquoted names are folded to
  *   UPPER CASE by Snowflake itself, which the backend reproduces at the edge.
+ * - oracle: `name_type` says whether the database is a service or an old SID, and `schema` whose
+ *   tables to read, the ones of the user when missing.
+ * - firebird: `role`.
  */
 export interface DataSourceOptions {
   ssl_mode?: SslMode;
@@ -72,6 +82,7 @@ export interface DataSourceOptions {
   schema?: string;
   warehouse?: string;
   role?: string;
+  name_type?: 'service' | 'sid';
   [key: string]: unknown;
 }
 

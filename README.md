@@ -35,12 +35,12 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 
 ### Connect
 
-- **Seven engines** — MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, ClickHouse,
-  **BigQuery** and **Snowflake**. MySQL, PostgreSQL, SQL Server and ClickHouse also
+- **Nine engines** — MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, ClickHouse,
+  **BigQuery**, **Snowflake**, **Oracle** and **Firebird**. All but the clouds and SQLite also
   connect through an **SSH tunnel**; SQLite is a local file, and the two cloud
   warehouses are reached over their own REST APIs with no host to tunnel to.
 - **Read-only by design.** Every session is hardened as far as the engine allows
-  (`READ ONLY` transactions on MySQL and PostgreSQL, `readonly=1` plus per-request
+  (`READ ONLY` transactions on MySQL, PostgreSQL, Oracle and Firebird, `readonly=1` plus per-request
   budgets on ClickHouse, `PRAGMA query_only` on SQLite, statement timeouts everywhere),
   every statement passes a fail-closed SQL guard, and every execution lands in an audit
   log. The two warehouses have no server-side read-only mode, so there the guard runs on
@@ -70,7 +70,7 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   with no key is refused loudly; an undeclared join is flagged, never silently trusted.
 - **Date buckets in your timezone** — set the organization's IANA zone and day/week/month
   buckets are computed there rather than in UTC, in the dialect of every engine that has
-  tzdata (PostgreSQL, MySQL/MariaDB, SQL Server, ClickHouse, BigQuery, Snowflake; SQLite
+  tzdata (all of them but SQLite, which
   has none and documents the no-op). The zone is part of the SQL fingerprint and of the
   cache key, so changing it can never serve back the old zone's buckets.
   [Reference →](docs/semantic-layer.md)

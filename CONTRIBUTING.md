@@ -98,6 +98,7 @@ deliberate — they are the only ones that need a resource CI does not have:
 |---|---|
 | `MD_TEST_POSTGRES` | the application on PostgreSQL, and the connector |
 | `MD_TEST_MYSQL`, `MD_TEST_MARIADB`, `MD_TEST_CLICKHOUSE` | the connectors and the SQL that is made for them. CI has them all |
+| `MD_TEST_ORACLE`, `MD_TEST_ORACLE23`, `MD_TEST_FIREBIRD`, `MD_TEST_FIREBIRD5` | the same for an old and a new version of each. CI has them in a job of their own |
 | `MD_TEST_SQLSERVER` | the same for SQL Server, which CI does not have |
 
 Each one is `scheme://user:password@host:port/database`. BigQuery and Snowflake are servers

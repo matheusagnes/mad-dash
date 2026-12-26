@@ -1,17 +1,19 @@
 # Connectors
 
-mad-dash connects to seven engines. Four speak a PDO wire protocol and share one
-transport; the other three (ClickHouse, BigQuery, Snowflake) have no PDO driver at
-all and are reached over HTTP by transports of their own. Everything above the transport —
+mad-dash connects to nine engines. ClickHouse, BigQuery and Snowflake are reached over HTTP;
+the others speak the protocol of their database, with drivers written in Go: there is no
+client of the database to install. Everything above the transport —
 the semantic layer, the SQL guard, the row caps, the audit log — is identical for
 all of them.
 
 | Engine | Reached over | Tunnel (SSH) | Read-only enforced by |
 |---|---|---|---|
-| MySQL / MariaDB | PDO | yes | `SET TRANSACTION READ ONLY` + statement guard |
-| PostgreSQL | PDO | yes | `SET TRANSACTION READ ONLY` + statement guard |
-| SQLite | PDO (local file) | — | `PRAGMA query_only` + statement guard |
-| SQL Server | PDO | yes | statement guard + `SQLSRV_ATTR_QUERY_TIMEOUT` |
+| MySQL / MariaDB | its protocol | yes | `SET TRANSACTION READ ONLY` + statement guard |
+| PostgreSQL | its protocol | yes | `SET TRANSACTION READ ONLY` + statement guard |
+| SQLite | a local file | — | `PRAGMA query_only` + statement guard |
+| SQL Server | its protocol | yes | statement guard + every query in a transaction that is undone |
+| Oracle | its protocol | yes | `SET TRANSACTION READ ONLY` + statement guard |
+| Firebird | its protocol | yes | a read-only transaction + statement guard |
 | ClickHouse | HTTP interface | yes | `readonly=1` on every request + statement guard |
 | **BigQuery** | REST (Jobs API) | — | **statement guard only** + your IAM roles |
 | **Snowflake** | SQL REST API v2 | — | **statement guard only** + your Snowflake role |
@@ -303,7 +305,83 @@ quoted.
 
 ---
 
-## PostgreSQL and MySQL: SSL
+## Oracle
+
+From version 11g. No Oracle client is needed.
+
+### Connection fields
+
+| Field | Maps to | Notes |
+|---|---|---|
+| Banco de dados | `database` | the service name, or the SID |
+| Tipo do nome | `options.name_type` | `service` (default) or `sid`. Old databases usually have a SID |
+| Schema | `options.schema` | whose tables to read. Blank is the schema of the user itself |
+| SSL | `options.ssl_mode`, `ssl_ca`, `ssl_cert` | as in PostgreSQL, except `prefer`: Oracle encrypts on another port (TCPS, often 2484), so the port has to be that one |
+
+### A user that only reads
+
+```sql
+CREATE USER mad_dash IDENTIFIED BY "…";
+GRANT CREATE SESSION TO mad_dash;
+GRANT SELECT ON erp.orders TO mad_dash;     -- one for each table
+```
+
+The transaction of every query is read-only, which refuses to change rows. It does not refuse
+to create or drop a table, so the statement guard is asked about every statement of a read-only
+connection too. The guard also refuses what reaches outside of the database: links (`@other`),
+the `UTL_`, `DBMS_` (except `DBMS_LOB`) and `APEX_` packages, `HTTPURITYPE` and the like, and
+sequences.
+
+### Known divergences
+
+- **An empty text is null**, because it is for Oracle. A filter for `= ''` finds nothing.
+- **Two columns with the same name** in a SQL widget are refused by Oracle
+  (`ORA-00918`), since the limit of rows goes around the statement. Give one of them another name.
+- **`DATE` has a time.** It is shown when it is not midnight.
+- Names that were created without quotes are in upper case, and are shown so. Give them labels
+  in the model.
+- Strings written as `q'[…]'` are refused. Write the quote twice.
+- The clocks of a time zone come from the file of zones of the server. The one of an 11g that was
+  never updated does not know the changes made after it.
+- There is no query plan: Oracle writes it in a table.
+
+---
+
+## Firebird
+
+From version 3, whose protocol, encryption and SQL are tested. With 2.5, connecting and most
+questions work, but it has no window functions, so a metric that has to tell copies of a row
+apart fails, and neither has it booleans.
+
+### Connection fields
+
+| Field | Maps to | Notes |
+|---|---|---|
+| Caminho ou apelido do banco | `database` | as the **server** sees the file, such as `/data/erp.fdb` or `C:\erp\erp.fdb`, or its alias. The path to another server (`host:path`) is refused |
+| Role | `options.role` | only when the right to read comes from a role |
+
+### A user that only reads
+
+```sql
+CREATE USER mad_dash PASSWORD '…';
+GRANT SELECT ON TABLE orders TO USER mad_dash;   -- one for each table
+```
+
+Every query runs in a read-only transaction, where the server refuses to write, in procedures
+too. Generators are out of transactions, so the guard refuses `GEN_ID` and `NEXT VALUE FOR`.
+
+### Known divergences
+
+- **Time zones.** Firebird only knows them since version 4, so mad-dash writes the changes of the
+  clocks in the query, for the last ten years and the next two. An older moment has the offset
+  of ten years ago, which may be one hour off where the clocks changed.
+- A calculated number is a double, with 15 digits: until version 4 its decimals only had 18.
+- Names that were created without quotes are in upper case, and are shown so.
+- There is no schema and no query plan.
+
+---
+
+## PostgreSQL, MySQL and Oracle: SSL
 
 The **SSL** field of the connection says how much the network between mad-dash and the
 database is trusted. The names are the ones of PostgreSQL, in `options.ssl_mode`:
