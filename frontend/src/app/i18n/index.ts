@@ -48,6 +48,7 @@ void i18n
       'operations',
       'account',
       'apiKeys',
+      'webhooks',
       'auth',
       'demo',
       'connections',

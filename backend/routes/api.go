@@ -43,6 +43,7 @@ import (
 	"app/handlers/onboarding"
 	"app/handlers/organizations"
 	"app/handlers/questions"
+	"app/handlers/reference"
 	"app/handlers/rowpolicies"
 	"app/handlers/search"
 	"app/handlers/semanticcode"
@@ -54,6 +55,7 @@ import (
 	"app/handlers/trash"
 	"app/handlers/uploads"
 	"app/handlers/versions"
+	"app/handlers/webhooks"
 	"app/handlers/widgets"
 	"app/models"
 	"app/tokens"
@@ -64,6 +66,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Middleware(access.Channel{Name: models.StudioChannel}).Prefix("/v1").Name("v1.").Group(func(route *routing.Router) {
 		route.Get("/health", health.Show).Name("health")
 		route.Get("/ready", health.Ready).Name("health.ready")
+		route.Get("/openapi.json", reference.Show).Name("openapi")
 		watched := route.Middleware(health.Watched{})
 		watched.Get("/metrics", health.Metrics).Name("health.metrics")
 		watched.Get("/metrics/processes", health.Processes).Name("health.processes")
@@ -499,6 +502,19 @@ func notices(route *routing.Router) {
 		route.Middleware(access.ThrottleConnectionTests{}, access.Role{Minimum: models.Admin}).
 			Post("/{channel}/test", notifications.TestChannel).Name("test")
 	})
+	// Its messages say what everybody does, so only administrators have them. A key may be one:
+	// the connectors of other products make a webhook by themselves.
+	route.Prefix("/webhooks").Name("webhooks.").Middleware(access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
+		route.Get("/", webhooks.Index).Name("index")
+		route.Post("/", webhooks.Store).Name("store")
+		route.Get("/{ulid}", webhooks.Show).Name("show")
+		route.Patch("/{ulid}", webhooks.Update).Name("update")
+		route.Delete("/{ulid}", webhooks.Destroy).Name("destroy")
+		route.Post("/{ulid}/secret", webhooks.Renew).Name("secret")
+		route.Middleware(access.ThrottleConnectionTests{}).Post("/{ulid}/test", webhooks.Test).Name("test")
+		route.Get("/{ulid}/deliveries", webhooks.IndexDeliveries).Name("deliveries.index")
+		route.Middleware(access.ThrottleConnectionTests{}).Post("/{ulid}/deliveries/{delivery}/resend", webhooks.Resend).Name("deliveries.resend")
+	})
 	route.Prefix("/widgets/{widget}/alerts").Name("widgets.alerts.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Person{}, access.Role{Minimum: models.Editor})
 		route.Get("/", notifications.IndexAlerts).Name("index")
@@ -642,6 +658,7 @@ func inside(route *routing.Router) {
 		people.Get("/current/api-keys", apikeys.Index).Name("api-keys.index")
 		people.Post("/current/api-keys", apikeys.Store).Name("api-keys.store")
 		people.Get("/current/api-keys/{id}/opened", apikeys.Opened).Name("api-keys.opened")
+		people.Get("/current/api-keys/{id}/usage", apikeys.Usage).Name("api-keys.usage")
 		people.Delete("/current/api-keys/{id}", apikeys.Destroy).Name("api-keys.destroy")
 
 		people.Get("/current/groups", groups.Index).Name("groups.index")

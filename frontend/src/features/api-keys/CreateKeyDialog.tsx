@@ -13,6 +13,7 @@ import {
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { KEY_ROLES, useCreateApiKey, type KeyRole } from './api';
+import { ScopesField, type KeyLimits } from './ScopesField';
 
 const LASTS = ['90', '365', 'never'] as const;
 
@@ -25,7 +26,10 @@ export function CreateKeyDialog({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
   const [role, setRole] = useState<KeyRole>('editor');
   const [lasts, setLasts] = useState<(typeof LASTS)[number]>('365');
+  const [limits, setLimits] = useState<KeyLimits | null>(null);
   const secret = create.data?.key;
+  // With limits, it has to be good for something.
+  const incomplete = name.trim() === '' || (limits !== null && Object.keys(limits).length === 0);
 
   return (
     <Dialog open onOpenChange={(open) => !open && !create.isPending && onClose()}>
@@ -62,11 +66,14 @@ export function CreateKeyDialog({ onClose }: { onClose: () => void }) {
             className="flex flex-col gap-4"
             onSubmit={(event) => {
               event.preventDefault();
-              if (name.trim() === '' || create.isPending) return;
+              if (incomplete || create.isPending) return;
               create.mutate({
                 name: name.trim(),
                 role,
                 ttlDays: lasts === 'never' ? null : Number(lasts),
+                ...(limits === null
+                  ? {}
+                  : { scopes: Object.entries(limits).map(([part, level]) => `${part}:${level}`) }),
               });
             }}
           >
@@ -107,6 +114,7 @@ export function CreateKeyDialog({ onClose }: { onClose: () => void }) {
                 </label>
               ))}
             </fieldset>
+            <ScopesField value={limits} onChange={setLimits} />
             <div className="flex flex-col gap-2">
               <Label htmlFor={`${id}-lasts`}>{t('lasts')}</Label>
               <select
@@ -132,7 +140,7 @@ export function CreateKeyDialog({ onClose }: { onClose: () => void }) {
               <Button type="button" variant="outline" disabled={create.isPending} onClick={onClose}>
                 {t('common:cancel')}
               </Button>
-              <Button type="submit" disabled={name.trim() === '' || create.isPending}>
+              <Button type="submit" disabled={incomplete || create.isPending}>
                 {t('create')}
               </Button>
             </div>
