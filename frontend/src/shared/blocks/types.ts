@@ -26,6 +26,8 @@ export interface BlockFormat {
     | 'number'
     | 'currency'
     | 'percent'
+    | 'duration'
+    | 'date'
     | 'url'
     | 'email'
     // Numbers that stand for a name: 1 is Monday or January, 9 is 09:00, and 20 is
@@ -46,6 +48,74 @@ export interface BlockFormat {
   step?: number;
   /** A difference: its sign is always written. */
   signed?: boolean;
+  prefix?: string;
+  suffix?: string;
+  /** Multiplies the number before it is written: 0.01 shows cents as an amount. */
+  scale?: number;
+  /** What a duration is counted in; seconds when absent. */
+  unit?: TimeUnit;
+  /** How a date is written, with kind 'date'. */
+  date?: DateStyle;
+}
+
+export type TimeUnit = 'milliseconds' | 'seconds' | 'minutes' | 'hours' | 'days';
+export type DateStyle =
+  | 'short'
+  | 'medium'
+  | 'long'
+  | 'weekday'
+  | 'day_month'
+  | 'month'
+  | 'month_long'
+  | 'quarter'
+  | 'year';
+
+/** What a rule or a scale says about a number. The server decides it, for every channel. */
+export interface Look {
+  tone?: Tone;
+  /** What the color means, in the words of the author. */
+  label?: string;
+  /** How far in the scale, from 0 to 1. Absent for a rule. */
+  strength?: number;
+  /** Where the bar of the cell begins and ends, from 0 to 1. */
+  bar?: [number, number];
+}
+
+/** A number to reach: the same all along, or one for each label. */
+export interface Target {
+  label?: string;
+  value?: number;
+  values?: number[];
+  /** As in LineSeries. */
+  missing?: number[];
+  format?: BlockFormat;
+}
+
+/** The straight line closest to the numbers of a series; '' is the sum of a stack. */
+export interface TrendLine {
+  name: string;
+  color?: string;
+  points: number[];
+}
+
+export interface Axes {
+  x?: string;
+  y?: string;
+  min?: number;
+  max?: number;
+  /** false → the axis may begin near the least number. */
+  zero?: boolean;
+  log?: boolean;
+  ticks?: number;
+}
+
+export type LegendPlace = 'auto' | 'bottom' | 'right' | 'off';
+
+/** Something left out of a chart, or changed in it. */
+export interface Notice {
+  reason: string;
+  count?: number;
+  examples?: string[];
 }
 
 /** How much a number was before, or how much it changed. */
@@ -56,6 +126,10 @@ export interface Comparison {
   format?: BlockFormat;
   dir?: 'up' | 'down';
   tone?: Tone;
+  /** The value is a goal. */
+  goal?: boolean;
+  /** How much of the goal was reached, as a ratio. */
+  reached?: number;
 }
 export type Mode = 'light' | 'dark';
 
@@ -122,8 +196,25 @@ export interface BlockMeta {
   events?: BlockEvent[];
   /** Events inside the range the server did NOT send (payload cap). */
   eventsDropped?: number;
-  /** What the labels are, when they are numbers that stand for a name (see names.ts). */
-  labels?: BlockFormat;
+  /**
+   * How the labels are written: the dates of a series by month arrive as YYYY-MM-DD, and
+   * the days of the week as numbers.
+   */
+  labelFormat?: BlockFormat;
+  notices?: Notice[];
+}
+
+/** How a chart is written. */
+export interface Shown {
+  legend?: LegendPlace;
+  showValues?: boolean;
+}
+
+/** And what it is read against. */
+export interface ChartGuides extends Shown {
+  goals?: Target[];
+  trendLines?: TrendLine[];
+  axes?: Axes;
 }
 
 /**
@@ -149,6 +240,7 @@ export interface Kpi {
    *  variant. A CSS color or, preferably, `var(--c-N)` so dark mode follows. */
   color?: string;
   comparisons?: Comparison[];
+  look?: Look;
 }
 export interface KpisBlock extends BlockMeta {
   type: 'kpis';
@@ -163,7 +255,7 @@ export interface KpisBlock extends BlockMeta {
 }
 
 export interface BarDatum { label: string; value: number; color?: string; k?: DrillKeyRecord; }
-export interface BarBlock extends BlockMeta {
+export interface BarBlock extends BlockMeta, ChartGuides {
   type: 'bar';
   title?: string;
   unit?: string;
@@ -185,7 +277,7 @@ export interface LineSeries {
   /** Per series, not per block: a combo of BRL against % has two intents. */
   format?: BlockFormat;
 }
-export interface LineBlock extends BlockMeta {
+export interface LineBlock extends BlockMeta, ChartGuides {
   type: 'line';
   title?: string;
   unit?: string;
@@ -196,8 +288,8 @@ export interface LineBlock extends BlockMeta {
 }
 
 export interface DonutDatum { label: string; value: number; color?: string; k?: DrillKeyRecord; }
-export interface DonutBlock extends BlockMeta {
-  type: 'donut';
+export interface DonutBlock extends BlockMeta, Shown {
+  type: 'donut' | 'pie';
   title?: string;
   unit?: string;
   format?: BlockFormat;
@@ -240,6 +332,8 @@ export interface TableBlock extends BlockMeta {
   totalRow?: Record<string, number>;
   /** The same for each group, by the value of `groupBy`. */
   subtotalRows?: Array<{ group: string; values: Record<string, number> }>;
+  /** The colors of the cells, by column, aligned with rows. */
+  looks?: Array<{ col: string; cells: Array<Look | null> }>;
   /** Drill keys aligned with rows (block-level: a per-row `k` would collide
    *  with a result column named "k"). */
   k?: DrillKeyRecord[];
@@ -269,9 +363,11 @@ export interface ConfirmBlock {
 }
 
 // ---- area (stacked area over time) ----
-export interface AreaSeries { name: string; color: string; points: number[]; /** As in LineSeries. */ missing?: number[]; format?: BlockFormat; }
-export interface AreaBlock extends BlockMeta {
+export interface AreaSeries { name: string; color: string; points: number[]; /** As in LineSeries. */ missing?: number[]; /** Of the whole of each label, from 0 to 1. */ shares?: number[]; format?: BlockFormat; }
+export interface AreaBlock extends BlockMeta, ChartGuides {
   type: 'area';
+  /** The chart draws the `shares` of the series. */
+  percent?: boolean;
   title?: string;
   unit?: string;
   /** Drill keys aligned with xLabels. */
@@ -298,7 +394,7 @@ export interface GaugeBlock extends BlockMeta {
 
 // ---- funnel (stages with conversion) ----
 export interface FunnelStep { label: string; value: number; color?: string; k?: DrillKeyRecord; }
-export interface FunnelBlock extends BlockMeta { type: 'funnel'; title?: string; unit?: string; format?: BlockFormat; steps: FunnelStep[]; }
+export interface FunnelBlock extends BlockMeta, Shown { type: 'funnel'; title?: string; unit?: string; format?: BlockFormat; steps: FunnelStep[]; }
 
 // ---- stages (indented descending bars + between-step annotations) ----
 //
@@ -381,9 +477,11 @@ export interface DetailItem { label: string; value: string; tone?: Tone; }
 export interface DetailBlock extends BlockMeta { type: 'detail'; title?: string; items: DetailItem[]; }
 
 // ---- bars (multi-series per category: grouped or stacked) ----
-export interface BarsSeries { name: string; color: string; values: number[]; /** As in LineSeries. */ missing?: number[]; format?: BlockFormat; }
-export interface BarsBlock extends BlockMeta {
+export interface BarsSeries { name: string; color: string; values: number[]; /** As in LineSeries. */ missing?: number[]; /** Of the whole of each category, from 0 to 1. */ shares?: number[]; format?: BlockFormat; }
+export interface BarsBlock extends BlockMeta, ChartGuides {
   type: 'bars';
+  /** The chart draws the `shares` of the series. */
+  percent?: boolean;
   title?: string;
   unit?: string;
   /** true → stacked series; false/absent → side by side (grouped). */
@@ -413,21 +511,123 @@ export interface ScatterBlock extends BlockMeta {
   /** Base symbol size in px (default 8); bubbles scale up from it. */
   pointSize?: number;
   points: ScatterPoint[];
+  axes?: Axes;
+  goals?: Target[];
+  /** The two ends of the straight line closest to the points. */
+  trendLine?: [[number, number], [number, number]];
 }
 
 // ---- heatmap (x×y matrix with color scale; density/intensity) ----
-export interface HeatmapBlock extends BlockMeta {
+export interface HeatmapBlock extends BlockMeta, Shown {
   type: 'heatmap';
   title?: string;
   unit?: string;
   xLabels: string[];
   yLabels: string[];
-  /** values[y][x] — rows in yLabels order. */
-  values: number[][];
+  /** values[y][x] — rows in yLabels order. null = no data, which is not zero. */
+  values: Array<Array<number | null>>;
+  /** In the places of `values`. */
+  shades: Array<Array<Look | null>>;
+  format?: BlockFormat;
+  /** How yLabels are written; labelFormat is for xLabels. */
+  yFormat?: BlockFormat;
+  /** Drill key names of each axis, whose labels are the values. */
+  xKey?: string;
+  yKey?: string;
+}
+
+// ---- calendar (one square for each day) ----
+export interface CalendarDay { date: string; value: number; shade?: Look; k?: DrillKeyRecord; }
+export interface CalendarBlock extends BlockMeta {
+  type: 'calendar';
+  title?: string;
+  unit?: string;
+  format?: BlockFormat;
+  days: CalendarDay[];
+}
+
+// ---- waterfall (each step begins where the one before ended) ----
+export interface WaterfallStep { label: string; value: number; from: number; to: number; tone: Tone; k?: DrillKeyRecord; }
+export interface WaterfallBlock extends BlockMeta, Shown {
+  type: 'waterfall';
+  title?: string;
+  unit?: string;
+  format?: BlockFormat;
+  axes?: Axes;
+  steps: WaterfallStep[];
+  total: number;
+  /** Absent → "Total", in the language of the reader. */
+  totalLabel?: string;
+}
+
+// ---- radar (the same numbers of a few things, one line each) ----
+export interface RadarBlock extends BlockMeta, Shown {
+  type: 'radar';
+  title?: string;
+  unit?: string;
+  categories: string[];
+  series: BarsSeries[];
+  max: number;
+}
+
+// ---- treemap, sunburst (groups inside groups) ----
+export interface TreeNode { label: string; value: number; color?: string; children?: TreeNode[]; k?: DrillKeyRecord; }
+export interface TreeBlock extends BlockMeta, Shown {
+  type: 'treemap' | 'sunburst';
+  title?: string;
+  unit?: string;
+  format?: BlockFormat;
+  /** As labelFormat, for each level under the first one. */
+  levelFormats?: Array<BlockFormat | null>;
+  nodes: TreeNode[];
+}
+
+// ---- sankey (how much goes from one thing to another) ----
+export interface SankeyLink { from: string; to: string; value: number; k?: DrillKeyRecord; }
+export interface SankeyBlock extends BlockMeta {
+  type: 'sankey';
+  title?: string;
+  unit?: string;
+  format?: BlockFormat;
+  /** How to write where the flows go to; labelFormat is for where they come from. */
+  toFormat?: BlockFormat;
+  links: SankeyLink[];
+}
+
+// ---- boxplot (how the numbers of a group spread) ----
+export interface Box {
+  label: string;
+  count: number;
+  low: number;
+  q1: number;
+  median: number;
+  q3: number;
+  high: number;
+  outliers?: number[];
+  k?: DrillKeyRecord;
+}
+export interface BoxplotBlock extends BlockMeta {
+  type: 'boxplot';
+  title?: string;
+  unit?: string;
+  format?: BlockFormat;
+  axes?: Axes;
+  boxes: Box[];
+}
+
+// ---- gantt (what happens from one day to another) ----
+export interface GanttTask { label: string; start: string; /** Absent → it has not ended. */ end?: string; group?: string; color?: string; k?: DrillKeyRecord; }
+export interface GanttBlock extends BlockMeta {
+  type: 'gantt';
+  title?: string;
+  /** The first and the last day of all. */
+  from: string;
+  to: string;
+  tasks: GanttTask[];
 }
 
 // ---- combo (bars + overlaid line(s); e.g. volume × rate) ----
-export interface ComboBlock extends BlockMeta {
+export interface ComboBlock extends BlockMeta, ChartGuides {
   type: 'combo';
   title?: string;
   unit?: string;
@@ -480,16 +680,16 @@ export interface TrendBlock extends BlockMeta {
    *  fill down to the baseline; 'none' hides it. */
   spark?: 'line' | 'area' | 'none';
   comparisons?: Comparison[];
+  look?: Look;
 }
 
-// ---- map_br (grid cartogram of the 27 BR states, choropleth by value) ----
-// NOTE: the type stays in the contract, but the MapBr renderer is not ported
-// in mad-dash v1 (out of scope).
-export interface MapBrDatum { uf: string; value: number; }
+// ---- map_br (the 27 states of Brazil, colored by value) ----
+export interface MapBrDatum { uf: string; value: number; shade?: Look; k?: DrillKeyRecord; }
 export interface MapBrBlock extends BlockMeta {
   type: 'map_br';
   title?: string;
   unit?: string;
+  format?: BlockFormat;
   data: MapBrDatum[];
 }
 
@@ -551,9 +751,6 @@ export interface PivotBlock extends BlockMeta {
   rowFields: string[];
   /** Labels of the fields nested on the column axis, outermost first. */
   colFields: string[];
-  /** What the headers of each field are, when they stand for a name (see names.ts). */
-  rowFormats?: Array<BlockFormat | null>;
-  colFormats?: Array<BlockFormat | null>;
   /** One tuple per body row (length === rowFields.length), outermost first. */
   rowHeaders: string[][];
   /** One tuple per leaf column group (length === colFields.length).
@@ -578,6 +775,11 @@ export interface PivotBlock extends BlockMeta {
   kRowKeys?: Array<string | null>;
   /** Same, per column-axis depth. */
   kColKeys?: Array<string | null>;
+  /** How the headers are written, per depth of each axis. */
+  rowFormats?: Array<BlockFormat | null>;
+  colFormats?: Array<BlockFormat | null>;
+  /** In the places of `cells`. */
+  looks?: Array<Array<Look | null>>;
 }
 
 export type Block =
@@ -592,6 +794,13 @@ export type Block =
   | StagesBlock
   | ScatterBlock
   | HeatmapBlock
+  | CalendarBlock
+  | WaterfallBlock
+  | RadarBlock
+  | TreeBlock
+  | SankeyBlock
+  | BoxplotBlock
+  | GanttBlock
   | ComboBlock
   | TrendBlock
   | MapBrBlock

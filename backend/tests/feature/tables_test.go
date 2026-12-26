@@ -164,6 +164,28 @@ func TestATableIsReadByPagesOverAllItsRows(t *testing.T) {
 	refused(t, owner.Get(widgets+"/"+w.widget+"/summary?reading={}&column=revenue"), http.StatusUnprocessableEntity, "params.invalid")
 }
 
+// The colors by size are about the whole table, and not about the rows of a page.
+func TestANumberHasTheSameColorOnEveryPage(t *testing.T) {
+	w := tell(t, nil)
+	w.exec(tickets)
+	_, stored := modeled(t, w.client, w.ana, w.source, ticketModel())
+	owner := w.client.WithToken(w.ana.Token)
+	for kind, body := range ticketTables(w.source.ULID, stored.ULID) {
+		body["spec"].(map[string]any)["display"] = map[string]any{"type": "table", "style": map[string]any{"conditions": []any{
+			map[string]any{"col": "revenue", "kind": "scale"}, map[string]any{"col": "revenue", "kind": "bar"},
+		}}}
+		card := widgets + "/" + w.make(body) + "/render?reading="
+		// The second ticket is worth 820, of 1 to 2502.
+		const look = `{"strength":0.327,"bar":[0,0.3277]}`
+		for _, reading := range []string{`{"size":2}`, `{"size":1,"page":2}`, `{"size":1,"where":[{"column":"id","op":"<=","value":2500}],"page":2}`} {
+			contains(t, owner.Get(card+url.QueryEscape(reading)).AssertOK().Body, look)
+		}
+		if t.Failed() {
+			t.Fatal(kind)
+		}
+	}
+}
+
 // An answer may have columns that the author does not show. Whoever reads the table, or writes
 // the request by hand, is told that they are not there.
 func TestAColumnThatIsNotShownIsNotRead(t *testing.T) {

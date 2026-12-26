@@ -2,7 +2,7 @@ import { afterEach, expect, it } from 'vitest';
 import { blockToRows } from './blockToRows';
 import { validateBlock } from './contract/validate';
 import { formatNumber, setBlockLocale } from './format';
-import { named } from './names';
+import { labeled, named } from './names';
 import type { Block } from './types';
 
 afterEach(() => setBlockLocale(null));
@@ -12,7 +12,7 @@ const read = (raw: unknown) => validateBlock(raw) as Block;
 it('writes the names of the numbers in the language of the reader', () => {
   const line = read({
     type: 'line',
-    labels: { kind: 'weekday' },
+    labelFormat: { kind: 'weekday' },
     xLabels: ['1', '7', ''],
     series: [{ name: 'n', color: 'red', points: [1, 2, 3] }],
   });
@@ -65,4 +65,65 @@ it('names the headers of a pivot and the cells of a table, also in a file', () =
     rows: [{ spent: 20 }],
   });
   expect(blockToRows(table)?.rows).toEqual([['20 – 30']]);
+});
+
+it('writes the names in every chart, whatever its shape', () => {
+  setBlockLocale('en');
+  const weekday = { kind: 'weekday' };
+  const cases: Array<[object, object]> = [
+    [
+      {
+        type: 'heatmap',
+        labelFormat: { kind: 'hour' },
+        yFormat: weekday,
+        xLabels: ['9'],
+        yLabels: ['1'],
+        values: [[5]],
+        shades: [[null]],
+      },
+      { xLabels: ['09:00'], yLabels: ['Monday'] },
+    ],
+    [
+      {
+        type: 'treemap',
+        labelFormat: { kind: 'month' },
+        levelFormats: [weekday],
+        nodes: [{ label: '1', value: 5, children: [{ label: '1', value: 5 }] }],
+      },
+      { nodes: [{ label: 'January', children: [{ label: 'Monday' }] }] },
+    ],
+    [
+      {
+        type: 'sankey',
+        labelFormat: weekday,
+        toFormat: { kind: 'month' },
+        links: [{ from: '1', to: '1', value: 5 }],
+      },
+      { links: [{ from: 'Monday', to: 'January' }] },
+    ],
+    [
+      {
+        type: 'boxplot',
+        labelFormat: weekday,
+        boxes: [{ label: '7', count: 1, low: 1, q1: 1, median: 1, q3: 1, high: 1 }],
+      },
+      { boxes: [{ label: 'Sunday' }] },
+    ],
+    [
+      { type: 'pie', labelFormat: weekday, data: [{ label: '7', value: 1 }] },
+      { data: [{ label: 'Sunday' }] },
+    ],
+  ];
+  for (const [raw, want] of cases) expect(named(read(raw))).toMatchObject(want);
+});
+
+it('writes the dates for a reader and leaves them as they are in a file', () => {
+  setBlockLocale('en');
+  const list = read({
+    type: 'list',
+    labelFormat: { kind: 'date', date: 'month' },
+    items: [{ title: '2026-03-01', right: '4' }],
+  });
+  expect(labeled(list)).toMatchObject({ items: [{ title: 'Mar 2026' }] });
+  expect(named(list)).toMatchObject({ items: [{ title: '2026-03-01' }] });
 });

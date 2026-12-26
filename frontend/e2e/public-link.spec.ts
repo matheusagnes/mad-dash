@@ -69,3 +69,50 @@ test('an anonymous visitor opens a published dashboard through a public link', a
     await request.delete(`/api/v1/dashboards/${dashboard!.ulid}/public-link`, { headers: auth });
   }
 });
+
+test('a name of the data that looks like HTML is only a text in the tooltip', async ({
+  page,
+  request,
+}) => {
+  const headers = { Authorization: `Bearer ${await demoToken(request)}` };
+  const make = async (path: string, data: object) => {
+    const response = await request.post(`/api/v1/${path}`, { headers, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return (await response.json()).data;
+  };
+  const models = (await (await request.get('/api/v1/datasets', { headers })).json()).data;
+  const source = models.find((entry: { name: string }) => entry.name === 'Sales').dataSource;
+  const name = '<img src=x onerror="window.ran = true">';
+  const widget = await make('widgets', {
+    name: `Names ${Date.now()}`,
+    kind: 'sql',
+    dataSourceUlid: source.ulid,
+    spec: {
+      sql: `SELECT '${name}' AS name, 5 AS total`,
+      map: { labelCol: 'name', valueCol: 'total' },
+      display: { type: 'donut', style: { legend: 'off' } },
+    },
+  });
+  const board = await make('dashboards', { name: `Names ${Date.now()}` });
+  const url = `/api/v1/dashboards/${board.ulid}`;
+  try {
+    const layout = { tabs: [], items: [{ widget: widget.ulid, x: 0, y: 0, w: 12, h: 6 }] };
+    expect((await request.patch(url, { headers, data: { layout } })).ok()).toBe(true);
+    await make(`dashboards/${board.ulid}/publish`, {});
+    const { token } = await make(`dashboards/${board.ulid}/public-link`, {});
+
+    await page.goto(`/p/${token}`);
+    const chart = page.locator('.echart');
+    await expect(chart.locator('path').first()).toBeVisible({ timeout: 20_000 });
+    const { width, height } = (await chart.boundingBox())!;
+    // On the ring: its middle is at 62% of the way to the nearest side.
+    const position = { x: width / 2 + (Math.min(width, height) / 2) * 0.62, y: height / 2 };
+    await chart.hover({ position });
+    await expect(chart.getByText(name)).toBeVisible();
+    await expect(chart.locator('img')).toHaveCount(0);
+    expect(await page.evaluate(() => 'ran' in window)).toBe(false);
+  } finally {
+    await request.delete(url, { headers });
+    await request.delete(`/api/v1/widgets/${widget.ulid}`, { headers });
+  }
+});

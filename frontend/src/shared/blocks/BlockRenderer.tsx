@@ -2,25 +2,30 @@
 // serves the studio and the embed entry.
 //
 // Ported from the reference embed dispatcher; chat-only interactive blocks
-// (confirm, composite dashboard) and the MapBr cartogram are not rendered in
-// mad-dash v1 — their types stay in the contract but resolve to null here.
+// (confirm, composite dashboard) are not rendered in mad-dash v1 — their types
+// stay in the contract but resolve to null here.
 
 import type { Block } from './types';
 import type { EChartClickParams } from './echarts/EChart';
 import { Badge } from './Badge';
 import { Callout } from './Callout';
+import { BrazilMap } from './BrazilMap';
 import { ChartBlock } from './ChartBlock';
 import type { TableReader } from '../table/reading';
 import { DataTable } from './DataTable';
 import { Detail } from './Detail';
+import { Gantt } from './Gantt';
 import { Kpis } from './Kpis';
 import { Stages } from './Stages';
 import { ListCard } from './ListCard';
-import { named } from './names';
+import { labeled } from './names';
+import { Notices } from './Notices';
 import { PivotTable, type PivotCellClickInfo } from './PivotTable';
 import { Progress } from './Progress';
 import { Timeline } from './Timeline';
 import { Trend } from './Trend';
+import { isEChartable } from './echarts/options';
+import './shapes.css';
 
 interface Props {
   block: Block;
@@ -34,28 +39,28 @@ interface Props {
   onTableRowClick?: (rowIndex: number) => void;
 }
 
-export function BlockRenderer({
-  block: sent,
-  table,
-  onDataClick,
-  onPivotCellClick,
-  onTableRowClick,
-}: Props) {
-  const block = named(sent);
+export function BlockRenderer(props: Props) {
+  const drawn = drawBlock(props);
+  if (!('notices' in props.block) || !props.block.notices) return drawn;
+  return (
+    <div className="block-noticed">
+      {drawn}
+      <Notices items={props.block.notices} />
+    </div>
+  );
+}
+
+function drawBlock({ block: sent, table, onDataClick, onPivotCellClick, onTableRowClick }: Props) {
+  if (isEChartable(sent)) return <ChartBlock block={sent} onDataClick={onDataClick} />;
+  const block = labeled(sent);
+  const onItemClick = onDataClick && ((dataIndex: number) => onDataClick({ dataIndex }));
   switch (block.type) {
     case 'kpis':
       return <Kpis block={block} />;
-    case 'bar':
-    case 'bars':
-    case 'line':
-    case 'donut':
-    case 'area':
-    case 'gauge':
-    case 'funnel':
-    case 'scatter':
-    case 'heatmap':
-    case 'combo':
-      return <ChartBlock block={block} onDataClick={onDataClick} />;
+    case 'map_br':
+      return <BrazilMap block={block} onStateClick={onItemClick} />;
+    case 'gantt':
+      return <Gantt block={block} onTaskClick={onItemClick} />;
     case 'table':
       return <DataTable block={block} onRowClick={onTableRowClick} reader={table} />;
     case 'pivot':
@@ -83,9 +88,6 @@ export function BlockRenderer({
           ))}
         </div>
       );
-    case 'map_br':
-      // MapBr renderer intentionally not ported in mad-dash v1.
-      return null;
     case 'confirm':
     case 'dashboard':
       // Chat-only interactive/composite blocks — not rendered in mad-dash.

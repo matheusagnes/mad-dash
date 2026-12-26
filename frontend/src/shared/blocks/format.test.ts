@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { formatCompact, formatNumber, getBlockLocale, safeLinkHref, setBlockLocale } from './format';
+import type { BlockFormat } from './types';
+import {
+  formatCompact,
+  formatLabel,
+  formatNumber,
+  getBlockLocale,
+  safeLinkHref,
+  setBlockLocale,
+} from './format';
 
 // The module-level locale is global state; every case restores the default so
 // ordering can never matter.
@@ -7,6 +15,58 @@ afterEach(() => setBlockLocale('pt-BR'));
 
 /** Intl output uses NBSP/narrow-NBSP as the group and currency separator. */
 const norm = (s: string) => s.replace(/\p{White_Space}+/gu, ' ');
+
+describe('prefixes, multipliers and durations', () => {
+  // The same cases as TestPrefixesMultipliersAndDurations in engine/locale: a message and
+  // a screen must not write a number in two ways.
+  it.each([
+    [
+      { kind: 'number', prefix: '~', suffix: ' kg', decimals: 1 },
+      -1234.5,
+      '~-1.234,5 kg',
+      '~-1,234.5 kg',
+    ],
+    [{ kind: 'number', scale: 0.1 }, 3, '0,30', '0.30'],
+    [{ kind: 'duration' }, 0, '0 s', '0 s'],
+    [{ kind: 'duration' }, 0.25, '250 ms', '250 ms'],
+    [{ kind: 'duration' }, 12.34, '12,3 s', '12.3 s'],
+    [{ kind: 'duration' }, 59.7, '1 min', '1 min'],
+    [{ kind: 'duration' }, 750, '12 min 30 s', '12 min 30 s'],
+    [{ kind: 'duration' }, 3599.6, '1 h', '1 h'],
+    [{ kind: 'duration', unit: 'minutes' }, -205, '-3 h 25 min', '-3 h 25 min'],
+    [{ kind: 'duration', unit: 'hours' }, 23.999, '1 d', '1 d'],
+    [{ kind: 'duration', unit: 'days' }, 1234.5, '1.234 d 12 h', '1,234 d 12 h'],
+    [{ kind: 'duration', unit: 'milliseconds' }, 1500, '1,5 s', '1.5 s'],
+  ] as Array<[BlockFormat, number, string, string]>)('%o %d', (format, value, pt, en) => {
+    setBlockLocale('pt-BR');
+    expect(formatNumber(value, format)).toBe(pt);
+    setBlockLocale('en');
+    expect(formatNumber(value, format)).toBe(en);
+  });
+});
+
+describe('dates', () => {
+  it.each([
+    ['short', '01/02/2026', '02/01/2026'],
+    ['month_long', 'fevereiro de 2026', 'February 2026'],
+    ['month', 'fev 2026', 'Feb 2026'],
+    ['medium', '1 fev 2026', 'Feb 1, 2026'],
+    ['quarter', 'T1 2026', 'Q1 2026'],
+    ['year', '2026', '2026'],
+  ] as const)('writes %s without moving the day', (date, pt, en) => {
+    setBlockLocale('pt-BR');
+    expect(formatLabel('2026-02-01', { kind: 'date', date })).toBe(pt);
+    setBlockLocale('en');
+    expect(formatLabel('2026-02-01', { kind: 'date', date })).toBe(en);
+  });
+  it('keeps the time, and what is not a date', () => {
+    expect(formatLabel('2026-02-01 10:30:00', { kind: 'date', date: 'short' })).toBe(
+      '01/02/2026 10:30',
+    );
+    expect(formatLabel('∅', { kind: 'date', date: 'short' })).toBe('∅');
+    expect(formatLabel('Bahia', { kind: 'number' })).toBe('Bahia');
+  });
+});
 
 describe('formatNumber — no descriptor', () => {
   it('keeps the legacy pt-BR behaviour: integers plain, decimals to 2', () => {
@@ -32,7 +92,9 @@ describe('formatNumber — currency', () => {
   });
 
   it('honours an explicit decimals override', () => {
-    expect(norm(formatNumber(1234.567, { kind: 'currency', currency: 'BRL', decimals: 0 }))).toBe('R$ 1.235');
+    expect(norm(formatNumber(1234.567, { kind: 'currency', currency: 'BRL', decimals: 0 }))).toBe(
+      'R$ 1.235',
+    );
   });
 
   it('falls back safely on a bogus currency code instead of throwing', () => {
@@ -72,10 +134,12 @@ describe('formatNumber — compact', () => {
   });
 
   it('combines with a currency', () => {
-    expect(norm(formatNumber(2_400_000, { kind: 'currency', currency: 'BRL', compact: true })))
-      .toContain('R$');
-    expect(norm(formatNumber(2_400_000, { kind: 'currency', currency: 'BRL', compact: true })))
-      .toContain('2,4');
+    expect(
+      norm(formatNumber(2_400_000, { kind: 'currency', currency: 'BRL', compact: true })),
+    ).toContain('R$');
+    expect(
+      norm(formatNumber(2_400_000, { kind: 'currency', currency: 'BRL', compact: true })),
+    ).toContain('2,4');
   });
 });
 

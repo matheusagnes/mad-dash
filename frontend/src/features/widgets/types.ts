@@ -17,12 +17,12 @@ import type { ResourcePermissions } from '@/features/access/permissions';
  * The backend is canonical; nothing here invents shape.
  */
 import type { CollectionRef } from '@/features/collections/types';
-import type { Block, BlockFormat } from '@/shared/blocks/types';
+import type { Axes, Block, BlockFormat, Tone } from '@/shared/blocks/types';
 
 export const WIDGET_KINDS = ['model', 'sql', 'pivot'] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
-/** engine/block — the types a widget display may target. */
+/** engine/widget — the block types a widget display may target. */
 export const BLOCK_TYPES = [
   'kpis',
   'bar',
@@ -40,6 +40,17 @@ export const BLOCK_TYPES = [
   'trend',
   'stages',
   'histogram',
+  'pie',
+  'waterfall',
+  'heatmap',
+  'calendar',
+  'map_br',
+  'radar',
+  'treemap',
+  'sunburst',
+  'sankey',
+  'boxplot',
+  'gantt',
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 
@@ -75,8 +86,47 @@ export interface WidgetParam {
  * renderers format with.
  */
 export type FormatDescriptor = Omit<BlockFormat, 'kind'> & {
-  kind: 'number' | 'currency' | 'percent';
+  kind: 'number' | 'currency' | 'percent' | 'duration' | 'date';
 };
+
+/** engine/widget: what gives a color to the numbers of a column. */
+export interface Condition {
+  col: string;
+  kind: 'rule' | 'scale' | 'bar';
+  op?: RuleOp;
+  value?: string | number;
+  to?: number;
+  valueCol?: string;
+  tone?: Tone;
+  label?: string;
+  scale?: ScaleKind;
+  min?: number;
+  max?: number;
+  middle?: number;
+  invert?: boolean;
+}
+export const RULE_OPS = [
+  '=',
+  '!=',
+  '>',
+  '>=',
+  '<',
+  '<=',
+  'between',
+  'contains',
+  'is_null',
+  'is_not_null',
+] as const;
+export type RuleOp = (typeof RULE_OPS)[number];
+export type ScaleKind = 'intensity' | 'good_bad';
+
+/** engine/widget: a fixed number, or the metric of a column. `of` is a number of kpis. */
+export interface GoalLine {
+  value?: number;
+  col?: string;
+  label?: string;
+  of?: string;
+}
 
 /**
  * display.style — opaque to the backend validator, interpreted by
@@ -97,6 +147,23 @@ export interface DisplayStyle {
   min?: number;
   label?: string;
   format?: FormatDescriptor;
+  /** One format for each column, over the one of all. */
+  formats?: Record<string, FormatDescriptor>;
+  conditions?: Condition[];
+  goals?: GoalLine[];
+  trendLine?: boolean;
+  /** line/bars: each year is a series. */
+  byYear?: boolean;
+  axes?: Axes;
+  /** bars/area: 100% for each category. */
+  percent?: boolean;
+  /** Labels in the order of the author; the others go after them. */
+  order?: string[];
+  /** waterfall: the name of the last bar. */
+  totalLabel?: string;
+  /** heatmap/calendar/map_br: what the colors say. */
+  scale?: ScaleKind;
+  middle?: number;
   /** gauge: color thresholds, ascending by `upTo`. */
   zones?: Array<{ upTo: number; tone: 'pos' | 'warn' | 'neg' | 'neutral' }>;
   /** scatter: base symbol size in px (bubbles scale up from it). */
@@ -216,6 +283,12 @@ export interface WidgetMap {
   sizeCol?: string;
   /** progress: goal-oriented alias of maxCol. */
   targetCol?: string;
+  /** sankey: where the flow goes to. */
+  toCol?: string;
+  startCol?: string;
+  endCol?: string;
+  /** treemap/sunburst: from the largest group to the smallest. */
+  levels?: string[];
 }
 
 /** Canonical widgets.spec for kind=sql (backend shape is the contract). */
@@ -481,8 +554,10 @@ export interface PreviewResult {
 
 /** The two-well model driving spec.map for the SQL kind. */
 export interface WellMapping {
-  /** Dimension well (label / x axis) — at most one column. */
+  /** Dimension well: the label / x axis. */
   labelCol: string | null;
+  /** The other dimensions, for the charts with more than one group. */
+  groupCols?: string[];
   /** Metric well (values / series) — ordered numeric columns. */
   valueCols: string[];
   /** Calculations over the values. Numbers show them under the value. */

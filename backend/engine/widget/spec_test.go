@@ -4,6 +4,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -27,6 +28,19 @@ func TestEveryRecordedSpec(t *testing.T) {
 			}
 		}
 		spec, err := ParseFor(Kind(kind), decode(t, c.In["spec"]), m, engine)
+		if c.Error == nil || strings.HasPrefix(c.Error.Message, "spec.display.type must be one of") {
+			// There are more types now, and the case may have one of them.
+			if display, ok := decode(t, c.In["spec"]).(*ordered.Map); ok && err == nil && c.Error != nil {
+				written, _ := display.Get("display")
+				chosen, _ := written.(*ordered.Map).Get("type")
+				if name, _ := chosen.(string); slices.Contains(Types, Type(name)) {
+					return
+				}
+			}
+			if c.Error != nil {
+				c.Error.Message = "spec.display.type must be one of: " + join(Types) + "."
+			}
+		}
 		if refusedAsRecorded(t, c, err) {
 			return
 		}

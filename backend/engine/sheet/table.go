@@ -3,6 +3,7 @@
 package sheet
 
 import (
+	"cmp"
 	"math"
 	"regexp"
 	"slices"
@@ -51,10 +52,17 @@ func Tabulate(b block.Block, reader *locale.Locale) (table Table, ok bool) {
 	if table, ok = tabulate(b); !ok || reader == nil {
 		return table, ok
 	}
-	labels := block.LabelsOf(b)
+	groups, across := block.LabelFormats(b)
+	if across.IsName() {
+		for i := range table.Headers[1:] {
+			table.Headers[i+1] = reader.Name(table.Headers[i+1], across)
+		}
+	}
 	for _, row := range table.Rows {
-		if labels != nil && len(row) > 0 {
-			row[0] = text(reader.Name(row[0].String(), labels))
+		for i, format := range groups {
+			if format.IsName() && i < len(row) {
+				row[i] = text(reader.Name(row[i].String(), format))
+			}
 		}
 		for i, cell := range row {
 			if cell.Format.IsName() {
@@ -96,7 +104,7 @@ func tabulate(b block.Block) (table Table, ok bool) {
 		for _, item := range b.Items {
 			table.add(item.Label, Cell{plain(item.Value), item.Format})
 			for _, c := range item.Comparisons {
-				table.add(item.Label+": "+c.Label, Cell{plain(c.Value), c.Format})
+				table.add(item.Label+": "+cmp.Or(c.Label, "goal"), Cell{plain(c.Value), c.Format})
 			}
 		}
 		table.Headers = []string{"", ""}
@@ -147,6 +155,56 @@ func tabulate(b block.Block) (table Table, ok bool) {
 			table.add(label, Cell{Value: point.X}, Cell{Value: point.Y})
 		}
 		table.Headers = []string{"", b.XLabel, b.YLabel}
+	case *block.Waterfall:
+		for _, step := range b.Steps {
+			table.add(step.Label, Cell{step.Value, b.Format})
+		}
+		table.add(cmp.Or(b.TotalLabel, "Total"), Cell{b.Total, b.Format})
+		table.Headers = []string{"", b.Unit}
+	case *block.Radar:
+		return columns(b.Categories, bars(b.Series)), true
+	case *block.Heatmap:
+		all := make([]column, len(b.XLabels))
+		for i, label := range b.XLabels {
+			all[i] = column{name: label, values: make([]float64, len(b.YLabels)), format: b.Format}
+			for j := range b.YLabels {
+				if n := float64(b.Values[j][i]); math.IsNaN(n) {
+					all[i].missing = append(all[i].missing, j)
+				} else {
+					all[i].values[j] = n
+				}
+			}
+		}
+
+		return columns(b.YLabels, all), true
+	case *block.Calendar:
+		for _, day := range b.Days {
+			table.add(day.Date, Cell{day.Value, b.Format})
+		}
+		table.Headers = []string{"", b.Unit}
+	case *block.BrazilMap:
+		for _, state := range b.Data {
+			table.add(state.UF, Cell{state.Value, b.Format})
+		}
+		table.Headers = []string{"UF", b.Unit}
+	case *block.Tree:
+		return tree(b), true
+	case *block.Sankey:
+		for _, link := range b.Links {
+			table.add(link.From, text(link.To), Cell{link.Value, b.Format})
+		}
+		table.Headers = []string{"", "", b.Unit}
+	case *block.BoxPlot:
+		for _, box := range b.Boxes {
+			table.add(box.Label, Cell{Value: int64(box.Count)}, Cell{box.Low, b.Format}, Cell{box.Q1, b.Format},
+				Cell{box.Median, b.Format}, Cell{box.Q3, b.Format}, Cell{box.High, b.Format})
+		}
+		table.Headers = []string{"", "count", "low", "q1", "median", "q3", "high"}
+	case *block.Gantt:
+		for _, task := range b.Tasks {
+			table.add(task.Label, text(task.Group), text(task.Start), text(task.End))
+		}
+		table.Headers = []string{"", "", "start", "end"}
 	case *block.List:
 		for _, item := range b.Items {
 			table.add(item.Title, text(item.Sub), Cell{Value: plain(item.Right)})
@@ -216,6 +274,29 @@ func items(list []block.Item, unit string, format *model.Format) Table {
 	for _, item := range list {
 		table.add(item.Label, Cell{item.Value, format})
 	}
+
+	return table
+}
+
+// tree has a row for each of the smallest parts: the others are their sums.
+func tree(b *block.Tree) Table {
+	depth := 0
+	for nodes := b.Nodes; len(nodes) > 0; nodes = nodes[0].Children {
+		depth++
+	}
+	table := Table{Headers: append(make([]string, depth), b.Unit)}
+	var walk func(nodes []*block.Node, path []Cell)
+	walk = func(nodes []*block.Node, path []Cell) {
+		for _, node := range nodes {
+			row := append(slices.Clone(path), text(node.Label))
+			if len(node.Children) > 0 {
+				walk(node.Children, row)
+				continue
+			}
+			table.Rows = append(table.Rows, append(row, Cell{node.Value, b.Format}))
+		}
+	}
+	walk(b.Nodes, nil)
 
 	return table
 }

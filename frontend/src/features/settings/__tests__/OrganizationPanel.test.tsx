@@ -4,7 +4,7 @@
  * and the exact PATCH body each of those sends — plus the PUBLISHING language,
  * which is what a public link and an embedded iframe speak.
  */
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -199,7 +199,7 @@ describe('OrganizationPanel — publishing language', () => {
     await waitFor(() => expect(body).toHaveBeenCalledWith({ locale: 'pt-BR' }));
   });
 
-  it('lets an admin clear it back to the visitor\'s browser', async () => {
+  it("lets an admin clear it back to the visitor's browser", async () => {
     baseHandlers({ locale: 'pt-BR' });
     const body = vi.fn();
     server.use(
@@ -232,5 +232,46 @@ describe('OrganizationPanel — publishing language', () => {
     expect(
       screen.queryByRole('combobox', { name: 'Idioma de publicação' }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('the colors of the charts', () => {
+  it('saves the brand in its order and says which color is hard to see', async () => {
+    baseHandlers();
+    const sent = vi.fn();
+    server.use(
+      http.patch(CURRENT, async ({ request }) => {
+        const body = (await request.json()) as { palette: string[] | null };
+        sent(body);
+        return HttpResponse.json({
+          data: { ...makeOrganization(), ...(body.palette ? { palette: body.palette } : {}) },
+        });
+      }),
+    );
+    renderWithProviders(<OrganizationPanel />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Adicionar cor' }));
+    fireEvent.change(screen.getByLabelText('Cor 1'), { target: { value: '#ffff00' } });
+    expect(screen.getByLabelText('Cor 1')).toHaveAccessibleDescription(
+      'Difícil de ver no modo claro.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Salvar cores' }));
+    await waitFor(() => expect(sent).toHaveBeenLastCalledWith({ palette: ['#ffff00'] }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Salvar cores' })).toBeDisabled(),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Remover Cor 1' }));
+    await user.click(screen.getByRole('button', { name: 'Salvar cores' }));
+    await waitFor(() => expect(sent).toHaveBeenLastCalledWith({ palette: null }));
+  });
+
+  it('is only to be read by who may not change it', async () => {
+    baseHandlers({ role: 'viewer' });
+    renderWithProviders(<OrganizationPanel />);
+    expect(
+      await screen.findByText('Apenas administradores podem alterar as cores.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Adicionar cor' })).not.toBeInTheDocument();
   });
 });

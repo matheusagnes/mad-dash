@@ -76,10 +76,10 @@ expression language.
 - A field is either column-backed (`table` + `column`) or calculated (`expression`) —
   never both.
 - **Semantic types** (optional, presentation only — they never change the SQL):
-  `currency`, `percent`, `quantity` over a `number` field; `country`, `url`, `email`,
+  `currency`, `percent`, `quantity`, `duration` over a `number` field; `country`, `url`, `email`,
   `identifier` over a `string` field. The pairing is enforced: `currency` on a string
   column is a 422, not a silent no-op. `formatOptions` (`currency` ∈ BRL/USD/EUR,
-  `decimals` 0–6, `compact`) requires a numeric semantic type, and `currency` requires
+  `decimals` 0–6, `compact`, `prefix`, `suffix`, `scale`, `unit`) requires a numeric semantic type, and `currency` requires
   `semanticType: "currency"`. See [Semantic types](#semantic-types).
 - **Metric aggregations**: `sum`, `avg`, `count`, `min`, `max`, `countDistinct`.
   `field: "*"` is reserved for `count`. Aggregation lives *only* in metrics — using an
@@ -498,18 +498,20 @@ without it.
 | `currency` | `number` | Locale currency (`formatOptions.currency` ∈ `BRL`, `USD`, `EUR`) |
 | `percent` | `number` | Value read as a **ratio**: `0.42` → `42%` |
 | `quantity` | `number` | Plain formatted number |
+| `duration` | `number` | A time: `5400` → `1 h 30 min` (`formatOptions.unit` ∈ `milliseconds`, `seconds`, `minutes`, `hours`, `days`; seconds without one) |
 | `url` | `string` | Table cells become links — `http(s)` only, `rel="noreferrer noopener"` |
 | `email` | `string` | Table cells become `mailto:` links (single, well-formed address only) |
 | `country` | `string` | No visual change in v1 (reserved for maps) |
 | `identifier` | `string` | No visual change in v1 |
 
 `formatOptions` (numeric intents only): `currency` (requires `semanticType: "currency"`),
-`decimals` (0–6), `compact` (`3142` → `3,1 mil`).
+`decimals` (0–6), `compact` (`3142` → `3,1 mil`), `prefix` and `suffix` (up to 12 characters), `scale`
+(a multiplier: `0.01` for cents) and `unit` (requires `semanticType: "duration"`).
 
 ### Flow to the rendered block
 
 The intent travels to the client as a **format descriptor**
-`{kind, currency?, decimals?, compact?}` attached at the level where a value is
+`{kind, currency?, decimals?, compact?, prefix?, suffix?, scale?, unit?, date?}` attached at the level where a value is
 actually drawn — the same channel `unit` uses:
 
 | Block | Where the descriptor sits |
@@ -520,8 +522,9 @@ actually drawn — the same channel `unit` uses:
 | `kpis` | **per item** |
 | `pivot` | **per measure** |
 
-A widget's own `display.style.format` always **wins** over the inherited intent — it is
-an explicit choice made in the preferences panel.
+A widget's own `display.style.formats`, by column, and then its `display.style.format` always **win**
+over the inherited intent — they are explicit choices made in the preferences panel. See
+[charts](charts.md#formats).
 
 ### Metric inheritance
 

@@ -1,0 +1,173 @@
+import { getBlockLocale } from './format';
+import type { Notice, Tone } from './types';
+
+// The words that the blocks themselves say. They cannot use the translations of the studio:
+// the embed and the public page draw the same blocks.
+
+const pt = {
+  goal: 'Meta',
+  reached: 'da meta',
+  trend: 'Tendência',
+  trendOf: (name: string) => `Tendência de ${name}`,
+  total: 'Total',
+  noData: 'Sem dados',
+  others: 'Demais valores',
+  openEnd: 'em andamento',
+  from: 'de',
+  to: 'até',
+  rows: 'Linhas',
+  high: 'Maior sem os extremos',
+  q3: '75% ficam até',
+  median: 'Metade fica até',
+  q1: '25% ficam até',
+  low: 'Menor sem os extremos',
+  outlier: 'Valor extremo',
+  tones: { pos: 'Bom', warn: 'Atenção', neg: 'Ruim', neutral: 'Neutro' } as Record<Tone, string>,
+  notices: {
+    unknown_state: (n: number) =>
+      n === 1
+        ? '1 linha não é um estado do Brasil e ficou fora'
+        : `${n} linhas não são estados do Brasil e ficaram fora`,
+    repeated_state: (n: number) =>
+      n === 1
+        ? '1 linha repete um estado e ficou fora'
+        : `${n} linhas repetem um estado e ficaram fora`,
+    no_number: (n: number) =>
+      n === 1
+        ? '1 linha está sem número e ficou fora'
+        : `${n} linhas estão sem número e ficaram fora`,
+    not_positive: (n: number) =>
+      n === 1
+        ? '1 valor é negativo e não aparece neste gráfico'
+        : `${n} valores são negativos e não aparecem neste gráfico`,
+    no_dates: (n: number) =>
+      n === 1
+        ? '1 linha está sem datas válidas e ficou fora'
+        : `${n} linhas estão sem datas válidas e ficaram fora`,
+    loop: (n: number) =>
+      n === 1
+        ? '1 ligação volta ao começo e ficou fora'
+        : `${n} ligações voltam ao começo e ficaram fora`,
+    log_scale: () =>
+      'A escala logarítmica não aceita zero nem negativos: o gráfico usa a escala comum',
+    other_period: () =>
+      'Metas e limites escritos para outro período não valem neste agrupamento e ficaram fora',
+  } as Record<string, (n: number) => string>,
+};
+
+type Texts = typeof pt;
+
+const en: Texts = {
+  goal: 'Goal',
+  reached: 'of the goal',
+  trend: 'Trend',
+  trendOf: (name) => `Trend of ${name}`,
+  total: 'Total',
+  noData: 'No data',
+  others: 'Other values',
+  openEnd: 'in progress',
+  from: 'from',
+  to: 'to',
+  rows: 'Rows',
+  high: 'Highest without the extremes',
+  q3: '75% are up to',
+  median: 'Half are up to',
+  q1: '25% are up to',
+  low: 'Lowest without the extremes',
+  outlier: 'Extreme value',
+  tones: { pos: 'Good', warn: 'Attention', neg: 'Bad', neutral: 'Neutral' },
+  notices: {
+    unknown_state: (n) =>
+      n === 1
+        ? '1 row is not a state of Brazil and was left out'
+        : `${n} rows are not states of Brazil and were left out`,
+    repeated_state: (n) =>
+      n === 1
+        ? '1 row repeats a state and was left out'
+        : `${n} rows repeat a state and were left out`,
+    no_number: (n) =>
+      n === 1
+        ? '1 row has no number and was left out'
+        : `${n} rows have no number and were left out`,
+    not_positive: (n) =>
+      n === 1
+        ? '1 value is negative and is not in this chart'
+        : `${n} values are negative and are not in this chart`,
+    no_dates: (n) =>
+      n === 1
+        ? '1 row has no valid dates and was left out'
+        : `${n} rows have no valid dates and were left out`,
+    loop: (n) =>
+      n === 1
+        ? '1 link goes back to the start and was left out'
+        : `${n} links go back to the start and were left out`,
+    log_scale: () =>
+      'A logarithmic scale takes no zero nor negatives: the chart uses the common scale',
+    other_period: () =>
+      'Goals and limits written for another period do not fit this one and are out',
+  },
+};
+
+const es: Texts = {
+  goal: 'Meta',
+  reached: 'de la meta',
+  trend: 'Tendencia',
+  trendOf: (name) => `Tendencia de ${name}`,
+  total: 'Total',
+  noData: 'Sin datos',
+  others: 'Otros valores',
+  openEnd: 'en curso',
+  from: 'de',
+  to: 'hasta',
+  rows: 'Filas',
+  high: 'Mayor sin los extremos',
+  q3: 'El 75% llega hasta',
+  median: 'La mitad llega hasta',
+  q1: 'El 25% llega hasta',
+  low: 'Menor sin los extremos',
+  outlier: 'Valor extremo',
+  tones: { pos: 'Bueno', warn: 'Atención', neg: 'Malo', neutral: 'Neutro' },
+  notices: {
+    unknown_state: (n) =>
+      n === 1
+        ? '1 fila no es un estado de Brasil y quedó fuera'
+        : `${n} filas no son estados de Brasil y quedaron fuera`,
+    repeated_state: (n) =>
+      n === 1
+        ? '1 fila repite un estado y quedó fuera'
+        : `${n} filas repiten un estado y quedaron fuera`,
+    no_number: (n) =>
+      n === 1
+        ? '1 fila no tiene número y quedó fuera'
+        : `${n} filas no tienen número y quedaron fuera`,
+    not_positive: (n) =>
+      n === 1
+        ? '1 valor es negativo y no aparece en este gráfico'
+        : `${n} valores son negativos y no aparecen en este gráfico`,
+    no_dates: (n) =>
+      n === 1
+        ? '1 fila no tiene fechas válidas y quedó fuera'
+        : `${n} filas no tienen fechas válidas y quedaron fuera`,
+    loop: (n) =>
+      n === 1
+        ? '1 enlace vuelve al inicio y quedó fuera'
+        : `${n} enlaces vuelven al inicio y quedaron fuera`,
+    log_scale: () =>
+      'La escala logarítmica no acepta cero ni negativos: el gráfico usa la escala común',
+    other_period: () =>
+      'Las metas y los límites escritos para otro período no valen en esta agrupación y quedaron fuera',
+  },
+};
+
+export function blockTexts(): Texts {
+  const locale = getBlockLocale();
+  return locale.startsWith('en') ? en : locale.startsWith('es') ? es : pt;
+}
+
+export function noticeText(notice: Notice): string | null {
+  const write = blockTexts().notices[notice.reason];
+  if (!write) return null;
+  const examples = notice.examples?.length ? `: ${notice.examples.join(', ')}` : '';
+  const more = notice.examples && (notice.count ?? 0) > notice.examples.length ? '…' : '';
+  return `${write(notice.count ?? 1)}${examples}${examples && more}`;
+}

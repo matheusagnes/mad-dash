@@ -7,6 +7,36 @@ import (
 	"app/engine/model"
 )
 
+func TestPrefixesMultipliersAndDurations(t *testing.T) {
+	format := func(kind string, options model.FormatOptions) *model.Format {
+		return &model.Format{Kind: kind, FormatOptions: options}
+	}
+	in := func(unit model.TimeUnit) *model.Format { return format("duration", model.FormatOptions{Unit: unit}) }
+	for _, c := range []struct {
+		format *model.Format
+		value  float64
+		pt, en string
+	}{
+		{format("number", model.FormatOptions{Prefix: "~", Suffix: " kg", Decimals: new(1)}), -1234.5, "~-1.234,5 kg", "~-1,234.5 kg"},
+		{format("currency", model.FormatOptions{Currency: "BRL", Scale: new(0.01)}), 1005, "R$\u00a010,05", "R$10.05"},
+		{format("number", model.FormatOptions{Scale: new(0.1)}), 3, "0,30", "0.30"},
+		{in(""), 0, "0 s", "0 s"},
+		{in(""), 0.25, "250 ms", "250 ms"},
+		{in(""), 12.34, "12,3 s", "12.3 s"},
+		{in(""), 59.7, "1 min", "1 min"},
+		{in(""), 750, "12 min 30 s", "12 min 30 s"},
+		{in(""), 3599.6, "1 h", "1 h"},
+		{in("minutes"), -205, "-3 h 25 min", "-3 h 25 min"},
+		{in("hours"), 23.999, "1 d", "1 d"},
+		{in("days"), 1234.5, "1.234 d 12 h", "1,234 d 12 h"},
+		{in("milliseconds"), 1500, "1,5 s", "1.5 s"},
+	} {
+		if pt, en := Of("pt-BR").Number(c.value, c.format), Of("en").Number(c.value, c.format); pt != c.pt || en != c.en {
+			t.Errorf("%v %+v: got %q and %q, want %q and %q", c.value, c.format.FormatOptions, pt, en, c.pt, c.en)
+		}
+	}
+}
+
 // The texts are the ones of Intl.NumberFormat with the options the studio gives it.
 func TestNumbersAreWrittenAsInTheStudio(t *testing.T) {
 	for _, c := range []struct {

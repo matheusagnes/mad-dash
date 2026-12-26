@@ -16,7 +16,7 @@
 // is cheap), and table cells call this per cell — so instances are memoized
 // per (locale, descriptor).
 
-import type { BlockFormat } from './types';
+import type { BlockFormat, DateStyle, TimeUnit } from './types';
 
 const DEFAULT_LOCALE = 'pt-BR';
 
@@ -26,6 +26,7 @@ let locale = DEFAULT_LOCALE;
 export function setBlockLocale(next: string | null | undefined): void {
   locale = next && next.trim() !== '' ? next : DEFAULT_LOCALE;
   cache.clear();
+  dates.clear();
 }
 
 export function getBlockLocale(): string {
@@ -155,9 +156,119 @@ export function formatNumber(value: number, f?: BlockFormat): string {
   if (isNameFormat(f)) return formatName(value, f);
   // url/email are link intents, not number formats — a numeric cell under one
   // still needs to read as a number.
-  const numeric =
-    f && (f.kind === 'currency' || f.kind === 'percent' || f.kind === 'number') ? f : undefined;
-  return formatter(keyFor(numeric, value), optionsFor(numeric, value)).format(value);
+  if (!f) return written(value, undefined);
+  const scaled = f.scale === undefined ? value : tidy(value * f.scale);
+  const text = f.kind === 'duration' ? duration(scaled, f) : written(scaled, numericOf(f));
+  return `${f.prefix ?? ''}${text}${f.suffix ?? ''}`;
+}
+
+function numericOf(f: BlockFormat | undefined): BlockFormat | undefined {
+  return f && (f.kind === 'currency' || f.kind === 'percent' || f.kind === 'number')
+    ? f
+    : undefined;
+}
+
+function written(value: number, f: BlockFormat | undefined): string {
+  return formatter(keyFor(f, value), optionsFor(f, value)).format(value);
+}
+
+/** 3 × 0.1 is 0.30000000000000004 for a computer. */
+function tidy(value: number): number {
+  return Number(value.toPrecision(15));
+}
+
+const SECONDS: Record<TimeUnit, number> = {
+  milliseconds: 0.001,
+  seconds: 1,
+  minutes: 60,
+  hours: 3600,
+  days: 86400,
+};
+
+/** [name, seconds in it, how many of the next one make it, name of the next one] */
+const DURATIONS = [
+  ['d', 86400, 24, 'h'],
+  ['h', 3600, 60, 'min'],
+  ['min', 60, 60, 's'],
+] as const;
+
+/** The two largest units, as in the messages of the server (engine/locale). */
+function duration(value: number, f: BlockFormat): string {
+  const total = value * SECONDS[f.unit ?? 'seconds'];
+  const sign = total < 0 ? '-' : f.signed && total > 0 ? '+' : '';
+  const seconds = Math.abs(total);
+  const whole = (n: number, most = 0) =>
+    formatter(`time:${most}`, { maximumFractionDigits: most }).format(n);
+  for (const [name, size, parts, next] of DURATIONS) {
+    // Rounded first, so that 59.7 seconds are 1 minute and not 60 seconds.
+    const count = Math.round(seconds / (size / parts));
+    if (count < parts) continue;
+    const rest = count % parts;
+    return `${sign}${whole(Math.floor(count / parts))} ${name}${rest ? ` ${whole(rest)} ${next}` : ''}`;
+  }
+  return seconds > 0 && seconds < 1
+    ? `${sign}${whole(seconds * 1000)} ms`
+    : `${sign}${whole(seconds, 1)} s`;
+}
+
+const DATE_OPTIONS: Record<Exclude<DateStyle, 'quarter'>, Intl.DateTimeFormatOptions> = {
+  short: { day: '2-digit', month: '2-digit', year: 'numeric' },
+  medium: { day: 'numeric', month: 'short', year: 'numeric' },
+  long: { day: 'numeric', month: 'long', year: 'numeric' },
+  weekday: { weekday: 'short', day: '2-digit', month: '2-digit' },
+  day_month: { day: '2-digit', month: 'short' },
+  month: { month: 'short', year: 'numeric' },
+  month_long: { month: 'long', year: 'numeric' },
+  year: { year: 'numeric' },
+};
+const SHORT_MONTHS = new Set<DateStyle>(['medium', 'day_month', 'month']);
+const dates = new Map<string, Intl.DateTimeFormat>();
+const DATE = /^(\d{4})-(\d{2})(?:-(\d{2}))?(?:[T ](\d{2}:\d{2}))?/;
+
+/** A part of a year, when each year is a series: 03, 03-15, Q1 or W07. */
+function formatYearless(text: string): string | null {
+  const day = /^(\d{2})(?:-(\d{2}))?$/.exec(text);
+  if (day) {
+    const written = formatDate(`2024-${text}`, day[2] ? 'day_month' : 'month');
+    return day[2] || !written ? written : written.replace(/\s*2024$/, '');
+  }
+  const part = /^([QW])(\d{1,2})$/.exec(text);
+  if (!part) return null;
+  const letter = locale.startsWith('en') ? part[1] : part[1] === 'Q' ? 'T' : 'S';
+  return `${letter}${Number(part[2])}`;
+}
+
+/** The text of a date, or null when it is not one. The day is never moved by a time zone. */
+export function formatDate(text: string, style: DateStyle): string | null {
+  const parts = DATE.exec(text);
+  if (!parts) return null;
+  const [, year, month, day = '01', time] = parts;
+  if (style === 'quarter') {
+    const quarter = Math.ceil(Number(month) / 3);
+    return `${locale.startsWith('en') ? 'Q' : 'T'}${quarter} ${year}`;
+  }
+  let instance = dates.get(style);
+  if (!instance) {
+    instance = new Intl.DateTimeFormat(locale, { ...DATE_OPTIONS[style], timeZone: 'UTC' });
+    dates.set(style, instance);
+  }
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  if (Number.isNaN(date.getTime())) return null;
+  // Portuguese and Spanish would write "1 de jan. de 2026", too long for an axis.
+  const written = SHORT_MONTHS.has(style)
+    ? instance.format(date).replaceAll(' de ', ' ').replaceAll('.', '')
+    : instance.format(date);
+  const isWhole = !time || time === '00:00' || !['short', 'medium', 'long'].includes(style);
+  return isWhole ? written : `${written} ${time}`;
+}
+
+/** The text of a label, a header or a cell, which may be a date or a number. */
+export function formatLabel(text: string, f: BlockFormat | null | undefined): string {
+  if (!f || text === '') return text;
+  if (f.kind === 'date') return formatDate(text, f.date ?? 'short') ?? formatYearless(text) ?? text;
+  if (f.kind === 'url' || f.kind === 'email') return text;
+  const n = Number(text);
+  return Number.isFinite(n) ? formatNumber(n, f) : text;
 }
 
 /**
@@ -166,8 +277,8 @@ export function formatNumber(value: number, f?: BlockFormat): string {
  */
 export function formatCompact(value: number, f?: BlockFormat): string {
   if (!Number.isFinite(value)) return '';
-  const numeric =
-    f && (f.kind === 'currency' || f.kind === 'percent' || f.kind === 'number') ? f : undefined;
+  if (f?.kind === 'duration') return formatNumber(value, f);
+  const numeric = numericOf(f);
   // A percent is already a small number; compacting it would read as "43%"
   // → "43%" anyway, so only magnitudes get the treatment.
   const compact: BlockFormat | undefined =
@@ -220,6 +331,7 @@ export function safeLinkHref(value: unknown, kind: 'url' | 'email'): string | nu
 export function canonicalValue(k: { value: string; format?: BlockFormat }): string | null {
   if (k.value.trim() === '') return null;
   if (!k.format) return k.value;
+  if (k.format.kind === 'date') return formatLabel(k.value, k.format);
   const n = Number(k.value);
   return Number.isFinite(n) ? formatNumber(n, k.format) : k.value;
 }

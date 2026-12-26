@@ -34,6 +34,8 @@ type shown struct {
 	Locale *string `json:"locale"`
 	// Timezone is where the days of the periods in the filters begin, or null for UTC.
 	Timezone *string `json:"timezone"`
+	// Palette has the colors of the charts, and is left out for the ones of the product.
+	Palette []string `json:"palette,omitzero"`
 }
 
 // Dashboard is what the page needs before it asks for each card.
@@ -48,7 +50,7 @@ func Dashboard(r *web.Request) *web.Response {
 		Name: published.Name, Description: published.Description, Version: published.Number,
 		Layout: document.Layout, Filters: document.Filters, Widgets: published.Widgets,
 		RefreshIntervalS: visit.Dashboard.RefreshIntervalS, Locale: tenant.Organization(r).Locale(),
-		Timezone: tenant.Organization(r).Timezone,
+		Timezone: tenant.Organization(r).Timezone, Palette: tenant.Organization(r).Palette(),
 	}
 	// Whoever has no account cannot open another dashboard.
 	if err := boards.CloseLinks(r, nil, &answer.Layout); err != nil {

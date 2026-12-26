@@ -16,6 +16,7 @@
 import { groupingOf, type Grouping } from './grouping';
 import {
   PIVOT_OPTION_DEFAULTS,
+  type DisplayStyle,
   type DrillConfig,
   type PivotOptions,
   type PivotWidgetSpec,
@@ -83,9 +84,12 @@ export function isPivotRunnable(pivot: PivotDraft): boolean {
 
 /** The canonical kind=pivot spec derived from the draft. Options and filters
  *  are always emitted (options in full), so the wire shape is deterministic.
- *  `drill` (kept on the shared draft.display) becomes spec.display.drill —
- *  the only reason a pivot spec carries a display object at all. */
-export function pivotDraftSpec(pivot: PivotDraft, drill?: DrillConfig): PivotWidgetSpec {
+ *  The style and the drill are the ones of the shared draft.display. */
+export function pivotDraftSpec(
+  pivot: PivotDraft,
+  { style = {}, drill }: { style?: DisplayStyle; drill?: DrillConfig } = {},
+): PivotWidgetSpec {
+  const hasStyle = Object.values(style).some((choice) => choice !== undefined);
   const params = paramsFromFilterDrafts(pivot.filters);
   return {
     pivot: {
@@ -103,7 +107,9 @@ export function pivotDraftSpec(pivot: PivotDraft, drill?: DrillConfig): PivotWid
       ...(pivot.calculations.length > 0 ? { calculations: pivot.calculations } : {}),
     },
     ...(params.length > 0 ? { params } : {}),
-    ...(drill !== undefined ? { display: { drill } } : {}),
+    ...(hasStyle || drill !== undefined
+      ? { display: { ...(hasStyle ? { style } : {}), ...(drill !== undefined ? { drill } : {}) } }
+      : {}),
   };
 }
 

@@ -13,6 +13,7 @@ import (
 
 	"app/engine/locale"
 	"app/engine/model"
+	"app/engine/result"
 )
 
 const JSON Format = "json" // a list with an object for each row
@@ -235,6 +236,9 @@ func (b *book) row(cells []Cell, style func(Cell) string) error {
 	b.line++
 	b.sheet.WriteString(`<row r="` + strconv.Itoa(b.line) + `">`)
 	for i, cell := range cells {
+		if b.styled {
+			cell = shown(cell)
+		}
 		at := `<c r="` + columnName(i) + strconv.Itoa(b.line) + `"` + style(cell)
 		if isNumber(cell.Value) {
 			b.sheet.WriteString(at + `><v>` + cell.String() + `</v></c>`)
@@ -246,6 +250,33 @@ func (b *book) row(cells []Cell, style func(Cell) string) error {
 	_, b.err = b.sheet.WriteString(`</row>`)
 
 	return b.err
+}
+
+// shown has the number that a reader sees. A length of time is a part of a day, as in any
+// spreadsheet, but for the negative ones, which Excel does not write.
+func shown(cell Cell) Cell {
+	n, isFraction := cell.Value.(float64)
+	if whole, ok := cell.Value.(int64); ok {
+		n = float64(whole)
+	} else if !isFraction {
+		return cell
+	}
+	if cell.Format == nil {
+		return cell
+	}
+	format := *cell.Format
+	if format.Scale != nil {
+		n = result.Tidy(n * *format.Scale)
+		cell.Value = n
+	}
+	if format.Kind == "duration" {
+		if n < 0 {
+			return Cell{Value: n}
+		}
+		cell.Value = n * format.Unit.Seconds() / (24 * 60 * 60)
+	}
+
+	return cell
 }
 
 // style keeps the numbers as numbers, and tells the spreadsheet how to show them.
@@ -273,6 +304,23 @@ func (b *book) style(cell Cell) string {
 // numberFormat is written as Excel stores it: it changes the comma and the point to the
 // ones of who opens the file.
 func numberFormat(format *model.Format) string {
+	number := digits(format)
+	if format.Prefix == "" && format.Suffix == "" {
+		return number
+	}
+
+	return literal(format.Prefix) + cmp.Or(number, "General") + literal(format.Suffix)
+}
+
+func literal(text string) string {
+	if text = strings.ReplaceAll(text, `"`, ""); text == "" {
+		return ""
+	}
+
+	return `"` + text + `"`
+}
+
+func digits(format *model.Format) string {
 	decimals := func(otherwise int) string {
 		n := otherwise
 		if format.Decimals != nil {
@@ -289,13 +337,15 @@ func numberFormat(format *model.Format) string {
 		return "0" + decimals(1) + "%"
 	case "currency":
 		sign := map[string]string{"BRL": "R$", "USD": "US$", "EUR": "€"}[format.Currency]
-		if sign = cmp.Or(sign, strings.ReplaceAll(format.Currency, `"`, "")); sign != "" {
-			sign = `"` + sign + `" `
+		if sign = literal(cmp.Or(sign, format.Currency)); sign != "" {
+			sign += " "
 		}
 
 		return sign + "#,##0" + decimals(2)
 	case "number":
 		return "#,##0" + decimals(0)
+	case "duration":
+		return "[h]:mm:ss"
 	}
 
 	return ""

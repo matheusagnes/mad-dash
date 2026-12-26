@@ -21,7 +21,7 @@ type Limits struct{ Rows, Columns, Cells int }
 // NewPivot folds the answer to the query of a plan into a matrix with its totals. The
 // totals that cannot be made from the cells come in asked, with one answer for each
 // question of the plan. The warnings are for the reader: they say why a total is missing.
-func NewPivot(plan *pivot.Plan, rows [][]any, asked [][][]any, title string, emit []widget.Emit, limits Limits) (Block, []string, error) {
+func NewPivot(plan *pivot.Plan, rows [][]any, asked [][][]any, style *widget.Style, emit []widget.Emit, limits Limits) (Block, []string, error) {
 	if len(rows) == 0 {
 		return NoResults(), nil, nil
 	}
@@ -51,13 +51,14 @@ func NewPivot(plan *pivot.Plan, rows [][]any, asked [][][]any, title string, emi
 		places[i][1] = moved[places[i][1]]
 	}
 
-	block := &Pivot{Header: Header{Type: PivotType}, Title: title, RowHeaders: down.headers, ColHeaders: across.headers}
+	block := &Pivot{Header: Header{Type: PivotType}, Title: style.Title, RowHeaders: down.headers, ColHeaders: across.headers}
 	block.RowFields, block.KRowKeys = labels(plan, 0, plan.Rows, emit)
 	block.ColFields, block.KColKeys = labels(plan, plan.Rows, plan.Columns, emit)
-	block.RowFormats, block.ColFormats = names(plan.Query.Columns[:plan.Rows]), names(plan.Query.Columns[plan.Rows:plan.Rows+plan.Columns])
 	for _, m := range plan.Measures {
-		block.Measures = append(block.Measures, Measure{m.Key, m.Label, m.Format})
+		block.Measures = append(block.Measures, Measure{m.Key, m.Label, chosen(cmp.Or(style.Formats[m.Key], m.Format), m.Format)})
 	}
+	block.RowFormats = headerFormats(plan.Query.Columns[:plan.Rows], style)
+	block.ColFormats = headerFormats(plan.Query.Columns[plan.Rows:plan.Rows+plan.Columns], style)
 
 	f := folder{plan: plan, measures: len(plan.Measures)}
 	if len(plan.Asked) > 0 {
@@ -96,6 +97,8 @@ func NewPivot(plan *pivot.Plan, rows [][]any, asked [][][]any, title string, emi
 		all.add(0, 0, row)
 	}
 
+	block.paint(style.Conditions)
+
 	shown := plan.Totals
 	if pivot.Shows(shown.Rows) {
 		block.RowTotals = byRow.lines()
@@ -114,6 +117,65 @@ func NewPivot(plan *pivot.Plan, rows [][]any, asked [][][]any, title string, emi
 	}
 
 	return block, nil, nil
+}
+
+// headerFormats are the ones of the dimensions with dates, or with numbers that stand for a
+// name, or nil when there is none.
+func headerFormats(columns []sqlgen.Column, style *widget.Style) []*model.Format {
+	formats, some := make([]*model.Format, len(columns)), false
+	for i, c := range columns {
+		column := dated([]Column{{Name: c.Ref, Type: result.Type(c.Type), Bucket: c.Bucket}})[0]
+		formats[i] = cmp.Or(style.Formats[c.Ref], column.Format)
+		if c.Format.IsName() {
+			formats[i] = c.Format
+		}
+		some = some || formats[i] != nil
+	}
+	if !some {
+		return nil
+	}
+
+	return formats
+}
+
+// paint colors the cells of each measure, and leaves the totals: they are of another size.
+func (p *Pivot) paint(conditions []widget.Condition) {
+	measures := len(p.Measures)
+	cellsOf := func(measure int) []any {
+		var cells []any
+		for _, line := range p.Cells {
+			for i := measure; i < len(line); i += measures {
+				if math.IsNaN(float64(line[i])) {
+					cells = append(cells, nil)
+				} else {
+					cells = append(cells, float64(line[i]))
+				}
+			}
+		}
+
+		return cells
+	}
+	for m, measure := range p.Measures {
+		looks := paint(conditions, measure.Key, cellsOf(m), func(other string) []any {
+			if i := slices.IndexFunc(p.Measures, func(m Measure) bool { return m.Key == other }); i >= 0 {
+				return cellsOf(i)
+			}
+
+			return nil
+		})
+		if looks == nil {
+			continue
+		}
+		if p.Looks == nil {
+			for _, line := range p.Cells {
+				p.Looks = append(p.Looks, make([]*Look, len(line)))
+			}
+		}
+		groups := len(p.ColHeaders)
+		for i, look := range looks {
+			p.Looks[i/groups][i%groups*measures+m] = look
+		}
+	}
 }
 
 // TooManyCells refuses the answer of a pivot that did not come whole.
@@ -243,21 +305,6 @@ func labels(plan *pivot.Plan, from, count int, emit []widget.Emit) (names []stri
 	}
 
 	return names, keys
-}
-
-// names are the formats of the columns whose numbers stand for a name, nil when no column does.
-func names(columns []sqlgen.Column) []*model.Format {
-	formats, found := make([]*model.Format, len(columns)), false
-	for i, column := range columns {
-		if column.Format.IsName() {
-			formats[i], found = column.Format, true
-		}
-	}
-	if !found {
-		return nil
-	}
-
-	return formats
 }
 
 func empty(size int) []Cell {

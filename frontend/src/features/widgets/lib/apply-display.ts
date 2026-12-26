@@ -21,7 +21,7 @@ import { validateBlock } from '@/shared/blocks/contract/validate';
 import type { Block, TableColumn } from '@/shared/blocks/types';
 import type { BlockType, DisplayStyle, FormatDescriptor, WidgetDisplay } from '../types';
 
-const LABEL_VALUE = ['bar', 'donut', 'funnel', 'progress', 'stages'] as const;
+const LABEL_VALUE = ['bar', 'donut', 'pie', 'funnel', 'progress', 'stages'] as const;
 const SERIES = ['line', 'area'] as const;
 
 type LabelValuePair = { label: string; value: number };
@@ -40,7 +40,7 @@ export function allowedDisplayTypes(baseType: string, block?: Block | null): str
     if (block && 'series' in block && Array.isArray(block.series) && block.series.length !== 1) {
       return [...SERIES];
     }
-    return ['line', 'area', 'bar', 'donut'];
+    return ['line', 'area', 'bar', 'donut', 'pie'];
   }
   return [];
 }
@@ -72,6 +72,7 @@ function labelValuePairs(block: Block): LabelValuePair[] | null {
   switch (block.type) {
     case 'bar':
     case 'donut':
+    case 'pie':
       rows = block.data;
       break;
     case 'funnel':
@@ -194,13 +195,15 @@ function inputFromPairs(target: string, pairs: LabelValuePair[]): Record<string,
   }
 }
 
-/** Copy title/unit (when strings) from the source block into the new input. */
+/** What the new block keeps of the source one: its name, and how its labels are written. */
 function carry(input: Record<string, unknown>, block: Block): void {
   for (const key of ['title', 'unit'] as const) {
     const value = (block as unknown as Record<string, unknown>)[key];
     if (typeof value === 'string') input[key] = value;
   }
-  if ('labels' in block && block.labels) input.labels = block.labels;
+  if ('labelFormat' in block) input.labelFormat = block.labelFormat;
+  if ('notices' in block) input.notices = block.notices;
+  if ('format' in block) input.format = block.format;
 }
 
 /** Drop `undefined` members so converted blocks compare deep-equal to wire blocks. */
@@ -251,9 +254,13 @@ function isFormatDescriptor(x: unknown): x is FormatDescriptor {
   return (
     typeof x === 'object' &&
     x !== null &&
-    ['number', 'currency', 'percent'].includes((x as FormatDescriptor).kind)
+    ['number', 'currency', 'percent', 'duration'].includes((x as FormatDescriptor).kind)
   );
 }
+
+/** The types whose legend, and whose written values, are of the style. */
+const LEGEND = ['bars', 'line', 'area', 'donut', 'pie', 'combo'];
+const VALUES = [...LEGEND, 'bar', 'funnel'];
 
 /**
  * Re-apply style-derived fields onto the (possibly converted) block, matching
@@ -278,12 +285,10 @@ function patchStyle(block: Block, style: DisplayStyle): Block {
       typeof style.unit === 'string' ? style.unit.trim() || undefined : undefined,
     );
   }
-  // style.format is the user's explicit override, which engine/block places
-  // block-level on the single-value types (the multi-value ones carry a
-  // descriptor per series/column, which only a rebuild can recompute).
-  if (['bar', 'donut', 'funnel', 'gauge', 'progress', 'trend'].includes(type)) {
-    setOrDelete(out, 'format', isFormatDescriptor(style.format) ? style.format : undefined);
+  if (LEGEND.includes(type)) {
+    setOrDelete(out, 'legend', style.legend === 'auto' ? undefined : style.legend);
   }
+  if (VALUES.includes(type)) setOrDelete(out, 'showValues', style.showValues || undefined);
   if (type === 'bar' || type === 'bars') out.horizontal = style.horizontal === true;
   if (type === 'bars') out.stacked = style.stacked === true;
   if (type === 'donut') {
@@ -359,7 +364,6 @@ function patchStyle(block: Block, style: DisplayStyle): Block {
         : undefined,
     );
     const fmt = isFormatDescriptor(style.format) ? style.format : undefined;
-    setOrDelete(out, 'format', fmt);
     // The annotations are RE-DERIVED from the step values already in hand,
     // with the same formula engine/block uses. `style` is
     // outside the query projection, so without this an annotate change would
@@ -397,7 +401,7 @@ function patchStyle(block: Block, style: DisplayStyle): Block {
 
     if (type === 'bar' && out.histogram === true) {
       out.data = (out.data as Array<Record<string, unknown>>).map((d) => ({ ...d, color: at(0) }));
-    } else if (type === 'bar' || type === 'donut') {
+    } else if (type === 'bar' || type === 'donut' || type === 'pie') {
       out.data = recolor(out.data);
     }
     if (type === 'funnel' || type === 'stages') out.steps = recolor(out.steps);

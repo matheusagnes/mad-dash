@@ -32,9 +32,11 @@ func AutoMap(t widget.Type, columns []Column) *widget.Map {
 	x := first(dates, texts, names)
 
 	switch t {
-	case widget.Bar, widget.Histogram, widget.Donut, widget.Funnel, widget.Progress, widget.Stages:
+	case widget.Heatmap, widget.Calendar, widget.Treemap, widget.Sunburst, widget.Sankey, widget.BoxPlot, widget.Gantt, widget.Brazil:
+		return grouped(t, columns)
+	case widget.Bar, widget.Histogram, widget.Donut, widget.Funnel, widget.Progress, widget.Stages, widget.Pie, widget.Waterfall:
 		return &widget.Map{LabelCol: label, ValueCol: valueFor(label, numbers, names)}
-	case widget.Bars, widget.Combo:
+	case widget.Bars, widget.Combo, widget.Radar:
 		return &widget.Map{LabelCol: label, Series: seriesFor(label, numbers, names, columns)}
 	case widget.Line, widget.Area:
 		return &widget.Map{XCol: x, Series: seriesFor(x, numbers, names, columns)}
@@ -77,6 +79,61 @@ func AutoMap(t widget.Type, columns []Column) *widget.Map {
 	}
 
 	return &widget.Map{}
+}
+
+// grouped maps the charts that need more than one group, or where a number may be one: the
+// columns that a model groups by, or else the ones that are not numbers.
+func grouped(t widget.Type, columns []Column) *widget.Map {
+	var groups, dates, values []string
+	model := slices.ContainsFunc(columns, func(c Column) bool { return c.Group })
+	for i, column := range columns {
+		// A number in the first column of a SELECT is a group too when there are others.
+		group := column.Group || !model && (column.Type != result.Number || i == 0 && len(columns) > 1)
+		switch {
+		case !group:
+			values = append(values, column.Name)
+		case isDate(column):
+			dates = append(dates, column.Name)
+			fallthrough
+		default:
+			groups = append(groups, column.Name)
+		}
+	}
+	nth := func(list []string, i int) string {
+		if i < len(list) {
+			return list[i]
+		}
+
+		return ""
+	}
+	m := &widget.Map{ValueCol: nth(values, 0)}
+	switch t {
+	case widget.Heatmap:
+		m.XCol, m.YCol = nth(groups, 0), nth(groups, 1)
+		if m.YCol != "" && slices.Contains(dates, m.YCol) && !slices.Contains(dates, m.XCol) {
+			m.XCol, m.YCol = m.YCol, m.XCol // time goes from left to right
+		}
+	case widget.Calendar:
+		m.XCol = first(dates, groups)
+	case widget.Treemap, widget.Sunburst:
+		m.Levels = groups
+	case widget.Sankey:
+		m.LabelCol, m.ToCol = nth(groups, 0), nth(groups, 1)
+	case widget.BoxPlot, widget.Brazil:
+		m.LabelCol = nth(groups, 0)
+	case widget.Gantt:
+		others := slices.DeleteFunc(slices.Clone(groups), func(name string) bool { return slices.Contains(dates, name) })
+		m = &widget.Map{LabelCol: nth(others, 0), ColorCol: nth(others, 1), StartCol: nth(dates, 0), EndCol: nth(dates, 1)}
+	}
+
+	return m
+}
+
+// drawn are the columns without the ones that are only goals of the others.
+func drawn(columns []Column, goals []widget.GoalLine) []Column {
+	return slices.DeleteFunc(slices.Clone(columns), func(c Column) bool {
+		return slices.ContainsFunc(goals, func(goal widget.GoalLine) bool { return goal.Col == c.Name })
+	})
 }
 
 func comparisonsOf(name string, columns []Column) []widget.Comparison {

@@ -52,7 +52,7 @@ func TestRules(t *testing.T) {
 		{SQL, `{"sql":" ","display":{"type":"bar"}}`, "sql", "spec.sql must be a non-empty string."},
 		{SQL, `{"sql":"` + strings.Repeat("a", maxSQL+1) + `"}`, "sql", "spec.sql is too long (max 100000 bytes)."},
 		{SQL, `{"sql":"select 1","limit":1.5,"display":{"type":"bar"}}`, "limit", "spec.limit must be a positive integer."},
-		{SQL, `{"sql":"select 1","display":{"type":"pie"}}`, "display.type", "spec.display.type must be one of: kpis, bar, bars, line, area, donut, gauge, funnel, table, list, progress, scatter, combo, trend, stages, histogram."},
+		{SQL, `{"sql":"select 1","display":{"type":"cube"}}`, "display.type", "spec.display.type must be one of: kpis, bar, bars, line, area, donut, gauge, funnel, table, list, progress, scatter, combo, trend, stages, histogram, pie, waterfall, heatmap, calendar, map_br, radar, treemap, sunburst, sankey, boxplot, gantt."},
 		{SQL, `{"sql":"select 1","display":{"type":"bar","cacheTtl":1.5}}`, "display.cacheTtl", "spec.display.cacheTtl must be a number of seconds."},
 		{SQL, `{"sql":"delete from a","display":{"type":"bar"}}`, "", "Only SELECT (or WITH … SELECT) queries are allowed."},
 		{Model, `{"query":{"dimensions":["total"],"metrics":["revenue"]},"display":{"type":"histogram"}}`, "display.type", "A histogram display needs one number field grouped by ranges and one metric."},
@@ -90,9 +90,24 @@ func TestRules(t *testing.T) {
 		{SQL, bar(`"comboRoles":[1]`), "display.style.comboRoles", "spec.display.style.comboRoles must be an object mapping column → role."},
 		{SQL, bar(`"comboRoles":{"a":"area"}`), "display.style.comboRoles", "spec.display.style.comboRoles values must be one of: bar, line."},
 		{SQL, bar(`"zones":[{"upTo":1}]`), "display.style.zones.0", "spec.display.style.zones[0] must be {upTo, tone}."},
-		{SQL, bar(`"format":{"currency":"BRL"}`), "display.style.format.kind", "spec.display.style.format.kind must be one of: number, currency, percent, url, email."},
+		{SQL, bar(`"format":{"currency":"BRL"}`), "display.style.format.kind", "spec.display.style.format.kind must be one of: number, currency, percent, duration, date, url, email."},
 		{SQL, bar(`"format":{"kind":"currency","currency":"REAL"}`), "display.style.format.currency", "spec.display.style.format.currency must be a currency code, such as USD."},
 		{SQL, bar(`"format":{"kind":"number","decimals":7}`), "display.style.format.decimals", "spec.display.style.format.decimals must be a whole number between 0 and 6."},
+
+		{SQL, bar(`"format":{"kind":"number","suffix":"thirteen chars"}`), "display.style.format.suffix", "spec.display.style.format.suffix must have at most 12 characters."},
+		{SQL, bar(`"format":{"kind":"number","scale":0}`), "display.style.format.scale", "spec.display.style.format.scale must be a number other than zero."},
+		{SQL, bar(`"formats":{"a":{"kind":"money"}}`), "display.style.formats.a.kind", "spec.display.style.formats.a.kind must be one of: number, currency, percent, duration, date, url, email."},
+		{SQL, bar(`"goals":[{"label":"a"}]`), "display.style.goals.0", "spec.display.style.goals[0] must have either a value or a col."},
+		{SQL, bar(`"goals":[{"value":1,"col":"a"}]`), "display.style.goals.0", "spec.display.style.goals[0] must have either a value or a col."},
+		{SQL, bar(`"axes":{"min":2,"max":2}`), "display.style.axes.max", "spec.display.style.axes.max must be more than min."},
+		{SQL, bar(`"axes":{"log":true,"min":0}`), "display.style.axes.min", "spec.display.style.axes.min must be more than zero on a logarithmic axis."},
+		{SQL, bar(`"axes":{"log":true},"stacked":true`), "display.style.axes.log", "spec.display.style.axes.log does not go with a stack: its heights would not add up."},
+		{SQL, bar(`"axes":{"ticks":1}`), "display.style.axes.ticks", "spec.display.style.axes.ticks must be a whole number between 2 and 20."},
+		{SQL, bar(`"conditions":[{"kind":"bar"}]`), "display.style.conditions.0.col", "spec.display.style.conditions[0].col must be a column name."},
+		{SQL, bar(`"conditions":[{"col":"a"}]`), "display.style.conditions.0.kind", "spec.display.style.conditions[0].kind must be one of: rule, scale, bar."},
+		{SQL, bar(`"conditions":[{"col":"a","kind":"rule","op":">","value":1}]`), "display.style.conditions.0.tone", "spec.display.style.conditions[0].tone must be one of: pos, warn, neg, neutral."},
+		{SQL, bar(`"conditions":[{"col":"a","kind":"rule","op":">","value":"x","tone":"pos"}]`), "display.style.conditions.0.value", "spec.display.style.conditions[0].value must be a number."},
+		{SQL, bar(`"conditions":[{"col":"a","kind":"rule","op":"between","value":5,"to":1,"tone":"pos"}]`), "display.style.conditions.0.value", "spec.display.style.conditions[0].value must be the first of two numbers, and to the last."},
 
 		{SQL, mapped(`"labelCol":5`), "map.labelCol", "spec.map.labelCol must be a column name."},
 		{SQL, mapped(`"series":[{"name":"a"}]`), "map.series.0.col", "spec.map.series[0].col must be a column name."},
@@ -180,6 +195,10 @@ func TestStored(t *testing.T) {
 				`"display":{"type":"kpis","style":{"title":"2026","readerNotes":{"definition":"a"},"format":{"kind":"currency","currency":"BRL","decimals":0,"compact":false},` +
 				`"labels":{"a":"b"},"max":10.5,"zones":[{"upTo":5,"tone":"pos"}],"accent":"var(--c-1)","columns":3,"annotate":["ratio","off"],"indentPct":7,` +
 				`"grandTotal":false,"align":{"a":"left"}},"cacheTtl":0}}`},
+		{SQL, `{"sql":"select 1","display":{"type":"bars","style":{"conditions":[{"col":"n","kind":"rule","op":"=","value":0,"tone":"neg","color":"red"}],
+			"goals":[{"value":0}],"axes":{"zero":false},"percent":true,"order":[2026,"b"],"format":{"kind":"duration","unit":"hours","prefix":" ~"}}},"map":{"levels":["a","b"]}}`,
+			`{"sql":"select 1","params":[],"map":{"levels":["a","b"]},"display":{"type":"bars","style":{"format":{"kind":"duration","prefix":" ~","unit":"hours"},` +
+				`"conditions":[{"col":"n","kind":"rule","op":"=","value":0,"tone":"neg"}],"goals":[{"value":0}],"axes":{"zero":false},"percent":true,"order":["2026","b"]}}}`},
 		{SQL, `{"sql":"select :a, :b, :c","params":[{"name":"a","default":false},{"name":"b","type":"number","default":0},{"name":"c","kind":"select","options":[1,2],"default":"2"}],"display":{"type":"bar"}}`,
 			`{"sql":"select :a, :b, :c","params":[{"name":"a","type":"string","default":false},{"name":"b","type":"number","default":0},` +
 				`{"name":"c","kind":"select","type":"string","options":[1,2],"default":"2"}],"display":{"type":"bar","style":{}}}`},

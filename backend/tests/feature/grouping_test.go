@@ -44,7 +44,7 @@ func TestGroupsThatComeAroundAreInOrder(t *testing.T) {
 	_, stored := modeled(t, w.client, w.ana, w.source, visitModel())
 	owner := w.client.WithToken(w.ana.Token)
 	for bucket, want := range map[string]string{
-		"hour-of-day":   `"labels":{"kind":"hour","noSum":true},"horizontal":false,"data":[{"label":"0","value":1},{"label":"8","value":1},{"label":"9","value":3},{"label":"10","value":2},{"label":"23","value":1}]`,
+		"hour-of-day":   `"labelFormat":{"kind":"hour","noSum":true},"horizontal":false,"data":[{"label":"0","value":1},{"label":"8","value":1},{"label":"9","value":3},{"label":"10","value":2},{"label":"23","value":1}]`,
 		"day-of-week":   `"data":[{"label":"1","value":3},{"label":"2","value":1},{"label":"4","value":1},{"label":"6","value":1},{"label":"7","value":2}]`,
 		"month-of-year": `"data":[{"label":"1","value":4},{"label":"2","value":1},{"label":"3","value":2},{"label":"12","value":1}]`,
 		"hour":          `"data":[{"label":"2026-01-05 09:00:00","value":2},{"label":"2026-01-06 09:00:00","value":1}`,
@@ -83,9 +83,9 @@ func TestAutomaticRangesFitTheNumbersOfWhoReads(t *testing.T) {
 	}})
 
 	for person, want := range map[*tests.Person]string{
-		&ana: `"labels":{"kind":"range","noSum":true,"step":1000},"horizontal":false,"data":[{"label":"0","value":4},{"label":"1000","value":1},{"label":"2000","value":2},{"label":"3000","value":0},`,
+		&ana: `"labelFormat":{"kind":"range","noSum":true,"step":1000},"horizontal":false,"data":[{"label":"0","value":4},{"label":"1000","value":1},{"label":"2000","value":2},{"label":"3000","value":0},`,
 		// A width of 1000 would tell that somebody else spent thousands.
-		&eva: `"labels":{"kind":"range","noSum":true,"step":10},"horizontal":false,"data":[{"label":"0","value":2},{"label":"10","value":0},`,
+		&eva: `"labelFormat":{"kind":"range","noSum":true,"step":10},"horizontal":false,"data":[{"label":"0","value":2},{"label":"10","value":0},`,
 		&leo: `"type":"callout"`,
 	} {
 		contains(t, client.WithToken(person.Token).Get(widgets+"/"+card+"/render").AssertOK().Body, want)

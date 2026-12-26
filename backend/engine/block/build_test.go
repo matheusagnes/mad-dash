@@ -43,7 +43,7 @@ func TestBlocks(t *testing.T) {
 				Rows:    [][]any{{7.5, int64(1)}, {nil, int64(9)}, {int64(0), int64(4)}},
 			},
 			Spec{Type: widget.Histogram},
-			`{"type":"bar","labels":{"kind":"range","step":2.5},"horizontal":false,"data":[{"label":"0","value":4},{"label":"2.5","value":0},{"label":"5","value":0},{"label":"7.5","value":1}],"histogram":true}`,
+			`{"type":"bar","labelFormat":{"kind":"range","step":2.5},"horizontal":false,"data":[{"label":"0","value":4},{"label":"2.5","value":0},{"label":"5","value":0},{"label":"7.5","value":1}],"histogram":true}`,
 		},
 		"days of the week keep their numbers, and say what they are": {
 			Data{
@@ -51,7 +51,7 @@ func TestBlocks(t *testing.T) {
 				Rows:    [][]any{{int64(1), int64(4)}, {int64(7), int64(2)}},
 			},
 			Spec{Type: widget.Donut},
-			`{"type":"donut","labels":{"kind":"weekday"},"data":[{"label":"1","value":4},{"label":"7","value":2}]}`,
+			`{"type":"donut","labelFormat":{"kind":"weekday"},"data":[{"label":"1","value":4},{"label":"7","value":2}]}`,
 		},
 		"a value without a label is drawn": {
 			answer("country:string n", []any{nil, int64(4)}, []any{"BR", nil}, []any{"", "2.5"}),
@@ -61,7 +61,7 @@ func TestBlocks(t *testing.T) {
 		"a text among numbers does not move the others": {
 			answer("day:date n", []any{"2026-01-01", int64(1)}, []any{"2026-01-02", "n/a"}, []any{"2026-01-03", int64(3)}),
 			Spec{Type: widget.Area},
-			`{"type":"area","xLabels":["2026-01-01","2026-01-02","2026-01-03"],"series":[{"name":"n","color":"var(--c-4)","points":[1,0,3],"missing":[1]}]}`,
+			`{"type":"area","labelFormat":{"kind":"date"},"xLabels":["2026-01-01","2026-01-02","2026-01-03"],"series":[{"name":"n","color":"var(--c-4)","points":[1,0,3],"missing":[1]}]}`,
 		},
 		"a column of texts is not a series": {
 			answer("m:string a b:string c", []any{"x", int64(1), "?", int64(2)}),
@@ -143,13 +143,13 @@ func TestBlocks(t *testing.T) {
 				Rows:    [][]any{{"2026-01-01", int64(3), nil}, {"2026-02-01", int64(6), int64(3)}},
 			},
 			Spec{Type: widget.Trend, Style: widget.Style{Invert: true}},
-			`{"type":"trend","value":6,"points":[3,6],"invert":true,"previousValue":3,"deltaPct":100,"xLabels":["2026-01-01","2026-02-01"],` +
+			`{"type":"trend","labelFormat":{"kind":"date"},"value":6,"points":[3,6],"invert":true,"previousValue":3,"deltaPct":100,"xLabels":["2026-01-01","2026-02-01"],` +
 				`"comparisons":[{"label":"up","value":"3","format":{"kind":"number","signed":true},"dir":"up","tone":"neg"}]}`,
 		},
 		"series whose names have the same color": {
 			answer("x:date Sales Costs Tax", []any{"2026-01-01", int64(1), int64(2), int64(3)}),
 			Spec{Type: widget.Line},
-			`{"type":"line","xLabels":["2026-01-01"],"series":[{"name":"Sales","color":"var(--c-2)","points":[1],"dashed":false,"area":false},` +
+			`{"type":"line","labelFormat":{"kind":"date"},"xLabels":["2026-01-01"],"series":[{"name":"Sales","color":"var(--c-2)","points":[1],"dashed":false,"area":false},` +
 				`{"name":"Costs","color":"var(--c-3)","points":[2],"dashed":false,"area":false},{"name":"Tax","color":"` + colorOf("Tax") + `","points":[3],"dashed":false,"area":false}]}`,
 		},
 		"a list": {
@@ -168,12 +168,12 @@ func TestBlocks(t *testing.T) {
 		},
 		"growth from nothing has no percentage": {
 			answer("day:date n", []any{"2026-01-01", int64(0)}, []any{"2026-01-02", int64(5)}), Spec{Type: widget.Trend},
-			`{"type":"trend","value":5,"points":[0,5],"invert":false,"previousValue":0,"xLabels":["2026-01-01","2026-01-02"]}`,
+			`{"type":"trend","labelFormat":{"kind":"date"},"value":5,"points":[0,5],"invert":false,"previousValue":0,"xLabels":["2026-01-01","2026-01-02"]}`,
 		},
 		"a click sends the values as they are": {
 			answer("day:date ok:boolean n", []any{"2026-01-01", true, int64(1)}, []any{nil, nil, int64(2)}),
 			Spec{Type: widget.Line, Emit: []widget.Emit{{From: "day", As: "from"}, {From: "ok", As: "ok"}, {From: "none", As: "none"}}},
-			`{"type":"line","xLabels":["2026-01-01",""],"series":[{"name":"n","color":"var(--c-4)","points":[1,2],"dashed":false,"area":false}],"k":[{"from":"2026-01-01","ok":true},{}]}`,
+			`{"type":"line","labelFormat":{"kind":"date"},"xLabels":["2026-01-01",""],"series":[{"name":"n","color":"var(--c-4)","points":[1,2],"dashed":false,"area":false}],"k":[{"from":"2026-01-01","ok":true},{}]}`,
 		},
 	} {
 		block, err := Build(c.data, c.spec)
@@ -267,7 +267,7 @@ func TestPivotWithSubtotals(t *testing.T) {
 		{"∅", nil, int64(2026), "old", nil, nil, int64(0), nil},
 		{"∅", false, int64(2025), "old", 5.0, 5.0, int64(1), "3"},
 		{"∅", false, int64(2026), "new", 1.0, 3.0, int64(3), int64(-2)},
-	}, nil, "Sales", []widget.Emit{{From: "year", As: "y"}}, Limits{10, 10, 100})
+	}, nil, &widget.Style{Title: "Sales"}, []widget.Emit{{From: "year", As: "y"}}, Limits{10, 10, 100})
 	if err != nil || warnings != nil {
 		t.Fatal(warnings, err)
 	}
@@ -330,7 +330,7 @@ func TestPivotWithTotalsThatWereAskedFor(t *testing.T) {
 		{{1.5, int64(60)}},
 		{{"BR", int64(2026), 1.0, int64(10)}, {"PT", int64(2025), 1.6, int64(50)}},
 		{{"BR", 1.0, int64(10)}, {"PT", 1.6, int64(50)}},
-	}, "", nil, Limits{10, 10, 100})
+	}, &widget.Style{}, nil, Limits{10, 10, 100})
 	if err != nil || warnings != nil {
 		t.Fatal(warnings, err)
 	}
@@ -349,15 +349,15 @@ func TestPivotLimits(t *testing.T) {
 		Totals:   pivot.Totals{Rows: new(false), Columns: new(false), Grand: new(false)},
 	}
 	rows := [][]any{{result.Binary("a"), int64(1)}, {result.Binary("b"), int64(2)}}
-	block, warnings, err := NewPivot(plan, rows, nil, "", nil, Limits{2, 1, 2})
+	block, warnings, err := NewPivot(plan, rows, nil, &widget.Style{}, nil, Limits{2, 1, 2})
 	const want = `{"type":"pivot","rowFields":["Photo"],"colFields":[],"rowHeaders":[["(binary)"],["(binary)"]],"colHeaders":[[]],"measures":[{"key":"n","label":"N"}],"cells":[[1],[2]]}`
 	if err != nil || warnings != nil || string(marshal(t, block)) != want {
 		t.Errorf("got %s %v %v", marshal(t, block), warnings, err)
 	}
-	if block, _, _ := NewPivot(plan, nil, nil, "", nil, Limits{}); block.header().Type != CalloutType {
+	if block, _, _ := NewPivot(plan, nil, nil, &widget.Style{}, nil, Limits{}); block.header().Type != CalloutType {
 		t.Errorf("without rows it is %+v", block)
 	}
-	_, _, err = NewPivot(plan, append(rows, rows[0]), nil, "", nil, Limits{9, 9, 9})
+	_, _, err = NewPivot(plan, append(rows, rows[0]), nil, &widget.Style{}, nil, Limits{9, 9, 9})
 	var refused *failure.Error
 	if !errors.As(err, &refused) || refused.Code != failure.PivotTooLarge {
 		t.Errorf("rows were left out and it said %v", err)

@@ -9,6 +9,7 @@ import { cn } from '@/lib/cn';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/ui/tooltip';
 import { useBuilderStore } from '../builder-store';
 import { modelCompatMapping } from '../lib/model-fields';
+import { drawnMapping } from '../lib/spec-map';
 import { suggestViz } from '../lib/suggest-viz';
 import type { ResultColumn } from '../types';
 import { VIZ_REGISTRY } from '../viz-registry';
@@ -21,12 +22,13 @@ export function VizTypeSwitcher({ columns }: { columns: ResultColumn[] }) {
   const sqlMapping = useBuilderStore((s) => s.draft.mapping);
   const model = useBuilderStore((s) => s.draft.model);
   const current = useBuilderStore((s) => s.draft.display.type);
+  const style = useBuilderStore((s) => s.draft.display.style);
   const typeLocked = useBuilderStore((s) => s.draft.typeLocked);
   const setDisplayType = useBuilderStore((s) => s.setDisplayType);
 
   const mapping = useMemo(
-    () => (kind === 'model' ? modelCompatMapping(model) : sqlMapping),
-    [kind, model, sqlMapping],
+    () => drawnMapping(kind === 'model' ? modelCompatMapping(model) : sqlMapping, style),
+    [kind, model, sqlMapping, style],
   );
 
   const suggested = typeLocked ? null : suggestViz(mapping, columns);

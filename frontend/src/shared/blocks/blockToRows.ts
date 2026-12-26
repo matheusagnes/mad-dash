@@ -7,7 +7,8 @@
 import { formatNumber, isNameFormat } from './format';
 import { gaps } from './gaps';
 import { named } from './names';
-import type { BadgeItem, Block, PivotBlock } from './types';
+import { blockTexts } from './texts';
+import type { BadgeItem, Block, PivotBlock, TreeNode } from './types';
 
 export type Cell = string | number;
 
@@ -51,6 +52,20 @@ function pivotToRows(block: PivotBlock): { headers: string[]; rows: Cell[][] } {
   return { headers, rows };
 }
 
+/** One row for each of the smallest groups, with the names of the ones around it. */
+function treeToRows(nodes: TreeNode[], unit: string): { headers: string[]; rows: Cell[][] } {
+  const rows: Cell[][] = [];
+  const walk = (list: TreeNode[], path: string[]) => {
+    for (const node of list) {
+      const at = [...path, node.label];
+      if (node.children) walk(node.children, at);
+      else rows.push([...at, node.value]);
+    }
+  };
+  walk(nodes, []);
+  return { headers: [...(rows[0] ?? []).slice(1).map(() => ''), unit], rows };
+}
+
 export function blockToRows(sent: Block): { headers: string[]; rows: Cell[][] } | null {
   const block = named(sent);
   const s = (v: unknown): Cell => (v == null ? '' : typeof v === 'number' ? v : String(v));
@@ -76,6 +91,7 @@ export function blockToRows(sent: Block): { headers: string[]; rows: Cell[][] } 
       };
     case 'bar':
     case 'donut':
+    case 'pie':
       return {
         headers: ['', block.unit ?? ''],
         rows: block.data.map((d) => [d.label, s(d.value)]),
@@ -109,6 +125,47 @@ export function blockToRows(sent: Block): { headers: string[]; rows: Cell[][] } 
       return {
         headers: ['', ...block.xLabels],
         rows: block.yLabels.map((y, yi) => [y, ...block.values[yi].map((v) => s(v))]),
+      };
+    case 'calendar':
+      return {
+        headers: ['', block.unit ?? ''],
+        rows: block.days.map((d) => [d.date, d.value]),
+      };
+    case 'waterfall':
+      return {
+        headers: ['', block.unit ?? ''],
+        rows: [
+          ...block.steps.map((st): Cell[] => [st.label, st.value]),
+          [block.totalLabel || blockTexts().total, block.total],
+        ],
+      };
+    case 'radar':
+      return {
+        headers: ['', ...block.series.map((sr) => sr.name)],
+        rows: block.categories.map((c, i) => [
+          c,
+          ...block.series.map((sr) => s(gaps(sr.values, sr.missing)[i])),
+        ]),
+      };
+    case 'treemap':
+    case 'sunburst':
+      return treeToRows(block.nodes, block.unit ?? '');
+    case 'sankey':
+      return {
+        headers: ['', '', block.unit ?? ''],
+        rows: block.links.map((l) => [l.from, l.to, l.value]),
+      };
+    case 'boxplot': {
+      const texts = blockTexts();
+      return {
+        headers: ['', texts.rows, texts.low, texts.q1, texts.median, texts.q3, texts.high],
+        rows: block.boxes.map((b) => [b.label, b.count, b.low, b.q1, b.median, b.q3, b.high]),
+      };
+    }
+    case 'gantt':
+      return {
+        headers: ['', '', blockTexts().from, blockTexts().to],
+        rows: block.tasks.map((x) => [x.label, x.group ?? '', x.start, x.end ?? '']),
       };
     case 'map_br':
       return {

@@ -50,12 +50,12 @@ func isThere(value float64) bool { return !math.IsNaN(value) && !math.IsInf(valu
 // seriesOf are the ones somebody can name in an alert, by what the reader sees.
 func seriesOf(b block.Block) []series {
 	all := listed(b)
-	if block.LabelsOf(b) == nil {
+	if !block.HasNames(b) {
 		return all
 	}
 	// Sunday is not the last of the days, and nobody chooses a series called "7".
 	switch b.(type) {
-	case *block.Bar, *block.Donut, *block.Funnel, *block.Stages, *block.Progress:
+	case *block.Bar, *block.Donut, *block.Funnel, *block.Stages, *block.Progress, *block.Waterfall, *block.Tree:
 		all = all[:1]
 	}
 	for i := range all {
@@ -102,6 +102,36 @@ func listed(b block.Block) []series {
 		return lines(b.Series, b.XLabels, true)
 	case *block.Combo:
 		return append(bars(b.Bars, b.Categories), lines(b.Lines, b.Categories, false)...)
+	case *block.Waterfall:
+		steps := make([]block.Item, len(b.Steps))
+		for i, step := range b.Steps {
+			steps[i] = step.Item
+		}
+
+		return items(steps, b.Partial, b.Format)
+	case *block.Radar:
+		return bars(b.Series, b.Categories)
+	case *block.BrazilMap:
+		states := make([]block.Item, len(b.Data))
+		for i, state := range b.Data {
+			states[i] = block.Item{Label: state.UF, Value: state.Value}
+		}
+
+		return items(states, b.Partial || len(b.Notices) > 0, b.Format)
+	case *block.Calendar:
+		days := series{name: "value", ordered: true, format: b.Format}
+		for _, day := range b.Days {
+			days.values, days.labels = append(days.values, day.Value), append(days.labels, day.Date)
+		}
+
+		return []series{days}
+	case *block.Tree:
+		tops := make([]block.Item, len(b.Nodes))
+		for i, node := range b.Nodes {
+			tops[i] = block.Item{Label: node.Label, Value: node.Value}
+		}
+
+		return items(tops, b.Partial || len(b.Notices) > 0, b.Format)
 	case *block.Gauge:
 		return []series{{name: "value", values: []float64{b.Value}, format: b.Format}}
 	case *block.Trend:

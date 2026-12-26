@@ -22,22 +22,37 @@ type Block interface{ header() Header }
 
 type Header struct {
 	Type widget.Type `json:"type"`
+	// LabelFormat is how to write the labels, when they are dates or numbers that stand for a
+	// name.
+	LabelFormat *model.Format `json:"labelFormat,omitzero"`
+	Notices     []Notice      `json:"notices,omitzero"`
 	// Partial says that rows without a number were left out. The studio does not draw
 	// that, but nobody may take the first or the last item for the first or last row.
 	Partial bool `json:"-"`
-	// Labels is how to write the labels, when they are numbers that stand for a name.
-	Labels *model.Format `json:"labels,omitzero"`
 }
 
 func (h Header) header() Header { return h }
 
-// LabelsOf is how to write the labels of a block, nil for as they are.
-func LabelsOf(b Block) *model.Format {
+// HasNames tells whether the labels of a block are numbers that stand for a name.
+func HasNames(b Block) bool { return b != nil && b.header().LabelFormat.IsName() }
+
+// LabelFormats are how to write each group of a block, from the outermost, and across is for
+// the ones on the top of a heat map. Nil is for as they are.
+func LabelFormats(b Block) (groups []*model.Format, across *model.Format) {
 	if b == nil {
-		return nil
+		return nil, nil
+	}
+	first := b.header().LabelFormat
+	switch b := b.(type) {
+	case *Heatmap:
+		return []*model.Format{b.YFormat}, first
+	case *Tree:
+		return append([]*model.Format{first}, b.LevelFormats...), nil
+	case *Sankey:
+		return []*model.Format{first, b.ToFormat}, nil
 	}
 
-	return b.header().Labels
+	return []*model.Format{first}, nil
 }
 
 // Callout is a message in place of a chart.
@@ -66,6 +81,7 @@ type KPI struct {
 	Format *model.Format `json:"format,omitzero"`
 	Info   string        `json:"info,omitzero"`
 	Color  string        `json:"color,omitzero"`
+	Look   *Look         `json:"look,omitzero"`
 
 	Comparisons []Comparison `json:"comparisons,omitzero"`
 }
@@ -77,6 +93,9 @@ type Comparison struct {
 	Format *model.Format `json:"format,omitzero"`
 	Dir    string        `json:"dir,omitzero"` // up, down
 	Tone   widget.Tone   `json:"tone,omitzero"`
+	// Goal says that Value is one, and Reached how much of it there is: 1 for all.
+	Goal    bool     `json:"goal,omitzero"`
+	Reached *float64 `json:"reached,omitzero"`
 }
 
 // Item is one labeled number: a bar, a slice or a step.
@@ -97,6 +116,8 @@ type Bar struct {
 	// Histogram: the bars are ranges that follow one another, without space between them.
 	Histogram bool `json:"histogram,omitzero"`
 	Marks
+	Shown
+	Guides
 }
 
 // Marks are the events of the timelines that happened along a time axis.
@@ -117,6 +138,7 @@ type Event struct {
 	Description string `json:"description,omitzero"`
 }
 
+// Donut is a pie too, by its type.
 type Donut struct {
 	Header
 	Data        []Item        `json:"data"`
@@ -124,6 +146,7 @@ type Donut struct {
 	Format      *model.Format `json:"format,omitzero"`
 	CenterValue string        `json:"centerValue,omitzero"`
 	CenterLabel string        `json:"centerLabel,omitzero"`
+	Shown
 }
 
 type Funnel struct {
@@ -132,6 +155,7 @@ type Funnel struct {
 	Title  string        `json:"title,omitzero"`
 	Unit   string        `json:"unit,omitzero"`
 	Format *model.Format `json:"format,omitzero"`
+	Shown
 }
 
 type Stages struct {
@@ -162,11 +186,14 @@ type Bars struct {
 	Categories []string      `json:"categories"`
 	Series     []ValueSeries `json:"series"`
 	Stacked    bool          `json:"stacked,omitzero"`
+	Percent    bool          `json:"percent,omitzero"` // the bars are the Shares
 	Horizontal bool          `json:"horizontal,omitzero"`
 	Title      string        `json:"title,omitzero"`
 	Unit       string        `json:"unit,omitzero"`
 	K          []Keys        `json:"k,omitzero"`
 	Marks
+	Shown
+	Guides
 }
 
 type ValueSeries struct {
@@ -174,6 +201,7 @@ type ValueSeries struct {
 	Color   string        `json:"color"`
 	Values  []float64     `json:"values"`
 	Missing []int         `json:"missing,omitzero"` // the values that are zero because there was none
+	Shares  []float64     `json:"shares,omitzero"`  // of the whole of each category, from 0 to 1
 	Format  *model.Format `json:"format,omitzero"`
 }
 
@@ -184,8 +212,11 @@ type Line struct {
 	Series  []PointSeries `json:"series"`
 	Title   string        `json:"title,omitzero"`
 	Unit    string        `json:"unit,omitzero"`
+	Percent bool          `json:"percent,omitzero"` // as in Bars
 	K       []Keys        `json:"k,omitzero"`
 	Marks
+	Shown
+	Guides
 }
 
 // PointSeries has nil where the chart gives no such choice.
@@ -194,6 +225,7 @@ type PointSeries struct {
 	Color   string        `json:"color"`
 	Points  []float64     `json:"points"`
 	Missing []int         `json:"missing,omitzero"` // as in ValueSeries
+	Shares  []float64     `json:"shares,omitzero"`
 	Dashed  *bool         `json:"dashed,omitzero"`
 	Area    *bool         `json:"area,omitzero"`
 	Format  *model.Format `json:"format,omitzero"`
@@ -208,6 +240,8 @@ type Combo struct {
 	Title      string        `json:"title,omitzero"`
 	Unit       string        `json:"unit,omitzero"`
 	Marks
+	Shown
+	Guides
 }
 
 type Gauge struct {
@@ -239,6 +273,7 @@ type Table struct {
 	// that is not there is not known, and is left empty.
 	TotalRow     Keys          `json:"totalRow,omitzero"`
 	SubtotalRows []SubtotalRow `json:"subtotalRows,omitzero"`
+	Looks        []ColumnLooks `json:"looks,omitzero"`
 }
 
 // SubtotalRow is of the rows with one value of GroupBy.
@@ -315,11 +350,15 @@ type ProgressItem struct {
 
 type Scatter struct {
 	Header
-	Points    []Point  `json:"points"`
-	Title     string   `json:"title,omitzero"`
-	XLabel    string   `json:"xLabel,omitzero"`
-	YLabel    string   `json:"yLabel,omitzero"`
-	PointSize *float64 `json:"pointSize,omitzero"`
+	Points    []Point      `json:"points"`
+	Title     string       `json:"title,omitzero"`
+	XLabel    string       `json:"xLabel,omitzero"`
+	YLabel    string       `json:"yLabel,omitzero"`
+	PointSize *float64     `json:"pointSize,omitzero"`
+	Axes      *widget.Axes `json:"axes,omitzero"`
+	Goals     []Target     `json:"goals,omitzero"`
+	// TrendLine is from the first point to the last.
+	TrendLine *[2][2]float64 `json:"trendLine,omitzero"`
 }
 
 type Point struct {
@@ -350,6 +389,7 @@ type Trend struct {
 	Variant       string        `json:"variant,omitzero"`
 	Spark         string        `json:"spark,omitzero"`
 	Comparisons   []Comparison  `json:"comparisons,omitzero"`
+	Look          *Look         `json:"look,omitzero"`
 	Marks
 }
 
@@ -364,9 +404,6 @@ type Pivot struct {
 	Measures   []Measure  `json:"measures"`
 	Cells      [][]Cell   `json:"cells"`
 	Title      string     `json:"title,omitzero"`
-	// How to write the headers of a field, as in Header, nil for none.
-	RowFormats []*model.Format `json:"rowFormats,omitzero"`
-	ColFormats []*model.Format `json:"colFormats,omitzero"`
 	// The filter a click on a header fills, nil for none.
 	KRowKeys     []*string  `json:"kRowKeys,omitzero"`
 	KColKeys     []*string  `json:"kColKeys,omitzero"`
@@ -374,6 +411,10 @@ type Pivot struct {
 	ColTotals    []Cell     `json:"colTotals,omitzero"`
 	GrandTotal   []Cell     `json:"grandTotal,omitzero"`
 	RowSubtotals []Subtotal `json:"rowSubtotals,omitzero"`
+	// RowFormats and ColFormats are as LabelFormat, for the headers of each field.
+	RowFormats []*model.Format `json:"rowFormats,omitzero"`
+	ColFormats []*model.Format `json:"colFormats,omitzero"`
+	Looks      [][]*Look       `json:"looks,omitzero"` // in the places of Cells
 }
 
 type Measure struct {

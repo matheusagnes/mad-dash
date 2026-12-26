@@ -29,6 +29,13 @@ func TestEveryRecordedModel(t *testing.T) {
 		if err != nil && strings.HasSuffix(refusal(t, err).Message, "countDistinct, median, percentile, stddev, variance.") {
 			return
 		}
+		if c.Error != nil {
+			// A number may have a prefix now.
+			if err == nil && strings.HasSuffix(c.Error.Message, "has unknown keys: prefix.") {
+				return
+			}
+			c.Error.Message = strings.Replace(c.Error.Message, "quantity, country", "quantity, duration, country", 1)
+		}
 		if refusedAsRecorded(t, c, err) {
 			return
 		}

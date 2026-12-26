@@ -465,6 +465,99 @@ func TestAPeriodChangesTheChartsThatHaveOne(t *testing.T) {
 	contains(t, owner.Get(widgets+"/"+byMonth+"/render?dash="+board).AssertOK().Body, `"xLabels":["2026-01-01"]`)
 }
 
+func TestAnotherPeriodKeepsEveryChartRight(t *testing.T) {
+	w := tell(t, nil)
+	w.exec(spending + ", ('2025-01-07 09:00:00', 'SP', 10)")
+	described := visitModel()
+	described["metrics"] = append(described["metrics"].([]any), map[string]any{"name": "ticket", "agg": "avg", "field": "spent"})
+	_, stored := modeled(t, w.client, w.ana, w.source, described)
+	owner := w.client.WithToken(w.ana.Token)
+	card := func(name, kind string, metrics []string, style map[string]any, dimensions ...any) string {
+		return ulidOf(t, owner.PostJSON(widgets, map[string]any{"name": name, "kind": "model", "datasetUlid": stored.ULID, "spec": map[string]any{
+			"query": map[string]any{"dimensions": dimensions, "metrics": metrics}, "display": map[string]any{"type": kind, "style": style},
+		}}).AssertStatus(http.StatusCreated).Body)
+	}
+	by := func(bucket string) any { return map[string]any{"field": "at", "bucket": bucket} }
+	goals := func() []any {
+		return []any{map[string]any{"value": 4, "label": "of the month"}, map[string]any{"value": 0, "label": "nothing"}}
+	}
+	visits, ticket := []string{"visits"}, []string{"ticket"}
+
+	years := card("Years", "line", visits, map[string]any{"byYear": true}, by("month"))
+	summed := card("Summed", "bar", visits, map[string]any{"goals": goals(), "axes": map[string]any{"min": 0, "max": 5}}, by("month"))
+	averaged := card("Averaged", "line", ticket, map[string]any{"goals": goals(), "axes": map[string]any{"max": 5}}, by("month"))
+	table := card("Table", "table", []string{"visits", "ticket"}, map[string]any{"conditions": []any{
+		map[string]any{"col": "visits", "kind": "rule", "op": ">=", "value": 4, "tone": "pos"},
+		map[string]any{"col": "ticket", "kind": "rule", "op": "<", "value": 50, "tone": "neg"},
+	}}, by("month"))
+	days := card("Days", "calendar", visits, map[string]any{}, by("day"))
+	hours := card("Hours", "heatmap", visits, map[string]any{}, by("hour-of-day"), by("day-of-week"))
+	cards := []string{years, summed, averaged, table, days, hours}
+	layout := showing(cards...)
+	for _, item := range layout["items"].([]any) {
+		item.(map[string]any)["bindings"] = map[string]any{"state": map[string]string{"target": "field", "field": "state"}}
+	}
+	address := arranged(t, w.client, w.ana, "Periods", cards...)
+	owner.PatchJSON(address, map[string]any{"layout": layout, "filters": []any{
+		map[string]any{"key": "period", "label": "Period", "type": "period", "options": []string{"day", "week", "month", "quarter", "year"}},
+		map[string]any{"key": "state", "label": "State", "type": "select", "options": []string{"SP", "AC"}},
+	}}).AssertOK()
+	owner.PostJSON(address+"/publish", nil).AssertOK()
+	board := strings.TrimPrefix(address, dashboards+"/")
+	draw := func(widget, filters string) string {
+		return owner.Get(widgets + "/" + widget + "/render?dash=" + board + "&filters=" + url.QueryEscape(filters)).AssertOK().Body
+	}
+	in := func(period string) string { return `{"period":"` + period + `"}` }
+	const left = `"reason":"other_period"`
+
+	for period, want := range map[string]string{
+		"month":   `"xLabels":["01","02","03","12"]`,
+		"quarter": `"xLabels":["Q1","Q4"]`,
+		"week":    `"xLabels":["W02","W06","W10","W53"]`,
+		"day":     `"xLabels":["01-05","01-06","01-07","01-11","02-02","03-07","03-08","12-31"]`,
+	} {
+		got := draw(years, in(period))
+		contains(t, got, want)
+		contains(t, got, `"name":"2025"`)
+	}
+	contains(t, draw(years, in("year")), `"xLabels":["2025-01-01","2026-01-01"]`)
+
+	contains(t, draw(summed, in("month")), `"label":"of the month"`)
+	for _, period := range []string{"week", "year"} {
+		got := draw(summed, in(period))
+		contains(t, got, left)
+		contains(t, got, `"label":"nothing"`)
+		lacks(t, got, "of the month")
+		lacks(t, got, `"max":5`)
+		contains(t, got, `"min":0`)
+
+		got = draw(averaged, in(period))
+		contains(t, got, `"label":"of the month"`)
+		contains(t, got, `"max":5`)
+		lacks(t, got, left)
+	}
+	contains(t, draw(table, in("month")), `"tone":"pos"`)
+	inYears := draw(table, in("year"))
+	contains(t, inYears, left)
+	contains(t, inYears, `"tone":"neg"`)
+	lacks(t, inYears, `"tone":"pos"`)
+
+	for _, card := range []string{days, hours} {
+		before, _, _ := strings.Cut(draw(card, ""), `"meta"`)
+		after, _, _ := strings.Cut(draw(card, in("year")), `"meta"`)
+		if before != after {
+			t.Errorf("another period changed a chart that has none to change: %s", after)
+		}
+	}
+	got := draw(hours, "")
+	contains(t, got, `"labelFormat":{"kind":"hour"`)
+	contains(t, got, `"xLabels":["0","8","9","10","23"],"yLabels":["1","2","4","6","7"]`)
+	contains(t, got, `"yFormat":{"kind":"weekday"`)
+	for _, card := range []string{years, days, hours} {
+		contains(t, draw(card, `{"state":"AC"}`), `"rowCount":0`) // which is what hides it
+	}
+}
+
 func TestAReportLeavesOutTheCardsThatGoAwayWhenEmpty(t *testing.T) {
 	w := tell(t, nil)
 	owner := w.client.WithToken(w.ana.Token)

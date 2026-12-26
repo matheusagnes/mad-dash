@@ -2,6 +2,7 @@ package model
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"app/engine/failure"
@@ -134,6 +135,8 @@ func (r *reader) optionsOf(object *ordered.Map, at, kind, name string) *FormatOp
 	return r.formatOptions(value, at+".formatOptions")
 }
 
+var optionNames = []string{"currency", "decimals", "compact", "prefix", "suffix", "scale", "unit"}
+
 // formatOptions is nil for an empty object.
 func (r *reader) formatOptions(value any, at string) *FormatOptions {
 	object := r.object(value, at)
@@ -149,11 +152,23 @@ func (r *reader) formatOptions(value any, at string) *FormatOptions {
 	if given(object, "compact") {
 		options.Compact = new(r.flag(object, "compact", at+".compact"))
 	}
+	options.Prefix = r.text(object, "prefix", at+".prefix")
+	options.Suffix = r.text(object, "suffix", at+".suffix")
+	options.Unit = TimeUnit(r.text(object, "unit", at+".unit"))
+	switch scale, _ := object.Get("scale"); scale := scale.(type) {
+	case nil:
+	case int64:
+		options.Scale = new(float64(scale))
+	case float64:
+		options.Scale = &scale
+	default:
+		options.Scale = new(0.0) // refused by Check
+	}
 
 	unknown := []any{}
 	var names []string
 	for name := range object.All() {
-		if name != "currency" && name != "decimals" && name != "compact" {
+		if !slices.Contains(optionNames, name) {
 			unknown = append(unknown, name)
 			names = append(names, name)
 		}

@@ -125,25 +125,62 @@ Needs `datasetUlid`. 1 to 3 rows, up to 2 columns, 1 to 5 values. `calculations`
 
 ## map, for each type
 
-Leave `map` out to let the server choose from the columns of the result.
+Leave `map` out to let the server choose from the columns of the result. A model gives a chart
+its groups in the order of `dimensions`: a heatmap and a sankey need two, a gantt a name and
+two dates.
 
 | type | map |
 |---|---|
-| bar, donut, funnel, progress, stages | `{labelCol, valueCol, colorCol?}` |
+| bar, donut, pie, funnel, progress, stages, waterfall | `{labelCol, valueCol, colorCol?}` |
 | histogram | none: only a dataset with ONE number field in `range` and one metric |
-| bars, combo | `{labelCol, series: [{name, col}]}` |
+| bars, combo, radar | `{labelCol, series: [{name, col}]}` |
 | line, area | `{xCol, series: [{name, col}]}` |
 | trend | `{xCol, valueCol, comparisons?: [{col, label?}]}`, where xCol is a date |
 | kpis | `{items: [{label, col, subCol?, deltaCol?, invert?, comparisons?: [{col, label?}]}]}` |
 | gauge | `{valueCol, maxCol?}` |
 | scatter | `{xCol, yCol, sizeCol?, labelCol?, colorCol?}` |
+| heatmap | `{xCol, yCol, valueCol}` |
+| calendar | `{xCol, valueCol}`, where xCol is a day |
+| map_br | `{labelCol, valueCol}`, where labelCol is a state of Brazil: SP, São Paulo or 35 |
+| treemap, sunburst | `{levels: [col, …], valueCol}`, from the largest group to the smallest |
+| sankey | `{labelCol, toCol, valueCol}`: from, to and how much |
+| boxplot | `{labelCol, valueCol}`. Each row is one number: group by something else too, such as the order |
+| gantt | `{labelCol, startCol, endCol, colorCol?}` |
 | table | `{columns: [{key, label}]}`, or nothing for every column of the result |
 | list | `{titleCol, subCol?, rightCol?}` |
 
 ## display.style
 
 How it looks, never which data. For all: `title`, `unit`, and
-`format` `{kind: number|currency|percent, currency?, decimals?, compact?}`.
+`format` `{kind, currency?, decimals?, compact?, prefix?, suffix?, scale?, unit?, date?}`. `kind` is
+number, currency, percent, duration (with `unit`: milliseconds, seconds, minutes, hours or
+days) or date (with `date`: short, medium, long, weekday, day_month, month, month_long,
+quarter or year). `scale` multiplies: 0.01 shows cents as an amount. `formats: {col: format}`
+is for one column each.
+
+- **table, pivot, kpis, trend**: `conditions`, a list. In a pivot and in a model `col` is the
+  name of the metric.
+  - `{col, kind: "rule", op, value, tone: pos|warn|neg|neutral, label?}` colors what follows
+    the rule. `op` is =, !=, >, >=, <, <=, between (with `to`), contains, is_null or
+    is_not_null. `valueCol` compares with another column instead of `value`. The first rule
+    that fits wins. `label` says what the color means, such as "Below target".
+  - `{col, kind: "scale", scale: intensity|good_bad, min?, max?, middle?, invert?}` (table,
+    pivot) colors all of them by their size.
+  - `{col, kind: "bar", min?, max?}` (table, pivot) draws a bar in the cell.
+- **bar, bars, line, area, combo, scatter**: `goals: [{value, label}]`, or `{col, label}` for a
+  metric of the query, which is then a line and not one more series. `trendLine: true`.
+  `axes: {x, y, min, max, zero, log, ticks}`: the titles, the range, `zero: false` to begin near
+  the least number, `log: true` for numbers above zero that are not in a stack.
+- **kpis, trend, gauge, progress, table**: `goals` too. `of` says which number of kpis or which
+  column of a table it is for, and a table gets a column with how much of the goal each row is.
+  A goal without a `label` is called "Goal": readers never see the name of its column.
+- **line, bars**: `byYear: true` draws each year as a series, with the same months together. The
+  query needs a date by day, week, month or quarter, and rows of more than one year.
+- **bars, area**: `percent: true` makes 100% of each category.
+- **waterfall**: `order: [label, …]`, `totalLabel`, `invert` (going up is bad). `order` works in every
+  chart with labels.
+- **heatmap, calendar, map_br**: `scale: intensity|good_bad`, `middle`, `min`, `max`, `invert`.
+- `legend: auto|bottom|right|off` and `showValues`.
 
 - **trend**: `variant: "kpi"` (a card with the last value, how much it moved and a small
   chart), `spark: line|area|none`, `accent` (a color of CSS; `var(--c-1)` to `var(--c-6)`

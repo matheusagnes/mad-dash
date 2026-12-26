@@ -358,7 +358,7 @@ export function PivotBuilderShell() {
                 </Accordion>
               </>
             }
-            visual={<PivotPreferences />}
+            visual={<PivotPreferences columns={preview.columns} />}
             interactions={
               <InteractionsSection
                 kind="pivot"

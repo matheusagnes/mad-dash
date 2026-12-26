@@ -273,7 +273,7 @@ describe('drill-down (filter mode — the only embed mode)', () => {
     const cell = useEmbedStore.getState().cells.w1;
     const drill = drillMetaOf(cell?.meta);
     expect(drill?.mode).toBe('filter');
-    const hit = chartHit(cell!.block!, 0);
+    const hit = chartHit(cell!.block!, { dataIndex: 0 });
     expect(hit).toEqual({ region: 'sul' });
     const nonLockedKeys = (useEmbedStore.getState().dashboard?.filters ?? [])
       .filter((d) => d.locked !== true)

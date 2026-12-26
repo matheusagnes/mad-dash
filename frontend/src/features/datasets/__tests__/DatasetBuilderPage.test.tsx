@@ -305,6 +305,7 @@ describe('DatasetBuilderPage', () => {
       'moeda',
       'percentual',
       'quantidade',
+      'duração',
     ]);
     const textSelect = screen.getByLabelText('Tipo semântico de country');
     expect(within(textSelect).getAllByRole('option').map((o) => o.textContent)).toEqual([

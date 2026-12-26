@@ -63,7 +63,7 @@ export function EmbedWidgetCell({ item }: { item: EmbedLayoutItem }) {
   const clickHandlers =
     drill && block
       ? {
-          onDataClick: (p: { dataIndex: number }) => applyHit(chartHit(block, p.dataIndex)),
+          onDataClick: (p: { dataIndex: number; data?: unknown }) => applyHit(chartHit(block, p)),
           onPivotCellClick: (info: { rowPath: string[]; colPath: string[] }) =>
             applyHit(pivotHit(block as PivotBlock, info)),
           onTableRowClick: (rowIndex: number) =>

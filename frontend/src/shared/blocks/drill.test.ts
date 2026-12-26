@@ -86,14 +86,14 @@ describe('drillMetaOf', () => {
 
 describe('hit extraction', () => {
   it('chartHit reads per-item k (bar) and stringifies raw values', () => {
-    expect(chartHit(barBlock, 0)).toEqual({ country: 'BR' });
-    expect(chartHit(barBlock, 1)).toEqual({ country: 'DE', bucket: '7' });
-    expect(chartHit(barBlock, 2)).toBeNull();
+    expect(chartHit(barBlock, { dataIndex: 0 })).toEqual({ country: 'BR' });
+    expect(chartHit(barBlock, { dataIndex: 1 })).toEqual({ country: 'DE', bucket: '7' });
+    expect(chartHit(barBlock, { dataIndex: 2 })).toBeNull();
   });
 
   it('chartHit reads the block-level k list (line/area/bars)', () => {
-    expect(chartHit(lineBlock, 1)).toEqual({ month: '2025-02' });
-    expect(chartHit({ ...lineBlock, k: undefined }, 0)).toBeNull();
+    expect(chartHit(lineBlock, { dataIndex: 1 })).toEqual({ month: '2025-02' });
+    expect(chartHit({ ...lineBlock, k: undefined }, { dataIndex: 0 })).toBeNull();
   });
 
   it('tableRowHit reads the row-aligned k list', () => {
