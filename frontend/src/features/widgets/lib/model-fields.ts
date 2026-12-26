@@ -78,6 +78,7 @@ export function modelCompatMapping(model: {
 }): WellMapping {
   return {
     labelCol: model.dimensions[0]?.field ?? null,
+    groupCols: model.dimensions.slice(1).map((d) => d.field),
     valueCols: model.metrics.map((m) => m.ref),
     calculations: model.calculations.map((c) => c.name),
   };

@@ -63,7 +63,8 @@ export const widgetsApi = {
     }>(`${BASE}/preview`, { method: 'POST', body: input });
     return {
       block: envelope.data.block,
-      columns: envelope.data.columns,
+      // The columns of a model have the key of the query and the name that people gave them.
+      columns: envelope.data.columns.map((c) => ({ ...c, name: c.ref ?? c.name })),
       meta: (envelope.meta ?? {}) as unknown as PreviewMeta,
     };
   },

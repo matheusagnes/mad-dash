@@ -4,7 +4,7 @@
  * Two hashes with different jobs:
  * - specHash(value): full stable hash — dirty tracking against savedHash.
  * - querySpecHash(spec): hash of the QUERY-AFFECTING projection only — the
- *   preview queryKey. Display-only edits (style, and type switches WITHIN a
+ *   preview queryKey. Display-only edits (most of the style, and type switches WITHIN a
  *   conversion family, e.g. bar → donut) do not change it, so they never
  *   refetch: Tier B (apply-display) handles them client-side. Anything the
  *   server needs to rebuild the block for (SQL, params, limit, map, or a
@@ -64,6 +64,7 @@ export function blockShape(type: BlockType): string {
   switch (type) {
     case 'bar':
     case 'donut':
+    case 'pie':
     case 'funnel':
     case 'progress':
     case 'stages':
@@ -102,6 +103,50 @@ function comboRolesProjection(display: {
   );
 }
 
+/** What the server reads of the style to build the block. */
+const SERVER_STYLE = [
+  'format',
+  'formats',
+  'conditions',
+  'goals',
+  'trendLine',
+  'byYear',
+  'axes',
+  'percent',
+  'order',
+] as const;
+
+/**
+ * The style that the server draws with: the colors by rule, the goals, the trend lines and
+ * the shares are calculated there, for the studio, the embed and the messages alike. The type
+ * goes along, because each one takes other keys.
+ */
+function serverStyleProjection(display: {
+  type?: BlockType;
+  style?: Record<string, unknown>;
+}): unknown {
+  const { type, style = {} } = display;
+  if (type !== undefined && SERVER_TYPES.has(type)) return { type, style };
+  const used = SERVER_STYLE.filter((key) => style[key] !== undefined);
+  return used.length === 0
+    ? null
+    : { type, ...Object.fromEntries(used.map((key) => [key, style[key]])) };
+}
+
+/** Every key of the style of these is read there. */
+const SERVER_TYPES = new Set<BlockType>([
+  'waterfall',
+  'heatmap',
+  'calendar',
+  'map_br',
+  'radar',
+  'treemap',
+  'sunburst',
+  'sankey',
+  'boxplot',
+  'gantt',
+]);
+
 /** Query-affecting projection of a SQL-kind spec (see module docblock). */
 export function querySpecProjection(spec: SqlWidgetSpec): Record<string, unknown> {
   return {
@@ -111,6 +156,7 @@ export function querySpecProjection(spec: SqlWidgetSpec): Record<string, unknown
     map: spec.map ?? {},
     shape: blockShape(spec.display.type),
     comboRoles: comboRolesProjection(spec.display),
+    style: serverStyleProjection(spec.display),
   };
 }
 
@@ -138,6 +184,7 @@ export function modelQuerySpecProjection(spec: ModelWidgetSpec): Record<string, 
     params: paramProjection(spec.params),
     shape: blockShape(spec.display.type),
     comboRoles: comboRolesProjection(spec.display),
+    style: serverStyleProjection(spec.display),
     totals:
       spec.display.type === 'table' && Array.isArray(spec.display.style?.totals)
         ? { of: spec.display.style.totals, by: spec.display.style.groupBy ?? null }
@@ -163,6 +210,7 @@ export function pivotQuerySpecProjection(spec: PivotWidgetSpec): Record<string, 
     values: pivot.values.map((v) => ({ metric: v.metric })),
     options: { ...PIVOT_OPTION_DEFAULTS, ...(pivot.options ?? {}) },
     calculations: pivot.calculations ?? [],
+    style: serverStyleProjection(spec.display ?? {}),
     filters: (pivot.filters ?? []).map((f) => ({
       field: f.field,
       op: f.op,

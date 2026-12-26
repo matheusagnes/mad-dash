@@ -4,7 +4,7 @@
  * the server reads for each type (backend/engine/block pins the other side).
  */
 import { describe, expect, it } from 'vitest';
-import { deriveMap, mappingFromSpec, mappingSatisfies } from './spec-map';
+import { deriveMap, drawnMapping, mappingFromSpec, mappingSatisfies } from './spec-map';
 import type { SqlWidgetSpec, WellMapping, WidgetMap } from '../types';
 
 const wells = (labelCol: string | null, ...valueCols: string[]): WellMapping => ({
@@ -129,4 +129,40 @@ describe('mappingSatisfies', () => {
     expect(mappingSatisfies('trend', wells('month', 'revenue'))).toBe(true);
     expect(mappingSatisfies('trend', wells('month'))).toBe(false);
   });
+});
+
+describe('charts with more than one group', () => {
+  const mapping: WellMapping = {
+    labelCol: 'region',
+    groupCols: ['month', 'city'],
+    valueCols: ['total'],
+  };
+  it.each([
+    ['heatmap', { xCol: 'region', yCol: 'month', valueCol: 'total' }],
+    ['sankey', { labelCol: 'region', toCol: 'month', valueCol: 'total' }],
+    ['treemap', { levels: ['region', 'month', 'city'], valueCol: 'total' }],
+    ['calendar', { xCol: 'region', valueCol: 'total' }],
+    ['map_br', { labelCol: 'region', valueCol: 'total' }],
+    ['gantt', undefined],
+  ] as const)('%s', (type, map) => {
+    expect(deriveMap(type, mapping)).toEqual(map);
+  });
+
+  it.each(['heatmap', 'sankey', 'treemap'] as const)('%s opens again as it was saved', (type) => {
+    const map = deriveMap(type, mapping)!;
+    const saved = { ...sqlSpec(map), display: { type, style: {} } };
+    expect(deriveMap(type, mappingFromSpec(saved))).toEqual(map);
+  });
+
+  it('needs its groups', () => {
+    expect(mappingSatisfies('heatmap', wells('region', 'total'))).toBe(false);
+    expect(mappingSatisfies('heatmap', mapping)).toBe(true);
+    expect(mappingSatisfies('gantt', mapping)).toBe(true);
+  });
+});
+
+it('a goal is not one of the series', () => {
+  expect(
+    drawnMapping(wells('month', 'total', 'target'), { goals: [{ col: 'target' }] }).valueCols,
+  ).toEqual(['total']);
 });

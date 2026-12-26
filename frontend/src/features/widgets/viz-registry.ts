@@ -8,6 +8,7 @@
  */
 import type { LucideIcon } from 'lucide-react';
 import {
+  Calendar,
   ChartArea,
   ChartBar,
   ChartColumn,
@@ -15,14 +16,23 @@ import {
   ChartLine,
   ChartNoAxesCombined,
   ChartPie,
+  ChartGantt,
   ChartNoAxesGantt,
   ChartScatter,
   Funnel,
   Gauge,
   Hash,
+  Grid3x3,
+  LayoutDashboard,
   List,
+  MapPinned,
+  Radar,
+  Shapes,
+  SquareSplitVertical,
+  Sun,
   Table,
   TrendingUp,
+  Waypoints,
 } from 'lucide-react';
 import { blockShape } from './lib/spec-hash';
 import type { BlockType, DisplayStyle, ResultColumn, WellMapping } from './types';
@@ -35,8 +45,8 @@ export interface VizMeta {
   labelKey: string;
   /** Conversion family (= server build shape); same family ⇒ Tier B switch. */
   family: string;
-  /** Dimension well arity (two-well model: max is 0 or 1). */
-  dims: { min: 0 | 1; max: 0 | 1 };
+  /** Dimension well arity. */
+  dims: { min: number; max: number };
   /** Metric well arity; max null = unbounded. */
   metrics: { min: number; max: number | null };
   /** The dimension must be date/datetime (trend compares periods). */
@@ -50,11 +60,13 @@ export interface VizMeta {
 
 function arityAccepts(meta: Pick<VizMeta, 'dims' | 'metrics' | 'temporalDim' | 'comparisons'>) {
   return (mapping: WellMapping, columns: ResultColumn[] = []): VizAccept => {
-    const dimCount = mapping.labelCol ? 1 : 0;
+    const dimCount = (mapping.labelCol ? 1 : 0) + (mapping.groupCols?.length ?? 0);
     const metricCount =
       mapping.valueCols.length + (meta.comparisons ? 0 : (mapping.calculations?.length ?? 0));
-    if (dimCount < meta.dims.min)
-      return { ok: false, reasonKey: 'builder:viz.reasons.needDimension' };
+    if (dimCount < meta.dims.min) {
+      const need = ['needDimension', 'needTwoDimensions', 'needTask'][meta.dims.min - 1];
+      return { ok: false, reasonKey: `builder:viz.reasons.${need}` };
+    }
     if (metricCount < meta.metrics.min) {
       // ≥2 is a different sentence from "at least one" — combo/scatter fill
       // two wells from the metric list and cannot do it with one column.
@@ -139,6 +151,18 @@ export const VIZ_REGISTRY: readonly VizMeta[] = [
   meta('combo', ChartNoAxesCombined, { min: 1, max: 1 }, { min: 2, max: null }),
   // A period-over-period delta only means something over a temporal axis.
   meta('trend', TrendingUp, { min: 1, max: 1 }, { min: 1, max: 1 }, undefined, true),
+  meta('pie', ChartPie, { min: 1, max: 1 }, { min: 1, max: 1 }),
+  meta('waterfall', SquareSplitVertical, { min: 1, max: 1 }, { min: 1, max: 1 }),
+  meta('heatmap', Grid3x3, { min: 2, max: 2 }, { min: 1, max: 1 }),
+  meta('calendar', Calendar, { min: 1, max: 1 }, { min: 1, max: 1 }, undefined, true),
+  meta('map_br', MapPinned, { min: 1, max: 1 }, { min: 1, max: 1 }),
+  meta('radar', Radar, { min: 1, max: 1 }, { min: 1, max: null }),
+  meta('treemap', LayoutDashboard, { min: 1, max: 4 }, { min: 1, max: 1 }),
+  meta('sunburst', Sun, { min: 1, max: 4 }, { min: 1, max: 1 }),
+  meta('sankey', Waypoints, { min: 2, max: 2 }, { min: 1, max: 1 }),
+  meta('boxplot', Shapes, { min: 1, max: 4 }, { min: 1, max: 1 }),
+  // A name and two dates; the numbers have no place in it.
+  meta('gantt', ChartGantt, { min: 3, max: 4 }, { min: 0, max: null }),
 ];
 
 export function vizMeta(id: BlockType): VizMeta {

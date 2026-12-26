@@ -9,6 +9,8 @@ const en = {
   missingSource: 'The author has not described the source yet.',
   unspecified: 'Unit not specified',
   number: 'Number',
+  duration: 'Duration',
+  date: 'Date',
   percent: 'Percentage',
   currency: 'Currency',
   value: 'Value',
@@ -30,6 +32,8 @@ const pt: Text = {
   missingSource: 'O autor ainda não descreveu a origem.',
   unspecified: 'Unidade não informada',
   number: 'Número',
+  duration: 'Duração',
+  date: 'Data',
   percent: 'Percentual',
   currency: 'Moeda',
   value: 'Valor',
@@ -49,6 +53,8 @@ const es: Text = {
   missingSource: 'El autor aún no ha descrito el origen.',
   unspecified: 'Unidad no indicada',
   number: 'Número',
+  duration: 'Duración',
+  date: 'Fecha',
   percent: 'Porcentaje',
   currency: 'Moneda',
   value: 'Valor',
@@ -88,8 +94,8 @@ export function readerUnits(block: Block, locale: string): Array<{ label: string
         ? `${text.currency}${format?.currency ? ` (${format.currency})` : ''}`
         : kind === 'percent'
           ? text.percent
-          : kind === 'number'
-            ? text.number
+          : kind === 'number' || kind === 'duration' || kind === 'date'
+            ? text[kind]
             : undefined;
     return [unit, formatted].filter(Boolean).join(' · ') || text.unspecified;
   };
@@ -101,6 +107,7 @@ export function readerUnits(block: Block, locale: string): Array<{ label: string
     case 'line':
     case 'area':
     case 'bars':
+    case 'radar':
       entries = block.series.map((s) => ({ label: s.name, format: s.format }));
       break;
     case 'combo':
