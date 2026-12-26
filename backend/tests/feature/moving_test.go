@@ -24,7 +24,7 @@ func TestEverythingReadsAnotherConnection(t *testing.T) {
 		"spec": map[string]any{"sql": "SELECT region, total FROM orders", "display": map[string]any{"type": "table"}},
 	})
 	// What was sold there is not what was sold here.
-	inside(t, *next.Database, "UPDATE orders SET total = 1000")
+	alter(t, *next.Database, "UPDATE orders SET total = 1000")
 
 	plan := data[moving.Plan](t, owner.PostJSON(before+"/plan", map[string]any{"to": next.ULID}).AssertOK())
 	if plan.Models != 1 || plan.Cards != 1 || plan.Dashboards != 1 || len(plan.Problems) != 0 {
@@ -60,7 +60,7 @@ func TestWhatWouldBreakIsSaidBefore(t *testing.T) {
 	owner := w.client.WithToken(w.ana.Token)
 	before := "/api/v1/datasources/" + w.source.ULID + "/replacement"
 	next := connect(t, w.client, w.ana, func(source *models.DataSource) { source.Name = "Without a column" })
-	inside(t, *next.Database, "ALTER TABLE orders DROP COLUMN region")
+	alter(t, *next.Database, "ALTER TABLE orders DROP COLUMN region")
 
 	plan := data[moving.Plan](t, owner.PostJSON(before+"/plan", map[string]any{"to": next.ULID}).AssertOK())
 	if len(plan.Problems) != 1 || plan.Problems[0].Reason != moving.MissingColumns || !strings.HasSuffix(plan.Problems[0].Missing[0], ".region") {
@@ -70,7 +70,7 @@ func TestWhatWouldBreakIsSaidBefore(t *testing.T) {
 	owner.PostJSON(before, map[string]any{"to": next.ULID, "review": plan.Review, "allowBroken": true}).AssertOK()
 
 	empty := connect(t, w.client, w.ana, func(source *models.DataSource) { source.Name = "Empty" })
-	inside(t, *empty.Database, "ALTER TABLE orders RENAME TO purchases")
+	alter(t, *empty.Database, "ALTER TABLE orders RENAME TO purchases")
 	plan = data[moving.Plan](t, owner.PostJSON("/api/v1/datasources/"+next.ULID+"/replacement/plan", map[string]any{"to": empty.ULID}).AssertOK())
 	if len(plan.Problems) != 1 || plan.Problems[0].Reason != moving.MissingTables {
 		t.Errorf("got %+v", plan.Problems)
@@ -88,8 +88,8 @@ func TestRowsWithRulesDoNotMoveToWhereThereAreNone(t *testing.T) {
 	contains(t, answer.AssertStatus(http.StatusUnprocessableEntity).Body, `"reason":"unprotected"`)
 }
 
-// inside changes a database as its owner would.
-func inside(t *testing.T, path, statement string) {
+// alter changes a database as its owner would.
+func alter(t *testing.T, path, statement string) {
 	t.Helper()
 	file, err := sql.Open("sqlite", path)
 	if err != nil {
