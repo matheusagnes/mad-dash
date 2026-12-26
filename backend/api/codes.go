@@ -83,6 +83,8 @@ const (
 	ReportsFull                   = "report.closed_full"
 	DownloadForbidden             = "download.forbidden"
 	AIEmbedLimitReached           = "ai.embed_limit_reached"
+	RepositoryInvalid             = "repository.invalid"
+	RepositoryUnavailable         = "repository.unavailable"
 	InternalError                 = "internal.error"
 	InternalUnexpected            = "internal.unexpected"
 	DatasourceUnreachable         = "datasource.unreachable"

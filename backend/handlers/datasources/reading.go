@@ -8,6 +8,8 @@ import (
 	"app/engine/ordered"
 	"app/engine/sqlgen"
 	"app/input"
+	"app/models"
+	"app/moving"
 	"app/services"
 	"app/sources"
 	"app/tenant"
@@ -24,6 +26,50 @@ func Test(r *web.Request) *web.Response {
 	}
 
 	return api.OK(report)
+}
+
+// PlanReplacement tells what would stop working if everything read another connection.
+func PlanReplacement(r *web.Request) *web.Response {
+	from, to, _, err := replacing(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	plan, err := moving.NewPlan(r, from, to)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(plan)
+}
+
+// Replace makes everything that reads a connection read another one.
+func Replace(r *web.Request) *web.Response {
+	from, to, data, err := replacing(r, input.F("review", "required|string|size:64"), input.F("allowBroken", "sometimes|boolean"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	plan, err := moving.Apply(r, from, to, data.String("review"), data.Bool("allowBroken"))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(plan)
+}
+
+func replacing(r *web.Request, more ...input.Field) (from, to *models.DataSource, data input.Data, err error) {
+	from, may, err := find(r)
+	if err != nil {
+		return nil, nil, data, err
+	}
+	if data, err = input.Read(r); err != nil {
+		return nil, nil, data, err
+	}
+	if data, err = data.Validate(r, append(more, input.F("to", "required|string|size:26"))...); err != nil {
+		return nil, nil, data, err
+	}
+	other, err := visible(r, may).WhereEq("ulid", data.String("to")).First(r)
+
+	return from, &other, data, err
 }
 
 func Schema(r *web.Request) *web.Response {

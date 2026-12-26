@@ -16,6 +16,7 @@ import (
 	"app/handlers/browse"
 	"app/handlers/caching"
 	"app/handlers/collections"
+	"app/handlers/contentcode"
 	"app/handlers/dashboards"
 	"app/handlers/datasets"
 	"app/handlers/datasources"
@@ -143,6 +144,8 @@ func connections(route *routing.Router) {
 		editor.Post("/", datasources.Store).Name("store")
 		editor.Patch("/{ulid}", datasources.Update).Name("update")
 		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{ulid}", datasources.Destroy).Name("destroy")
+		route.Middleware(access.ThrottleSchemas{}, access.Role{Minimum: models.Admin}).Post("/{ulid}/replacement/plan", datasources.PlanReplacement).Name("replacement.plan")
+		route.Middleware(access.ThrottleSchemas{}, access.Role{Minimum: models.Admin}).Post("/{ulid}/replacement", datasources.Replace).Name("replacement.store")
 
 		route.Middleware(access.ThrottleConnectionTests{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/test", datasources.Test).Name("test")
 		route.Middleware(access.ThrottleSchemas{}).Get("/{ulid}/schema", datasources.Schema).Name("schema")
@@ -225,6 +228,20 @@ func connections(route *routing.Router) {
 		editor.Get("/archive", semanticcode.Archive).Name("archive")
 		editor.Post("/plan", semanticcode.Plan).Name("plan")
 		route.Middleware(access.Role{Minimum: models.Admin}).Post("/import", semanticcode.Import).Name("import")
+	})
+	// The files have everything, so only who sees everything takes them out or applies them.
+	route.Prefix("/content-code").Name("content-code.").Middleware(access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
+		route.Get("/archive", contentcode.Archive).Name("archive")
+		route.Get("/files", contentcode.Files).Name("files")
+		route.Post("/plan", contentcode.Plan).Name("plan")
+		route.Post("/import", contentcode.Import).Name("import")
+		route.Get("/repository", contentcode.ShowRepository).Name("repository.show")
+		route.Delete("/repository", contentcode.DestroyRepository).Name("repository.destroy")
+		reads := route.Middleware(access.ThrottleConnectionTests{})
+		reads.Put("/repository", contentcode.SaveRepository).Name("repository.update")
+		reads.Post("/repository/plan", contentcode.PlanRepository).Name("repository.plan")
+		reads.Post("/repository/import", contentcode.ImportRepository).Name("repository.import")
+		reads.Post("/repository/propose", contentcode.Propose).Name("repository.propose")
 	})
 	route.Prefix("/onboarding").Name("onboarding.").Group(func(route *routing.Router) {
 		route.Get("/", onboarding.Show).Name("show")

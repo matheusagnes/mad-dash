@@ -50,7 +50,7 @@ func (s Set) ReadFolder(from fs.FS) (Files, error) {
 			return nil, err
 		}
 		for _, name := range names {
-			if !s.has(name) {
+			if !s.Has(name) {
 				continue
 			}
 			if info, err := fs.Stat(from, name); err != nil || !info.Mode().IsRegular() {
@@ -98,7 +98,7 @@ func (s Set) Unpack(archive []byte) (Files, error) {
 	root := s.commonFolder(entries)
 	for _, full := range slices.Sorted(maps.Keys(entries)) {
 		name := strings.TrimPrefix(full, root)
-		if !s.has(name) {
+		if !s.Has(name) {
 			continue
 		}
 		file, err := entries[full].Open()
@@ -124,7 +124,7 @@ func (s Set) Take(texts map[string]string) (Files, error) {
 	files := Files{}
 	total := 0
 	for _, name := range slices.Sorted(maps.Keys(texts)) {
-		if !s.has(name) {
+		if !s.Has(name) {
 			continue
 		}
 		if err := s.add(files, name, strings.NewReader(texts[name]), &total); err != nil {
@@ -235,9 +235,10 @@ func topComments(contents string) string {
 	return strings.Join(lines, "\n")
 }
 
-func isModelFile(name string) bool { return onlyModels.has(name) }
+func isModelFile(name string) bool { return onlyModels.Has(name) }
 
-func (s Set) has(name string) bool {
+// Has tells whether a file is one of the set.
+func (s Set) Has(name string) bool {
 	extension := path.Ext(name)
 	in := path.Dir(name)
 

@@ -45,6 +45,14 @@ const (
 	SignInRulesChanged AuditAction = "sign_in_rules_changed"
 	SignOnChanged      AuditAction = "sign_on_changed"
 
+	// ContentApplied is a set of files that changed the content, and ContentProposed one that
+	// went to a branch of the repository.
+	ContentApplied    AuditAction = "content_applied"
+	ContentProposed   AuditAction = "content_proposed"
+	RepositoryChanged AuditAction = "repository_changed"
+	// SourceReplaced is when everything that read a connection began to read another one.
+	SourceReplaced AuditAction = "source_replaced"
+
 	BrandChanged AuditAction = "brand_changed"
 	ThemeCreated AuditAction = "theme_created"
 	ThemeChanged AuditAction = "theme_changed"
@@ -63,6 +71,7 @@ var AuditActions = []AuditAction{
 	GroupCreated, GroupChanged, GroupDeleted, AccessChanged, DataRulesChanged, ProtectionChanged, SignInRulesChanged, SignOnChanged,
 	BrandChanged, ThemeCreated, ThemeChanged, ThemeDeleted,
 	KeyCreated, KeyChanged, KeyRevoked,
+	ContentApplied, ContentProposed, RepositoryChanged, SourceReplaced,
 }
 
 // AuditEvent is one line of the trail. It is only ever added: package audit writes it, and

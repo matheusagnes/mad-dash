@@ -31,6 +31,9 @@ func ClientFor(guard *Guard, timeout time.Duration, most int64) *http.Client {
 	}
 }
 
+// Limit ends the answers that are too long.
+func Limit(next http.RoundTripper, most int64) http.RoundTripper { return limited{next, most} }
+
 type limited struct {
 	next http.RoundTripper
 	most int64
