@@ -73,7 +73,7 @@ func read(r *web.Request) (*asked, error) {
 		input.F("in", "sometimes", input.In("name", "sql")),
 		input.F("types", "sometimes|nullable|string|max:60"),
 		input.F("author", "sometimes|nullable|string|max:26"),
-		input.F("from", "sometimes|nullable|date_format:Y-m-d"), input.F("to", "sometimes|nullable|date_format:Y-m-d"),
+		input.F("from", "sometimes|nullable|string", input.Matching(isDay)), input.F("to", "sometimes|nullable|string", input.Matching(isDay)),
 		input.F("verified", "sometimes|boolean"),
 		input.F("limit", "sometimes|integer|between:1,100"),
 	)
@@ -123,6 +123,12 @@ func read(r *web.Request) (*asked, error) {
 	}
 
 	return a, nil
+}
+
+func isDay(text string) bool {
+	_, err := time.Parse(time.DateOnly, text)
+
+	return err == nil
 }
 
 func (a *asked) wants(kind string) bool {

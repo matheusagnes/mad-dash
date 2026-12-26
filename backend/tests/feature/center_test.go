@@ -74,9 +74,11 @@ func TestHowTheBackgroundWorkWent(t *testing.T) {
 	}
 
 	w.client.Command("mad-dash:sync-schemas").AssertSuccessful()
+	table := w.make(map[string]any{"name": "Typed", "kind": "sql", "dataSourceUlid": w.source.ULID, "spec": map[string]any{
+		"sql": "SELECT region, total FROM orders", "display": map[string]any{"type": "table"},
+	}})
 	w.exec("DROP TABLE orders")
-	made := w.client.WithToken(w.ana.Token).PostJSON(widgets+"/"+w.widget+"/exports", map[string]any{"format": "csv", "raw": true})
-	made.AssertStatus(http.StatusAccepted)
+	owner.PostJSON(widgets+"/"+table+"/exports", map[string]any{"format": "csv", "raw": true}).AssertStatus(http.StatusAccepted)
 	failed := runs("?status=failed")
 	if len(failed) != 1 || failed[0].Task != models.FilesTask || failed[0].Reason == nil || failed[0].Subject != nil {
 		t.Errorf("got %+v", failed)
@@ -143,6 +145,8 @@ func TestWhatOfTheContentNeedsAHand(t *testing.T) {
 	// Time goes by, and only one dashboard is opened.
 	empty := arranged(t, w.client, w.ana, "Nobody opens it")
 	w.client.Travel(100 * 24 * time.Hour)
+	w.ana.Token = another(t, w.client, &w.ana.User, nil) // the other one ended
+	owner = w.client.WithToken(w.ana.Token)
 	owner.Get(w.board).AssertOK()
 	var names []string
 	for _, one := range w.findings("unused") {
@@ -269,7 +273,7 @@ func TestAnAnswerIsKeptForAsLongAsItCost(t *testing.T) {
 	cached := func() bool {
 		t.Helper()
 
-		return strings.Contains(owner.Get(render).AssertOK().Body, `"cached":true`)
+		return strings.Contains(owner.Get(render).AssertOK().Body, `"cache":"hit"`)
 	}
 	if got := policy(map[string]any{"mode": "adaptive"}); got.Policy.Times != 60 {
 		t.Errorf("got %+v", got)
@@ -301,7 +305,7 @@ func TestAnAnswerIsKeptForAsLongAsItCost(t *testing.T) {
 	}
 	board := "/api/v1/cache/dashboards/" + strings.TrimPrefix(w.board, dashboards+"/")
 	owner.PostJSON(board+"/clear", nil).AssertOK()
-	if strings.Contains(owner.Get(rendered(w.widget, w.board)).AssertOK().Body, `"cached":true`) {
+	if strings.Contains(owner.Get(rendered(w.widget, w.board)).AssertOK().Body, `"cache":"hit"`) {
 		t.Error("clearing the dashboard changes nothing")
 	}
 	if !cached() {
@@ -390,6 +394,7 @@ func TestSearchingWithFilters(t *testing.T) {
 	if got := search("in=sql&limit=10&q=display"); len(got.Widgets) != 0 {
 		t.Errorf("what is around the SQL is searched too: %+v", got)
 	}
+	owner.Get("/api/v1/search?from=yesterday").AssertStatus(http.StatusUnprocessableEntity)
 	owner.Get("/api/v1/search?types=passwords").AssertStatus(http.StatusUnprocessableEntity)
 	owner.Get("/api/v1/search").AssertStatus(http.StatusUnprocessableEntity)
 	leo := tests.Join(t, w.client, "leo@example.com", models.Viewer, &w.ana.Organization)
