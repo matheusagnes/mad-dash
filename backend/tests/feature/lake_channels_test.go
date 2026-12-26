@@ -128,7 +128,7 @@ func lakeMarket(t *testing.T) *market {
 	m.source = connect(t, m.client, m.ana, func(source *models.DataSource) {
 		source.Name, source.Engine, source.Database = "Lake", models.LakeEngine, nil
 	})
-	keep := func(from models.DataSource, name string, fields ...lake.Field) {
+	keep := func(from models.DataSource, name string, fields ...lake.Field) string {
 		now := date.Now(m.client.Context())
 		table := models.LakeTable{
 			OrganizationID: m.ana.Organization.ID, DataSourceID: from.ID, SourceTable: name, Name: name, Label: name, Mode: models.LakeWhole,
@@ -138,9 +138,11 @@ func lakeMarket(t *testing.T) *market {
 		if err := model.Create(m.client.Context(), &table); err != nil {
 			t.Fatal(err)
 		}
+
+		return table.ULID
 	}
 	keep(shop, "sales", lake.Field{Name: "id", Type: lake.Integer}, lake.Field{Name: "place", Type: lake.Text}, lake.Field{Name: "total", Type: lake.Integer}, lake.Field{Name: "day", Type: lake.Date})
-	keep(payroll, "qxsalaries", lake.Field{Name: "id", Type: lake.Integer}, lake.Field{Name: "qxperson", Type: lake.Text}, lake.Field{Name: "qxwage", Type: lake.Integer})
+	copied := keep(payroll, "qxsalaries", lake.Field{Name: "id", Type: lake.Integer}, lake.Field{Name: "qxperson", Type: lake.Text}, lake.Field{Name: "qxwage", Type: lake.Integer})
 
 	owner := m.client.WithToken(m.ana.Token)
 	made := func(address string, body any) string {
@@ -169,10 +171,10 @@ func lakeMarket(t *testing.T) *market {
 	owner.PostJSON(m.board+"/publish", nil).AssertOK()
 	board := strings.TrimPrefix(m.board, dashboards+"/")
 	channel := made(channels, map[string]any{"type": "webhook", "name": "Ops", "config": map[string]any{"url": m.hook.url}})
-	m.places = map[string]string{"dashboard": board, "channel": channel}
+	m.places = map[string]string{"dashboard": board, "channel": channel, "copy": copied}
 	// Ana reads everything first, so what is kept has it all.
 	for _, one := range m.cards {
-		contains(t, owner.Get(widgets+"/"+one+"/render").AssertOK().Body, `"rows":[[`)
+		contains(t, owner.Get(widgets+"/"+one+"/render").AssertOK().Body, `"rows":[{`)
 	}
 	if t.Failed() {
 		t.FailNow() // nothing below would mean anything
@@ -208,7 +210,7 @@ func TestNoChannelGivesATableOfTheLakeThatIsForOthers(t *testing.T) {
 			"/api/v1/solution-packages/export":            {"dashboard=" + board},
 			"/api/v1/widgets/{ulid}/render":               {"", "dash=" + board},
 			"/api/v1/widgets/{ulid}/summary":              {"reading={}&column=qxwage_sum"},
-		}, strings.Fields(`/api/v1/lake/tables /api/v1/browse/tables /api/v1/browse/tables/preview /api/v1/browse/tables/profile
+		}, strings.Fields(`/api/v1/lake/tables /api/v1/lake/tables/{ulid} /api/v1/browse/tables /api/v1/browse/tables/preview /api/v1/browse/tables/profile
 			/api/v1/datasets/{ulid} /api/v1/datasources /api/v1/datasources/{ulid}/schema /api/v1/lineage/graph
 			/api/v1/metadata/datasources/{ulid}/tables /api/v1/metadata/datasources/{ulid}/columns /api/v1/widgets/{ulid} /api/v1/widgets/{ulid}/render`))
 	})
