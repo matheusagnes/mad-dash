@@ -231,10 +231,16 @@ func (b *box) read(answer io.Reader, most int, out io.Writer) (int, *Failure) {
 		case rows < 0 && len(said.Columns) > 0 && len(said.Columns) <= maxNames:
 			names := map[string]bool{}
 			for _, column := range said.Columns {
-				if column.Name == "" || len(column.Name) > 255 || names[column.Name] || !types.MatchString(column.Type) {
-					return rows, shape(fmt.Sprintf("The column %q has no name, the name of another one, or a type that is not known.", cut(column.Name, 100)))
+				name := strings.ToLower(column.Name) // as the databases see it
+				switch {
+				case strings.TrimSpace(name) == "" || len(name) > 255:
+					return rows, shape(fmt.Sprintf("The column %d has no name, or one that is too long.", len(names)+1))
+				case names[name]:
+					return rows, shape(fmt.Sprintf("There are two columns called %q.", column.Name))
+				case !types.MatchString(column.Type):
+					return rows, shape(fmt.Sprintf("The column %q has a type that is not known.", column.Name))
 				}
-				names[column.Name] = true
+				names[name] = true
 			}
 			rows, said = 0, line{Columns: said.Columns}
 		case rows >= 0 && len(said.Row) > 0 && said.Row[0] == '{':

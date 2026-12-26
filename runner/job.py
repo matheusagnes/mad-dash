@@ -48,9 +48,9 @@ def frame(columns, rows):
         name, kind = column["name"], column["type"].upper()
         values = [row.get(name) for row in rows]
         if kind in ("BIGINT", "INTEGER", "SMALLINT", "TINYINT"):
-            made[name] = pandas.array(values, dtype="Int64")
+            made[name] = pandas.array([None if v is None else int(v) for v in values], dtype="Int64")
         elif kind in ("DOUBLE", "FLOAT", "REAL"):
-            made[name] = pandas.array(values, dtype="float64")
+            made[name] = pandas.array([math.nan if v is None else float(v) for v in values], dtype="float64")
         elif kind == "BOOLEAN":
             made[name] = pandas.array(values, dtype="boolean")
         elif kind.startswith("DECIMAL"):
@@ -83,7 +83,9 @@ def told(name, values, wanted):
     if kinds == {bool}:
         return "BOOLEAN", values
     if kinds == {int}:
-        return "BIGINT", values
+        if all(v is None or -(2**63) <= v < 2**63 for v in values):
+            return "BIGINT", values
+        return "DECIMAL(38,0)", [None if v is None else str(v) for v in values]
     if kinds <= {int, float}:
         return "DOUBLE", [None if v is None else float(v) for v in values]
     if kinds <= {int, decimal.Decimal}:
@@ -101,12 +103,12 @@ def told(name, values, wanted):
 def plain(name, series):
     values = []
     for value in series:
-        if value is None or value is pandas.NA or value is pandas.NaT or isinstance(value, float) and math.isnan(value):
-            value = None
-        elif isinstance(value, decimal.Decimal) and not value.is_finite() or isinstance(value, float) and math.isinf(value):
-            raise Shape(f"The column {name!r} has an infinite number.")
-        elif isinstance(value, numpy.generic):
+        if isinstance(value, numpy.generic):
             value = value.item()
+        if value is pandas.NA or value is pandas.NaT:
+            value = None
+        elif isinstance(value, decimal.Decimal) and not value.is_finite() or isinstance(value, float) and not math.isfinite(value):
+            value = None  # a database has no such number
         values.append(value)
     return values
 
@@ -143,8 +145,10 @@ try:
     inputs = {}
     for one in asked.get("inputs") or []:
         rows = []
-        while (line := sys.stdin.readline().strip()) not in ("", "null"):
-            rows.append(json.loads(line))
+        while (line := sys.stdin.readline().strip()) != "null":
+            if not line:
+                raise EOFError("its rows did not arrive whole")
+            rows.append(json.loads(line, parse_float=decimal.Decimal))
         inputs[one["name"]] = frame(one["columns"], rows)
         del rows
     space = {"__name__": "code", "pandas": pandas, "pd": pandas, "numpy": numpy, "np": numpy}

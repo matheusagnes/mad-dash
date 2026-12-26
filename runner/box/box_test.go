@@ -4,8 +4,10 @@ package box
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -37,7 +39,7 @@ const orders = `[{"name":"orders","columns":[{"name":"id","type":"BIGINT"},{"nam
 var rows = []string{
 	`{"id":9007199254740993,"region":"south","total":"10.10","day":"2026-01-31","open":true}`,
 	`{"id":2,"region":"south","total":"0.20","day":"2026-02-01","open":false}`,
-	`{"id":3,"region":null,"total":null,"day":null,"open":null}`,
+	`{"id":null,"region":null,"total":null,"day":null,"open":null}`,
 }
 
 type answered struct {
@@ -121,8 +123,8 @@ func TestWhatIsWrongIsTold(t *testing.T) {
 	}
 	for name, code := range map[string]string{
 		"no function": "x = 1", "another table": "def transform(people): return people", "no table": "def transform(): return 5",
-		"two kinds": "def transform(): return pd.DataFrame({'a': [1, 'x']})", "infinite": "def transform(): return pd.DataFrame({'a': [float('inf')]})",
-		"a list": "def transform(): return pd.DataFrame({'a': [[1]]})", "twice": "def transform(): return pd.DataFrame([[1, 2]], columns=['a', 'a'])",
+		"two kinds": "def transform(): return pd.DataFrame({'a': [1, 'x']})", "no name": "def transform(): return pd.DataFrame({' ': [1]})",
+		"a list": "def transform(): return pd.DataFrame({'a': [[1]]})", "twice": "def transform(): return pd.DataFrame([[1, 2]], columns=['a', 'A'])",
 	} {
 		t.Run(name, func(t *testing.T) { fails(t, ask(t, server, code, 20, 10), "shape") })
 	}
@@ -214,5 +216,43 @@ func TestOneMoreThanTheSlotsWaits(t *testing.T) {
 	fails(t, <-done, "timeout")
 	if got := ask(t, server, "def transform(orders): return orders", 20, 10); got.end.Done == nil {
 		t.Errorf("got %+v", got.end)
+	}
+}
+
+func TestWhoeverGoesAwayEndsTheRun(t *testing.T) {
+	server := serve(t, func(s *Settings) { s.Slots, s.Wait = 1, 3*time.Second })
+	ctx, leave := context.WithCancel(t.Context())
+	body := `{"code":"import time\ndef transform(): time.sleep(50)","seconds":55,"rows":1}` + "\n"
+	request, _ := http.NewRequestWithContext(ctx, http.MethodPost, server.URL+"/run", strings.NewReader(body))
+	time.AfterFunc(2*time.Second, leave)
+	if response, err := http.DefaultClient.Do(request); err == nil {
+		io.Copy(io.Discard, response.Body)
+		response.Body.Close()
+	}
+	if got := ask(t, server, "def transform(orders): return orders", 20, 10); got.end.Done == nil {
+		t.Errorf("its place is still taken: %d %+v", got.status, got.end)
+	}
+}
+
+func TestHalfOfTheRowsIsNoTable(t *testing.T) {
+	server := serve(t, nil)
+	response, err := http.Post(server.URL+"/run", "application/x-ndjson", strings.NewReader(
+		`{"code":"def transform(orders): return orders","seconds":20,"rows":10,"inputs":`+orders+"}\n"+rows[0]+"\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if answer, _ := io.ReadAll(response.Body); !strings.Contains(string(answer), "did not arrive whole") || strings.Contains(string(answer), `"done"`) {
+		t.Errorf("got %s", answer)
+	}
+}
+
+func TestANumberThatIsNoneIsEmpty(t *testing.T) {
+	got := ask(t, serve(t, nil), "def transform(): return pd.DataFrame({'a': [1.5, float('nan'), float('inf')], 'b': [2**70, 1, None]})", 20, 10)
+	if want := "[{a DOUBLE} {b DECIMAL(38,0)}]"; fmt.Sprint(got.columns) != want || len(got.rows) != 3 {
+		t.Fatalf("got %v %v %+v", got.columns, got.rows, got.end.Failure)
+	}
+	if !strings.Contains(got.rows[0], "1180591620717411303424") || strings.Count(got.rows[2], "null") != 2 || strings.Count(got.rows[1], "null") != 1 {
+		t.Errorf("got %v", got.rows)
 	}
 }

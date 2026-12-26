@@ -32,7 +32,8 @@ and `numpy` (`np`) are there, with the standard library, and nothing else can be
 
 What comes in as `DECIMAL` is a `decimal.Decimal`, so sums of money are exact. A date and a time come as
 `datetime64`. A column that goes out is of one kind: whole numbers, numbers, exact numbers, texts, dates, times
-or true and false. A missing value is empty.
+or true and false. A missing value is empty, and so are `NaN` and infinity. Two columns cannot have the same name, not even
+with other capitals.
 
 ## Asking
 
@@ -48,7 +49,7 @@ null
 
 `rows` is how many the code may make. The answer is in lines too: `{"columns": […]}`, a `{"row": {…}}` for each row,
 and at the end `{"done": {"rows", "ms", "said"}}` or `{"failure": {"code", "message", "line", "said"}}`. `said` is what
-the code printed, up to 64 KB. **An answer without that last line is not whole**, and one with a failure is
+the code printed, up to 64 KB: it may be a row, so it is only for who may read them, and not for a log. **An answer without that last line is not whole**, and one with a failure is
 worth nothing, whatever came before.
 
 The types and the values are the ones of a [delivery of the lake](../lake/README.md#a-delivery): an exact number, a
@@ -66,6 +67,8 @@ date and a time are texts.
 The message of an error may have a value of the rows, so it is only for who may read them.
 
 `503` with `{"code": "busy"}` is for when every place is in use for `-wait`. `GET /healthy` says how many there are.
+
+Whoever closes the connection ends the run at once.
 
 ## What keeps a code in
 
