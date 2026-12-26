@@ -573,6 +573,8 @@ var (
 		"/api/v1/lake/tables/{ulid}/runs", "/api/v1/lake/datasources/{ulid}/pace",
 		// It makes the same table again, with what is new in the ones that it reads.
 		"/api/v1/transforms/{ulid}/runs", "/api/v1/transform-schedules/{ulid}/runs",
+		// They write a query as blocks and back, and keep nothing.
+		"/api/v1/transforms/flow",
 		// An administrator sees in which columns somebody is, and what is erased is recorded.
 		"/api/v1/lake/people/search",
 		// The content.

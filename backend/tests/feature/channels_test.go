@@ -808,6 +808,7 @@ var writes = strings.Fields(`
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/cancel POST /api/v1/lake/tables/{ulid}/runs/{run}/publish
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/discard
 	POST /api/v1/transforms PUT /api/v1/transforms/{ulid} POST /api/v1/transforms/{ulid}/runs POST /api/v1/transforms/{ulid}/runs/{run}/cancel
+	POST /api/v1/transforms/flow POST /api/v1/transforms/flow/sql
 	POST /api/v1/transforms/from-model POST /api/v1/transforms/{ulid}/model POST /api/v1/transforms/{ulid}/versions/{version}/restore PUT /api/v1/transforms/{ulid}/opening
 	POST /api/v1/transform-schedules PUT /api/v1/transform-schedules/{ulid} POST /api/v1/transform-schedules/{ulid}/runs
 	POST /api/v1/datasets/{ulid}/tests PUT /api/v1/datasets/{ulid}/tests/{test} POST /api/v1/datasets/{ulid}/tests/{test}/runs

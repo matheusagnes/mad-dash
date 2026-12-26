@@ -962,6 +962,11 @@
       "copyFailed": "No se pudo copiar.",
       "convert": "Convertir en análisis SQL",
       "toTable": "Guardar como tabla"
+    },
+    "table": {
+      "changing": "Estás cambiando la pregunta de una tabla generada. La tabla solo cambia cuando la guardes.",
+      "use": "Usar en la tabla",
+      "leave": "Volver sin cambiar"
     }
   },
   "cache": {
@@ -12493,6 +12498,188 @@
         "drop": "La tabla perdería {{found}} filas de una vez, más del {{limit}}%.",
         "unique": "Filas repetidas en {{columns}}: {{found}}.",
         "filled": "Filas sin valor en {{columns}}: {{found}}."
+      }
+    },
+    "flow": {
+      "views": "Cómo ver la consulta",
+      "view": {
+        "drawing": "Dibujo",
+        "sql": "SQL"
+      },
+      "hint": "Arma la tabla en bloques: empieza por una tabla del lake y añade un paso después de otro. El último bloque se convierte en la tabla.",
+      "behind": "El dibujo tiene un bloque sin terminar. El SQL de abajo es el de antes de él. Si cambias el SQL, el dibujo se rehace a partir de él.",
+      "map": "Dibujo de la tabla",
+      "list": "Pasos de la tabla",
+      "empty": "Elige una tabla para empezar.",
+      "noTables": "El lake aún no tiene una tabla que puedas leer.",
+      "addTable": "Traer una tabla",
+      "choose": "Elige",
+      "chooseColumn": "Elige la columna",
+      "gone": "{{column}} (ya no está)",
+      "drag": "O arrastra un paso sobre un bloque:",
+      "dragLink": "Arrástralo al bloque que va a leer este",
+      "run": "Ver el resultado",
+      "isResult": "Será la tabla",
+      "isUnfinished": "Falta terminar",
+      "readsFrom": "Lee de: {{what}}.",
+      "edit": "Editar {{block}}",
+      "editShort": "Editar",
+      "see": "Ver",
+      "remove": "Quitar {{block}}",
+      "removeShort": "Quitar",
+      "addAfter": "Añadir un paso después de {{block}}",
+      "addShort": "Añadir",
+      "makeResult": "Usar como resultado",
+      "block": "Bloque {{block}}",
+      "name": "Nombre del bloque",
+      "nameInText": "El SQL de otro bloque usa este nombre. Para cambiarlo, cambia primero ese SQL.",
+      "nameTaken": "Elige un nombre que no tenga ningún otro bloque.",
+      "reads": "Lee de",
+      "joinsWith": "Une con",
+      "columnsAre": "Columnas: {{what}}",
+      "inExplorer": "Cambiar en el explorador",
+      "model": "Modelo",
+      "and": "y",
+      "or": "o",
+      "loose_one": "{{what}} no entra en la tabla. Conecta este bloque a otro o quítalo.",
+      "loose_other": "Estos bloques no entran en la tabla: {{what}}. Conéctalos a otro o quítalos.",
+      "ids": {
+        "filter": "filtro",
+        "columns": "columnas",
+        "calculate": "calculo",
+        "join": "union",
+        "group": "resumen",
+        "sql": "consulta"
+      },
+      "kinds": {
+        "table": "Tabla",
+        "filter": "Filtrar",
+        "columns": "Elegir columnas",
+        "calculate": "Calcular",
+        "join": "Unir",
+        "group": "Agrupar",
+        "sql": "SQL"
+      },
+      "says": {
+        "table": "Tabla del lake",
+        "model": "Modelo de datos",
+        "filter": "Se queda con las filas en que {{what}}",
+        "columns": "Se queda solo con {{what}}",
+        "calculate": "Calcula {{what}}",
+        "left": "Trae lo que tiene {{what}}, por {{by}}",
+        "inner": "Se queda con lo que también está en {{what}}, por {{by}}",
+        "group": "Una fila por cada {{by}}, con {{what}}",
+        "total": "Una sola fila, con {{what}}",
+        "sql": "SQL sobre {{what}}"
+      },
+      "ops": {
+        "=": "es igual a",
+        "!=": "es distinto de",
+        ">": "es mayor que",
+        ">=": "es mayor o igual que",
+        "<": "es menor que",
+        "<=": "es menor o igual que",
+        "in": "es uno de estos",
+        "not_in": "no es ninguno de estos",
+        "between": "está entre",
+        "contains": "contiene",
+        "starts_with": "empieza por",
+        "ends_with": "termina en",
+        "is_null": "está vacío",
+        "is_not_null": "está relleno"
+      },
+      "units": {
+        "day": "Por día",
+        "week": "Por semana",
+        "month": "Por mes",
+        "quarter": "Por trimestre",
+        "year": "Por año"
+      },
+      "functions": {
+        "count": "Cuántas filas",
+        "count_distinct": "Cuántos distintos",
+        "sum": "Suma",
+        "avg": "Promedio",
+        "min": "Menor",
+        "max": "Mayor",
+        "median": "Mediana"
+      },
+      "filter": {
+        "which": "Qué filas se quedan",
+        "all": "Las que cumplen todas las condiciones",
+        "any": "Las que cumplen al menos una",
+        "add": "Añadir condición",
+        "addExpression": "Escribir la condición en SQL",
+        "remove": "Quitar la condición {{n}}",
+        "column": "Columna de la condición {{n}}",
+        "op": "Comparación de la condición {{n}}",
+        "value": "Valor de la condición {{n}}",
+        "until": "Hasta, en la condición {{n}}",
+        "list": "Valores de la condición {{n}}, separados por comas",
+        "expression": "Condición {{n}} en SQL"
+      },
+      "columns": {
+        "column": "Columna {{n}}",
+        "as": "Nombre nuevo de la columna {{n}}",
+        "add": "Añadir columna",
+        "addAll": "Añadir las otras {{count}}",
+        "remove": "Quitar la columna {{column}}"
+      },
+      "calculate": {
+        "as": "Nombre del cálculo {{n}}",
+        "name": "Nombre de la columna",
+        "expression": "Fórmula del cálculo {{n}}",
+        "hint": "La fórmula se escribe en el SQL del lake y usa las columnas por su nombre.",
+        "add": "Añadir cálculo",
+        "remove": "Quitar el cálculo {{n}}"
+      },
+      "join": {
+        "which": "Qué filas se quedan",
+        "left": "Todas las de antes, con lo que haya del otro lado",
+        "inner": "Solo las que tienen pareja en los dos lados",
+        "on": "Lo que conecta los dos lados",
+        "leftColumn": "Columna de antes, par {{n}}",
+        "rightColumn": "Columna del otro lado, par {{n}}",
+        "add": "Añadir par",
+        "remove": "Quitar el par {{n}}",
+        "brings": "Columnas que vienen del otro lado"
+      },
+      "group": {
+        "by": "Una fila por cada",
+        "column": "Agrupar por, {{n}}",
+        "unit": "Período del grupo {{n}}",
+        "asIs": "Como está",
+        "as": "Nombre del grupo {{n}}",
+        "addBy": "Añadir grupo",
+        "removeBy": "Quitar el grupo {{n}}",
+        "summaries": "Con estos números",
+        "function": "Cómo se hace el número {{n}}",
+        "of": "Columna del número {{n}}",
+        "summaryAs": "Nombre del número {{n}}",
+        "addSummary": "Añadir número",
+        "removeSummary": "Quitar el número {{n}}"
+      },
+      "sql": {
+        "label": "SQL del bloque",
+        "hint": "Un SELECT sobre las tablas del lake o sobre otros bloques, por su nombre."
+      },
+      "problems": {
+        "from": "Elige de dónde lee el bloque “{{block}}”.",
+        "missing": "El bloque “{{block}}” lee de un bloque que ya no existe.",
+        "cycle": "El bloque “{{block}}” acabaría leyéndose a sí mismo. Cambia de dónde lee.",
+        "repeated": "Hay dos bloques con el nombre “{{block}}”.",
+        "name": "Un bloque no tiene nombre, o tiene uno demasiado largo.",
+        "result": "Elige qué bloque se convierte en la tabla.",
+        "many": "Son demasiados bloques o partes. Divídelo en dos tablas.",
+        "long": "La consulta es demasiado larga. Divídela en dos tablas.",
+        "condition": "Falta terminar una condición de “{{block}}”.",
+        "columns": "Elige las columnas de “{{block}}”, cada una con un nombre propio.",
+        "calculation": "Falta terminar un cálculo de “{{block}}”.",
+        "on": "Elige las columnas que conectan los dos lados de “{{block}}”.",
+        "by": "Elige por qué agrupa “{{block}}”.",
+        "summary": "Falta terminar un número de “{{block}}”.",
+        "sql": "El SQL de “{{block}}” no es una consulta entera.",
+        "other": "El bloque “{{block}}” no está bien."
       }
     }
   },

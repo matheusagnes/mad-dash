@@ -25,6 +25,7 @@ import { useWidget } from '@/features/widgets/queries';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { ResultStage } from '../components/ResultStage';
+import { BackToTable } from '../components/BackToTable';
 import { GuidedQuestions } from '../components/GuidedQuestions';
 import { QuestionSqlDialog } from '../components/QuestionSqlDialog';
 import { QuestionSummary } from '../components/QuestionSummary';
@@ -334,6 +335,7 @@ export function ExplorePage() {
         </div>
       </header>
 
+      <BackToTable question={question} canUse={runnable} />
       <StepTrail
         question={question}
         catalogs={catalogs}

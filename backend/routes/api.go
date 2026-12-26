@@ -413,6 +413,8 @@ func connections(route *routing.Router) {
 		route.Get("/limits", transforms.Limits).Name("limits")
 		asking.Post("/", transforms.Store).Name("store")
 		asking.Post("/from-model", transforms.Convert).Name("convert")
+		route.Post("/flow", transforms.Flow).Name("flow")
+		route.Post("/flow/sql", transforms.Written).Name("flow.sql")
 		route.Get("/{ulid}", transforms.Show).Name("show")
 		asking.Put("/{ulid}", transforms.Update).Name("update")
 		route.Delete("/{ulid}", transforms.Destroy).Name("destroy")
