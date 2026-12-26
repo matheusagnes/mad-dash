@@ -1107,7 +1107,7 @@
       "filter_time_unaligned": "the queries filter on dates that fall neither at the start nor at the end of the stored periods.",
       "filter_not_covered": "the queries filter on a field it does not store; add that field to the dimensions.",
       "rollup_filter_not_applied": "it was built with a fixed filter the queries do not repeat, so it covers fewer rows than they ask for.",
-      "order_by_derived": "the queries sort by an average, which is rebuilt from the stored sum and count.",
+      "metric_rounded": "the metric compares, rounds or divides by an amount that was added up, and only the source has every decimal for that.",
       "rows_differ": "it joins tables that the queries do not join, which leaves rows out or repeats them.",
       "text_comparison": "the queries sort or filter by a text, and the source database may compare texts in another way.",
       "empty_total": "in this kind of database, a total without grouping is only right when the source answers.",

@@ -1107,7 +1107,7 @@
       "filter_time_unaligned": "as consultas filtram por datas que não caem no começo nem no fim dos períodos guardados.",
       "filter_not_covered": "as consultas filtram por um campo que ela não guarda; inclua esse campo nas dimensões.",
       "rollup_filter_not_applied": "ela foi construída com um filtro fixo que as consultas não repetem, então cobre menos linhas do que elas pedem.",
-      "order_by_derived": "as consultas ordenam por uma média, que é reconstruída a partir da soma e da contagem.",
+      "metric_rounded": "a métrica compara, arredonda ou divide por um valor somado, e só a origem tem todas as casas decimais para isso.",
       "rows_differ": "ela junta tabelas que as consultas não juntam, e isso deixa linhas de fora ou repete linhas.",
       "text_comparison": "as consultas ordenam ou filtram textos, e o banco de origem pode compará-los de outro jeito.",
       "empty_total": "o total sem agrupamento só sai certo da origem neste tipo de banco.",

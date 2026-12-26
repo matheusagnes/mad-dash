@@ -2,7 +2,6 @@ package expr
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 )
 
@@ -73,7 +72,7 @@ func checkCondition(node Node) error {
 	case *IsNull:
 		return checkNumber(node.Operand)
 	case *In:
-		return checkEach(checkNumber, children(node)...)
+		return checkEach(checkNumber, Children(node)...)
 	}
 
 	return misplaced(node, "a condition")
@@ -102,30 +101,10 @@ func Metrics(node Node) (groups, totals []string) {
 	case *Total:
 		return nil, Fields(node)
 	}
-	for _, child := range children(node) {
+	for _, child := range Children(node) {
 		some, all := Metrics(child)
 		groups, totals = append(groups, some...), append(totals, all...)
 	}
 
 	return groups, totals
-}
-
-// IsSensitive tells whether a small error in the numbers of an expression can make a large
-// one in its result: 0.1 + 0.2 - 0.3 is zero in a decimal, and not in a float64.
-func IsSensitive(node Node) bool {
-	switch node := node.(type) {
-	case *Case:
-		return true
-	case *Binary:
-		if node.Op == "%" || node.Op == "/" && len(children(node.Right)) > 0 {
-			return true
-		}
-	case *Call:
-		switch node.Name {
-		case "ceil", "floor", "nullif", "round":
-			return true
-		}
-	}
-
-	return slices.ContainsFunc(children(node), IsSensitive)
 }

@@ -107,7 +107,7 @@ func Fields(node Node) []string {
 			seen[field.Name] = true
 			names = append(names, field.Name)
 		}
-		for _, child := range children(node) {
+		for _, child := range Children(node) {
 			walk(child)
 		}
 	}
@@ -116,7 +116,8 @@ func Fields(node Node) []string {
 	return names
 }
 
-func children(node Node) []Node {
+// Children are the operands of an expression, in order.
+func Children(node Node) []Node {
 	switch node := node.(type) {
 	case *Unary:
 		return []Node{node.Operand}

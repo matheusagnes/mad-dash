@@ -36,7 +36,7 @@ type table struct {
 }
 
 type asker interface {
-	Ask(rollup.Stored, sqlgen.Question, sqlgen.Options) (*rollup.Answer, rollup.Reason, error)
+	Ask(rollup.Stored, sqlgen.Question, sqlgen.Options) (*sqlgen.Query, rollup.Reason, error)
 }
 
 // Answer asks the smallest rollup that can answer, and then the copy. It gives nil when

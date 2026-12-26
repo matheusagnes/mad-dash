@@ -159,6 +159,10 @@ func (w *world) model(t *testing.T, change ...func(*model.Definition)) *sqlgen.M
 			metric("paid_ticket", model.Avg, "total", model.Filter{Field: "paid", Op: "=", Value: true}),
 			metric("late", model.Count, model.AllRows, model.Filter{Field: "sold_at", Op: ">", Value: "2018-11-03"}),
 			metric("sevens", model.Count, model.AllRows, model.Filter{Field: "status", Op: "in", Value: []any{"7", "007"}}),
+			{Name: "per_order", Label: "per_order", Expression: "revenue / orders"},
+			{Name: "order_share", Label: "order_share", Expression: "orders / total(orders)"},
+			{Name: "range", Label: "range", Expression: "coalesce(highest - lowest, 0) + per_order * 2"},
+			{Name: "busy", Label: "busy", Expression: "case when orders > 20 then ticket end"},
 		},
 	}
 	for _, change := range change {
@@ -176,7 +180,7 @@ func (w *world) model(t *testing.T, change ...func(*model.Definition)) *sqlgen.M
 type table interface {
 	copies.Table
 	Fingerprint() string
-	Ask(rollup.Stored, sqlgen.Question, sqlgen.Options) (*rollup.Answer, rollup.Reason, error)
+	Ask(rollup.Stored, sqlgen.Question, sqlgen.Options) (*sqlgen.Query, rollup.Reason, error)
 }
 
 type made struct {
@@ -221,21 +225,21 @@ func (w *world) rollup(t *testing.T, source rollup.Source, id int, definition st
 	return w.make(t, definition, copies.RollupName(strconv.Itoa(id)), r)
 }
 
-func (w *world) read(t *testing.T, answer *rollup.Answer) [][]any {
+func (w *world) read(t *testing.T, query *sqlgen.Query) [][]any {
 	t.Helper()
 	file := transport.Source{Engine: transport.SQLite, Database: w.file.Path, ReadOnly: true}
-	result, err := w.pools.Run(t.Context(), file, answer.Query.SQL, answer.Query.Args...)
+	result, err := w.pools.Run(t.Context(), file, query.SQL, query.Args...)
 	if err != nil {
-		t.Fatalf("%v\n%s\n%v", err, answer.Query.SQL, answer.Query.Args)
+		t.Fatalf("%v\n%s\n%v", err, query.SQL, query.Args)
 	}
 
-	return answer.Finish(result.Rows)
+	return result.Rows
 }
 
 var rollups = []string{
 	`{"dimensions":["country","status","paid"],"timeDimension":{"field":"day","grain":"day"},
-		"metrics":["orders","revenue","ticket","lowest","highest","worth","sold","first_day","last_sale","last_status","paid_revenue","paid_ticket","late","sevens"]}`,
-	`{"dimensions":["status","rate"],"timeDimension":{"field":"sold_at","grain":"day"},"metrics":["orders","revenue","ticket","last_sale","late"]}`,
+		"metrics":["orders","revenue","ticket","lowest","highest","worth","sold","first_day","last_sale","last_status","paid_revenue","paid_ticket","late","sevens","per_order","order_share","range","busy"]}`,
+	`{"dimensions":["status","rate"],"timeDimension":{"field":"sold_at","grain":"day"},"metrics":["orders","revenue","ticket","last_sale","late","per_order","busy"]}`,
 	`{"dimensions":["country"],"timeDimension":{"field":"sold_at","grain":"month"},"metrics":["orders","ticket","highest","first_day","last_status"]}`,
 	`{"dimensions":["paid"],"timeDimension":{"field":"sold_at","grain":"week"},"metrics":["orders","revenue","sevens"]}`,
 	`{"dimensions":["size","day"],"metrics":["orders","revenue","ticket","last_status"]}`,
@@ -287,6 +291,7 @@ func asks(random *rand.Rand) sqlgen.Question {
 	names := []string{
 		"orders", "orders", "revenue", "revenue", "ticket", "lowest", "highest", "worth", "sold", "first_day", "last_sale",
 		"last_status", "countries", "rates", "paid_revenue", "paid_ticket", "late", "sevens",
+		"per_order", "order_share", "range", "busy",
 	}
 	for range 1 + random.IntN(3) {
 		if name := names[random.IntN(len(names))]; !slices.Contains(q.Metrics, name) {
@@ -383,8 +388,8 @@ func (w *world) compare(t *testing.T, m *sqlgen.Model, zone string, tables []mad
 				}
 				want = w.run(t, query.SQL, query.Args...)
 			}
-			if got := w.read(t, answer); !w.same(answer.Query.Columns, question, got, want) {
-				t.Errorf("zone %q, %s\n%+v\ngot  %v\nwant %v\n%s", zone, table.name, question, got, want, answer.Query.SQL)
+			if got := w.read(t, answer); !w.same(answer.Columns, question, got, want) {
+				t.Errorf("zone %q, %s\n%+v\ngot  %v\nwant %v\n%s", zone, table.name, question, got, want, answer.SQL)
 			}
 		}
 	}
@@ -452,7 +457,7 @@ func (w *world) equal(column sqlgen.Column, got, want any) bool {
 	x, errX := strconv.ParseFloat(a, 64)
 	y, errY := strconv.ParseFloat(b, 64)
 	tolerance := 1e-12
-	if strings.HasSuffix(column.Ref, "ticket") {
+	if strings.HasSuffix(column.Ref, "ticket") || column.Ref == "busy" {
 		tolerance = max(tolerance, w.database.Tolerance)
 	}
 

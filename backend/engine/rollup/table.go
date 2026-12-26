@@ -62,7 +62,9 @@ const (
 	FilterTimeUnaligned    Reason = "filter_time_unaligned"
 	FilterNotCovered       Reason = "filter_not_covered"
 	RollupFilterNotApplied Reason = "rollup_filter_not_applied"
-	OrderByDerived         Reason = "order_by_derived"
+	// MetricRounded: the metric compares, rounds or divides by a sum, where the last decimal
+	// of a float64 changes the result.
+	MetricRounded Reason = "metric_rounded"
 
 	// RowsDiffer: the table was made with a join the question does not have, and the join
 	// leaves rows out or repeats them.
@@ -151,21 +153,12 @@ func (t *table) sameRows(asked *sqlgen.Query, alone bool) bool {
 	return true
 }
 
-// Answer is a question over the table. The rows of Query go through Finish.
-type Answer struct {
-	Query *sqlgen.Query
-	// counts are the columns with a count, and weights the ones with the count of an
-	// average, by the column with its sum.
-	counts  []int
-	weights map[int]int
-}
-
 const alias = "m"
 
 // answer writes a question over the table, with the columns the question has at the source.
 func answer(name string, fields []model.Field, metrics []model.Metric, question sqlgen.Question,
 	asked *sqlgen.Query, options sqlgen.Options,
-) (*Answer, error) {
+) (*sqlgen.Query, error) {
 	for i := range fields {
 		fields[i].Label, fields[i].Table = fields[i].Name, alias
 	}
@@ -185,40 +178,7 @@ func answer(name string, fields []model.Field, metrics []model.Metric, question 
 	}
 	query.Columns = asked.Columns
 
-	return &Answer{Query: query}, nil
-}
-
-// Finish gives the rows the columns of the question. It changes the ones it receives.
-func (a *Answer) Finish(rows [][]any) [][]any {
-	for i, row := range rows {
-		for column, weight := range a.weights {
-			sum, isNumber := float(row[column])
-			if count, _ := float(row[weight]); isNumber && count > 0 {
-				row[column] = sum / count
-			} else {
-				row[column] = nil
-			}
-		}
-		for _, column := range a.counts {
-			if row[column] == nil {
-				row[column] = int64(0) // counts of no rows add up to null
-			}
-		}
-		rows[i] = row[:len(a.Query.Columns)]
-	}
-
-	return rows
-}
-
-func float(value any) (float64, bool) {
-	switch value := value.(type) {
-	case int64:
-		return float64(value), true
-	case float64:
-		return value, true
-	}
-
-	return 0, false
+	return query, nil
 }
 
 // Cells prepares the rows of the source for the file. A value that is not of the type of

@@ -3,6 +3,7 @@ package rollup
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"app/engine/model"
@@ -12,7 +13,8 @@ import (
 
 // Rollup is a definition that can be made from its source. The columns of its table are
 // the dimensions, the period, and what the metrics are made of: an average cannot be
-// averaged again, so it is a sum and a count.
+// averaged again, so it is a sum and a count, and a metric with an expression is the ones
+// it uses.
 type Rollup struct {
 	table
 	definition Definition
@@ -105,27 +107,34 @@ func (r *Rollup) measure() error {
 		if metric == nil {
 			return refuse("metrics", "unknown_metric", fmt.Sprintf("Unknown metric '%s'.", name), "name", name)
 		}
-		if slices.ContainsFunc(metric.Filter, r.moves) {
-			return refuse("metrics", "moving_period",
-				fmt.Sprintf("Metric '%s' cannot be pre-aggregated: its period moves with the calendar.", name), "metric", name)
+		if r.Model.IsSensitive(name) {
+			return refuse("metrics", string(MetricRounded), fmt.Sprintf(
+				"Metric '%s' cannot be pre-aggregated: it compares, rounds or divides by an amount, "+
+					"where the last decimal decides.", name), "metric", name)
 		}
-		parts, err := partsOf(*metric)
-		if err != nil {
-			return err
-		}
-		if parts == nil {
-			return refuse("metrics", string(MetricNotAdditive), fmt.Sprintf(
-				"Metric '%s' (%s) cannot be pre-aggregated: its value at one grain says nothing about its value at another.",
-				name, metric.Agg), "metric", name)
-		}
-		for _, part := range parts {
-			if r.find(part) < 0 {
-				kind := model.Number
-				if part.metric.Agg == model.Min || part.metric.Agg == model.Max {
-					kind = r.Model.Field(part.metric.Field).Type
+		for _, metric := range r.Model.Parts(name) {
+			if slices.ContainsFunc(metric.Filter, r.moves) {
+				return refuse("metrics", "moving_period",
+					fmt.Sprintf("Metric '%s' cannot be pre-aggregated: its period moves with the calendar.", name), "metric", name)
+			}
+			parts, err := partsOf(*metric)
+			if err != nil {
+				return err
+			}
+			if parts == nil {
+				return refuse("metrics", string(MetricNotAdditive), fmt.Sprintf(
+					"Metric '%s' (%s) cannot be pre-aggregated: its value at one grain says nothing about its value at another.",
+					metric.Name, metric.Agg), "metric", metric.Name)
+			}
+			for _, part := range parts {
+				if r.find(part) < 0 {
+					kind := model.Number
+					if part.metric.Agg == model.Min || part.metric.Agg == model.Max {
+						kind = r.Model.Field(part.metric.Field).Type
+					}
+					r.columns = append(r.columns, Column{fmt.Sprintf("m%d", len(r.parts)), kind, metric.Name})
+					r.parts = append(r.parts, part)
 				}
-				r.columns = append(r.columns, Column{fmt.Sprintf("m%d", len(r.parts)), kind, name})
-				r.parts = append(r.parts, part)
 			}
 		}
 	}
@@ -241,7 +250,7 @@ func (r *Rollup) Fill(rows int, now time.Time) (*sqlgen.Query, error) {
 // Ask writes a question over the rollup, or says why it has to go to the source. The
 // options are the ones for the source. The error is of the question, and the source gives
 // the same.
-func (r *Rollup) Ask(stored Stored, question sqlgen.Question, options sqlgen.Options) (*Answer, Reason, error) {
+func (r *Rollup) Ask(stored Stored, question sqlgen.Question, options sqlgen.Options) (*sqlgen.Query, Reason, error) {
 	asked, reason, err := r.ask(stored, question, options)
 	if err != nil || reason != "" {
 		return nil, reason, err
@@ -264,32 +273,39 @@ func (r *Rollup) Ask(stored Stored, question sqlgen.Question, options sqlgen.Opt
 
 	fields := make([]model.Field, len(r.columns))
 	for i, column := range r.columns {
-		fields[i] = model.Field{Name: column.Name, Type: column.Type, Column: column.Name}
+		fields[i] = model.Field{Name: over.prefix + column.Name, Type: column.Type, Column: column.Name}
 	}
 	out, err := answer(stored.Table, fields, over.metrics, over.question, asked, options)
-	if err != nil {
-		return nil, "", err
-	}
-	out.counts, out.weights = over.counts, over.weights
 
-	return out, "", nil
+	return out, "", err
 }
 
-// rewritten is a question in terms of the columns of the table.
+// rewritten is a question in terms of the columns of the table. Its metrics keep their
+// names, and everything else has a prefix that none of them begins with.
 type rewritten struct {
 	question sqlgen.Question
+	prefix   string
 	metrics  []model.Metric
-	counts   []int
-	weights  map[int]int
 }
 
 func (r *Rollup) rewrite(question sqlgen.Question) (rewritten, Reason, error) {
-	out := rewritten{question: sqlgen.Question{Limit: question.Limit}, weights: map[int]int{}}
+	out := rewritten{question: sqlgen.Question{Metrics: question.Metrics, Limit: question.Limit}, prefix: "_"}
+	for _, metric := range r.Model.Definition().Metrics {
+		for strings.HasPrefix(metric.Name, out.prefix) {
+			out.prefix += "_"
+		}
+	}
 	if reason := r.dimensions(question, &out); reason != "" {
 		return out, reason, nil
 	}
-	if reason, err := r.metrics(question, &out); reason != "" || err != nil {
-		return out, reason, err
+	defined := map[string]bool{}
+	for _, name := range question.Metrics {
+		if r.Model.IsSensitive(name) {
+			return out, MetricRounded, nil
+		}
+		if reason, err := r.metric(name, defined, &out); reason != "" || err != nil {
+			return out, reason, err
+		}
 	}
 	if reason, err := r.filters(question, &out); reason != "" || err != nil {
 		return out, reason, err
@@ -299,12 +315,6 @@ func (r *Rollup) rewrite(question sqlgen.Question) (rewritten, Reason, error) {
 		at := slices.IndexFunc(question.Dimensions, func(d sqlgen.Dimension) bool { return d.Field == order.Ref })
 		if at >= 0 {
 			order.Ref = out.question.Dimensions[at].Field
-		} else {
-			at = slices.Index(question.Metrics, order.Ref)
-			if _, derived := out.weights[len(question.Dimensions)+at]; derived {
-				return out, OrderByDerived, nil
-			}
-			order.Ref = out.question.Metrics[at]
 		}
 		out.question.OrderBy = append(out.question.OrderBy, order)
 	}
@@ -319,9 +329,10 @@ func (r *Rollup) rewrite(question sqlgen.Question) (rewritten, Reason, error) {
 			}
 		}
 		for _, name := range question.Metrics {
-			metric := r.Model.Metric(name)
-			if (metric.Agg == model.Min || metric.Agg == model.Max) && textual(r.Model.Field(metric.Field)) && !sortedTexts(r.Engine) {
-				return out, TextComparison, nil
+			for _, metric := range r.Model.Parts(name) {
+				if (metric.Agg == model.Min || metric.Agg == model.Max) && textual(r.Model.Field(metric.Field)) && !sortedTexts(r.Engine) {
+					return out, TextComparison, nil
+				}
 			}
 		}
 	}
@@ -348,7 +359,7 @@ func (r *Rollup) dimensions(question sqlgen.Question, out *rewritten) Reason {
 			return BucketOnPlainDimension
 		}
 		out.question.Dimensions = append(out.question.Dimensions,
-			sqlgen.Dimension{Field: r.columns[at].Name, Bucket: dimension.Bucket})
+			sqlgen.Dimension{Field: out.prefix + r.columns[at].Name, Bucket: dimension.Bucket})
 	}
 
 	return ""
@@ -374,47 +385,54 @@ func (r *Rollup) joins(question sqlgen.Question) bool {
 	return false
 }
 
-func (r *Rollup) metrics(question sqlgen.Question, out *rewritten) (Reason, error) {
-	add := func(part int) string {
-		metric := r.parts[part].metric
-		metric.Name, metric.Filter = fmt.Sprintf("a%d", len(out.metrics)), nil
-		metric.Field = r.columns[len(r.question.Dimensions)+part].Name
-		if metric.Agg == model.Count {
-			metric.Agg = model.Sum
+// metric defines a metric of the model over the columns that have what it is made of.
+func (r *Rollup) metric(name string, defined map[string]bool, out *rewritten) (Reason, error) {
+	if defined[name] {
+		return "", nil
+	}
+	defined[name] = true
+	metric := *r.Model.Metric(name)
+	if metric.Expression != "" {
+		for _, used := range r.Model.Uses(name) {
+			if reason, err := r.metric(used, defined, out); reason != "" || err != nil {
+				return reason, err
+			}
 		}
 		out.metrics = append(out.metrics, metric)
 
-		return metric.Name
+		return "", nil
 	}
 
-	var weights []string
-	for i, name := range question.Metrics {
-		metric := r.Model.Metric(name)
-		parts, err := partsOf(*metric)
-		if err != nil {
-			return "", err
+	parts, err := partsOf(metric)
+	if err != nil {
+		return "", err
+	}
+	if parts == nil {
+		return MetricNotAdditive, nil
+	}
+	sums := make([]model.Metric, len(parts))
+	for i, part := range parts {
+		at := r.find(part)
+		if at < 0 {
+			return MetricMissing, nil
 		}
-		if parts == nil {
-			return MetricNotAdditive, nil
+		sums[i] = model.Metric{
+			Name: fmt.Sprintf("%ss%d", out.prefix, len(out.metrics)+i), Agg: part.metric.Agg,
+			Field: out.prefix + r.columns[len(r.question.Dimensions)+at].Name,
 		}
-		for j, part := range parts {
-			at := r.find(part)
-			if at < 0 {
-				return MetricMissing, nil
-			}
-			column := len(question.Dimensions) + i
-			if j == 0 {
-				out.question.Metrics = append(out.question.Metrics, add(at))
-				if metric.Agg == model.Count {
-					out.counts = append(out.counts, column)
-				}
-			} else {
-				out.weights[column] = len(question.Dimensions) + len(question.Metrics) + len(weights)
-				weights = append(weights, add(at))
-			}
+		if part.metric.Agg == model.Count {
+			sums[i].Agg = model.Sum
 		}
 	}
-	out.question.Metrics = append(out.question.Metrics, weights...)
+	switch metric.Agg {
+	case model.Avg:
+		out.metrics = append(out.metrics, append(sums, model.Metric{Name: name, Expression: sums[0].Name + " / " + sums[1].Name})...)
+	case model.Count: // which is zero for no rows, and their sum is null
+		out.metrics = append(out.metrics, append(sums, model.Metric{Name: name, Expression: "coalesce(" + sums[0].Name + ", 0)"})...)
+	default:
+		sums[0].Name = name
+		out.metrics = append(out.metrics, sums[0])
+	}
 
 	return "", nil
 }
@@ -452,7 +470,7 @@ func (r *Rollup) filters(question sqlgen.Question, out *rewritten) (Reason, erro
 		if bucket := r.question.Dimensions[at].Bucket; bucket != "" && !dayFilter(filter, bucket) {
 			return FilterTimeUnaligned, nil
 		}
-		filter.Field = r.columns[at].Name
+		filter.Field = out.prefix + r.columns[at].Name
 		out.question.Filters = append(out.question.Filters, filter)
 	}
 	if len(missing) > 0 {

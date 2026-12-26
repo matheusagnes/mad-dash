@@ -159,8 +159,17 @@ func (m *Model) With(metrics ...model.Metric) (*Model, error) {
 func (m *Model) Field(name string) *model.Field   { return m.fields[name] }
 func (m *Model) Metric(name string) *model.Metric { return m.metrics[name] }
 
-// Parts are the metrics that a metric is made of, each once: itself, unless it has an
-// expression.
+// Uses are the metrics in the expression of a metric, none for one that has no expression.
+func (m *Model) Uses(name string) []string {
+	if node := m.formulas[name]; node != nil {
+		return expr.Fields(node)
+	}
+
+	return nil
+}
+
+// Parts are the metrics without an expression that a metric is made of, each once. One that
+// has none is made of itself.
 func (m *Model) Parts(name string) []*model.Metric {
 	var parts []*model.Metric
 	seen := map[string]bool{}
@@ -170,27 +179,16 @@ func (m *Model) Parts(name string) []*model.Metric {
 			return
 		}
 		seen[name] = true
-		node := m.formulas[name]
-		if node == nil {
+		if m.formulas[name] == nil {
 			parts = append(parts, m.metrics[name])
-
-			return
 		}
-		for _, part := range expr.Fields(node) {
-			walk(part)
+		for _, used := range m.Uses(name) {
+			walk(used)
 		}
 	}
 	walk(name)
 
 	return parts
-}
-
-// IsSensitive tells whether a small error in the parts of a metric can make a large one in
-// it, or decide otherwise.
-func (m *Model) IsSensitive(name string) bool {
-	node := m.formulas[name]
-
-	return node != nil && (expr.IsSensitive(node) || slices.ContainsFunc(expr.Fields(node), m.IsSensitive))
 }
 
 // UnknownMetric is the error for a name that is not of a metric.
