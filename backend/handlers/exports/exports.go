@@ -17,7 +17,7 @@ import (
 
 // Index has the exports of the person, the last one first.
 func Index(r *web.Request) *web.Response {
-	found, err := exports.Of(r).OrderByDesc("id").Limit(50).Get(r)
+	found, err := exports.Member(r).Files(r).OrderByDesc("id").Limit(50).Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -38,7 +38,7 @@ func Store(r *web.Request) *web.Response {
 	data, err = data.Validate(r,
 		input.F("format", "required|string", input.In(exports.Formats...)),
 		input.F("raw", "sometimes|boolean"),
-		input.F("locale", "sometimes|nullable|string", input.In("pt-BR", "en", "es")),
+		input.F("locale", "sometimes|nullable|string", input.In(Locales...)),
 		input.F("dash", "sometimes|nullable|string|max:26"),
 		input.F("mode", "sometimes|nullable|string", input.In("draft")),
 		input.F("params", "sometimes|nullable"),
@@ -55,12 +55,7 @@ func Store(r *web.Request) *web.Response {
 	var locale *string
 	// Nobody reads a PDF but a person.
 	if raw, _ := data.Get("raw"); raw != true || data.String("format") == string(sheet.PDF) {
-		if locale = data.StringOrNil("locale"); locale == nil {
-			locale = tenant.Organization(r).Locale()
-		}
-		if locale == nil {
-			locale = new("en")
-		}
+		locale = Reader(r, data)
 	}
 	export, err := exports.Ask(r, may, r.PathValue("ulid"), data, data.String("format"), locale)
 	if err != nil {
@@ -70,9 +65,47 @@ func Store(r *web.Request) *web.Response {
 	return api.OK(export.Summary()).WithStatus(http.StatusAccepted)
 }
 
+// StoreBoard asks for a whole dashboard in PDF, with the filters as the person has them.
+func StoreBoard(r *web.Request) *web.Response {
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data, err = data.Validate(r,
+		input.F("locale", "sometimes|nullable|string", input.In(Locales...)),
+		input.F("mode", "sometimes|nullable|string", input.In("draft")),
+		input.F("params", "sometimes|nullable"),
+		input.F("filters", "sometimes|nullable"),
+	)
+	if err != nil {
+		return web.Fail(err)
+	}
+	export, err := exports.AskBoard(r, exports.Member(r), r.PathValue("ulid"), data, *Reader(r, data))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(export.Summary()).WithStatus(http.StatusAccepted)
+}
+
+// Locales are the languages that a file is written in.
+var Locales = []string{"pt-BR", "en", "es"}
+
+// Reader is the language of a file: the one that was asked for, or the one of the organization.
+func Reader(r *web.Request, data input.Data) *string {
+	if locale := data.StringOrNil("locale"); locale != nil {
+		return locale
+	}
+	if locale := tenant.Organization(r).Locale(); locale != nil {
+		return locale
+	}
+
+	return new("en")
+}
+
 // Show tells how far an export is.
 func Show(r *web.Request) *web.Response {
-	export, err := exports.Find(r, r.PathValue("ulid"))
+	export, err := exports.Member(r).Find(r, r.PathValue("ulid"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -81,11 +114,7 @@ func Show(r *web.Request) *web.Response {
 }
 
 func File(r *web.Request) *web.Response {
-	may, err := permissions.Of(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	path, name, err := exports.File(r, may, r.PathValue("ulid"))
+	path, name, err := exports.Member(r).File(r, r.PathValue("ulid"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -95,7 +124,7 @@ func File(r *web.Request) *web.Response {
 
 // Destroy deletes the file, or stops one that is being made.
 func Destroy(r *web.Request) *web.Response {
-	export, err := exports.Find(r, r.PathValue("ulid"))
+	export, err := exports.Member(r).Find(r, r.PathValue("ulid"))
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -21,7 +21,7 @@
 
 import type { CSSProperties } from 'react';
 import type { StageAnnotation, StagesBlock } from './types';
-import { formatNumber, getBlockLocale } from './format';
+import { formatNumber, formatPlain } from './format';
 
 const DEFAULT_INDENT = 8;
 
@@ -44,7 +44,7 @@ function Annotation({ a, block }: { a: StageAnnotation; block: StagesBlock }) {
   // than delegated to Intl's percent style, which would scale them again.
   const pct = a.kind !== 'delta';
   const value = pct
-    ? `${a.value.toLocaleString(getBlockLocale(), { maximumFractionDigits: 2 })}%`
+    ? `${formatPlain(a.value)}%`
     : formatNumber(a.value, a.format ?? block.format);
   return (
     <div className={'stg-note tone-' + (a.tone ?? 'neutral')}>

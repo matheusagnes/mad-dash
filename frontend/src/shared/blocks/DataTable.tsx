@@ -8,11 +8,10 @@ import { dataActionLabel, tableRegionLabel } from './accessibility';
 import type { BadgeItem, TableBlock, TableColumn } from './types';
 import { Icon } from './Icon';
 import { Badge } from './Badge';
-import { formatLabel, formatNumber, safeLinkHref } from './format';
+import { formatNumber, safeLinkHref } from './format';
 import { Looked } from './Look';
 import { lookProps } from './look-props';
-
-type Row = Record<string, string | number | BadgeItem>;
+import { type Row, tableModel, totalOf, written } from './table-model';
 
 /**
  * One cell's content. Order matters: badges are their own value shape, link
@@ -46,22 +45,13 @@ function Cell({ c, v }: { c: TableColumn; v: Row[string] }) {
   return <>{written(v, c)}</>;
 }
 
-function written(v: Row[string], c: TableColumn): string {
-  if (typeof v === 'object' && v !== null) return v.label;
-  if (typeof v === 'number' && c.format?.kind !== 'date') return formatNumber(v, c.format);
-  return formatLabel(String(v ?? ''), c.format);
-}
-
 function cellCls(c: TableColumn): string {
   return [c.align === 'right' ? 'r' : '', c.mono ? 'mono' : '', c.strong ? 'strong' : '']
     .join(' ')
     .trim();
 }
 
-/**
- * Subtotal/total row: label in the 1st column, sums in the `totals` columns.
- * An average or a ratio has no sum: its total is the one `known` by the server.
- */
+/** Subtotal/total row: label in the 1st column, sums in the `totals` columns. */
 function TotalRow({
   label,
   cols,
@@ -80,17 +70,10 @@ function TotalRow({
   known?: Record<string, number>;
   cls: string;
 }) {
-  const total = ({ key, format }: TableColumn) => {
-    if (format?.noSum) return known?.[key];
-    return (
-      sums?.[key] ??
-      rows.reduce((acc, r) => acc + (typeof r[key] === 'number' ? (r[key] as number) : 0), 0)
-    );
-  };
   return (
     <tr className={cls}>
       {cols.map((c, ci) => {
-        const value = ci > 0 && totals.includes(c.key) ? total(c) : undefined;
+        const value = ci > 0 && totals.includes(c.key) ? totalOf(c, rows, sums, known) : undefined;
         return (
           <td key={ci} className={cellCls(c)} data-value={value}>
             {ci === 0 ? label : value === undefined ? '' : formatNumber(value, c.format)}
@@ -112,14 +95,10 @@ export function DataTable({
   /** Fired with the ORIGINAL row index (aligned with block.rows / block.k) — feeds drill-down. */
   onRowClick?: (rowIndex: number) => void;
 }) {
-  const grouped = block.groupBy !== undefined;
-  // The grouping column becomes the band — it disappears from the body.
-  const cols = grouped ? block.columns.filter((c) => c.key !== block.groupBy) : block.columns;
-  const totals = (block.totals ?? []).filter((k) => cols.some((c) => c.key === k));
   const meta = reader?.meta;
   const partial = isPart(meta);
-  // The sum of a page would look like the one of the table.
-  const showGrand = totals.length > 0 && block.grandTotal !== false && (!partial || !!block.sums);
+  const { cols, totals, groups, showGrand } = tableModel(block, partial);
+  const grouped = groups !== null;
 
   const region = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLTableElement>(null);
@@ -144,25 +123,6 @@ export function DataTable({
     region.current?.focus({ preventScroll: true });
     return document.execCommand('copy');
   };
-
-  // Groups in order of first appearance of the value. `indices` keeps the
-  // ORIGINAL row positions so onRowClick stays aligned with block.rows/k.
-  const groups: Array<{ label: string; rows: Row[]; indices: number[] }> = [];
-  if (grouped) {
-    const byLabel = new Map<string, { label: string; rows: Row[]; indices: number[] }>();
-    block.rows.forEach((row, index) => {
-      const v = row[block.groupBy!];
-      const label = typeof v === 'object' && v !== null ? (v as BadgeItem).label : String(v ?? '—');
-      let g = byLabel.get(label);
-      if (!g) {
-        g = { label, rows: [], indices: [] };
-        byLabel.set(label, g);
-        groups.push(g);
-      }
-      g.rows.push(row);
-      g.indices.push(index);
-    });
-  }
 
   const looks = new Map(block.looks?.map((l) => [l.col, l.cells]));
   const bodyRow = (row: Row, key: string | number, index: number) => (
@@ -241,8 +201,7 @@ export function DataTable({
           </thead>
           <tbody>
             {!grouped && block.rows.map((row, ri) => bodyRow(row, ri, ri))}
-            {grouped &&
-              groups.map((g, gi) => (
+            {groups?.map((g, gi) => (
                 <Fragment key={gi}>
                   <tr className="tbl-group">
                     <td colSpan={cols.length}>

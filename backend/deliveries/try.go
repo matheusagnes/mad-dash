@@ -89,6 +89,7 @@ type try[M delivery] struct {
 	column string
 	of     func(*M) *db.JSON[models.DeliveryState]
 	state  models.DeliveryState
+	before string // the reason of the one before
 }
 
 // begin takes a delivery that is ready, or returns nil. Two servers that get here together
@@ -108,6 +109,9 @@ func (t *try[M]) begin(ctx context.Context, ready func(*M) (bool, error)) (*M, e
 		}
 		if ok, err := ready(row); err != nil || !ok {
 			return err
+		}
+		if last := t.of(row); last != nil {
+			t.before = last.V.Reason
 		}
 		t.state = models.DeliveryState{Run: rand.Text()}
 		t.state.Status, t.state.StartedAt = "started", *api.Time(&now)

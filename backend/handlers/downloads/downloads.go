@@ -17,7 +17,7 @@ import (
 // Fields are what a file is of. The one of a dashboard has all of its cards.
 func Fields() []input.Field {
 	return []input.Field{
-		input.F("format", "required|string", input.In("csv", "xlsx", "png", "pdf")),
+		input.F("format", "required|string", input.In("csv", "xlsx", "png")),
 		input.F("widget", "sometimes|nullable|string|max:26"),
 	}
 }

@@ -5,16 +5,17 @@ import { beforeAll, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
 import { renderWithProviders } from '@/features/dashboards/__tests__/test-utils';
 import { setupTestServer } from '@/test/msw';
-import type { TableExport } from '../api';
+import type { ExportedFile } from '../api';
 import { ExportModal } from './ExportModal';
 
 const download = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/download', () => ({ downloadBlob: download }));
 const server = setupTestServer();
 
-const file: TableExport = {
+const file: ExportedFile = {
   ulid: 'e1',
   widgetUlid: 'w1',
+  dashboardUlid: null,
   name: 'Vendas',
   format: 'csv',
   raw: false,
@@ -39,7 +40,7 @@ beforeAll(async () => {
 });
 
 it('asks for the table as it is read, follows the file and downloads it', async () => {
-  let files: TableExport[] = [];
+  let files: ExportedFile[] = [];
   let sent: unknown;
   server.use(
     http.get('*/api/v1/exports', () => {
@@ -84,7 +85,7 @@ it('asks for the table as it is read, follows the file and downloads it', async 
 });
 
 it('says why a file was not made, and lets one go', async () => {
-  let files: TableExport[] = [
+  let files: ExportedFile[] = [
     { ...file, status: 'failed', error: 'query.timeout' },
     { ...file, ulid: 'e2', name: 'Pedidos', truncated: true },
   ];
