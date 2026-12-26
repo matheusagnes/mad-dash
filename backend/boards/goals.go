@@ -2,17 +2,21 @@ package boards
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"slices"
 	"strconv"
 	"time"
 
+	"go.laravel.com/db"
+
 	"app/api"
-	"app/content"
+	"app/customers"
 	"app/engine/block"
 	"app/engine/calculation"
 	"app/engine/dashboard"
+	"app/engine/failure"
 	"app/engine/model"
 	"app/engine/result"
 	"app/engine/sqlgen"
@@ -172,7 +176,7 @@ func (d *drawer) numberOf(ctx context.Context, ulid string) (number float64, isT
 	if d.request.borrowed || len(d.pinned) > 0 {
 		return 0, false, nil
 	}
-	other, request, err := d.beside(ctx, ulid)
+	other, request, err := d.beside(ctx, d.request, ulid)
 	if err == nil && other != nil {
 		request.borrowed = true
 		var drawing *Drawing
@@ -199,12 +203,12 @@ func (d *drawer) numberOf(ctx context.Context, ulid string) (number float64, isT
 
 // beside finds another card as the reader sees it: on the same dashboard, with its filters, or by
 // itself, for a member. Visitors have only what was published.
-func (d *drawer) beside(ctx context.Context, ulid string) (*Card, *Request, error) {
-	isStudio := d.request.Access.Studio
-	if d.document != nil && slices.Contains(d.document.Layout.Widgets(), ulid) {
-		request := *d.request
+func (c *Card) beside(ctx context.Context, asked *Request, ulid string) (*Card, *Request, error) {
+	isStudio := asked.Access.Studio
+	if c.document != nil && c.document.Has(ulid) {
+		request := *asked
 		request.Table = nil
-		card, err := d.document.Card(ctx, ulid)
+		card, err := c.document.Card(ctx, ulid)
 		// What a visitor may open was decided for the whole dashboard. A member may not see all of
 		// it, and the people of a customer are members.
 		if err != nil || !isStudio && !tenant.External(ctx) {
@@ -224,13 +228,48 @@ func (d *drawer) beside(ctx context.Context, ulid string) (*Card, *Request, erro
 	if err != nil {
 		return nil, nil, err
 	}
-	w, err := content.Find[models.Widget](ctx, may, ulid)
-	if err != nil {
+	request := &Request{Access: asked.Access, Origin: asked.Origin, Fresh: asked.Fresh, Live: asked.Live}
+	card, err := Find(ctx, may, request, ulid, "", false)
+	if err != nil || card.Widget.DashboardID != nil { // it needs the filters of a dashboard that is not this one
 		return nil, nil, err
 	}
-	card, err := Live(ctx, w)
+	// What is of a customer may be sent to them, and has only what is of them.
+	place := c.Widget.CollectionID
+	if asked.Dashboard != nil {
+		place = asked.Dashboard.CollectionID
+	}
+	customer, err := customers.Of(ctx, place)
+	if err != nil || customer == nil {
+		return card, request, err
+	}
+	other, err := customers.Of(ctx, card.Widget.CollectionID)
+	if err != nil || other == nil || other.ID != customer.ID {
+		return nil, nil, err
+	}
 
-	return card, &Request{Access: d.request.Access, Origin: d.request.Origin, Fresh: d.request.Fresh, Live: d.request.Live}, err
+	return card, request, nil
+}
+
+// Lenders are the other cards that the reader sees a number of here, as a goal.
+func (c *Card) Lenders(ctx context.Context, request *Request) ([]*Card, error) {
+	var lenders []*Card
+	for _, line := range c.Spec.Display.Style.Goals {
+		if line.Card == "" {
+			continue
+		}
+		other, _, err := c.beside(ctx, request, line.Card)
+		_, refused := errors.AsType[*api.Error](err)
+		_, broken := errors.AsType[*failure.Error](err)
+		switch {
+		case refused, broken, db.IsNotFound(err):
+		case err != nil:
+			return nil, err
+		case other != nil:
+			lenders = append(lenders, other)
+		}
+	}
+
+	return lenders, nil
 }
 
 // GoalNow is how a goal is doing in the period that today is in.
