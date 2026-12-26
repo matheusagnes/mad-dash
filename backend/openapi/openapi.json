@@ -43,6 +43,12 @@
       },
       "AccessGroupSummary": {
         "properties": {
+          "abilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "agentTools": {
             "items": {
               "type": "string"
@@ -87,6 +93,7 @@
           }
         },
         "required": [
+          "abilities",
           "agentTools",
           "assistantMonthly",
           "description",
@@ -126,6 +133,12 @@
       },
       "AccountsOrganization": {
         "properties": {
+          "abilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "brand": {
             "anyOf": [
               {
@@ -156,6 +169,9 @@
           },
           "external": {
             "type": "boolean"
+          },
+          "formats": {
+            "$ref": "#/components/schemas/Formats"
           },
           "locale": {
             "type": [
@@ -198,6 +214,7 @@
           }
         },
         "required": [
+          "abilities",
           "createdAt",
           "current",
           "downloads",
@@ -4702,6 +4719,9 @@
           "unavailableWidgets": {
             "type": "integer"
           },
+          "unsaid": {
+            "type": "integer"
+          },
           "version": {
             "type": "integer"
           }
@@ -5462,6 +5482,9 @@
               "null"
             ]
           },
+          "first": {
+            "type": "integer"
+          },
           "kind": {
             "type": "string"
           },
@@ -5528,6 +5551,23 @@
             "type": "string"
           },
           "unit": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Formats": {
+        "properties": {
+          "dates": {
+            "type": "string"
+          },
+          "firstWeekday": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "numbers": {
             "type": "string"
           }
         },
@@ -5958,6 +5998,9 @@
           "email": {
             "type": "string"
           },
+          "manages": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -5973,6 +6016,7 @@
         },
         "required": [
           "email",
+          "manages",
           "name",
           "permission",
           "ulid"
@@ -6039,6 +6083,9 @@
           "email": {
             "type": "string"
           },
+          "manages": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -6048,6 +6095,7 @@
         },
         "required": [
           "email",
+          "manages",
           "name",
           "ulid"
         ],
@@ -8433,6 +8481,12 @@
           "aggregation": {
             "type": "string"
           },
+          "attachments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "channels": {
             "items": {
               "type": "string"
@@ -8471,6 +8525,12 @@
               }
             ]
           },
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "lastTriggeredAt": {
             "type": [
               "string",
@@ -8489,6 +8549,15 @@
           "needsAccessReview": {
             "type": "boolean"
           },
+          "nextCheckAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "once": {
+            "type": "boolean"
+          },
           "operator": {
             "type": "string"
           },
@@ -8497,6 +8566,15 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "threshold": {
             "type": "number"
@@ -8513,17 +8591,23 @@
         },
         "required": [
           "aggregation",
+          "attachments",
           "channels",
           "cooldownMinutes",
           "createdAt",
           "enabled",
           "evaluation",
+          "groups",
           "lastTriggeredAt",
           "lastValue",
           "metricPath",
           "needsAccessReview",
+          "nextCheckAt",
+          "once",
           "operator",
           "recipients",
+          "schedule",
+          "summary",
           "threshold",
           "ulid",
           "updatedAt"
@@ -8532,6 +8616,9 @@
       },
       "NotificationsChannel": {
         "properties": {
+          "chat": {
+            "type": "string"
+          },
           "createdAt": {
             "type": [
               "string",
@@ -8610,6 +8697,25 @@
         ],
         "type": "object"
       },
+      "NotificationsGroup": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "people": {
+            "type": "integer"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "people",
+          "ulid"
+        ],
+        "type": "object"
+      },
       "NotificationsSubscription": {
         "properties": {
           "attachments": {
@@ -8661,6 +8767,12 @@
               "type": "string"
             },
             "type": "object"
+          },
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "hour": {
             "type": "integer"
@@ -8716,6 +8828,12 @@
               "null"
             ]
           },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "timezone": {
             "type": "string"
           },
@@ -8743,6 +8861,7 @@
           "delivery",
           "enabled",
           "filters",
+          "groups",
           "hour",
           "insight",
           "lastSentAt",
@@ -8755,6 +8874,7 @@
           "replyTo",
           "scheduleKind",
           "subject",
+          "summary",
           "timezone",
           "ulid",
           "updatedAt",
@@ -8942,6 +9062,9 @@
               "string",
               "null"
             ]
+          },
+          "formats": {
+            "$ref": "#/components/schemas/Formats"
           },
           "locale": {
             "type": [
@@ -9907,6 +10030,12 @@
       },
       "Rhythm": {
         "properties": {
+          "cron": {
+            "type": "string"
+          },
+          "every": {
+            "type": "integer"
+          },
           "hour": {
             "type": "integer"
           },
@@ -10188,6 +10317,9 @@
           "email": {
             "type": "string"
           },
+          "manages": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -10201,6 +10333,7 @@
         "required": [
           "active",
           "email",
+          "manages",
           "name",
           "role",
           "ulid"
@@ -10407,6 +10540,19 @@
       },
       "SQLSnippetSummary": {
         "properties": {
+          "canEdit": {
+            "type": "boolean"
+          },
+          "collection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SnippetFolder"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "type": [
               "string",
@@ -10437,6 +10583,8 @@
           }
         },
         "required": [
+          "canEdit",
+          "collection",
           "createdAt",
           "description",
           "name",
@@ -10447,8 +10595,39 @@
         ],
         "type": "object"
       },
+      "Said": {
+        "properties": {
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          },
+          "tokens": {
+            "items": {
+              "$ref": "#/components/schemas/Token"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "missing",
+          "text",
+          "tokens"
+        ],
+        "type": "object"
+      },
       "Schedule": {
         "properties": {
+          "cron": {
+            "type": "string"
+          },
+          "every": {
+            "type": "integer"
+          },
           "hour": {
             "type": "integer"
           },
@@ -10771,6 +10950,21 @@
           "skippedAt",
           "startedAt",
           "steps"
+        ],
+        "type": "object"
+      },
+      "SnippetFolder": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "ulid"
         ],
         "type": "object"
       },
@@ -12280,6 +12474,21 @@
         ],
         "type": "object"
       },
+      "Token": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "text"
+        ],
+        "type": "object"
+      },
       "Totals": {
         "properties": {
           "colTotals": {
@@ -13664,12 +13873,6 @@
                   },
                   "filters": {},
                   "locale": {
-                    "enum": [
-                      "pt-BR",
-                      "en",
-                      "es",
-                      null
-                    ],
                     "type": [
                       "string",
                       "null"
@@ -14081,7 +14284,8 @@
                     "enum": [
                       "pt-BR",
                       "en",
-                      "es"
+                      "es",
+                      "fr"
                     ],
                     "type": "string"
                   },
@@ -14270,7 +14474,8 @@
                     "enum": [
                       "pt-BR",
                       "en",
-                      "es"
+                      "es",
+                      "fr"
                     ],
                     "type": "string"
                   },
@@ -18303,6 +18508,97 @@
         "x-scope": "deliveries:read"
       }
     },
+    "/api/v1/dashboards/{dashboard}/subscriptions/summary": {
+      "post": {
+        "description": "PreviewSummary writes the summary of a subscription as it would go now, and tells which numbers it may have. Nothing is stored or sent.",
+        "operationId": "dashboardsSubscriptionsSummary",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dashboard",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "customerUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "filters": {
+                    "items": {
+                      "maxLength": 1000,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Said"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Dashboards, subscriptions, summary",
+        "tags": [
+          "dashboards"
+        ],
+        "x-role": "editor",
+        "x-scope": "deliveries:read"
+      }
+    },
     "/api/v1/dashboards/{ulid}": {
       "delete": {
         "operationId": "dashboardsDestroy",
@@ -18840,12 +19136,6 @@
                 "properties": {
                   "filters": {},
                   "locale": {
-                    "enum": [
-                      "pt-BR",
-                      "en",
-                      "es",
-                      null
-                    ],
                     "type": [
                       "string",
                       "null"
@@ -21541,6 +21831,59 @@
         ],
         "x-role": "editor",
         "x-scope": "sources:write"
+      }
+    },
+    "/api/v1/datasources/identity": {
+      "get": {
+        "description": "ShowIdentity says which servers the organization may enter with the identity that the cloud gives to this one.",
+        "operationId": "datasourcesIdentity",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "hosts": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "hosts"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Datasources, identity",
+        "tags": [
+          "datasources"
+        ],
+        "x-role": "admin",
+        "x-scope": "sources:read"
       }
     },
     "/api/v1/datasources/{ulid}": {
@@ -24291,6 +24634,7 @@
                       "pt-BR",
                       "en",
                       "es",
+                      "fr",
                       null
                     ],
                     "type": [
@@ -27640,7 +27984,7 @@
         "tags": [
           "metadata"
         ],
-        "x-role": "admin",
+        "x-role": "editor",
         "x-scope": "sources:write"
       },
       "get": {
@@ -27888,7 +28232,7 @@
         "tags": [
           "metadata"
         ],
-        "x-role": "admin",
+        "x-role": "editor",
         "x-scope": "sources:write"
       }
     },
@@ -27968,7 +28312,7 @@
         "tags": [
           "metadata"
         ],
-        "x-role": "admin",
+        "x-role": "editor",
         "x-scope": "sources:read"
       }
     },
@@ -28019,7 +28363,7 @@
         "tags": [
           "metadata"
         ],
-        "x-role": "admin",
+        "x-role": "editor",
         "x-scope": "sources:write"
       },
       "get": {
@@ -28090,7 +28434,7 @@
         "tags": [
           "metadata"
         ],
-        "x-role": "admin",
+        "x-role": "editor",
         "x-scope": "sources:read"
       }
     },
@@ -28207,7 +28551,7 @@
         "tags": [
           "metadata"
         ],
-        "x-role": "admin",
+        "x-role": "editor",
         "x-scope": "sources:read"
       }
     },
@@ -28270,11 +28614,6 @@
                     "type": "string"
                   },
                   "type": {
-                    "enum": [
-                      "email",
-                      "slack",
-                      "webhook"
-                    ],
                     "type": "string"
                   }
                 },
@@ -28685,7 +29024,8 @@
                     "enum": [
                       "pt-BR",
                       "en",
-                      "es"
+                      "es",
+                      "fr"
                     ],
                     "type": "string"
                   }
@@ -29401,6 +29741,48 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "formats": {
+                    "$ref": "#/components/schemas/Formats",
+                    "properties": {
+                      "dates": {
+                        "enum": [
+                          "dmy",
+                          "mdy",
+                          "ymd",
+                          "dmy-dots",
+                          null
+                        ],
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "firstWeekday": {
+                        "maximum": 6,
+                        "minimum": 0,
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "numbers": {
+                        "enum": [
+                          "point",
+                          "comma",
+                          "space",
+                          null
+                        ],
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
                   "homeDashboardUlid": {
                     "maxLength": 26,
                     "type": [
@@ -29413,6 +29795,7 @@
                       "pt-BR",
                       "en",
                       "es",
+                      "fr",
                       null
                     ],
                     "type": [
@@ -31281,6 +31664,51 @@
         "x-scope": "models:read"
       }
     },
+    "/api/v1/recipient-groups": {
+      "get": {
+        "description": "IndexGroups lists the groups that something may be sent to, with how many people each one has.",
+        "operationId": "recipientGroupsIndex",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/NotificationsGroup"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: recipient groups",
+        "tags": [
+          "recipient-groups"
+        ],
+        "x-role": "editor",
+        "x-scope": "deliveries:read"
+      }
+    },
     "/api/v1/search": {
       "get": {
         "description": "Index looks in what the member may know of. Nothing in an answer tells that there is more.",
@@ -31566,6 +31994,7 @@
     },
     "/api/v1/snippets": {
       "get": {
+        "description": "Index leaves out what is in a folder that the member may not see.",
         "operationId": "snippetsIndex",
         "responses": {
           "200": {
@@ -34247,7 +34676,7 @@
     },
     "/api/v1/usage/summary": {
       "get": {
-        "description": "ShowUsage tells administrators what people looked at in the last days, which are the ones of UTC.",
+        "description": "ShowUsage tells what people looked at in the last days, which are the ones of UTC.",
         "operationId": "usageSummary",
         "parameters": [
           {
@@ -35245,12 +35674,6 @@
                     "type": "string"
                   },
                   "locale": {
-                    "enum": [
-                      "pt-BR",
-                      "en",
-                      "es",
-                      null
-                    ],
                     "type": [
                       "string",
                       "null"
@@ -35361,12 +35784,6 @@
                     "type": "string"
                   },
                   "locale": {
-                    "enum": [
-                      "pt-BR",
-                      "en",
-                      "es",
-                      null
-                    ],
                     "type": [
                       "string",
                       "null"
@@ -35474,12 +35891,6 @@
                     "type": "string"
                   },
                   "locale": {
-                    "enum": [
-                      "pt-BR",
-                      "en",
-                      "es",
-                      null
-                    ],
                     "type": [
                       "string",
                       "null"
@@ -35783,12 +36194,6 @@
                     "type": "string"
                   },
                   "locale": {
-                    "enum": [
-                      "pt-BR",
-                      "en",
-                      "es",
-                      null
-                    ],
                     "type": [
                       "string",
                       "null"
@@ -36546,6 +36951,16 @@
                         "status": {
                           "type": "string"
                         },
+                        "summary": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/Said"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "truncated": {
                           "type": "boolean"
                         },
@@ -36590,7 +37005,7 @@
           "widgets"
         ],
         "x-role": "editor",
-        "x-scope": "deliveries:write"
+        "x-scope": "deliveries:read"
       }
     },
     "/api/v1/widgets/{widget}/closed-reports": {

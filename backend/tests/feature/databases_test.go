@@ -3,6 +3,7 @@ package feature_test
 import (
 	"cmp"
 	"encoding/json/v2"
+	"fmt"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -420,12 +421,12 @@ func TestWhatEachGrantLetsPeopleAsk(t *testing.T) {
 	}
 
 	owner.Post("/api/v1/browse/datasources/"+source.ULID+"/sync", nil).AssertOK()
-	most := 100
+	turned, most := ulidOf(t, made(owner, "Turned", built()).AssertStatus(http.StatusCreated).Body), 100
 	attempts := map[string]func() *webtest.Response{
 		"builder: a card":    func() *webtest.Response { return made(editor, "Mine", built()) },
 		"builder: a preview": func() *webtest.Response { return editor.PostJSON(widgets+"/preview", built()) },
 		"builder: a question": func() *webtest.Response {
-			return editor.PostJSON("/api/v1/datasets/"+dataset.ULID+"/preview", map[string]any{"query": map[string]any{"dimensions": []any{}, "metrics": []any{map[string]string{"metric": "revenue"}}}})
+			return editor.PostJSON("/api/v1/datasets/"+dataset.ULID+"/preview", map[string]any{"query": map[string]any{"dimensions": []any{}, "metrics": []string{"revenue"}}})
 		},
 		"builder: the spec": func() *webtest.Response {
 			most++ // the same question again changes nothing, and asks nothing
@@ -441,10 +442,10 @@ func TestWhatEachGrantLetsPeopleAsk(t *testing.T) {
 			return editor.Get("/api/v1/browse/tables/profile?table=orders&datasource=" + source.ULID)
 		},
 		"builder: an x-ray": func() *webtest.Response {
-			return editor.PostJSON("/api/v1/xray", map[string]any{"datasource": source.ULID, "table": "orders"})
+			return editor.PostJSON("/api/v1/browse/xray", map[string]any{"datasource": source.ULID, "table": "orders"})
 		},
 		"builder: one of the model": func() *webtest.Response {
-			return editor.PostJSON("/api/v1/xray", map[string]any{"dataset": dataset.ULID})
+			return editor.PostJSON("/api/v1/browse/xray", map[string]any{"dataset": dataset.ULID})
 		},
 		"builder: a model": func() *webtest.Response {
 			return editor.PostJSON("/api/v1/datasets", map[string]any{"name": "Mine", "dataSourceUlid": source.ULID, "definition": sales()})
@@ -459,9 +460,15 @@ func TestWhatEachGrantLetsPeopleAsk(t *testing.T) {
 		"sql: a snippet": func() *webtest.Response {
 			return editor.PostJSON(snippet+"/write", map[string]any{"dataSourceUlid": source.ULID})
 		},
-		"sql: a card":              func() *webtest.Response { return made(editor, "Mine", typed()) },
-		"sql: a preview":           func() *webtest.Response { return editor.PostJSON(widgets+"/preview", typed()) },
-		"sql: a card that changes": func() *webtest.Response { return editor.PatchJSON(widgets+"/"+fromTable, typed()) },
+		"sql: a card":    func() *webtest.Response { return made(editor, "Mine", typed()) },
+		"sql: a preview": func() *webtest.Response { return editor.PostJSON(widgets+"/preview", typed()) },
+		"sql: a card that changes": func() *webtest.Response {
+			most++
+			other := typed()
+			other["spec"].(map[string]any)["sql"] = fmt.Sprintf("SELECT region FROM orders LIMIT %d", most)
+
+			return editor.PatchJSON(widgets+"/"+turned, other)
+		},
 		"sql: a model": func() *webtest.Response {
 			return editor.PostJSON("/api/v1/datasets", map[string]any{"name": "Mine", "dataSourceUlid": source.ULID, "definition": map[string]any{
 				"base": "sql", "sql": "SELECT region, amount FROM orders", "fields": []any{map[string]any{"name": "region", "column": "region", "type": "string"}}, "metrics": []any{},

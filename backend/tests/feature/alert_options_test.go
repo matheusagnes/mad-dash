@@ -39,8 +39,8 @@ func ulidsOf(people []tests.Person) []string {
 func (w *told) addressees() []string {
 	var all []string
 	for _, email := range w.sent.Emails() {
-		for _, to := range slices.Concat(email.To, email.Cc, email.Bcc) {
-			all = append(all, to.Address)
+		for _, to := range slices.Concat(email.To, email.CC, email.BCC) {
+			all = append(all, to.Email)
 		}
 	}
 	slices.Sort(all)
@@ -124,7 +124,7 @@ func TestTheRowsGoWithAnAlert(t *testing.T) {
 	w.shows(url, `"attachments":["csv","xlsx"]`)
 	w.run()
 	files := w.sent.Emails()[0].Attachments
-	if len(files) != 2 || !strings.HasSuffix(files[0].Name, ".csv") || !strings.HasSuffix(files[1].Name, ".xlsx") {
+	if len(files) != 2 || !strings.HasSuffix(files[0].Name(), ".csv") || !strings.HasSuffix(files[1].Name(), ".xlsx") {
 		t.Fatalf("got %+v", files)
 	}
 	eva := w.client.WithToken(w.eva.Token)
