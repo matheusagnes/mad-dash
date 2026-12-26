@@ -339,7 +339,7 @@ func (w *Word) Write(to io.Writer, table Table, limit int64) error {
 		return err
 	}
 	archive := zip.NewWriter(to)
-	pictures := &pictures{names: map[[sha256.Size]byte]string{}}
+	pictures := &pictures{names: map[[sha256.Size]byte]string{}, before: w.made()}
 	links := map[string]string{} // what to add to the relations of each part
 	out := &bounded{left: limit}
 	add := func(name string, write func()) error {
@@ -389,7 +389,7 @@ func (w *Word) Write(to io.Writer, table Table, limit int64) error {
 		}
 	}
 	for i, content := range pictures.contents {
-		if err := add("word/media/"+pictureName(i), func() { out.write(string(content)) }); err != nil {
+		if err := add("word/media/"+pictures.nameOf(i), func() { out.write(string(content)) }); err != nil {
 			return err
 		}
 	}
@@ -434,15 +434,36 @@ func (b *bounded) write(text string) {
 type pictures struct {
 	contents [][]byte
 	names    map[[sha256.Size]byte]string
+	before   int
 }
 
-func pictureName(i int) string { return "made" + strconv.Itoa(i+1) + ".png" }
+var madeName = regexp.MustCompile(`(?i)made(\d{1,9})`)
+
+// made is the last number of a picture that is in the template already: one that was filled before has
+// the names and the relations of its own.
+func (w *Word) made() int {
+	last := 0
+	for _, one := range w.parts {
+		names := madeName.FindAllStringSubmatch(one.name, -1)
+		if strings.HasSuffix(one.name, ".rels") {
+			names = append(names, madeName.FindAllStringSubmatch(string(one.content), -1)...)
+		}
+		for _, name := range names {
+			number, _ := strconv.Atoi(name[1])
+			last = max(last, number)
+		}
+	}
+
+	return last
+}
+
+func (p *pictures) nameOf(i int) string { return "made" + strconv.Itoa(p.before+i+1) + ".png" }
 
 func (p *pictures) name(content []byte) string {
 	sum := sha256.Sum256(content)
 	name, isKnown := p.names[sum]
 	if !isKnown {
-		name = pictureName(len(p.contents))
+		name = p.nameOf(len(p.contents))
 		p.contents = append(p.contents, content)
 		p.names[sum] = name
 	}
