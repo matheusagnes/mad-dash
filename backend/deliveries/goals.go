@@ -100,7 +100,7 @@ func mark(ctx context.Context, goal *models.Goal, unit string, span target.Span)
 	if err != nil || there {
 		return false, err
 	}
-	owner, err := become(ctx, goal.MarksAsUserID, true)
+	owner, err := become(ctx, goal.MarksAsUserID, true, false)
 	if err != nil {
 		return false, err
 	}
