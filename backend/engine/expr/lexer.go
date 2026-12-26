@@ -40,7 +40,7 @@ var operators = []string{"<=", ">=", "<>", "!=", "=", "<", ">", "+", "-", "*", "
 
 func tokenize(source string) ([]token, error) {
 	if length := utf8.RuneCountInString(source); length > maxLength {
-		return nil, fail(token{Pos: Pos{1, 1}}, fmt.Sprintf("Expression is too long (%d chars, max %d).", length, maxLength))
+		return nil, fail(token{Pos: Pos{1, 1}}, "too_long", fmt.Sprintf("Expression is too long (%d chars, max %d).", length, maxLength))
 	}
 
 	var tokens []token
@@ -65,7 +65,7 @@ func tokenize(source string) ([]token, error) {
 			if t.value, size = quoted(rest); size == 0 {
 				t.value = "'"
 
-				return nil, fail(t, "Unterminated string literal.")
+				return nil, fail(t, "open_text", "Unterminated string literal.")
 			}
 		case isDigit(c):
 			t.kind = number
@@ -76,7 +76,7 @@ func tokenize(source string) ([]token, error) {
 				if decimals == 0 {
 					t.value = rest[:size]
 
-					return nil, fail(t, "Malformed number.")
+					return nil, fail(t, "number", "Malformed number.")
 				}
 			}
 			t.value = rest[:size]
@@ -101,7 +101,7 @@ func tokenize(source string) ([]token, error) {
 				r, _ := utf8.DecodeRuneInString(rest)
 				t.value = string(r)
 
-				return nil, fail(t, fmt.Sprintf("Unexpected character '%c'.", r))
+				return nil, fail(t, "character", fmt.Sprintf("Unexpected character '%c'.", r))
 			}
 			if t.value == "!=" {
 				t.value = "<>"
@@ -147,12 +147,24 @@ func isDigit(c byte) bool { return c >= '0' && c <= '9' }
 
 func isLetter(c byte) bool { return c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
 
-func fail(at token, message string) error {
+// fail refuses with the place, and with a reason to say it in other languages. More has what
+// the reason is about.
+func fail(at token, reason, message string, more ...any) error {
 	var written any
 	if at.value != "" {
 		written = at.value
 	}
 
 	return failure.New(failure.InvalidExpression, message,
-		failure.Details("line", at.Line, "col", at.Col, "token", written))
+		failure.Details(append([]any{"line", at.Line, "col", at.Col, "token", written, "reason", reason}, more...)...))
+}
+
+// Refuse is about a part of an expression that was read.
+func Refuse(node Node, reason, message string, more ...any) error {
+	at := token{Pos: node.At()}
+	if field, ok := node.(*Field); ok {
+		at.value = field.Name
+	}
+
+	return fail(at, reason, message, more...)
 }

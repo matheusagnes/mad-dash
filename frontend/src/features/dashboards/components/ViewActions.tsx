@@ -10,6 +10,7 @@ import {
   Maximize2,
   MoreHorizontal,
   Pencil,
+  Presentation,
   RefreshCw,
   Share2,
 } from 'lucide-react';
@@ -33,12 +34,15 @@ interface Props {
   canEdit: boolean;
   canDistribute?: boolean;
   canDownload?: boolean;
+  hasVersions?: boolean;
   onShare: () => void;
   onSubscribe: () => void;
   onEmbed: () => void;
   onExportXlsx: () => void;
   onExportPdf: () => void;
   onPresent: () => void;
+  /** Asks the assistant for a presentation. Absent where there is no assistant. */
+  onTell?: () => void;
   onRefresh: () => void;
   refreshing: boolean;
   pdfProgress: PdfProgress | null;
@@ -51,12 +55,14 @@ export function ViewActions({
   canEdit,
   canDistribute = true,
   canDownload = true,
+  hasVersions = true,
   onShare,
   onSubscribe,
   onEmbed,
   onExportXlsx,
   onExportPdf,
   onPresent,
+  onTell,
   onRefresh,
   refreshing,
   pdfProgress,
@@ -92,7 +98,12 @@ export function ViewActions({
       )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="icon" aria-label={t('view.moreActions')}>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={t('view.moreActions')}
+            className={canDownload || hasVersions ? undefined : 'hidden'}
+          >
             <MoreHorizontal className="h-4 w-4" aria-hidden />
           </Button>
         </DropdownMenuTrigger>
@@ -135,15 +146,23 @@ export function ViewActions({
                 <FileText className="h-4 w-4" />
                 {t('pdf.button')}
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
+              {hasVersions && <DropdownMenuSeparator />}
             </>
           )}
-          <DropdownMenuItem asChild>
-            <Link to={`/dashboards/${dashboardUlid}/versions`}>
-              <History className="h-4 w-4" />
-              {t('versions')}
-            </Link>
-          </DropdownMenuItem>
+          {onTell && (
+            <DropdownMenuItem onSelect={onTell}>
+              <Presentation className="h-4 w-4" />
+              {t('studies:presenting.button')}
+            </DropdownMenuItem>
+          )}
+          {hasVersions && (
+            <DropdownMenuItem asChild>
+              <Link to={`/dashboards/${dashboardUlid}/versions`}>
+                <History className="h-4 w-4" />
+                {t('versions')}
+              </Link>
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       {canEdit && !isPhone && (

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -23,16 +24,19 @@ type process struct {
 	client  *http.Client
 }
 
+// reading is how long a query of these tests may take.
+var reading = cmp.Or(os.Getenv("MD_LAKE_TIMEOUT"), "2s")
+
 // start runs the engine that people install.
-func start(t *testing.T, folder string) *process {
+func start(t *testing.T, folder string, more ...string) *process {
 	t.Helper()
 	program := os.Getenv("MD_LAKE_COMMAND")
 	if program == "" {
 		t.Skip("MD_LAKE_COMMAND is the engine")
 	}
 	socket := filepath.Join(t.TempDir(), "s")
-	command := exec.Command(program, "-folder", folder, "-socket", socket, "-extensions", os.Getenv("MD_LAKE_EXTENSIONS"),
-		"-temporary", t.TempDir(), "-disk", "128MB", "-timeout", "2s")
+	command := exec.Command(program, append([]string{"read", "-folder", folder, "-socket", socket, "-extensions", os.Getenv("MD_LAKE_EXTENSIONS"),
+		"-temporary", t.TempDir(), "-disk", "128MB", "-timeout", reading}, more...)...)
 	command.Env = []string{} // it needs nothing from around it
 	command.Stderr = os.Stderr
 	if err := command.Start(); err != nil {
@@ -148,12 +152,21 @@ func TestNumbers(t *testing.T) {
 		t.Logf("median %v: %s", median(times), statement)
 	}
 
+	together(t, p, byMonth)
+	if p.peak() > 768 {
+		t.Errorf("the process had %d MB", p.peak())
+	}
+}
+
+// together tells how long 20 people wait who ask at the same time.
+func together(t *testing.T, p *process, statement string) {
+	t.Helper()
 	var all sync.WaitGroup
 	times := make([]time.Duration, 20)
 	for i := range times {
 		all.Go(func() {
 			from := time.Now()
-			if status, body, err := p.ask(byMonth); err != nil || status != 200 {
+			if status, body, err := p.ask(statement); err != nil || status != 200 {
 				t.Errorf("one of 20 at the same time: %d %s %v", status, body, err)
 			}
 			times[i] = time.Since(from)
@@ -161,9 +174,6 @@ func TestNumbers(t *testing.T) {
 	}
 	all.Wait()
 	t.Logf("20 at the same time: median %v, slowest %v; memory: %d MB", median(times), slices.Max(times).Round(time.Millisecond), p.peak())
-	if p.peak() > 768 {
-		t.Errorf("the process had %d MB", p.peak())
-	}
 }
 
 func median(times []time.Duration) time.Duration {

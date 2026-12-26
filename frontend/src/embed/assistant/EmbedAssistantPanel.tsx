@@ -18,6 +18,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmbedApiError } from '../api';
 import { useEmbedStore } from '../store';
+import { brandFile } from '@/shared/look';
 import { askAssistant, type AssistantUsage } from './assistant-api';
 
 /** Server-side cap, mirrored here so a too-long question is never even sent. */
@@ -92,6 +93,7 @@ function AssistantGlyph() {
 export default function EmbedAssistantPanel() {
   const { t } = useTranslation('embed');
   const apiBase = useEmbedStore((s) => s.apiBase);
+  const face = useEmbedStore((s) => s.dashboard?.assistant);
   const dashboardUlid = useEmbedStore((s) => s.dashboardUlid);
 
   const [open, setOpen] = useState(false);
@@ -168,6 +170,8 @@ export default function EmbedAssistantPanel() {
   );
 
   if (revoked) return null;
+  const title = face?.name || t('assistant.title');
+  const icon = brandFile(face?.icon, apiBase);
 
   function periodLabel(period: string | null): string {
     if (period === 'month' || period === 'day' || period === 'hour') {
@@ -223,9 +227,10 @@ export default function EmbedAssistantPanel() {
       }}
     >
       {open && (
-        <section className="embed-ai__panel" role="dialog" aria-label={t('assistant.title')}>
+        <section className="embed-ai__panel" role="dialog" aria-label={title}>
           <header className="embed-ai__head">
-            <span className="embed-ai__title">{t('assistant.title')}</span>
+            {icon && <img className="embed-ai__icon" src={icon} alt="" />}
+            <span className="embed-ai__title">{title}</span>
             <button
               type="button"
               className="embed-ai__close"

@@ -1249,3 +1249,15 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+.md-blocks .block-goal-context span {
+  display: block;
+}
+.md-blocks .block-goal-context .tone-pos {
+  color: var(--pos);
+}
+.md-blocks .block-goal-context .tone-warn {
+  color: var(--warn);
+}
+.md-blocks .block-goal-context .tone-neg {
+  color: var(--neg);
+}

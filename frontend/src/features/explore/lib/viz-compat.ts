@@ -13,8 +13,9 @@
  */
 import { vizMeta } from '@/features/widgets/viz-registry';
 import type { ResultColumn, WellMapping } from '@/features/widgets/types';
-import { questionCalculations } from './question-spec';
-import { isAggregateStep, isGroupStep, type ExploreQuestion, type ExploreViz } from '../types';
+import { endingOf } from '@/features/widgets/lib/steps';
+import { isTogether, questionQuery, summarized } from './question-spec';
+import { isGroupStep, stagesOf, type ExploreQuestion, type ExploreViz } from '../types';
 
 export type VizAccept = { ok: true } | { ok: false; reasonKey: string };
 
@@ -22,13 +23,23 @@ export type VizAccept = { ok: true } | { ok: false; reasonKey: string };
  * The two-well view of a question the registry understands: the FIRST
  * grouping plays the label column, the aggregates play the value columns.
  */
-export function questionMapping(question: ExploreQuestion): WellMapping {
-  const groups = question.steps.filter(isGroupStep).map((step) => step.field);
+export function questionMapping(
+  question: ExploreQuestion,
+  columns: ResultColumn[] = [],
+): WellMapping {
+  const { groups, numbers, calculations } = stagesOf(question.steps).some(isTogether)
+    ? endingOf(questionQuery(question))
+    : // Every column of a saved question goes on.
+      {
+        groups: columns.filter((column) => column.type !== 'number').map(({ name }) => name),
+        numbers: columns.filter((column) => column.type === 'number').map(({ name }) => name),
+        calculations: [],
+      };
   return {
     labelCol: groups[0] ?? null,
     groupCols: groups.slice(1),
-    valueCols: question.steps.filter(isAggregateStep).map((step) => step.metric),
-    calculations: questionCalculations(question.steps).map((calculation) => calculation.name),
+    valueCols: numbers,
+    calculations,
   };
 }
 
@@ -42,13 +53,14 @@ export function vizAccepts(
   columns: ResultColumn[] = [],
 ): VizAccept {
   if (viz === 'pivot') {
-    const groups = question.steps.filter(isGroupStep).length;
-    const metrics = question.steps.filter(isAggregateStep).length;
-    if (groups === 0) return { ok: false, reasonKey: 'explore:viz.reasons.pivotNeedsGroup' };
+    const last = stagesOf(question.steps).at(-1) ?? [];
+    const metrics = summarized(last).length;
+    if (!last.some(isGroupStep))
+      return { ok: false, reasonKey: 'explore:viz.reasons.pivotNeedsGroup' };
     if (metrics === 0) return { ok: false, reasonKey: 'explore:viz.reasons.pivotNeedsMetric' };
     return { ok: true };
   }
-  return vizMeta(viz).accepts(questionMapping(question), columns);
+  return vizMeta(viz).accepts(questionMapping(question, columns), columns);
 }
 
 /** Every viz with its verdict, in switcher order. */

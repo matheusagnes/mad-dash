@@ -364,6 +364,7 @@ function DashboardEditor() {
         <AddWidgetModal
           open={addOpen}
           onOpenChange={setAddOpen}
+          dashboard={ulid}
           // Dedup is document-wide: a widget lives on ONE tab, not per tab.
           layout={widgetItems(doc)}
           onAdd={(ulids) => ulids.forEach(addWidget)}

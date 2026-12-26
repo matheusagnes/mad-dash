@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"go.laravel.com/web"
@@ -42,6 +43,11 @@ func Matching(test func(string) bool) Rule {
 
 		return ok && test(text), nil
 	}}
+}
+
+// OneLine refuses what would end the line of a name, for Matching.
+func OneLine(text string) bool {
+	return !strings.ContainsFunc(text, func(r rune) bool { return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' })
 }
 
 // implicit rules also run for a missing or empty value, and end the field's checks

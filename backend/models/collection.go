@@ -19,6 +19,7 @@ type Collection struct {
 	Description    *string    `json:"-"`
 	Color          *string    `json:"-"`
 	Restricted     bool       `json:"-"`
+	CustomerID     *int64     `json:"-"` // restricted, when there is one
 	CreatedBy      *int64     `json:"-"`
 	CreatedAt      time.Time  `json:"-"`
 	UpdatedAt      time.Time  `json:"-"`

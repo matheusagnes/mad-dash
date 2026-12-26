@@ -19,6 +19,7 @@ import (
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 
+	"app/engine/font"
 	colors "app/engine/look"
 )
 
@@ -40,6 +41,7 @@ type Look struct {
 	Size      int    // of the letters, in points; 0 for one that fits
 	Accent    string // as #1d4ed8, or nothing
 	Stripes   bool   // one row yes, one row no
+	Font      *font.Font
 	Logo      []byte // a PNG, a JPEG or an SVG for the top of each page and of the cover
 	// Header and Footer are in place of the title and of the number of the page.
 	Header, Footer *Band
@@ -114,13 +116,14 @@ type part struct {
 
 // sheet is the Look in the names of Typst.
 type sheet struct {
-	Paper   string `json:"paper"`
-	Accent  string `json:"accent"`
-	Ink     string `json:"ink"` // that is read over the accent
-	Stripes bool   `json:"stripes"`
-	HasLogo bool   `json:"logo"`
-	Header  *Band  `json:"header"`
-	Footer  *Band  `json:"footer"`
+	Paper   string   `json:"paper"`
+	Font    []string `json:"font"`
+	Accent  string   `json:"accent"`
+	Ink     string   `json:"ink"` // that is read over the accent
+	Stripes bool     `json:"stripes"`
+	HasLogo bool     `json:"logo"`
+	Header  *Band    `json:"header"`
+	Footer  *Band    `json:"footer"`
 }
 
 type mark struct {
@@ -137,6 +140,9 @@ type mark struct {
 func (p *Press) Table(ctx context.Context, table Table, lines iter.Seq2[Line, error], to io.Writer) (pages int, err error) {
 	err = p.at(ctx, func(ctx context.Context, d *desk) error {
 		if err := d.logo(table.Look.Logo); err != nil {
+			return err
+		}
+		if err := d.letters(table.Look.Font); err != nil {
 			return err
 		}
 		parts, marks, total, err := d.measure(ctx, table, lines)
@@ -166,6 +172,9 @@ func (p *Press) First(ctx context.Context, table Table, lines []Line) (pages [][
 		if err := d.logo(table.Look.Logo); err != nil {
 			return err
 		}
+		if err := d.letters(table.Look.Font); err != nil {
+			return err
+		}
 		one := shape(table, lines)
 		one.Rows = lines
 		if err := d.write("part.json", one); err != nil {
@@ -192,11 +201,8 @@ func (d *desk) logo(picture []byte) error {
 	if len(picture) == 0 {
 		return nil
 	}
-	if err := os.WriteFile(d.file("logo"), picture, 0o600); err != nil {
-		return fmt.Errorf("paper: %w", err)
-	}
 
-	return nil
+	return d.keep("logo", picture)
 }
 
 func (d *desk) measure(ctx context.Context, table Table, lines iter.Seq2[Line, error]) (parts int, marks []mark, pages int, err error) {
@@ -391,7 +397,7 @@ func shape(table Table, lines []Line) *part {
 	one := &part{
 		Title: written(table.Title, 200), Note: written(table.Note, 200), About: written(table.About, 1000), Lang: table.Lang, Page: table.Page,
 		Size: size, Landscape: count > 6, Columns: make([]column, count), Rows: []Line{},
-		Look: sheet{cmp.Or(look.Paper, "a4"), look.Accent, colors.InkOver(look.Accent), look.Stripes, len(look.Logo) > 0, look.Header.written(), look.Footer.written()},
+		Look: sheet{cmp.Or(look.Paper, "a4"), names(look.Font), look.Accent, colors.InkOver(look.Accent), look.Stripes, len(look.Logo) > 0, look.Header.written(), look.Footer.written()},
 	}
 	if look.Landscape != nil {
 		one.Landscape = *look.Landscape

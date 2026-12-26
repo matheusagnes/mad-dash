@@ -5,6 +5,7 @@
  * (lib/spec-hash.ts tells which is which).
  */
 import { useTranslation } from 'react-i18next';
+import { BRAZIL_STATES } from '@/shared/blocks/brazil-states';
 import type { Block } from '@/shared/blocks/types';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Input } from '@/shared/ui/input';
@@ -18,7 +19,7 @@ import type { ComboRole, DisplayStyle, ResultColumn } from '../../types';
 import { ReaderNotesFields } from './ReaderNotesFields';
 import { ColorField } from './ColorField';
 import { ConditionsEditor, ScaleRange } from './ConditionsEditor';
-import { NumberField } from './fields';
+import { ChoiceField, NumberField } from './fields';
 import { ColumnFormats, FormatFields } from './FormatFields';
 import { GoalsEditor, GuideFields } from './GuideFields';
 
@@ -150,7 +151,9 @@ function GaugeZones() {
   const zones = Array.isArray(style.zones) ? style.zones : [];
   const warnAt = typeof zones[0]?.upTo === 'number' ? zones[0].upTo : '';
   const goodAt = typeof zones[1]?.upTo === 'number' ? zones[1].upTo : '';
-  const max = store.draft.model.goal?.target ?? (typeof style.max === 'number' ? style.max : 100);
+  const goal = store.draft.model.goal;
+  const max =
+    goal && 'target' in goal ? goal.target : typeof style.max === 'number' ? style.max : 100;
 
   const setBand = (which: 'warn' | 'good', raw: string) => {
     const value = raw === '' ? undefined : Number(raw);
@@ -575,6 +578,20 @@ export function PreferencesPanel({
         <ConditionsEditor columns={shown} hasCells={type === 'table'} />
       )}
       <GoalsEditor columns={shown} />
+      {type === 'map_br' && (
+        <ChoiceField
+          label={t('region.title')}
+          hint={t(style.region ? 'region.cityHint' : 'region.stateHint')}
+          value={style.region ?? ''}
+          onChange={(region) => store.patchStyle({ region: region || undefined })}
+          options={[
+            { value: '', label: t('region.states') },
+            ...Object.keys(BRAZIL_STATES)
+              .sort()
+              .map((uf) => ({ value: uf, label: t('region.cities', { uf }) })),
+          ]}
+        />
+      )}
       {SCALE_TYPES.includes(type) && (
         <ScaleRange value={style} onChange={(change) => store.patchStyle(change, 'scale')} />
       )}
@@ -645,9 +662,9 @@ export function PreferencesPanel({
                 onCheckedChange={(checked) =>
                   store.patchStyle({
                     stacked: checked,
-                    // The heights of a stack do not add up on a logarithm.
-                    ...(checked && style.axes?.log
-                      ? { axes: { ...style.axes, log: undefined } }
+                    // The heights of a stack only add up on an even scale.
+                    ...(checked && style.axes?.scale
+                      ? { axes: { ...style.axes, scale: undefined } }
                       : {}),
                   })
                 }
@@ -930,7 +947,8 @@ export function PreferencesPanel({
 
           {SERIES_COLOR_TYPES.includes(type) && <SeriesColors preview={preview} />}
 
-          {type === 'gauge' && <GaugeZones />}
+          {/* The bands are fixed numbers: they would be wrong in the next period. */}
+          {type === 'gauge' && !(periodGoal && 'set' in periodGoal) && <GaugeZones />}
 
           {type === 'stages' && <StagePrefs preview={preview} />}
 

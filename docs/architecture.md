@@ -59,7 +59,7 @@ The [README](../README.md#how-it-works) carries the full index with a line on ea
 short version, roughly in the order you would read them:
 
 **Running it** — [Self-hosting](self-hosting.md) · [Configuration](configuration.md) ·
-[Caching](caching.md) · [Connectors](connectors.md)
+[Caching](caching.md) · [Connectors](connectors.md) · [Connected accounts](connected-accounts.md)
 
 **Modelling** — [Semantic layer](semantic-layer.md) · [Models as code](models-as-code.md)
 · [Table metadata](table-metadata.md)
@@ -69,7 +69,7 @@ short version, roughly in the order you would read them:
 [Organizing & trusting content](governance.md) · [Timelines](timelines.md) ·
 [Lineage](lineage.md)
 
-**Getting data out** — [Embedding](embedding.md) · [Public links](public-links.md) · [Brand and themes](brand-and-themes.md) · [Notifications](notifications.md)
+**Getting data out** — [Embedding](embedding.md) · [Public links](public-links.md) · [Brand and themes](brand-and-themes.md) · [Customers](customers.md) · [Notifications](notifications.md)
 
 **Agents** — [Studio assistant](assistant.md) · [MCP Gateway](mcp.md)
 

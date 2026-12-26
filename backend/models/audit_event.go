@@ -45,14 +45,35 @@ const (
 	SignInRulesChanged AuditAction = "sign_in_rules_changed"
 	SignOnChanged      AuditAction = "sign_on_changed"
 
+	CustomerCreated       AuditAction = "customer_created"
+	CustomerChanged       AuditAction = "customer_changed"
+	CustomerArchived      AuditAction = "customer_archived"
+	CustomerReopened      AuditAction = "customer_reopened"
+	CustomerResumed       AuditAction = "customer_deliveries_resumed"
+	CustomerDeleted       AuditAction = "customer_deleted"
+	CustomerTeamChanged   AuditAction = "customer_team_changed"
+	CustomerPersonAdded   AuditAction = "customer_person_added"
+	CustomerPersonRemoved AuditAction = "customer_person_removed"
+	CustomerContent       AuditAction = "customer_content_changed"
+
 	BrandChanged AuditAction = "brand_changed"
 	ThemeCreated AuditAction = "theme_created"
 	ThemeChanged AuditAction = "theme_changed"
 	ThemeDeleted AuditAction = "theme_deleted"
 
+	AssistantChanged AuditAction = "assistant_changed"
+	ConversationRead AuditAction = "conversation_read"
+
+	LakeAdded      AuditAction = "lake_table_added"
+	LakeEdited     AuditAction = "lake_table_changed"
+	LakeRemoved    AuditAction = "lake_table_removed"
+	LakeLetIn      AuditAction = "lake_copy_published" // although a check held it
+	LakeTurnedAway AuditAction = "lake_copy_discarded"
+
 	KeyCreated AuditAction = "key_created"
 	KeyChanged AuditAction = "key_changed"
 	KeyRevoked AuditAction = "key_revoked"
+	AgentActed AuditAction = "agent_acted" // a program that came through MCP changed something
 )
 
 // AuditActions are all of them, in the order that people read them.
@@ -61,8 +82,12 @@ var AuditActions = []AuditAction{
 	LinkOpened, LinkChanged, LinkClosed, ShareChanged, TokenIssued, TokenRevoked,
 	MemberInvited, InviteCancelled, MemberAdded, MemberRole, MemberRemoved, MemberAttributed, MemberMonitoring, SessionsEnded, FactorWasReset,
 	GroupCreated, GroupChanged, GroupDeleted, AccessChanged, DataRulesChanged, ProtectionChanged, SignInRulesChanged, SignOnChanged,
+	CustomerCreated, CustomerChanged, CustomerArchived, CustomerReopened, CustomerResumed, CustomerDeleted,
+	CustomerTeamChanged, CustomerPersonAdded, CustomerPersonRemoved, CustomerContent,
 	BrandChanged, ThemeCreated, ThemeChanged, ThemeDeleted,
-	KeyCreated, KeyChanged, KeyRevoked,
+	AssistantChanged, ConversationRead,
+	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway,
+	KeyCreated, KeyChanged, KeyRevoked, AgentActed,
 }
 
 // AuditEvent is one line of the trail. It is only ever added: package audit writes it, and

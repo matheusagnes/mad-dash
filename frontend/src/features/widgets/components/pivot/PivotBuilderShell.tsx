@@ -59,6 +59,8 @@ import { SpecSummaryBar } from '../SpecSummaryBar';
 import { DataRail } from '../model/DataRail';
 import { InteractionsSection } from '../interactions/InteractionsSection';
 import { ModelFiltersSection } from '../model/ModelFiltersSection';
+import { scopeOf } from '../../lib/scope';
+import { StepsNotice } from '../StepsNotice';
 import { PivotZones } from './PivotZones';
 import { PivotPreferences } from './PivotPreferences';
 import { BuilderInspector } from '../BuilderInspector';
@@ -101,7 +103,7 @@ export function PivotBuilderShell() {
   const saving = create.isPending || update.isPending;
 
   const runnable = isPivotRunnable(draft.pivot);
-  const canSave = !saving && draft.pivot.datasetUlid !== null && runnable;
+  const canSave = !saving && scopeOf('pivot', draft) !== null && runnable;
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -210,12 +212,13 @@ export function PivotBuilderShell() {
   const save = useCallback(() => {
     const state = useBuilderStore.getState();
     const { draft: current } = state;
-    if (saving || current.pivot.datasetUlid === null || !isPivotRunnable(current.pivot)) return;
+    const scope = scopeOf('pivot', current);
+    if (saving || scope === null || !isPivotRunnable(current.pivot)) return;
 
     const payload: WidgetPayload = {
       name: current.name.trim() || t('untitled'),
       description: current.description.trim() === '' ? null : current.description.trim(),
-      datasetUlid: current.pivot.datasetUlid,
+      ...scope,
       kind: 'pivot',
       spec: draftSpec(current, 'pivot'),
     };
@@ -342,41 +345,49 @@ export function PivotBuilderShell() {
           <BuilderInspector
             mobileFirst
             data={
-              <>
-                <div className="h-80 min-h-0">
-                  <DataRail
-                    dataset={dataset}
-                    datasetLoading={datasetQuery.isPending && draft.pivot.datasetUlid !== null}
-                    onAdd={addFromRail}
-                  />
-                </div>
-                <Accordion type="multiple">
-                  <AccordionItem value="filters">
-                    <AccordionTrigger>{t('panel.filters')}</AccordionTrigger>
-                    <AccordionContent>
-                      <ModelFiltersSection dataset={dataset} />
-                    </AccordionContent>
-                  </AccordionItem>
-                </Accordion>
-              </>
+              draft.pivot.written ? (
+                <StepsNotice widgetUlid={widgetUlid} />
+              ) : (
+                <>
+                  <div className="h-80 min-h-0">
+                    <DataRail
+                      dataset={dataset}
+                      datasetLoading={datasetQuery.isPending && draft.pivot.datasetUlid !== null}
+                      onAdd={addFromRail}
+                    />
+                  </div>
+                  <Accordion type="multiple">
+                    <AccordionItem value="filters">
+                      <AccordionTrigger>{t('panel.filters')}</AccordionTrigger>
+                      <AccordionContent>
+                        <ModelFiltersSection dataset={dataset} />
+                      </AccordionContent>
+                    </AccordionItem>
+                  </Accordion>
+                </>
+              )
             }
             visual={<PivotPreferences columns={preview.columns} />}
             interactions={
               <InteractionsSection
                 kind="pivot"
                 dimensionRefs={[...draft.pivot.rows, ...draft.pivot.cols].map((e) => e.field)}
+                catalog={catalog}
+                isInSteps={draft.pivot.written !== undefined}
               />
             }
           />
 
           <section className="flex min-h-[60vh] min-w-0 flex-col gap-2 p-4 lg:min-h-0">
-            <PivotZones
-              dataset={dataset}
-              catalog={catalog}
-              activeItem={activeItem}
-              activeEntryId={activeEntryId}
-              onAdd={addItem}
-            />
+            {!draft.pivot.written && (
+              <PivotZones
+                dataset={dataset}
+                catalog={catalog}
+                activeItem={activeItem}
+                activeEntryId={activeEntryId}
+                onAdd={addItem}
+              />
+            )}
             <Tabs
               value={tab}
               onValueChange={(value) => setTab(value as typeof tab)}

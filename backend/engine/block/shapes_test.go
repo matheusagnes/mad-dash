@@ -54,6 +54,12 @@ func TestShapes(t *testing.T) {
 			`{"type":"map_br","notices":[{"reason":"unknown_state","count":2,"examples":["Lisboa"]}],` +
 				`"data":[{"uf":"DF","value":5,"shade":{"strength":1}},{"uf":"PR","value":0},{"uf":"SP","value":3,"shade":{"strength":0.6}}]}`,
 		},
+		"municipalities of a state": {
+			answer("city:string n", []any{"Campinas - SP", 1.0}, []any{"3509502", 2.0}, []any{"santos", 0.0}, []any{"Niterói", 9.0}),
+			Spec{Type: widget.Brazil, Style: widget.Style{Region: "SP"}},
+			`{"type":"map_br","notices":[{"reason":"unknown_city","count":1,"examples":["Niterói"]}],"region":"SP",` +
+				`"data":[{"uf":"SP","code":"3509502","name":"Campinas","value":3,"shade":{"strength":1}},{"uf":"SP","code":"3548500","name":"Santos","value":0}]}`,
+		},
 		"averages of one state are not added": {
 			averages, Spec{Type: widget.Brazil},
 			`{"type":"map_br","notices":[{"reason":"repeated_state","count":1,"examples":["São Paulo"]}],` +
@@ -194,18 +200,18 @@ func TestEachCategoryOfAPercentStackIsWhole(t *testing.T) {
 }
 
 func TestALogarithmNeedsNumbersAboveZero(t *testing.T) {
-	style := widget.Style{Axes: &widget.Axes{Log: true, Ticks: 4}}
+	style := widget.Style{Axes: &widget.Axes{Scale: widget.Logarithm, Ticks: 4}}
 	for n, log := range map[float64]bool{1: true, 0: false, -1: false} {
 		block, err := Build(answer("a:string n", []any{"x", n}, []any{"y", 10.0}), Spec{Type: widget.Bar, Style: style})
 		if err != nil {
 			t.Fatal(err)
 		}
 		bar := block.(*Bar)
-		if bar.Axes.Log != log || bar.Axes.Ticks != 4 || len(bar.Notices) > 0 == log {
+		if (bar.Axes.Scale == widget.Logarithm) != log || bar.Axes.Ticks != 4 || len(bar.Notices) > 0 == log {
 			t.Errorf("%v: %+v %v", n, bar.Axes, bar.Notices)
 		}
 	}
-	if !style.Axes.Log {
+	if style.Axes.Scale != widget.Logarithm {
 		t.Error("the choice of the widget changed")
 	}
 }

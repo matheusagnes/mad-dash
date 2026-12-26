@@ -27,11 +27,14 @@ export function LineagePanel({
   node,
   className,
   enabled = true,
+  isOnMap = false,
 }: {
   /** Graph node id, e.g. `dataset:01J…`. */
   node: string;
   className?: string;
   enabled?: boolean;
+  /** It is beside the map, and needs no link to it. */
+  isOnMap?: boolean;
 }) {
   const { t } = useTranslation('lineage');
   const query = useLineageGraph(node, 'both', enabled);
@@ -42,7 +45,9 @@ export function LineagePanel({
 
     const byId = new Map(graph.nodes.map((entry) => [entry.id, entry]));
     const pick = (ids: Set<string>) =>
-      [...ids].map((id) => byId.get(id)).filter((entry): entry is LineageNode => entry !== undefined);
+      [...ids]
+        .map((id) => byId.get(id))
+        .filter((entry): entry is LineageNode => entry !== undefined);
 
     return {
       downstream: groupForImpact(pick(reachable(graph, node, 'downstream'))),
@@ -61,12 +66,14 @@ export function LineagePanel({
           <Network aria-hidden className="h-4 w-4 text-muted-foreground" />
           {t('panel.title')}
         </CardTitle>
-        <Link
-          to={`/linhagem?node=${encodeURIComponent(node)}`}
-          className="text-xs font-medium text-primary hover:underline"
-        >
-          {t('panel.openGraph')}
-        </Link>
+        {!isOnMap && (
+          <Link
+            to={`/linhagem?node=${encodeURIComponent(node)}`}
+            className="text-xs font-medium text-primary hover:underline"
+          >
+            {t('panel.openGraph')}
+          </Link>
+        )}
       </CardHeader>
 
       <CardContent className="flex flex-col gap-4 p-4 pt-0">
@@ -108,7 +115,12 @@ export function LineagePanel({
                   {t('panel.upstream')}
                 </h4>
                 {split.upstream.map((group) => (
-                  <LineageNodeGroup key={group.type} type={group.type} items={group.items} defaultOpen={false} />
+                  <LineageNodeGroup
+                    key={group.type}
+                    type={group.type}
+                    items={group.items}
+                    defaultOpen={false}
+                  />
                 ))}
               </section>
             )}

@@ -20,6 +20,7 @@ import {
   RefreshCw,
   Sparkles,
   X,
+  MousePointer2,
 } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -55,15 +56,7 @@ import { MarkEventLauncher } from '@/features/timelines/components/MarkEventLaun
 import { eventDateAt, temporalAxisOf } from '@/features/timelines/lib/mark-event';
 import { useEditorStore } from '../editor-store';
 import { CardStylePopover } from './CardStylePopover';
-import {
-  chartHit,
-  drillMetaOf,
-  performNavigation,
-  pivotHit,
-  resolveDrill,
-  tableRowHit,
-  type DrillHit,
-} from '../lib/drill';
+import { drillMetaOf, performNavigation } from '../lib/drill';
 import {
   activeFilterKeysForWidget,
   paramsForWidget,
@@ -71,7 +64,12 @@ import {
   renderParamsKey,
 } from '../lib/params';
 import { useDashboardWidget } from '../lib/reader';
-import type { Block, PivotBlock, TableBlock } from '@/shared/blocks/types';
+import { useOpenInExplorer } from '../lib/explorer';
+import { PointXray } from './PointXray';
+import type { Block } from '@/shared/blocks/types';
+import { PointedBlock } from '@/shared/points/PointedBlock';
+import { PointPath } from '@/shared/points/PointPath';
+import { hasMenu, type Point, pointsOf, type Target, WHOLE } from '@/shared/points/points';
 import type { DashboardFilterDef, LayoutItem } from '../types';
 
 // The cell header already shows the widget name; a block-level title would
@@ -101,6 +99,8 @@ interface CellAction {
   label: string;
   icon: ReactNode;
   onSelect: () => void;
+  /** It opens something next to the button, which has to have the focus again before that. */
+  opensHere?: boolean;
   /** Extra classes for the BUTTON form (a destructive hover, say). */
   className?: string;
 }
@@ -133,6 +133,8 @@ function CellActions({
   extra?: ReactNode;
   menuLabel: string;
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const next = useRef<(() => void) | null>(null);
   return (
     <div className="wcell-actions absolute right-1.5 top-1.5 z-20 flex items-center gap-0.5 rounded-md border bg-card p-0.5 opacity-0 shadow-sm transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
       {actions.map((action) => (
@@ -152,6 +154,7 @@ function CellActions({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
+            ref={trigger}
             type="button"
             className={cn(
               ACTION_BUTTON,
@@ -171,9 +174,26 @@ function CellActions({
             <MoreVertical aria-hidden className="h-4 w-4" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-44">
+        <DropdownMenuContent
+          align="end"
+          className="min-w-44"
+          onCloseAutoFocus={(event) => {
+            const run = next.current;
+            next.current = null;
+            if (!run) return;
+            event.preventDefault();
+            trigger.current?.focus();
+            run();
+          }}
+        >
           {actions.map((action) => (
-            <DropdownMenuItem key={action.key} onSelect={action.onSelect}>
+            <DropdownMenuItem
+              key={action.key}
+              onSelect={() => {
+                if (action.opensHere) next.current = action.onSelect;
+                else action.onSelect();
+              }}
+            >
               {action.icon}
               {action.label}
             </DropdownMenuItem>
@@ -269,61 +289,44 @@ export function WidgetCell({
   // rowCount (a payload shape that does not report one) deliberately falls
   // through to the ordinary render rather than claiming emptiness.
   const emptyReason: 'noData' | 'filtered' | null =
-    query.data !== undefined && query.data.meta.rowCount === 0 && !table.reading.where?.length
+    query.data !== undefined &&
+    query.data.meta.rowCount === 0 &&
+    !table.reading.where?.length &&
+    !table.reading.path
       ? activeFilterKeysForWidget(filterDefs, filterValues, item).length > 0
         ? 'filtered'
         : 'noData'
       : null;
   const hideTitle = item.style?.hideTitle === true;
-  const applyHit = (hit: DrillHit | null) => {
-    if (!hit || !drill) return;
-    const action = resolveDrill(
-      drill,
-      hit,
-      filterDefs.map((d) => d.key),
-    );
-    if (!action) return;
-    if (action.kind === 'filter') {
-      pushDrill(
-        action.entries.map(([key, value]) => ({
-          key,
-          value,
-          label: filterDefs.find((d) => d.key === key)?.label,
-        })),
-      );
-      return;
-    }
-    performNavigation(action, navigate);
-  };
-  // "Marcar evento aqui". A temporal chart whose click does NOT resolve a
-  // drill has nothing else to do with that click, so it becomes the fastest
-  // way to annotate the exact bucket the user is looking at. The date comes
-  // from the bucket LABEL the server drew — the studio never re-derives one.
+  const shown = block && applyCardStyle(hideTitle ? block : withoutTitle(block), item.style);
+  const label = (key: string) => filterDefs.find((d) => d.key === key)?.label;
+  const applyFilters = (values: Record<string, string>) =>
+    pushDrill(Object.entries(values).map(([key, value]) => ({ key, value, label: label(key) })));
+  // "Marcar evento aqui". Nobody has to know that a chart over time takes notes: a click on it
+  // offers that too, or does only that when the numbers open nothing. The date comes from the
+  // bucket LABEL the server drew — the studio never re-derives one.
   const [markAt, setMarkAt] = useState<string | null>(null);
-  const temporalLabels = editMode ? null : temporalAxisOf(block);
+  const temporalLabels = editMode || table.reading.path ? null : temporalAxisOf(block);
+  const markEvent = (target: Target) =>
+    temporalLabels && target.kind === 'item'
+      ? [
+          {
+            label: tTimelines('actions.markHere'),
+            run: () => setMarkAt(eventDateAt(temporalLabels, target.index)),
+          },
+        ]
+      : [];
 
-  const clickHandlers = block
-    ? {
-        onDataClick: (p: { dataIndex: number; data?: unknown }) => {
-          if (drill) {
-            const hit = chartHit(block, p);
-            if (hit) {
-              applyHit(hit);
-              return;
-            }
-          }
-          if (temporalLabels) setMarkAt(eventDateAt(temporalLabels, p.dataIndex));
-        },
-        ...(drill
-          ? {
-              onPivotCellClick: (info: { rowPath: string[]; colPath: string[] }) =>
-                applyHit(pivotHit(block as PivotBlock, info)),
-              onTableRowClick: (rowIndex: number) =>
-                applyHit(tableRowHit(block as TableBlock, rowIndex)),
-            }
-          : {}),
-      }
-    : {};
+  const menu = useRef<(() => void) | null>(null);
+  const points = editMode ? null : pointsOf(query.data?.meta);
+  const [xray, setXray] = useState<Point | null>(null);
+  const openInExplorer = useOpenInExplorer({
+    widget: item.widget,
+    params,
+    dashUlid,
+    filters: dashboardFilters,
+    reading: table.reading,
+  });
 
   // "Perguntar ao assistente": open the dock, tell the store WHICH widget the
   // next turn is about, and seed the composer with the opening clause so the
@@ -421,8 +424,23 @@ export function WidgetCell({
             key: 'explore',
             label: t('explore:fromWidget.action'),
             icon: <Compass aria-hidden className="h-3 w-3" />,
-            onSelect: () => void navigate(`/explore?widget=${item.widget}`),
+            onSelect: () =>
+              // With the filters and the clicks, when the server can write them in the question.
+              points?.explore
+                ? void openInExplorer(WHOLE)
+                : void navigate(`/explore?widget=${item.widget}`),
           },
+          ...(hasMenu(block, points ? query.data?.meta : null)
+            ? [
+                {
+                  key: 'points',
+                  label: t('points:open'),
+                  icon: <MousePointer2 aria-hidden className="h-3 w-3" />,
+                  onSelect: () => menu.current?.(),
+                  opensHere: true,
+                },
+              ]
+            : []),
           // Discoverable twin of the click-a-point path: same dialog, the
           // chart's LAST bucket pre-filled ("what happened just now?").
           ...(temporalLabels
@@ -537,6 +555,7 @@ export function WidgetCell({
       )}
 
       <div ref={bodyRef} className="cell-block md-blocks min-h-0 flex-1 overflow-hidden">
+        <PointPath reading={table.reading} onRead={table.onRead} />
         {query.isPending && (
           <div className="flex h-full flex-col gap-2 p-3" aria-live="polite">
             <Skeleton className="h-3 w-3/5" />
@@ -584,17 +603,42 @@ export function WidgetCell({
           </div>
         )}
         <MarkEventLauncher at={markAt} onClose={() => setMarkAt(null)} />
-        {query.data && !query.isError && emptyReason === null && (
-          <BlockRenderer
-            block={applyCardStyle(
-              hideTitle ? query.data.block : withoutTitle(query.data.block),
-              item.style,
-            )}
-            table={editMode ? undefined : table}
-            {...clickHandlers}
+        {query.data && shown && !query.isError && emptyReason === null && !editMode && (
+          <PointedBlock
+            block={query.data.block}
+            shown={shown}
+            meta={query.data.meta}
+            table={table}
+            drill={drill}
+            filters={filterDefs}
+            onFilter={applyFilters}
+            onNavigate={(action) => performNavigation(action, navigate)}
+            onXray={setXray}
+            onExplore={(point) => void openInExplorer(point)}
+            extrasOf={temporalLabels ? markEvent : undefined}
+            menu={menu}
           />
         )}
+        {shown && !query.isError && emptyReason === null && editMode && (
+          <BlockRenderer block={shown} />
+        )}
       </div>
+      {xray && points?.by && (
+        <PointXray
+          name={query.data?.widget.name ?? ''}
+          point={xray}
+          groups={points.by}
+          asked={{
+            widget: item.widget,
+            params,
+            paramsKey: renderParamsKey(params, dashboardFilters),
+            dashUlid,
+            filters: dashboardFilters,
+            reading: table.reading,
+          }}
+          onClose={() => setXray(null)}
+        />
+      )}
       {dataDetailsOpen && (
         <Dialog open onOpenChange={setDataDetailsOpen}>
           <DialogContent>

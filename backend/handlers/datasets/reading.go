@@ -135,7 +135,7 @@ func Preview(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	audit.Viewed(r, audit.OfDataset(dataset), "")
+	audit.Viewed(r, audit.OfDataset(dataset), "", nil)
 
 	type column struct {
 		sqlgen.Column
@@ -257,6 +257,9 @@ func ask(ctx context.Context, dataset *models.Dataset, question sqlgen.Question,
 	}
 	values, err := sqlgen.ResolveParams(m, sent, today)
 	if err != nil {
+		return nil, nil, err
+	}
+	if m, question, err = sqlgen.Last(m, question, source.Engine, nil); err != nil {
 		return nil, nil, err
 	}
 	options := sources.Clock(ctx)

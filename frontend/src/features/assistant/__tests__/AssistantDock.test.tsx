@@ -5,25 +5,23 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
 import { useUiStore } from '@/app/ui-store';
 import { setupTestServer } from '@/test/msw';
-import type { LlmKeySummary } from '../api';
+import type { AssistantInfo, LlmAccount } from '../api';
 import { resetChatIds, useChatStore, type ChatMessage } from '../chat-store';
 import { AssistantDock, contextFromPathname } from '../components/AssistantDock';
-import { renderWithProviders } from './test-utils';
+import { accountsOf, openRouter, renderWithProviders } from './test-utils';
 
 const server = setupTestServer();
 
-const WITH_KEY: LlmKeySummary[] = [
-  { provider: 'openrouter', hasKey: true, keySuffix: '9f2c', defaultModel: 'minimax/minimax-m2' },
-  { provider: 'minimax', hasKey: false, keySuffix: '', defaultModel: null },
-];
+const WITH_KEY = accountsOf({ openrouter: openRouter });
+const WITHOUT_KEY = accountsOf();
 
-const WITHOUT_KEY: LlmKeySummary[] = [
-  { provider: 'openrouter', hasKey: false, keySuffix: '', defaultModel: null },
-  { provider: 'minimax', hasKey: false, keySuffix: '', defaultModel: null },
-];
+const INFO: AssistantInfo = { readable: false, sharedKey: false, quota: null, period: '2026-12' };
 
-function keyHandler(entries: LlmKeySummary[]) {
-  server.use(http.get('*/api/v1/me/llm-keys', () => HttpResponse.json({ data: entries })));
+function keyHandler(entries: LlmAccount[], info: Partial<AssistantInfo> = {}) {
+  server.use(
+    http.get('*/api/v1/me/llm-keys', () => HttpResponse.json({ data: entries })),
+    http.get('*/api/v1/ai/assistant', () => HttpResponse.json({ data: { ...INFO, ...info } })),
+  );
 }
 
 /**
@@ -550,5 +548,90 @@ describe('AssistantDock — composer prefill', () => {
 
     await waitFor(() => expect(composer).toHaveValue('Sobre a análise "Receita": '));
     expect(useChatStore.getState().prefillText).toBeNull();
+  });
+});
+
+describe('AssistantDock — who pays and who reads', () => {
+  it('tells that administrators read it before anything can be written', async () => {
+    let tell = () => {};
+    const told = new Promise<void>((resolve) => (tell = resolve));
+    keyHandler(WITH_KEY);
+    server.use(
+      http.get('*/api/v1/ai/assistant', async () => {
+        await told;
+        return HttpResponse.json({ data: { ...INFO, readable: true } });
+      }),
+    );
+    const send = vi.fn(() => Promise.resolve());
+    useChatStore.setState({ send });
+    renderWithProviders(<AssistantDock />);
+    const composer = await screen.findByLabelText('Mensagem para o assistente');
+    await screen.findByText('Como posso ajudar?');
+    await userEvent.type(composer, 'oi{Enter}');
+    expect(send).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Quais conectores temos?' })).toBeDisabled();
+    tell();
+    expect(
+      await screen.findByText('Administradores da organização podem ler esta conversa.'),
+    ).toBeInTheDocument();
+    await userEvent.type(composer, '{Enter}');
+    expect(send).toHaveBeenCalledWith('oi');
+  });
+
+  it('works with the account of the organization, and shows what is left', async () => {
+    keyHandler(WITHOUT_KEY, {
+      name: 'Nina',
+      sharedKey: true,
+      quota: { whose: 'person', used: 8, limit: 10, remaining: 2 },
+    });
+    renderWithProviders(<AssistantDock />);
+    expect(await screen.findByText('Nina')).toBeInTheDocument();
+    expect(screen.getByTestId('assistant-notice')).toHaveTextContent('Restam 2 de 10 perguntas');
+    await waitFor(() =>
+      expect(screen.getByLabelText('Mensagem para o assistente')).not.toBeDisabled(),
+    );
+  });
+
+  it('does not offer to try again what a limit refused', async () => {
+    keyHandler(WITH_KEY);
+    useChatStore.setState({
+      error: { code: 'ai.limit_reached', message: 'x' },
+      lastUserMessage: 'oi',
+    });
+    renderWithProviders(<AssistantDock />);
+    expect(await screen.findByText(/As perguntas da organização acabaram/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tentar novamente' })).not.toBeInTheDocument();
+  });
+
+  it('stores what the person thinks of an answer, and why', async () => {
+    keyHandler(WITH_KEY);
+    const rated = vi.fn();
+    server.use(
+      http.put('*/api/v1/ai/conversations/c1/messages/m1/rating', async ({ request }) => {
+        rated(await request.json());
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    useChatStore.setState({ conversationId: 'c1' });
+    seedMessages([
+      {
+        id: 'a1',
+        role: 'assistant',
+        answerId: 'm1',
+        parts: [{ kind: 'text', id: 't', text: 'Foram 5.' }],
+      },
+    ]);
+    renderWithProviders(<AssistantDock />);
+    const bad = await screen.findByRole('button', { name: 'Resposta ruim' });
+    await userEvent.click(bad);
+    await waitFor(() => expect(rated).toHaveBeenCalledWith({ rating: 'down' }));
+    expect(bad).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.type(screen.getByLabelText('O que estava errado? (opcional)'), 'Mês errado');
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(rated).toHaveBeenLastCalledWith({ rating: 'down', remark: 'Mês errado' }),
+    );
+    await userEvent.click(bad);
+    await waitFor(() => expect(rated).toHaveBeenLastCalledWith({ rating: null }));
   });
 });

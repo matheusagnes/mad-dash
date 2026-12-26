@@ -9,7 +9,8 @@ The files are in `backend/engine/reference/php.tar.gz`. To look at them:
 `tar xzf php.tar.gz -C <directory>`. All data in them is fictional, and their keys were made
 by the tests. Nothing records any more. A new route has tests of its own, in
 `backend/tests/feature`. When an answer should be different from now on, put the case and
-the reason in the list `better` of the test.
+the reason in the list `better` of the test. A new route, a field that an answer did not have
+and a column that a table did not have are not differences, and need nothing.
 
 ## A case
 

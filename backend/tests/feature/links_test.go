@@ -79,6 +79,9 @@ func TestALinkOrATokenOfOneCardOpensNothingElse(t *testing.T) {
 	if again := linked(t, owner.PostJSON(address+"/public-link", of)); again.Token != single.Token {
 		t.Error("the copies of the address stopped working")
 	}
+	if again := linked(t, owner.PostJSON(address+"/public-link", nil)); again.Token != whole.Token || again.Widget != nil {
+		t.Errorf("the link of the dashboard is taken for the one of its card: %+v", again)
+	}
 	token, _ := issued(t, client, ana, board, of)
 
 	type channel struct {
@@ -130,7 +133,11 @@ func TestALinkOrATokenOfOneCardOpensNothingElse(t *testing.T) {
 	client.Get(public + single.Token).AssertOK()
 	owner.PostJSON(address+"/publish", nil).AssertOK()
 	refused(t, client.Get(public+single.Token), http.StatusNotFound, "resource.not_found")
-	contains(t, owner.Get(address+"/public-links").AssertOK().Body, `"closed":true`)
+	links := owner.Get(address + "/public-links").AssertOK().Body
+	contains(t, links, `"closed":true`)
+	if strings.Contains(links, single.Token) || !strings.Contains(links, whole.Token) {
+		t.Errorf("only the address that opens something is told: %s", links)
+	}
 	client.Get(public + whole.Token).AssertOK()
 
 	owner.Delete(address + "/public-link?widget=" + first).AssertNoContent()
@@ -431,7 +438,9 @@ func TestThePagesOnlyRunWhatIsOurs(t *testing.T) {
 		}
 	}
 	for at, want := range map[[2]string]string{
-		{"/", "https://shop.example/a"}:                               "'self'",
+		{"/", "https://shop.example/a"}: "'self'",
+		// Here a click gives a program the account of the person.
+		{"/conectar?client_id=1&host=https://erp.example", "https://shop.example/a"}: "'self'",
 		{"/embed.html", ""}:                                           "'self' https://shop.example",
 		{"/embed.html", "https://erp.example/a?b"}:                    "'self' https://shop.example https://erp.example",
 		{"/embed.html?host=https://erp.example", ""}:                  "'self' https://shop.example https://erp.example",

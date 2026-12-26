@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -23,6 +24,10 @@ import (
 )
 
 const channels = "/api/v1/notification-channels"
+
+// revenueShown is the number of the shop as a word: the address in an email has a ULID, where any
+// two digits come together sooner or later.
+var revenueShown = regexp.MustCompile(`\b35\b`)
 
 // receiver is a server on this machine that gets what is sent to a webhook.
 type receiver struct {
@@ -241,7 +246,7 @@ func TestNothingIsSentWithoutTheAccessOfWhoSavedIt(t *testing.T) {
 			w.expect(2, 0) // that each one stopped, once
 			for i, about := range []string{"Revenue", "Sales"} {
 				email := w.sent.Emails()[i]
-				if !email.HasTo(lost.warn) || email.Subject != "Not sent any more: "+about || strings.Contains(email.HTML, "35") {
+				if !email.HasTo(lost.warn) || email.Subject != "Not sent any more: "+about || revenueShown.MatchString(email.HTML) {
 					t.Errorf("%v %q", email.To, email.Subject)
 				}
 			}

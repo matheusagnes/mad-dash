@@ -32,8 +32,8 @@ function Explorer() {
   const question = useExploreStore((s) => s.question);
   return (
     <>
-      <StepAdders question={question} catalog={catalog} />
-      <StepTrail question={question} catalog={catalog} sourceName={null} />
+      <StepAdders question={question} catalogs={[catalog]} dataSourceUlid={null} />
+      <StepTrail question={question} catalogs={[catalog]} dataSourceUlid={null} sourceName={null} />
     </>
   );
 }

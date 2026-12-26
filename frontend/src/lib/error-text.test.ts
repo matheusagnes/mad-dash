@@ -7,7 +7,9 @@ import { ApiError } from './http';
 afterAll(() => i18n.changeLanguage('pt-BR'));
 
 const codes = [
-  ...readFileSync('../backend/api/codes.go', 'utf8').matchAll(/^\t\w+ += "([a-z_.]+)"$/gm),
+  ...readFileSync('../backend/api/codes.go', 'utf8').matchAll(
+    /^\t\w+ += "([a-z_.]+)"(?: +\/\/.*)?$/gm,
+  ),
 ].map(([, code]) => code!);
 
 it('has words in every language for all that the server refuses', async () => {

@@ -12,8 +12,9 @@
  *   /explore?model=<ulid>                     start on a saved model
  *   /explore?datasource=<ulid>&table=<name>   start on a raw table
  *   /explore?widget=<ulid>                    start from a saved widget's spec
+ *   /explore?question=<ulid>                  ask about the answer to a saved question
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Compass, Redo2, RotateCcw, Save, Share2, SquarePen, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -31,6 +32,7 @@ import { SourcePicker } from '../components/SourcePicker';
 import { StepAdders } from '../components/StepAdders';
 import { StepTrail } from '../components/StepTrail';
 import { VizSwitcher } from '../components/VizSwitcher';
+import { catalogColumns } from '../lib/catalog';
 import { detailQuestion, filterStepsFromHit } from '../lib/drill-steps';
 import { questionFromWidget } from '../lib/from-widget';
 import { stashHandoff } from '../lib/handoff';
@@ -43,9 +45,9 @@ import {
   saveSession,
 } from '../lib/url-state';
 import { fallbackViz } from '../lib/viz-compat';
-import { useExploreCatalog, useExplorePreview } from '../queries';
+import { useExploreCatalog, useExplorePreview, useStageCatalogs } from '../queries';
 import { nextStepId, useExploreStore } from '../store';
-import { emptyQuestion, isSourceReady, type ExploreQuestion } from '../types';
+import { emptyQuestion, isJoinStep, isSourceReady, stagesOf, type ExploreQuestion } from '../types';
 
 export function ExplorePage() {
   const { t } = useTranslation('explore');
@@ -64,7 +66,8 @@ export function ExplorePage() {
 
   // ---- restore: link → session → seeded source ----
   const widgetUlid = searchParams.get('widget');
-  const widgetQuery = useWidget(widgetUlid ?? undefined);
+  const questionUlid = searchParams.get('question');
+  const widgetQuery = useWidget(widgetUlid ?? questionUlid ?? undefined);
   const restored = useRef(false);
   const hydrate = store.hydrate;
 
@@ -100,6 +103,21 @@ export function ExplorePage() {
       return;
     }
 
+    if (questionUlid !== null) {
+      if (widgetQuery.data === undefined) return;
+      restored.current = true;
+      const seeded = emptyQuestion();
+      seeded.source = {
+        kind: 'question',
+        datasetUlid: null,
+        dataSourceUlid: widgetQuery.data.dataSource?.ulid ?? null,
+        table: null,
+        questionUlid,
+      };
+      hydrate(seeded);
+      return;
+    }
+
     if (widgetUlid !== null) {
       // Waits for the widget; the spec is what seeds the question.
       if (widgetQuery.data === undefined) return;
@@ -128,7 +146,7 @@ export function ExplorePage() {
     restored.current = true;
     const session = loadSession();
     if (session !== null) hydrate(session);
-  }, [searchParams, widgetUlid, widgetQuery.data, hydrate, t]);
+  }, [searchParams, widgetUlid, questionUlid, widgetQuery.data, hydrate, t]);
 
   // ---- persist: URL (replace, so Back leaves /explore) + session ----
   useEffect(() => {
@@ -140,7 +158,8 @@ export function ExplorePage() {
         const next = new URLSearchParams(params);
         next.set(QUESTION_PARAM, token);
         // The seeding params did their job; the token now carries everything.
-        for (const key of ['model', 'datasource', 'table', 'widget', 'new']) next.delete(key);
+        for (const key of ['model', 'datasource', 'table', 'widget', 'question', 'new'])
+          next.delete(key);
         return next;
       },
       { replace: true },
@@ -148,6 +167,13 @@ export function ExplorePage() {
   }, [question, setSearchParams]);
 
   const catalog = useExploreCatalog(question.source);
+  /** What the last question of the chain can name, which is what the result shows. */
+  const catalogs = useStageCatalogs(question, catalog);
+  const names = catalogs[catalogs.length - 1];
+  const columns = useMemo(() => catalogColumns(names), [names]);
+  // They begin with a metric, which the answer to a saved question does not have.
+  const guided = question.source.kind !== 'question';
+  const chained = question.steps.some((step) => step.kind === 'next');
   const preview = useExplorePreview(question);
   const runnable = isQuestionRunnable(question);
 
@@ -156,8 +182,8 @@ export function ExplorePage() {
   // the correction is NOT history (see store.forceViz).
   const forceViz = store.forceViz;
   useEffect(() => {
-    forceViz(fallbackViz(question, catalog.columns));
-  }, [question, catalog.columns, forceViz]);
+    forceViz(fallbackViz(question, columns));
+  }, [question, columns, forceViz]);
 
   // ⌘Z / ⇧⌘Z — the same shortcuts the builder uses.
   useEffect(() => {
@@ -176,11 +202,11 @@ export function ExplorePage() {
 
   const applyFilterHit = useCallback(
     (hit: DrillHit) => {
-      const steps = filterStepsFromHit(hit, catalog.items, question.steps);
+      const steps = filterStepsFromHit(hit, names, stagesOf(question.steps).at(-1));
       if (steps.length === 0) return;
       useExploreStore.getState().addSteps(steps);
     },
-    [catalog.items, question.steps],
+    [names, question.steps],
   );
 
   const applyDetailHit = useCallback(
@@ -206,23 +232,26 @@ export function ExplorePage() {
   };
 
   const openInBuilder = () => {
-    const datasetUlid = question.source.datasetUlid;
-    if (datasetUlid === null) {
+    const { kind, datasetUlid, dataSourceUlid } = question.source;
+    if (kind === 'table') {
       toast.error(t('actions.builderNeedsModel'));
       return;
     }
     stashHandoff({
       kind: questionKind(question),
       datasetUlid,
+      dataSourceUlid,
       name: catalog.sourceName ?? '',
       spec: saveSpec(question),
     });
     void navigate(
-      `/widgets/new?kind=${questionKind(question)}&dataset=${datasetUlid}&from=explore`,
+      `/widgets/new?kind=${questionKind(question)}&${
+        datasetUlid ? `dataset=${datasetUlid}` : `datasource=${dataSourceUlid}`
+      }&from=explore`,
     );
   };
 
-  if (widgetUlid !== null && widgetQuery.isPending) {
+  if ((widgetUlid ?? questionUlid) !== null && widgetQuery.isPending) {
     return <Skeleton className="h-64" />;
   }
 
@@ -286,12 +315,17 @@ export function ExplorePage() {
         </div>
       </header>
 
-      <StepTrail question={question} catalog={catalog.items} sourceName={catalog.sourceName} />
+      <StepTrail
+        question={question}
+        catalogs={catalogs}
+        dataSourceUlid={catalog.dataSourceUlid}
+        sourceName={catalog.sourceName}
+      />
       {runnable && !catalog.isPending && !catalog.isError && (
-        <QuestionSummary question={question} catalog={catalog.items} />
+        <QuestionSummary question={question} catalog={names} />
       )}
 
-      {!runnable && !catalog.isPending && !catalog.isError && (
+      {!runnable && guided && !catalog.isPending && !catalog.isError && (
         <GuidedQuestions
           key={JSON.stringify(question.source)}
           question={question}
@@ -300,8 +334,12 @@ export function ExplorePage() {
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <StepAdders question={question} catalog={catalog.items} />
-        {runnable && !catalog.isError && (
+        <StepAdders
+          question={question}
+          catalogs={catalogs}
+          dataSourceUlid={catalog.dataSourceUlid}
+        />
+        {runnable && guided && !catalog.isError && (
           <GuidedQuestions
             key={JSON.stringify(question.source)}
             question={question}
@@ -309,16 +347,19 @@ export function ExplorePage() {
             compact
           />
         )}
-        <VizSwitcher question={question} columns={catalog.columns} onPick={store.setViz} />
+        <VizSwitcher question={question} columns={columns} onPick={store.setViz} />
       </div>
 
       <div className="min-h-0 flex-1 rounded-md border border-border p-3">
         <ResultStage
           preview={preview}
-          catalog={catalog.items}
+          catalog={names}
           runnable={runnable}
+          joins={question.steps.some(isJoinStep)}
+          question={question}
+          onAdd={store.addSteps}
           onFilterBy={applyFilterHit}
-          onDetail={applyDetailHit}
+          onDetail={chained ? undefined : applyDetailHit}
         />
       </div>
 

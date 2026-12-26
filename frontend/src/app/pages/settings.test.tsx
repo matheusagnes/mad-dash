@@ -33,6 +33,10 @@ vi.mock('@/features/solutions/SolutionPackagesPanel', () => ({
   SolutionPackagesPanel: () => <div>Solution packages panel</div>,
 }));
 vi.mock('@/features/api-keys/ApiKeysPanel', () => ({ ApiKeysPanel: () => 'API keys panel' }));
+vi.mock('@/features/webhooks/WebhooksPanel', () => ({ WebhooksPanel: () => 'Webhooks panel' }));
+vi.mock('@/features/assistant/components/AssistantPanel', () => ({
+  AssistantPanel: () => 'Assistant panel',
+}));
 vi.mock('@/features/mcp/components/McpPanel', () => ({ McpPanel: () => 'MCP panel' }));
 vi.mock('@/features/settings/components/sso/SsoPanel', () => ({ SsoPanel: () => 'SSO panel' }));
 vi.mock('@/features/settings/components/CachePolicyPanel', () => ({
@@ -124,6 +128,18 @@ describe('addressable settings', () => {
     );
     renderWithProviders(<SettingsPage />, { route });
     expect(await screen.findByText(new RegExp(panel))).toBeInTheDocument();
+  });
+
+  it.each([
+    ['/settings/assistant', 'Assistant panel'],
+    ['/settings/webhooks', 'Webhooks panel'],
+    ['/settings/mcp', 'MCP panel'],
+  ])('has a page for %s', async (route, panel) => {
+    server.use(
+      http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('admin') })),
+    );
+    renderWithProviders(<SettingsPage />, { route });
+    expect(await screen.findByText(panel)).toBeInTheDocument();
   });
 
   it('has the pages in a list to choose from, for a narrow screen', async () => {

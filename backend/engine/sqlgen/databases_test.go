@@ -90,8 +90,8 @@ type question struct {
 
 func TestEveryDatabaseGivesTheSameAnswers(t *testing.T) {
 	prefix := "md" + strconv.FormatInt(time.Now().UnixNano(), 36) + "_"
-	questions := slices.Concat(shopQuestions(t, prefix), madeOfOthers(t, prefix), statistics(t, prefix), expressionQuestions(t, prefix), filterQuestions(t, prefix),
-		calendarQuestions(t, prefix), filteredDays(t, prefix), otherQuestions(t, prefix), listings(t, prefix), conditions(prefix))
+	questions := slices.Concat(shopQuestions(t, prefix), inSteps(t, prefix), inJoins(t, prefix), madeOfOthers(t, prefix), statistics(t, prefix), expressionQuestions(t, prefix), filterQuestions(t, prefix),
+		calendarQuestions(t, prefix), filteredDays(t, prefix), otherQuestions(t, prefix), listings(t, prefix), conditions(prefix), recordQuestions(t, prefix))
 
 	answers := ask(t, dbtest.All[0], prefix, questions)
 	for i, q := range questions {
@@ -360,6 +360,75 @@ func shopQuestions(t *testing.T, prefix string) []question {
 	return questions
 }
 
+// inSteps ask about the answers of other questions.
+func inSteps(t *testing.T, prefix string) []question {
+	onlyFirst, err := sqlgen.NewRowScope([]sqlgen.TableRows{
+		{Name: prefix + "orders", Column: "customer_id", Values: []any{int64(1)}}, {Name: prefix + "customers", All: true},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := shop(t, prefix)
+	const byCountry = `"dimensions":["country"],"metrics":["revenue","orders"]`
+	const all = `"measures":[{"name":"all","agg":"sum","field":"revenue"}],"metrics":["all"]`
+	var questions []question
+	for _, q := range []struct {
+		text, want string
+		rows       *sqlgen.RowScope
+		zone       string
+		ordered    bool
+	}{
+		{text: `{` + byCountry + `,"steps":[{"filters":[{"field":"revenue","op":">","value":30}]}]}`, want: "\nBR | 93.75 | 3\nnull | 50 | 2"},
+		{text: `{` + byCountry + `,"steps":[{"measures":[{"name":"mean","agg":"avg","field":"revenue"},{"name":"groups","agg":"count","field":"*"},` +
+			`{"name":"middle","agg":"median","field":"revenue"}],"metrics":["mean","groups","middle"]}]}`, want: "\n57.083333 | 3 | 50"},
+		{text: `{` + byCountry + `,"steps":[{"columns":[{"name":"kind","type":"string","expression":"case when revenue > 40 then 'high' else 'low' end"}],` +
+			`"dimensions":["kind"],` + all + `}]}`, want: "\nhigh | 143.75\nlow | 27.5"},
+		{text: `{` + byCountry + `,"steps":[{"columns":[{"name":"kind","type":"string","expression":"case when revenue > 40 then 'high' else 'low' end"}],` +
+			`"dimensions":["kind"],` + all + `},{"columns":[{"name":"half","type":"number","expression":"all / 2"}],"filters":[{"field":"all","op":">","value":100}]}]}`,
+			want: "\nhigh | 143.75 | 71.875"},
+		// The groups that a step leaves out are not in the next one.
+		{text: `{` + byCountry + `,"orderBy":[{"ref":"revenue","dir":"desc"}],"limit":2,"steps":[{` + all + `}]}`, want: "\n143.75"},
+		{text: `{` + byCountry + `,"steps":[{"orderBy":[{"ref":"orders","dir":"desc"},{"ref":"revenue"}],"limit":1}]}`, ordered: true, want: "\nBR | 93.75 | 3\nPT | 27.5 | 2"},
+		{text: `{"dimensions":["country","product"],"metrics":["sold"],"steps":[{"dimensions":["country"],` +
+			`"measures":[{"name":"all","agg":"sum","field":"sold"}],"metrics":["all"]}]}`, want: "\nBR | 10\nPT | 1\nnull | null"},
+		{text: `{"dimensions":[{"field":"day","bucket":"month"}],"metrics":["revenue"],"steps":[{"dimensions":[{"field":"day","bucket":"year"}],` + all + `}]}`,
+			want: "\n2024-01-01 | 12.75\n2025-01-01 | 157.5\nnull | 1"},
+		{text: `{"dimensions":["country"],"measures":[{"name":"last","agg":"max","field":"day"}],"metrics":["last"],"steps":[{"dimensions":[{"field":"last","bucket":"year"}],` +
+			`"measures":[{"name":"groups","agg":"count","field":"*"}],"metrics":["groups"]}]}`, want: "\n2025-01-01 | 3"},
+		{text: `{"columns":[{"name":"double","type":"number","expression":"total * 2"}],"dimensions":["double"],"filters":[{"field":"double","op":">","value":50}]}`,
+			want: "\n100\n200"},
+		{text: `{` + byCountry + `,"steps":[{` + all + `}]}`, rows: onlyFirst, want: "\n93.75"},
+		// The summaries that are written in the expression of a metric.
+		{text: `{"dimensions":["country"],"measures":[{"name":"last","expression":"max(day)"}],"metrics":["last"],"steps":[{"dimensions":[{"field":"last","bucket":"year"}],` +
+			`"measures":[{"name":"groups","agg":"count","field":"*"}],"metrics":["groups"]}]}`, want: "\n2025-01-01 | 3"},
+		{text: `{"measures":[{"name":"mean","expression":"sum(total) / count(*)"},{"name":"same","expression":"sum(total * 2) / 2 + revenue - sum(total)"}],` +
+			`"dimensions":["country"],"metrics":["mean","same"]}`, want: "\nBR | 31.25 | 93.75\nPT | 13.75 | 27.5\nnull | 25 | 50"},
+		{text: `{` + byCountry + `,"steps":[{"measures":[{"name":"times","expression":"sum(revenue) / max(revenue)"}],"metrics":["times"]}]}`, want: "\n1.826667"},
+		{text: `{` + byCountry + `,"steps":[{` + all + `},{}]}`, rows: onlyFirst, want: "\n93.75"},
+		// The hours of the first step are on the clocks of the organization already.
+		{text: `{"dimensions":[{"field":"sold_at","bucket":"hour"}],"metrics":["orders"],"filters":[{"field":"id","op":"=","value":1}],"steps":[` +
+			`{"dimensions":[{"field":"sold_at","bucket":"hour-of-day"}],"measures":[{"name":"all","agg":"sum","field":"orders"}],"metrics":["all"],` +
+			`"filters":[{"field":"sold_at","op":"=","value":"2024-12-31"}]}]}`, zone: "America/Sao_Paulo", want: "\n23 | 1"},
+	} {
+		options := sqlgen.Options{MaxRows: 1000, Rows: cmp.Or(q.rows, sqlgen.EveryRow), Timezone: q.zone, Now: time.Date(2025, 3, 1, 2, 0, 0, 0, time.UTC)}
+		text := sqlgen.ParseText(t, q.text)
+		one := question{name: q.text + " " + q.zone, want: q.want, ordered: q.ordered, close: true, build: func(engine string) (*sqlgen.Query, error) {
+			last, question, err := sqlgen.Last(m.For(options.Rows), text, engine, nil)
+			if err != nil {
+				return nil, err
+			}
+
+			return sqlgen.Build(last, question, engine, options)
+		}}
+		if q.zone != "" {
+			one.skip = map[string]string{sqlgen.SQLite: "it has no zones"}
+		}
+		questions = append(questions, one)
+	}
+
+	return questions
+}
+
 // statistics ask for where the numbers of a group are and how far apart. The wanted ones were
 // calculated apart, with the interpolation of a spreadsheet and the divisor of a sample.
 func statistics(t *testing.T, prefix string) []question {
@@ -499,7 +568,7 @@ func expressionQuestions(t *testing.T, prefix string) []question {
 	add(model.String, false,
 		"cast(rate as text)", "cast(day as text)", "concat(lower(country), ' - ', upper(trim(status)))", "concat('a', cast(rate as text))",
 		"substr(status, 2)", "substr(status, 2, 2)", "coalesce(status, 'none')", "nullif(status, 'paid')",
-		"replace(status, 'a', 'A')", "replace(status, 'A', '-')", "left(status, 2)", "right(status, 3)", "right(status, 50)", "least(status, 'open')",
+		"replace(status, 'a', 'A')", "replace(status, 'A', '-')", "left(status, 2)", "text_before(status, 'a')", "text_after(status, 'a')", "text_after(concat('ana@shop.com/', status), '@')", "text_before(text_after('https://shop.com/a/b', '://'), '/')", "text_after('São João da', ' ')", "text_before(status, 'none')", "text_after(status, 'none')", "text_before(status, '')", "text_after(country, status)", "right(status, 3)", "right(status, 50)", "least(status, 'open')",
 		"case when paid then 'yes' when not paid then 'no' else '?' end", "case when day > '2025-01-01' then status end")
 	add(model.Date, false, "cast('2025-01-31' as date)", "cast(sold_at as date)", "coalesce(day, cast('2025-01-31' as date))",
 		"date_trunc(week, day)", "date_trunc(month, sold_at)", "date_trunc(quarter, day)", "date_trunc(year, '2025-07-09')", "date_trunc(day, sold_at)",

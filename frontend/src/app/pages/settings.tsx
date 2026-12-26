@@ -4,13 +4,16 @@ import { useTranslation } from 'react-i18next';
 import { Settings } from 'lucide-react';
 import { BrandPanel } from '@/features/brand/BrandPanel';
 import { ThemesPanel } from '@/features/brand/ThemesPanel';
+import { useOpenCustomer } from '@/features/customers/open-customer';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { AccountPanels } from '@/features/account/AccountPanels';
 import { ApiKeysPanel } from '@/features/api-keys/ApiKeysPanel';
+import { AssistantPanel } from '@/features/assistant/components/AssistantPanel';
 import { AuditPanel } from '@/features/audit/AuditPanel';
 import { SignInsPanel } from '@/features/account/SignInsPanel';
 import { SignInRulesPanel } from '@/features/second-factor/SignInRulesPanel';
 import { McpPanel } from '@/features/mcp/components/McpPanel';
+import { WebhooksPanel } from '@/features/webhooks/WebhooksPanel';
 import { ChannelsPanel } from '@/features/notifications/components/ChannelsPanel';
 import { GroupsPanel } from '@/features/access/components/GroupsPanel';
 import { DataAccessInventoryPanel } from '@/features/access/components/DataAccessInventoryPanel';
@@ -64,6 +67,7 @@ const GROUPS: { id: string; pages: Page[] }[] = [
           </>
         ),
       },
+      { id: 'assistant', who: 'admin', panels: <AssistantPanel /> },
       { id: 'delivery', who: 'all', isTitled: true, panels: <ChannelsPanel /> },
     ],
   },
@@ -109,6 +113,7 @@ const GROUPS: { id: string; pages: Page[] }[] = [
     pages: [
       { id: 'embed', who: 'editor', panels: <EmbedIntegrationPanel /> },
       { id: 'api-keys', who: 'admin', panels: <ApiKeysPanel /> },
+      { id: 'webhooks', who: 'admin', panels: <WebhooksPanel /> },
       { id: 'mcp', who: 'admin', isTitled: true, panels: <McpPanel /> },
       { id: 'packages', who: 'editor', panels: <SolutionPackagesPanel /> },
     ],
@@ -135,6 +140,7 @@ const MOVED: Record<string, string> = {
 export function SettingsPage() {
   const { t } = useTranslation('settings');
   const { isAdmin, isPending, role } = useCurrentRole();
+  const { external } = useOpenCustomer();
   const { pathname, hash } = useLocation();
   const navigate = useNavigate();
   const id = pathname.slice('/settings'.length).replace(/^\/+|\/+$/g, '');
@@ -148,7 +154,9 @@ export function SettingsPage() {
   const groups = GROUPS.map((group) => ({
     ...group,
     pages: group.pages.filter(
-      ({ who }) => who === 'all' || isAdmin || (who === 'editor' && role === 'editor'),
+      ({ id, who }) =>
+        (who === 'all' || isAdmin || (who === 'editor' && role === 'editor')) &&
+        (!external || id === 'account'),
     ),
   })).filter((group) => group.pages.length > 0);
   const current = groups.flatMap((group) => group.pages).find((page) => page.id === id);
@@ -157,57 +165,66 @@ export function SettingsPage() {
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <header>
         <h1 className="text-xl font-bold">{t('common:settings.title')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t('navigationHint')}</p>
+        {!external && <p className="mt-1 text-sm text-muted-foreground">{t('navigationHint')}</p>}
       </header>
-      <div className="grid items-start gap-6 lg:grid-cols-[208px_minmax(0,1fr)] lg:gap-10">
-        <select
-          aria-label={t('navigation')}
-          value={current?.id ?? ''}
-          onChange={(event) => void navigate(`/settings/${event.target.value}`)}
-          className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
-        >
-          {!current && <option value="">{t('choose')}</option>}
-          {groups.map((group) => (
-            <optgroup key={group.id} label={t(`groups.${group.id}`)}>
-              {group.pages.map((page) => (
-                <option key={page.id} value={page.id}>
-                  {t(`sections.${page.id}`)}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-        <nav aria-label={t('navigation')} className="hidden flex-col gap-5 lg:flex">
-          {groups.map((group) => (
-            <div key={group.id}>
-              <p
-                id={`settings-${group.id}`}
-                className="mb-1 px-3 text-xs font-semibold text-muted-foreground"
-              >
-                {t(`groups.${group.id}`)}
-              </p>
-              <ul aria-labelledby={`settings-${group.id}`} className="flex flex-col gap-0.5">
-                {group.pages.map((page) => (
-                  <li key={page.id}>
-                    <NavLink
-                      to={`/settings/${page.id}`}
-                      className={({ isActive }) =>
-                        cn(
-                          'block rounded-md px-3 py-1.5 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                          isActive
-                            ? 'bg-accent font-medium text-accent-foreground'
-                            : 'text-foreground',
-                        )
-                      }
-                    >
+      <div
+        className={cn(
+          'grid items-start gap-6',
+          !external && 'lg:grid-cols-[208px_minmax(0,1fr)] lg:gap-10',
+        )}
+      >
+        {!external && (
+          <>
+            <select
+              aria-label={t('navigation')}
+              value={current?.id ?? ''}
+              onChange={(event) => void navigate(`/settings/${event.target.value}`)}
+              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+            >
+              {!current && <option value="">{t('choose')}</option>}
+              {groups.map((group) => (
+                <optgroup key={group.id} label={t(`groups.${group.id}`)}>
+                  {group.pages.map((page) => (
+                    <option key={page.id} value={page.id}>
                       {t(`sections.${page.id}`)}
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </nav>
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            <nav aria-label={t('navigation')} className="hidden flex-col gap-5 lg:flex">
+              {groups.map((group) => (
+                <div key={group.id}>
+                  <p
+                    id={`settings-${group.id}`}
+                    className="mb-1 px-3 text-xs font-semibold text-muted-foreground"
+                  >
+                    {t(`groups.${group.id}`)}
+                  </p>
+                  <ul aria-labelledby={`settings-${group.id}`} className="flex flex-col gap-0.5">
+                    {group.pages.map((page) => (
+                      <li key={page.id}>
+                        <NavLink
+                          to={`/settings/${page.id}`}
+                          className={({ isActive }) =>
+                            cn(
+                              'block rounded-md px-3 py-1.5 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                              isActive
+                                ? 'bg-accent font-medium text-accent-foreground'
+                                : 'text-foreground',
+                            )
+                          }
+                        >
+                          {t(`sections.${page.id}`)}
+                        </NavLink>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </nav>
+          </>
+        )}
         {!current || role === null ? (
           <EmptyState
             icon={Settings}
@@ -215,16 +232,12 @@ export function SettingsPage() {
             description={t('sectionUnavailableHint')}
           />
         ) : (
-          <section
-            key={current.id}
-            aria-label={t(`sections.${current.id}`)}
-            className="flex min-w-0 flex-col gap-8"
-          >
+          <div key={current.id} className="flex min-w-0 flex-col gap-8">
             {!current.isTitled && (
               <h2 className="text-lg font-semibold">{t(`sections.${current.id}`)}</h2>
             )}
             <Suspense fallback={<Skeleton className="h-48 w-full" />}>{current.panels}</Suspense>
-          </section>
+          </div>
         )}
       </div>
     </div>

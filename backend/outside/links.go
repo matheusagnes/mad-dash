@@ -30,6 +30,7 @@ var linkToken = regexp.MustCompile(`\A[0-9a-f]{64}\z`)
 type LinkTerms struct {
 	AI        *bool   // off in a new one
 	Downloads *bool   // in a new one, what who makes it may do
+	Goals     *bool   // off in a new one
 	Password  *string // empty for none
 	LastDay   *string // empty for no end
 }
@@ -105,7 +106,8 @@ func Publicize(ctx context.Context, document *boards.Document, terms LinkTerms) 
 			link = &models.PublicLink{
 				DashboardID: board.ID, Token: hex.EncodeToString(secret), Enabled: true, WidgetULID: optional(card),
 				AIEnabled: terms.AI != nil && *terms.AI, DownloadsEnabled: *downloads,
-				Password: password, CreatedBy: tenant.Author(ctx),
+				GoalsShown: terms.Goals != nil && *terms.Goals,
+				Password:   password, CreatedBy: tenant.Author(ctx),
 			}
 			if terms.LastDay != nil {
 				link.LastDay = optional(*terms.LastDay)
@@ -124,6 +126,9 @@ func Publicize(ctx context.Context, document *boards.Document, terms LinkTerms) 
 		}
 		if terms.Downloads != nil && *terms.Downloads != link.DownloadsEnabled {
 			changes["downloads_enabled"] = *terms.Downloads
+		}
+		if terms.Goals != nil && *terms.Goals != link.GoalsShown {
+			changes["goals_shown"] = *terms.Goals
 		}
 		if terms.Password != nil && (password != nil || link.Password != nil) {
 			changes["password"] = password
@@ -161,7 +166,7 @@ func text(value *string) string {
 }
 
 func tell(ctx context.Context, action models.AuditAction, board *models.Dashboard, link *models.PublicLink) error {
-	details := audit.Details{"ai": link.AIEnabled, "downloads": link.DownloadsEnabled, "password": link.Password != nil}
+	details := audit.Details{"ai": link.AIEnabled, "downloads": link.DownloadsEnabled, "goals": link.GoalsShown, "password": link.Password != nil}
 	if link.LastDay != nil {
 		details["until"] = *link.LastDay
 	}
@@ -240,7 +245,7 @@ func follow(ctx context.Context, column string, value any) (context.Context, *mo
 	}
 	ctx = Enter(ctx, organization, &Visit{
 		Reader: usage.Reader{Channel: models.PublicChannel, LinkID: link.ID}, Dashboard: board,
-		AI: link.AIEnabled, Downloads: link.DownloadsEnabled, card: text(link.WidgetULID),
+		AI: link.AIEnabled, Downloads: link.DownloadsEnabled, Goals: link.GoalsShown, card: text(link.WidgetULID),
 	})
 	today, err := Day(ctx)
 	if err != nil {

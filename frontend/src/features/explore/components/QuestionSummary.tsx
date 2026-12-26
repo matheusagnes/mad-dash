@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import type { CatalogItem } from '@/features/widgets/lib/model-fields';
 import { labelOf } from '../lib/catalog';
-import type { ExploreQuestion } from '../types';
+import { summarized } from '../lib/question-spec';
+import { isLimitStep, stagesOf, type ExploreQuestion } from '../types';
 
 /** A reading aid for the current projection. Editable chips retain filter/sort detail. */
 export function QuestionSummary({
@@ -9,15 +10,21 @@ export function QuestionSummary({
   catalog,
 }: {
   question: ExploreQuestion;
+  /** Of the last question of the chain. */
   catalog: CatalogItem[];
 }) {
   const { t, i18n } = useTranslation('explore');
   const join = (parts: string[]) =>
     new Intl.ListFormat(i18n.language, { style: 'long', type: 'conjunction' }).format(parts);
-  const metrics = question.steps.flatMap((step) =>
-    step.kind === 'aggregate' ? [labelOf(catalog, step.metric)] : [],
-  );
-  const groups = question.steps.flatMap((step) =>
+  const stages = stagesOf(question.steps);
+  const steps = stages[stages.length - 1];
+  // The total of the 10 largest is not the total: whoever reads it has to know.
+  const kept = stages
+    .slice(0, -1)
+    .flatMap((stage, at) => stage.filter(isLimitStep).map(({ n }) => ({ n, at })))
+    .at(-1);
+  const metrics = summarized(steps).map((name) => labelOf(catalog, name));
+  const groups = steps.flatMap((step) =>
     step.kind === 'group'
       ? [
           step.bucket
@@ -43,6 +50,7 @@ export function QuestionSummary({
     >
       <span className="font-medium">{t('guided.current')}: </span>
       {description}
+      {kept !== undefined && ` ${t('stage.onlyKept', { count: kept.n, step: kept.at + 1 })}`}
     </p>
   );
 }

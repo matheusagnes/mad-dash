@@ -105,7 +105,8 @@ export interface Axes {
   max?: number;
   /** false → the axis may begin near the least number. */
   zero?: boolean;
-  log?: boolean;
+  /** A logarithm, or the square root, which also takes zero and negatives. */
+  scale?: 'log' | 'power';
   ticks?: number;
 }
 
@@ -225,7 +226,7 @@ export interface ChartGuides extends Shown {
  * on bar/donut/funnel, as a block-level list aligned with the data axis on
  * bars/line/area/table (see each block).
  */
-export type DrillKeyRecord = Record<string, string | number | boolean>;
+export type DrillKeyRecord = Record<string, string | number | boolean | null>;
 
 export interface Kpi {
   label: string;
@@ -243,6 +244,7 @@ export interface Kpi {
   color?: string;
   comparisons?: Comparison[];
   look?: Look;
+  k?: DrillKeyRecord;
 }
 export interface KpisBlock extends BlockMeta {
   type: 'kpis';
@@ -283,6 +285,8 @@ export interface LineSeries {
   area?: boolean;
   /** Per series, not per block: a combo of BRL against % has two intents. */
   format?: BlockFormat;
+  /** What its points have in common: their metric, and the group of the series. */
+  k?: DrillKeyRecord;
 }
 export interface LineBlock extends BlockMeta, ChartGuides {
   type: 'line';
@@ -397,6 +401,7 @@ export interface AreaSeries {
   /** As in LineSeries. */ missing?: number[];
   /** Of the whole of each label, from 0 to 1. */ shares?: number[];
   format?: BlockFormat;
+  /** As in LineSeries. */ k?: DrillKeyRecord;
 }
 export interface AreaBlock extends BlockMeta, ChartGuides {
   type: 'area';
@@ -415,8 +420,28 @@ export interface GaugeZone {
   upTo: number;
   tone: Tone;
 }
+/** As much as the goal, no more than it, or never less than it. */
+export const GOAL_KINDS = ['reach', 'limit', 'minimum'] as const;
+export type GoalKind = (typeof GOAL_KINDS)[number];
+
+export const GOAL_STATES = [
+  'not_started',
+  'reached',
+  'on_pace',
+  'behind',
+  'missed',
+  'within',
+  'at_risk',
+  'exceeded',
+  'above',
+  'below',
+] as const;
+export type GoalState = (typeof GOAL_STATES)[number];
+
 export interface GaugeBlock extends BlockMeta {
-  goal?: { field: string; from: string; to: string; target: number };
+  goal?: { field: string; from: string; to: string; target: number; kind?: GoalKind };
+  /** How far along the goal is today. Only numbers that add up have the last two. */
+  pace?: { state: GoalState; expected?: number; projection?: number };
   type: 'gauge';
   title?: string;
   value: number;
@@ -565,6 +590,7 @@ export interface BarsSeries {
   /** As in LineSeries. */ missing?: number[];
   /** Of the whole of each category, from 0 to 1. */ shares?: number[];
   format?: BlockFormat;
+  /** As in LineSeries. */ k?: DrillKeyRecord;
 }
 export interface BarsBlock extends BlockMeta, ChartGuides {
   type: 'bars';
@@ -622,6 +648,9 @@ export interface HeatmapBlock extends BlockMeta, Shown {
   /** Drill key names of each axis, whose labels are the values. */
   xKey?: string;
   yKey?: string;
+  /** The same for the place in a point. */
+  xPoint?: string;
+  yPoint?: string;
 }
 
 // ---- calendar (one square for each day) ----
@@ -754,6 +783,8 @@ export interface ComboBlock extends BlockMeta, ChartGuides {
   lines: LineSeries[];
   /** true → lines on their own axis (scale independent from the bars). */
   dualAxis?: boolean;
+  /** Drill keys aligned with categories. */
+  k?: DrillKeyRecord[];
 }
 
 // ---- trend (big number + delta vs the previous period + sparkline) ----
@@ -801,15 +832,20 @@ export interface TrendBlock extends BlockMeta {
   look?: Look;
 }
 
-// ---- map_br (the 27 states of Brazil, colored by value) ----
+// ---- map_br (the states of Brazil, or the municipalities of one, colored by value) ----
 export interface MapBrDatum {
   uf: string;
+  /** Of a municipality, at IBGE. */
+  code?: string;
+  name?: string;
   value: number;
   shade?: Look;
   k?: DrillKeyRecord;
 }
 export interface MapBrBlock extends BlockMeta {
   type: 'map_br';
+  /** The UF, for a map of its municipalities. */
+  region?: string;
   title?: string;
   unit?: string;
   format?: BlockFormat;

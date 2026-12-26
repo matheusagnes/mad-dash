@@ -32,6 +32,7 @@ import (
 	"app/scim"
 	"app/services"
 	"app/smtp"
+	"app/usage"
 )
 
 func Options() laravel.Options {
@@ -74,7 +75,10 @@ func OptionsFrom(env *config.Env) laravel.Options {
 
 		Commands:  commands.All,
 		Jobs:      jobs.All,
+		Workflows: jobs.Workflows,
 		Schedule:  commands.Schedule,
+		// Often, so that who looks at the use of a key sees it.
+		Ticks:     []laravel.Tick{{Name: "key-requests", Every: 5 * time.Second, Run: usage.WriteKeys, RunOnShutdown: true}},
 		Listeners: listeners.All,
 		Services:  laravel.BuildServices(services.New),
 		Errors:    web.Errors{Render: render},

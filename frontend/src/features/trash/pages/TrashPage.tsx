@@ -33,6 +33,7 @@ import {
   PanelTop,
   RotateCcw,
   Send,
+  Target,
   Trash2,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -87,6 +88,7 @@ const TYPE_ICONS: Record<TrashType, LucideIcon> = {
   collection: Folder,
   snippet: Code2,
   term: BookA,
+  goal: Target,
   letterhead: PanelTop,
   alert: Bell,
   subscription: Mail,
