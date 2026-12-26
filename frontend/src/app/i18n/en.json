@@ -1560,7 +1560,11 @@
         "questions": "Questions paid by the organization each month",
         "questionsHint": "How many the assistant answers for each person of the group with the account of the organization. Empty follows the limit of everybody.",
         "questionsEach_one": "{{count}} question each month for each person",
-        "questionsEach_other": "{{count}} questions each month for each person"
+        "questionsEach_other": "{{count}} questions each month for each person",
+        "tools": "Choose what AI programs may do",
+        "toolsHint": "For the programs that people of this group connect through MCP. When off, their role and what they allow decide. Whoever is in more than one group has the tools of all of them. It does not apply to administrators, nor to the assistant of the studio.",
+        "toolsAllowed_one": "{{count}} tool for AI programs",
+        "toolsAllowed_other": "{{count}} tools for AI programs"
       },
       "levels": {
         "view": "View",
@@ -2292,18 +2296,16 @@
       "footnote": "Days are grouped in UTC. Public-link and embedded reads are anonymous and do not count as active users."
     },
     "mcp": {
-      "title": "MCP — external agents",
-      "subtitle": "Connect Claude Code (or any MCP client) to build widgets, assemble dashboards and generate links.",
-      "endpoint": "Endpoint",
+      "title": "MCP: AI programs",
+      "subtitle": "Claude, an editor or another program that speaks MCP reads your data, builds cards and dashboards, and sends them, always with the access of the person who connected it.",
+      "endpoint": "Address",
       "copy": "Copy",
-      "cli": "Add to Claude Code",
-      "snippet": "Or paste into .mcp.json",
-      "orgHint": "The token already carries the organization ({{name}}) — the client sends nothing else.",
-      "tokens": "Tokens",
+      "cli": "In Claude Code",
+      "tokens": "Connected programs and tokens",
       "newToken": "New token",
-      "empty": "No tokens yet. Create one to connect Claude Code.",
+      "empty": "Nothing is connected yet.",
       "lastUsed": "Last used: {{at}}",
-      "defaultScope": "Default scope (no deletes)",
+      "defaultScope": "Everything, except deleting",
       "toolCount": "{{count}} tool allowed",
       "toolCount_other": "{{count}} tools allowed",
       "logs": "Log",
@@ -2324,7 +2326,65 @@
       "secretDone": "Copied, close this",
       "logsTitle": "Calls from \"{{name}}\"",
       "logsHint": "Everything this token called, including what was refused.",
-      "logsEmpty": "This token has not been used yet."
+      "logsEmpty": "This token has not been used yet.",
+      "connectHint": "Paste it in the program, where it adds a server or a connector. It opens this studio for you to allow it, and works in the organization that you choose there. Now it is {{name}}.",
+      "everyone": "Everybody may connect programs",
+      "everyoneHint": "When off, only administrators connect them, and the programs of the others stop. What each program does is limited by the role of the person and by their groups.",
+      "tokensHint": "Create a token only for a program that cannot ask for access by itself, as a script.",
+      "mine": "Programs connected to your account",
+      "mineHint": "AI programs that read and work here as you.",
+      "mineEmpty": "You have not connected any program.",
+      "connectedBy": "Connected by {{name}}",
+      "logsOf": "Log of {{name}}",
+      "revokeOf": "Revoke {{name}}",
+      "revokeFailed": "It was not revoked. Try again.",
+      "disconnectTitle": "Disconnect this program?",
+      "disconnectBody": "\"{{name}}\" stops working at once. To use it again, the person connects it again.",
+      "loadFailed": "The programs could not be loaded.",
+      "saveFailed": "That was not saved. Try again.",
+      "scopes": {
+        "read": {
+          "short": "reads",
+          "title": "Read",
+          "hint": "See the dashboards, the cards and the data that you see."
+        },
+        "write": {
+          "short": "writes",
+          "title": "Create and change",
+          "hint": "Make and edit dashboards, cards, models, collections and the glossary."
+        },
+        "share": {
+          "short": "publishes and sends",
+          "title": "Publish and send",
+          "hint": "Publish dashboards, open links to them, and create alerts and subscriptions that send numbers to others."
+        },
+        "delete": {
+          "short": "deletes",
+          "title": "Delete",
+          "hint": "Move things to the trash, where they can be brought back for some weeks."
+        }
+      },
+      "connect": {
+        "loading": "Checking the program…",
+        "title": "Let {{program}} use your account?",
+        "hint": "The program gave this name itself. The answer goes to {{address}}. Allow it only if you were connecting it just now.",
+        "account": "Account",
+        "organization": "Organization",
+        "may": "What it may do",
+        "tools_one": "{{count}} tool",
+        "tools_other": "{{count}} tools",
+        "limits": "It never does more than you can. You can disconnect it at any time in Settings, My account.",
+        "forbidden": "In this organization only administrators connect programs. Ask one of them to allow it to everybody.",
+        "allow": "Allow",
+        "deny": "Do not allow",
+        "done": "{{program}} is connected",
+        "denied": "{{program}} was not connected",
+        "close": "Go back to the program. You can close this page.",
+        "invalid": "This program cannot be connected",
+        "invalidHint": "The address that it opened is wrong or old. Take the connection out of the program and add it again.",
+        "failed": "That did not work. Try again.",
+        "studio": "Open the studio"
+      }
     },
     "navigation": "Settings sections",
     "navigationHint": "Find your team preferences, integrations and operations in one place.",
@@ -4368,6 +4428,9 @@
     },
     "theme": {
       "unreadable": "People could not read what is written with these colors."
+    },
+    "mcp": {
+      "connection_invalid": "The program asked for the connection in a way that is not accepted. Add it again."
     }
   },
   "assistant": {
@@ -6051,7 +6114,8 @@
       "theme_changed": "Changed a theme",
       "theme_deleted": "Deleted a theme",
       "assistant_changed": "Changed the assistant",
-      "conversation_read": "Read a conversation with the assistant"
+      "conversation_read": "Read a conversation with the assistant",
+      "agent_acted": "A program changed something"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -6089,7 +6153,12 @@
       "until": "until",
       "changed": "changed",
       "readable": "Conversations can be read",
-      "questions": "Questions each month"
+      "questions": "Questions each month",
+      "tool": "tool",
+      "about": "about",
+      "scopes": "may",
+      "everyone": "everybody connects programs",
+      "agentTools": "tools of programs"
     },
     "values": {
       "viewer": "viewer",
@@ -6102,7 +6171,8 @@
       "ai": "AI model",
       "api": "API",
       "mcp": "agent",
-      "scim": "company directory"
+      "scim": "company directory",
+      "program": "AI program"
     },
     "parts": {
       "name": "name",

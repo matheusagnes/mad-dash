@@ -1560,7 +1560,11 @@
         "questions": "Preguntas pagadas por la organización al mes",
         "questionsHint": "Cuántas responde el asistente a cada persona del grupo con la cuenta de la organización. Vacío sigue el límite de todos.",
         "questionsEach_one": "{{count}} pregunta por mes para cada persona",
-        "questionsEach_other": "{{count}} preguntas por mes para cada persona"
+        "questionsEach_other": "{{count}} preguntas por mes para cada persona",
+        "tools": "Elegir qué pueden hacer los programas de IA",
+        "toolsHint": "Para los programas que las personas de este grupo conectan por MCP. Apagado, valen su rol y lo que permitan. Quien está en más de un grupo tiene las herramientas de todos. No se aplica a administradores ni al asistente del estudio.",
+        "toolsAllowed_one": "{{count}} herramienta para programas de IA",
+        "toolsAllowed_other": "{{count}} herramientas para programas de IA"
       },
       "levels": {
         "view": "Visualizar",
@@ -2292,18 +2296,16 @@
       "footnote": "Los días se agrupan en UTC. Las lecturas por enlace público e incrustado son anónimas y no cuentan como usuarios activos."
     },
     "mcp": {
-      "title": "MCP — agentes externos",
-      "subtitle": "Conecta Claude Code (u otro cliente MCP) para crear widgets, montar dashboards y generar enlaces.",
-      "endpoint": "Endpoint",
+      "title": "MCP: programas de IA",
+      "subtitle": "Claude, un editor u otro programa que habla MCP lee tus datos, crea tarjetas y tableros y los envía, siempre con el acceso de quien lo conectó.",
+      "endpoint": "Dirección",
       "copy": "Copiar",
-      "cli": "Añadir a Claude Code",
-      "snippet": "O pega esto en .mcp.json",
-      "orgHint": "El token ya lleva la organización ({{name}}) — el cliente no envía nada más.",
-      "tokens": "Tokens",
+      "cli": "En Claude Code",
+      "tokens": "Programas conectados y tokens",
       "newToken": "Nuevo token",
-      "empty": "Aún no hay tokens. Crea uno para conectar Claude Code.",
+      "empty": "Nada conectado todavía.",
       "lastUsed": "Último uso: {{at}}",
-      "defaultScope": "Alcance por defecto (sin borrados)",
+      "defaultScope": "Todo, excepto eliminar",
       "toolCount": "{{count}} herramienta permitida",
       "toolCount_other": "{{count}} herramientas permitidas",
       "logs": "Registro",
@@ -2324,7 +2326,65 @@
       "secretDone": "Copiado, cerrar",
       "logsTitle": "Llamadas de \"{{name}}\"",
       "logsHint": "Todo lo que este token llamó, incluido lo rechazado.",
-      "logsEmpty": "Este token aún no se ha usado."
+      "logsEmpty": "Este token aún no se ha usado.",
+      "connectHint": "Pégala en el programa, donde agrega un servidor o conector. Abre este estudio para que lo permitas, y trabaja en la organización que elijas allí. Ahora es {{name}}.",
+      "everyone": "Todos pueden conectar programas",
+      "everyoneHint": "Apagado, solo los administradores conectan, y los programas de los demás se detienen. Lo que hace cada programa está limitado por el rol de la persona y por sus grupos.",
+      "tokensHint": "Crea un token solo para un programa que no puede pedir acceso por sí mismo, como un script.",
+      "mine": "Programas conectados a tu cuenta",
+      "mineHint": "Programas de IA que leen y trabajan aquí como tú.",
+      "mineEmpty": "No conectaste ningún programa.",
+      "connectedBy": "Conectado por {{name}}",
+      "logsOf": "Registro de {{name}}",
+      "revokeOf": "Revocar {{name}}",
+      "revokeFailed": "No se revocó. Inténtalo de nuevo.",
+      "disconnectTitle": "¿Desconectar este programa?",
+      "disconnectBody": "\"{{name}}\" deja de funcionar al instante. Para usarlo otra vez, la persona lo conecta de nuevo.",
+      "loadFailed": "No se pudieron cargar los programas.",
+      "saveFailed": "No se guardó. Inténtalo de nuevo.",
+      "scopes": {
+        "read": {
+          "short": "lee",
+          "title": "Leer",
+          "hint": "Ver los tableros, las tarjetas y los datos que ves."
+        },
+        "write": {
+          "short": "crea y cambia",
+          "title": "Crear y cambiar",
+          "hint": "Hacer y editar tableros, tarjetas, modelos, colecciones y el glosario."
+        },
+        "share": {
+          "short": "publica y envía",
+          "title": "Publicar y enviar",
+          "hint": "Publicar tableros, abrir enlaces a ellos y crear alertas y suscripciones que envían números a otras personas."
+        },
+        "delete": {
+          "short": "elimina",
+          "title": "Eliminar",
+          "hint": "Mover cosas a la papelera, de donde pueden volver durante algunas semanas."
+        }
+      },
+      "connect": {
+        "loading": "Comprobando el programa…",
+        "title": "¿Permitir que {{program}} use tu cuenta?",
+        "hint": "El propio programa dio ese nombre. La respuesta va a {{address}}. Permítelo solo si lo estabas conectando ahora.",
+        "account": "Cuenta",
+        "organization": "Organización",
+        "may": "Qué puede hacer",
+        "tools_one": "{{count}} herramienta",
+        "tools_other": "{{count}} herramientas",
+        "limits": "Nunca hace más de lo que tú puedes. Lo desconectas cuando quieras en Configuración, Mi cuenta.",
+        "forbidden": "En esta organización solo los administradores conectan programas. Pide a uno de ellos que lo permita a todos.",
+        "allow": "Permitir",
+        "deny": "No permitir",
+        "done": "{{program}} está conectado",
+        "denied": "{{program}} no se conectó",
+        "close": "Vuelve al programa. Puedes cerrar esta página.",
+        "invalid": "No se puede conectar este programa",
+        "invalidHint": "La dirección que abrió es incorrecta o antigua. Quita la conexión en el programa y agrégala de nuevo.",
+        "failed": "No funcionó. Inténtalo de nuevo.",
+        "studio": "Abrir el estudio"
+      }
     },
     "navigation": "Secciones de configuración",
     "navigationHint": "Encuentra las preferencias del equipo, integraciones y operación en un solo lugar.",
@@ -4368,6 +4428,9 @@
     },
     "theme": {
       "unreadable": "Con estos colores, las personas no podrían leer lo que está escrito."
+    },
+    "mcp": {
+      "connection_invalid": "El programa pidió la conexión de una forma que no se acepta. Agrégalo de nuevo."
     }
   },
   "assistant": {
@@ -6051,7 +6114,8 @@
       "theme_changed": "Cambió un tema",
       "theme_deleted": "Eliminó un tema",
       "assistant_changed": "Cambió el asistente",
-      "conversation_read": "Leyó una conversación con el asistente"
+      "conversation_read": "Leyó una conversación con el asistente",
+      "agent_acted": "Un programa cambió algo"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -6089,7 +6153,12 @@
       "until": "hasta",
       "changed": "cambió",
       "readable": "Las conversaciones se pueden leer",
-      "questions": "Preguntas por mes"
+      "questions": "Preguntas por mes",
+      "tool": "herramienta",
+      "about": "sobre",
+      "scopes": "puede",
+      "everyone": "todos conectan programas",
+      "agentTools": "herramientas de programas"
     },
     "values": {
       "viewer": "lector",
@@ -6102,7 +6171,8 @@
       "ai": "modelo de IA",
       "api": "API",
       "mcp": "agente",
-      "scim": "directorio de la empresa"
+      "scim": "directorio de la empresa",
+      "program": "programa de IA"
     },
     "parts": {
       "name": "nombre",

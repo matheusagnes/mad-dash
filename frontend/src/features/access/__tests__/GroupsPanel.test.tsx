@@ -24,6 +24,9 @@ const server = setupTestServer(
   http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('admin') })),
   http.get('*/api/v1/organizations/current/groups', () => HttpResponse.json({ data: [group] })),
   http.get('*/api/v1/organizations/members', () => HttpResponse.json({ data: members })),
+  http.get('*/api/v1/mcp/tool-catalog', () =>
+    HttpResponse.json({ data: { tools: [{ name: 'whoami', scope: 'read' }], defaultAllowed: [] } }),
+  ),
 );
 beforeAll(async () => {
   await i18n.changeLanguage('pt-BR');
@@ -63,6 +66,10 @@ it('creates a group with selections preserved while searching and clears the dia
     within(dialog).getByLabelText('Perguntas pagas pela organização por mês'),
     '40',
   );
+  await user.click(
+    within(dialog).getByRole('switch', { name: 'Escolher o que programas de IA podem fazer' }),
+  );
+  await user.click(await within(dialog).findByRole('checkbox', { name: /whoami/ }));
   await user.click(within(dialog).getByRole('button', { name: 'Salvar grupo' }));
   await waitFor(() =>
     expect(sent).toEqual({
@@ -71,6 +78,7 @@ it('creates a group with selections preserved while searching and clears the dia
       downloads: true,
       userIds: ['ana', 'bruno'],
       assistantMonthly: 40,
+      agentTools: ['whoami'],
     }),
   );
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -101,6 +109,7 @@ it('preserves edits after a rejected save and supports removing all participants
     downloads: false,
     userIds: [],
     assistantMonthly: null,
+    agentTools: null,
   });
   expect(dialog.getByLabelText('Nome do grupo')).toHaveValue('Financeiro');
   expect(dialog.getByRole('checkbox', { name: /Ana/ })).not.toBeChecked();
