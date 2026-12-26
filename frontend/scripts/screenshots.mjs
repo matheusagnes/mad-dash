@@ -5,6 +5,7 @@
 //
 // Needs a server with that content, built or from ./dev.sh, at MD_SCREENSHOTS_URL
 // (http://localhost:8300 when it is not set). SCREENSHOTS_OUTPUT is another place for the files.
+/* global document, window -- some of this runs in the page */
 import { chromium } from '@playwright/test';
 import { mkdir, stat } from 'node:fs/promises';
 import path from 'node:path';
