@@ -1,0 +1,13 @@
+name: rules
+on: { push: { branches: [ci/customers-rules] } }
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
+      - run: python3 ../.github/rules/rules.py ${{ matrix.part }} 3
+        working-directory: backend
