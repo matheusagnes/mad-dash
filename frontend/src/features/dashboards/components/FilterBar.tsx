@@ -165,7 +165,7 @@ export function FilterBar({
           <SlidersHorizontal className="h-4 w-4 shrink-0 text-muted-foreground" />
           <span className="flex-1 text-left">{t('mobile:filters.open')}</span>
           {activeCount > 0 && (
-            <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary">
+            <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-foreground">
               {t('mobile:filters.active', { count: activeCount })}
             </span>
           )}

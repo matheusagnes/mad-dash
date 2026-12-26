@@ -224,8 +224,8 @@ export function TableDetail({ address }: { address: TableAddress }) {
                         is what a model field and a hand-written query use. */}
                     <span className="block font-mono font-normal">
                       {column.label && column.label !== column.name
-                        ? `${column.name} · ${column.type}`
-                        : column.type}
+                        ? `${column.name} · ${t(`types.${column.type}`)}`
+                        : t(`types.${column.type}`)}
                       {column.fk && ` → ${column.fk.table}.${column.fk.labelColumn}`}
                     </span>
                   </th>
