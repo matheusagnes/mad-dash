@@ -606,3 +606,23 @@ func TestAConnectionMadeInTheChatHasNoSecret(t *testing.T) {
 		t.Errorf("%d connections, %v", n, err)
 	}
 }
+
+func TestTheWordsOfTheGlossaryGoWithTheMessage(t *testing.T) {
+	model := speaks(t)
+	client := assisted(t, model, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
+	keyed(t, client, ana)
+	for name, meaning := range map[string]string{"Região": "Where the shop is.", "Churn": "Left this month.", "Reg": "Not a word of it."} {
+		makes(t, client, ana, "/api/v1/glossary", map[string]any{"name": name, "definition": meaning})
+	}
+	makes(t, client, bia, "/api/v1/glossary", map[string]any{"name": "Regiao", "definition": "Of another organization."})
+	model.will(saying("ok"))
+	heard(t, client.WithToken(ana.Token).PostJSON(chat, map[string]any{"message": "Vendas por REGIAO?"}))
+	contains(t, model.last(), "Where the shop is.")
+	for _, not := range []string{"Left this month.", "Not a word of it.", "Of another organization."} {
+		if strings.Contains(model.last(), not) {
+			t.Errorf("the model was told %q", not)
+		}
+	}
+}

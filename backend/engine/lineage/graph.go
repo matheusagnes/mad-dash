@@ -19,6 +19,7 @@ const (
 	Dataset      Type = "dataset"
 	Field        Type = "field"
 	Metric       Type = "metric"
+	Segment      Type = "segment"
 	Widget       Type = "widget"
 	Dashboard    Type = "dashboard"
 	Subscription Type = "subscription"
@@ -36,6 +37,7 @@ const (
 	Defines     Kind = "defines"
 	UsesField   Kind = "usesField"
 	UsesMetric  Kind = "usesMetric"
+	UsesSegment Kind = "usesSegment"
 	Places      Kind = "places"
 	Distributes Kind = "distributes"
 
@@ -51,7 +53,7 @@ const (
 
 var layers = map[Type]Layer{
 	Source: Sources, Table: Sources,
-	Dataset: Models, Field: Models, Metric: Models,
+	Dataset: Models, Field: Models, Metric: Models, Segment: Models,
 	Widget: Visuals, Dashboard: Visuals,
 	Subscription: Distribution, Alert: Distribution, PublicLink: Distribution, EmbedToken: Distribution, Share: Distribution,
 }
@@ -225,7 +227,7 @@ type Group struct {
 	Truncated bool  `json:"truncated"`
 }
 
-// The tables, fields and metrics are left out: they are parts of the others.
+// The tables, fields, metrics and segments are left out: they are parts of the others.
 var affected = []Type{Widget, Dashboard, Subscription, Alert, PublicLink, EmbedToken, Share, Dataset, Source}
 
 // Impact is what changes when the node does. The node has to be in the graph.
@@ -276,6 +278,19 @@ func (g *Graph) Users(id string, kind Type) []Ref {
 	}
 
 	return users
+}
+
+// Reached are the nodes of the types that change with this one, also through others.
+func (g *Graph) Reached(id string, limits Limits, kinds ...Type) []Ref {
+	reached := []Ref{}
+	ids, _ := g.walk(id, Downstream, limits)
+	for _, id := range ids {
+		if node := g.node(id); slices.Contains(kinds, node.Type) {
+			reached = append(reached, node.Ref)
+		}
+	}
+
+	return reached
 }
 
 func (g *Graph) node(id string) *Node { return &g.nodes[g.at[id]] }

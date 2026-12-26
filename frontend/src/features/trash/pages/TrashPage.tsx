@@ -20,6 +20,7 @@
 import { useMemo, useState } from 'react';
 import {
   BarChart3,
+  BookA,
   Bell,
   CalendarClock,
   CalendarDays,
@@ -84,6 +85,7 @@ const TYPE_ICONS: Record<TrashType, LucideIcon> = {
   datasource: Cable,
   collection: Folder,
   snippet: Code2,
+  term: BookA,
   alert: Bell,
   subscription: Mail,
   channel: Send,

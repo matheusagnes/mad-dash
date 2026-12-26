@@ -206,7 +206,7 @@ test('a viewer opens real saved results without authoring controls or an authori
     );
     await page.screenshot({ path: testInfo.outputPath('model-reader-mobile.png'), fullPage: true });
     await page
-      .getByRole('textbox', { name: 'Search fields and metrics' })
+      .getByRole('textbox', { name: 'Search fields, metrics and segments' })
       .fill(model.definition.fields[0].name);
     await expect(page.getByText(model.definition.fields[0].label, { exact: true })).toBeVisible();
 

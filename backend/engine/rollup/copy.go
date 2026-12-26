@@ -2,6 +2,7 @@ package rollup
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"app/engine/model"
@@ -60,6 +61,7 @@ func (c *Copy) Fill(rows int, now time.Time) (*sqlgen.Query, error) {
 // Ask writes a question over the copy, or says why it has to go to the source. The options
 // are the ones for the source. The error is of the question, and the source gives the same.
 func (c *Copy) Ask(stored Stored, question sqlgen.Question, options sqlgen.Options) (*sqlgen.Query, Reason, error) {
+	question.Filters = c.Model.Conditions(question.Filters)
 	asked, reason, err := c.ask(stored, question, options)
 	if err != nil || reason != "" {
 		return nil, reason, err
@@ -76,7 +78,10 @@ func (c *Copy) Ask(stored Stored, question sqlgen.Question, options sqlgen.Optio
 	for i, field := range definition.Fields {
 		fields[i] = model.Field{Name: field.Name, Type: c.columns[i].Type, Column: c.columns[i].Name}
 	}
-	metrics := append([]model.Metric(nil), definition.Metrics...)
+	metrics := slices.Clone(definition.Metrics)
+	for i := range metrics {
+		metrics[i].Filter = c.Model.Conditions(metrics[i].Filter)
+	}
 	out, err := answer(stored.Table, fields, metrics, question, asked, options)
 
 	return out, "", err

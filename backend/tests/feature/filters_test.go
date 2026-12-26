@@ -30,6 +30,9 @@ func soldModel() map[string]any {
 		"primary": "s", "tables": []any{map[string]any{"alias": "s", "name": "sold"}},
 		"fields":  []any{field("state", "string"), field("city", "string"), field("total", "number")},
 		"metrics": []any{map[string]any{"name": "visits", "agg": "count", "field": "*"}},
+		"segments": []any{map[string]any{
+			"name": "paulista", "label": "Paulista", "filter": []any{map[string]any{"field": "state", "op": "=", "value": "SP"}},
+		}},
 	}
 }
 
@@ -233,6 +236,7 @@ func TestAVisitorSeesNoOptionOfRowsThatNoCardReads(t *testing.T) {
 
 		return map[string]any{"filters": filters}
 	}
+	segment := map[string]any{"filters": []any{map[string]any{"segment": "paulista"}}}
 	waits := func(fallback any) map[string]any {
 		return map[string]any{
 			"filters": []any{map[string]any{"field": "state", "op": "=", "param": "where"}},
@@ -253,6 +257,9 @@ func TestAVisitorSeesNoOptionOfRowsThatNoCardReads(t *testing.T) {
 		{name: "asking for one", cards: []map[string]any{of("state", "SP")}, sent: []string{"only", `["Rio","Santos"]`}, want: `["Santos"]`},
 		{name: "what one card or the other reads", cards: []map[string]any{of("state", "SP", "city", "Santos"), of("city", "Rio")}, want: `["Rio","Santos"]`},
 		{name: "one or the other, and what is typed", cards: []map[string]any{of("state", "SP", "city", "Santos"), of("city", "Rio")}, sent: []string{"search", "R"}, want: `["Rio"]`},
+		{name: "a segment", cards: []map[string]any{segment}, want: `["Campinas","Santos"]`},
+		{name: "a segment, and the state that is sent", cards: []map[string]any{segment}, sent: []string{"filters", `{"uf":"RJ"}`}, want: `[]`},
+		{name: "a segment or another card", cards: []map[string]any{segment, of("city", "Rio")}, want: `["Campinas","Rio","Santos"]`},
 		{name: "a card of everything", cards: []map[string]any{of("state", "SP"), of()}, sent: []string{"filters", `{"uf":"RJ"}`}, want: `["Niterói","Rio"]`},
 		{name: "a parameter that nobody may change", cards: []map[string]any{waits("SP")}, want: `["Campinas","Santos"]`},
 		{name: "one that a filter changes", bound: "where", cards: []map[string]any{waits("SP")}, sent: []string{"filters", `{"uf":"RJ"}`}, want: `["Niterói","Rio"]`},

@@ -88,16 +88,18 @@ func Usage(r *web.Request) *web.Response {
 	if !graph.Has(id) {
 		return web.Fail(notFound())
 	}
-	users := func(kind lineage.Type) map[string][]lineage.Ref {
+	limits := services.From(r).Settings.Lineage
+	each := func(kind lineage.Type) map[string][]lineage.Ref {
 		used := map[string][]lineage.Ref{}
 		for _, part := range graph.Users(id, kind) {
-			used[part.Meta["ref"].(string)] = graph.Users(part.ID, lineage.Widget)
+			name := part.Meta["ref"].(string)
+			used[name] = users(graph, r.PathValue("ulid"), kind, name, limits)
 		}
 
 		return used
 	}
 
-	return api.OK(map[string]any{"fields": users(lineage.Field), "metrics": users(lineage.Metric)})
+	return api.OK(map[string]any{"fields": each(lineage.Field), "metrics": each(lineage.Metric), "segments": each(lineage.Segment)})
 }
 
 var nodeID = input.F("node", "required|string|max:240")

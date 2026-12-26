@@ -18,6 +18,7 @@ import {
   isPivotSpec,
   PIVOT_OPTION_DEFAULTS,
   type BlockType,
+  type ModelFilterSpec,
   type ModelWidgetSpec,
   type PivotWidgetSpec,
   type SqlWidgetSpec,
@@ -161,6 +162,11 @@ export function querySpecProjection(spec: SqlWidgetSpec): Record<string, unknown
   };
 }
 
+const filterProjection = (f: ModelFilterSpec) =>
+  'segment' in f
+    ? { segment: f.segment }
+    : { field: f.field, op: f.op, value: f.value ?? null, param: f.param ?? null };
+
 /**
  * Query-affecting projection of a model-kind spec: everything the semantic
  * layer compiles (dimensions+buckets, metrics, filters, orderBy, limit,
@@ -177,12 +183,7 @@ export function modelQuerySpecProjection(spec: ModelWidgetSpec): Record<string, 
       step: d.step ?? null,
     })),
     metrics: [...query.metrics],
-    filters: query.filters.map((f) => ({
-      field: f.field,
-      op: f.op,
-      value: f.value ?? null,
-      param: f.param ?? null,
-    })),
+    filters: query.filters.map(filterProjection),
     orderBy: query.orderBy.map((o) => ({ ref: o.ref, dir: o.dir })),
     limit: query.limit ?? null,
     calculations: query.calculations ?? [],
@@ -216,12 +217,7 @@ export function pivotQuerySpecProjection(spec: PivotWidgetSpec): Record<string, 
     options: { ...PIVOT_OPTION_DEFAULTS, ...(pivot.options ?? {}) },
     calculations: pivot.calculations ?? [],
     style: serverStyleProjection(spec.display ?? {}),
-    filters: (pivot.filters ?? []).map((f) => ({
-      field: f.field,
-      op: f.op,
-      value: f.value ?? null,
-      param: f.param ?? null,
-    })),
+    filters: (pivot.filters ?? []).map(filterProjection),
     params: paramProjection(spec.params),
   };
 }

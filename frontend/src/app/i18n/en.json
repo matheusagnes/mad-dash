@@ -48,7 +48,8 @@
       "fields": "fields",
       "metrics": "metrics",
       "params": "parameters",
-      "materialization": "persistence"
+      "materialization": "persistence",
+      "segments": "segments"
     },
     "warnings": {
       "index_drift": "index.yaml lists a different set of models than the bundle holds. Regenerate it with mad-dash:export.",
@@ -646,13 +647,18 @@
       "headline_other": "{{count}} objects depend on this"
     },
     "saveGuard": {
-      "title": "This will break widgets",
-      "description_one": "1 reference in use disappears with this change:",
-      "description_other": "{{count}} references in use disappear with this change:",
+      "title": "This affects widgets",
+      "description_one": "1 part in use goes away or changes with this edit:",
+      "description_other": "{{count}} parts in use go away or change with this edit:",
       "field": "Field “{{name}}”",
       "metric": "Metric “{{name}}”",
       "cancel": "Cancel",
-      "confirm": "Save anyway"
+      "confirm": "Save anyway",
+      "segment": "Segment “{{name}}”",
+      "changed": "other numbers",
+      "dataset": "All of the model “{{name}}”",
+      "hidden_one": "1 more that you cannot see",
+      "hidden_other": "{{count}} more that you cannot see"
     },
     "graph": {
       "zoomIn": "Zoom in",
@@ -691,7 +697,9 @@
       "embedToken_one": "Embed token",
       "embedToken_other": "Embed tokens",
       "share_one": "Share",
-      "share_other": "Shares"
+      "share_other": "Shares",
+      "segment_one": "Segment",
+      "segment_other": "Segments"
     }
   },
   "explore": {
@@ -727,6 +735,7 @@
       "asc": "Lowest first",
       "limitRows": "How many rows (max {{cap}})",
       "addCalculation": "Calculate",
+      "segment": "Segment",
       "filterAfter": "After summarizing"
     },
     "trail": {
@@ -2449,7 +2458,8 @@
       "fields": "Fields",
       "metrics": "Metrics",
       "preview": "Preview",
-      "sql": "SQL"
+      "sql": "SQL",
+      "segments": "Segments"
     },
     "fields": {
       "name": "Name",
@@ -2681,7 +2691,8 @@
       "didYouMean": "Did you mean “{{name}}”?",
       "expressionWrong": "Line {{line}}, position {{col}}: {{message}}",
       "percentile": "Percentile",
-      "percentileHelp": "{{value}}% of the values are up to this one."
+      "percentileHelp": "{{value}}% of the values are up to this one.",
+      "history": "History of {{name}}"
     },
     "previewTab": {
       "saveFirst": "Save the model to run a preview.",
@@ -2730,7 +2741,7 @@
       "unknownAlias": "Join references a table that is not in the model: {{alias}}",
       "fieldTableUnknown": "Field {{name}} references a table that is not in the model",
       "metricFieldUnknown": "Metric {{name}} references an unknown field",
-      "filterFieldUnknown": "A filter in metric {{name}} references an unknown field",
+      "filterFieldUnknown": "A condition in {{name}} references an unknown field",
       "starOnlyCount": "The * field only works with the count aggregation",
       "unjoinedTables": "Tables not connected to the primary: {{aliases}}",
       "sqlRequired": "Write the model’s base SQL",
@@ -2746,7 +2757,10 @@
       "keyRequired": "Pick at least one column for the key",
       "keyTooWide": "A key may have at most 8 columns",
       "keyDuplicate": "A key must not repeat columns",
-      "percentile": "Enter a number between 0 and 100."
+      "percentile": "Enter a number between 0 and 100.",
+      "segmentEmpty": "Add at least one condition",
+      "duplicateSegment": "Duplicated segment name: {{name}}",
+      "segmentUnknown": "Metric {{name}} uses a segment that does not exist"
     },
     "modeChooser": {
       "title": "How do you want to build the model?",
@@ -2787,12 +2801,34 @@
     },
     "reader": {
       "description": "Review indicator definitions and the reports that use this model. The rules below describe the calculation; they are not current results.",
-      "search": "Search fields and metrics",
+      "search": "Search fields, metrics and segments",
       "allRows": "All rows",
       "conditions": "Only when all of these conditions are met:",
       "noMatches": "No items match your search.",
       "noMetrics": "This model has no named metrics yet.",
-      "empty": "No models are available to you. Ask an editor to prepare a model or an administrator to review your access."
+      "empty": "No models are available to you. Ask an editor to prepare a model or an administrator to review your access.",
+      "segment": "Rows of “{{name}}”",
+      "owner": "Who answers for it: {{name}}"
+    },
+    "meaning": {
+      "description": "What it means (optional)",
+      "descriptionFor": "What {{name}} means",
+      "placeholder": "What it means, for people and for the assistant"
+    },
+    "segmentsTab": {
+      "empty": "A segment is a group of rows with a name, like “active customers”. Define it once and use it in questions, metrics and filters.",
+      "hint": "Changing a segment changes every question and metric that uses it. Before saving, you see which ones.",
+      "add": "New segment",
+      "edit": "Edit segment {{name}}",
+      "remove": "Remove segment {{name}} and the metrics made of it",
+      "createTitle": "New segment",
+      "editTitle": "Edit segment",
+      "description": "A group of rows with a name, for questions and metrics to share.",
+      "labelPlaceholder": "Active customers",
+      "conditions": "Which rows are in it",
+      "conditionsHint": "All the conditions have to be true.",
+      "submitCreate": "Create segment",
+      "submitSave": "Save segment"
     }
   },
   "builder": {
@@ -4117,6 +4153,9 @@
     },
     "export": {
       "too_many": "You already have three files being made. Wait for one to finish, or cancel one."
+    },
+    "version": {
+      "breaks": "Something uses what this version does not have."
     }
   },
   "assistant": {
@@ -4387,6 +4426,22 @@
         "whoami": {
           "running": "Checking your access…",
           "done": "Access checked"
+        },
+        "get_glossary": {
+          "running": "Reading the glossary…",
+          "done": "Glossary read"
+        },
+        "get_dataset_usage": {
+          "running": "Checking what uses the model…",
+          "done": "Use of the model checked"
+        },
+        "list_versions": {
+          "running": "Reading the history…",
+          "done": "History read"
+        },
+        "restore_version": {
+          "running": "Going back to a version…",
+          "done": "Version brought back"
         }
       }
     },
@@ -4503,7 +4558,8 @@
       "subscription": "Scheduled digests",
       "channel": "Notification channels",
       "timeline": "Timelines",
-      "event": "Events"
+      "event": "Events",
+      "term": "Glossary"
     },
     "deletedBy": "Deleted by {{name}} · {{when}}",
     "deletedUnknown": "Deleted {{when}}",
@@ -5514,5 +5570,73 @@
     "cancelNamed": "Cancel {{name}}",
     "deleteNamed": "Delete {{name}}",
     "failed": "The file could not be made. Try again."
+  },
+  "history": {
+    "open": "History",
+    "title": "History of {{name}}",
+    "description": "Each time somebody saved it. Going back creates a new version, and nothing is lost.",
+    "back": "Back",
+    "version": "Version {{version}}",
+    "current": "Current",
+    "from": "Same as version {{version}}",
+    "nobody": "The system",
+    "created": "Created.",
+    "changed": "Changed: {{what}}",
+    "how": {
+      "added": "Added to {{what}}:",
+      "changed": "Changed in {{what}}:",
+      "removed": "Removed from {{what}}:"
+    },
+    "order": "the order",
+    "onlyThis": "See only the history of {{name}}",
+    "only": "Only what changed",
+    "showAll": "Show everything",
+    "restore": "Go back to this one",
+    "restoreLabel": "Go back to version {{version}}",
+    "restored": "It is again as it was in version {{version}}.",
+    "more": "Show older ones",
+    "empty": "There is no history yet",
+    "emptyName": "{{name}} has not changed since it was created",
+    "failed": "The history could not be loaded.",
+    "sections": {
+      "question": "the question",
+      "display": "how it looks"
+    },
+    "confirm": {
+      "title": "Go back to version {{version}}?",
+      "titleOne": "Bring back only {{name}}, as in version {{version}}?",
+      "description": "It becomes a new version, and the others stay here. What is open in the editor and was not saved is lost.",
+      "breaks": "This is in use, and would go away or give other numbers:",
+      "action": "Go back",
+      "anyway": "Go back anyway"
+    },
+    "owner": {
+      "title": "Who answers for it",
+      "nobody": "No owner",
+      "change": "Owner: {{name}}. Change",
+      "saved": "Owner saved.",
+      "failed": "The owner could not be saved."
+    }
+  },
+  "glossary": {
+    "nav": "Glossary",
+    "description": "What the words of your organization mean. The assistant uses it to answer the way you speak.",
+    "add": "New term",
+    "editTitle": "Edit term",
+    "formHint": "Write it as you would explain it to somebody who has just arrived.",
+    "name": "Term",
+    "namePlaceholder": "Active customer",
+    "definition": "What it means",
+    "definitionPlaceholder": "Who bought something in the last 90 days.",
+    "search": "Search the glossary",
+    "noMatches": "No term matches your search.",
+    "empty": "No terms yet",
+    "emptyHint": "Start with the words that people ask about the most.",
+    "emptyReader": "An editor can write the first ones.",
+    "saved": "Term saved.",
+    "taken": "There is already a term with this name.",
+    "edit": "Edit {{name}}",
+    "remove": "Move {{name}} to the trash",
+    "removed": "{{name}} is in the trash."
   }
 }

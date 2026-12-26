@@ -17,6 +17,7 @@ import {
 } from '@/features/widgets/lib/model-fields';
 import { CalculationForm } from '@/features/widgets/components/calculations/CalculationForm';
 import { DateFilterValue } from '@/features/widgets/components/DateFilterValue';
+import { FilterTargets, SEGMENT } from '@/features/widgets/components/FilterTargets';
 import { GroupingField } from '@/features/widgets/components/GroupingField';
 import { groupingOf, type Grouping } from '@/features/widgets/lib/grouping';
 import type { ModelFilterOp } from '@/features/widgets/types';
@@ -79,12 +80,16 @@ function FilterAdder({ question, catalog }: AdderProps) {
   const { t: tb } = useTranslation('builder');
   const addStep = useExploreStore((s) => s.addStep);
   const [open, setOpen] = useState(false);
-  const [field, setField] = useState('');
+  /** The name of a field, or of a segment after its prefix. */
+  const [target, setTarget] = useState('');
   const [op, setOp] = useState<ModelFilterOp>('=');
   const [value, setValue] = useState('');
   const [value2, setValue2] = useState('');
 
   const fields = catalog.filter((item) => item.kind === 'field');
+  const segments = catalog.filter((item) => item.kind === 'segment');
+  const segment = target.startsWith(SEGMENT) ? target.slice(SEGMENT.length) : null;
+  const field = segment === null ? target : '';
   /** What the question summarizes, whose numbers exist only after it is grouped. */
   const summarized = new Set(question.steps.filter(isAggregateStep).map((step) => step.metric));
   const metrics = catalog.filter((item) => item.kind === 'metric' && summarized.has(item.name));
@@ -94,15 +99,16 @@ function FilterAdder({ question, catalog }: AdderProps) {
     );
   const fieldType = fieldTypeOf(catalog, field);
   const ops = opsOf(field);
-  const needsValue = op !== 'is_null';
+  const needsValue = segment === null && op !== 'is_null';
   const temporal = isTemporal(fieldType);
   const complete =
-    field !== '' &&
-    (!needsValue || value.trim() !== '') &&
-    (op !== 'between' || value2.trim() !== '');
+    segment !== null ||
+    (field !== '' &&
+      (!needsValue || value.trim() !== '') &&
+      (op !== 'between' || value2.trim() !== ''));
 
   const reset = () => {
-    setField('');
+    setTarget('');
     setOp('=');
     setValue('');
     setValue2('');
@@ -122,9 +128,9 @@ function FilterAdder({ question, catalog }: AdderProps) {
       <div className="flex flex-col gap-1.5">
         <Label>{tb('modelFilters.field')}</Label>
         <Select
-          value={field}
+          value={target}
           onValueChange={(next) => {
-            setField(next);
+            setTarget(next);
             setValue('');
             setValue2('');
             setOp(summarized.has(next) ? '>' : (opsOf(next)[0] ?? '='));
@@ -134,11 +140,7 @@ function FilterAdder({ question, catalog }: AdderProps) {
             <SelectValue placeholder={tb('modelFilters.pickField')} />
           </SelectTrigger>
           <SelectContent>
-            {fields.map((item) => (
-              <SelectItem key={item.name} value={item.name}>
-                {item.label}
-              </SelectItem>
-            ))}
+            <FilterTargets fields={fields} segments={segments} />
             {metrics.length > 0 && (
               <SelectGroup>
                 <SelectLabel>{t('steps.filterAfter')}</SelectLabel>
@@ -153,21 +155,23 @@ function FilterAdder({ question, catalog }: AdderProps) {
         </Select>
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <Label>{tb('modelFilters.op')}</Label>
-        <Select value={op} onValueChange={(next) => setOp(next as ModelFilterOp)}>
-          <SelectTrigger aria-label={tb('modelFilters.op')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {ops.map((entry) => (
-              <SelectItem key={entry} value={entry}>
-                {tb(`modelFilters.ops.${MODEL_FILTER_OP_KEYS[entry]}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      {segment === null && (
+        <div className="flex flex-col gap-1.5">
+          <Label>{tb('modelFilters.op')}</Label>
+          <Select value={op} onValueChange={(next) => setOp(next as ModelFilterOp)}>
+            <SelectTrigger aria-label={tb('modelFilters.op')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ops.map((entry) => (
+                <SelectItem key={entry} value={entry}>
+                  {tb(`modelFilters.ops.${MODEL_FILTER_OP_KEYS[entry]}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
 
       {needsValue && temporal && (
         <div className="flex flex-col gap-1.5">
@@ -198,7 +202,7 @@ function FilterAdder({ question, catalog }: AdderProps) {
           />
         </div>
       )}
-      {op === 'between' && !temporal && (
+      {needsValue && op === 'between' && !temporal && (
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="explore-filter-value2">{tb('modelFilters.valueTo')}</Label>
           <Input
@@ -214,7 +218,11 @@ function FilterAdder({ question, catalog }: AdderProps) {
         size="sm"
         disabled={!complete}
         onClick={() => {
-          addStep({ kind: 'filter', field, fieldType, op, value, value2 });
+          addStep(
+            segment === null
+              ? { kind: 'filter', field, fieldType, op, value, value2 }
+              : { kind: 'segment', segment },
+          );
           setOpen(false);
           reset();
         }}

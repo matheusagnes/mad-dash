@@ -119,7 +119,7 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 
 	var wheres []fragment
 	var havings []model.Filter
-	for _, filter := range question.Filters {
+	for _, filter := range m.Conditions(question.Filters) {
 		if m.metrics[filter.Field] != nil {
 			if err := w.gather(filter.Field, groups, &used); err != nil {
 				return nil, err
@@ -139,7 +139,7 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 		var either []fragment
 		for _, filters := range question.Any {
 			var all []fragment
-			for _, filter := range filters {
+			for _, filter := range m.Conditions(filters) {
 				where, err := w.where(filter)
 				if err != nil {
 					return nil, err

@@ -48,7 +48,8 @@
       "fields": "campos",
       "metrics": "métricas",
       "params": "parâmetros",
-      "materialization": "persistência"
+      "materialization": "persistência",
+      "segments": "segmentos"
     },
     "warnings": {
       "index_drift": "O index.yaml lista modelos diferentes dos arquivos do pacote. Gere-o de novo com mad-dash:export.",
@@ -646,13 +647,18 @@
       "headline_other": "{{count}} objetos dependem disto"
     },
     "saveGuard": {
-      "title": "Isto vai quebrar widgets",
-      "description_one": "1 referência em uso deixa de existir com esta alteração:",
-      "description_other": "{{count}} referências em uso deixam de existir com esta alteração:",
+      "title": "Isto afeta widgets",
+      "description_one": "1 parte em uso deixa de existir ou muda com esta alteração:",
+      "description_other": "{{count}} partes em uso deixam de existir ou mudam com esta alteração:",
       "field": "Campo “{{name}}”",
       "metric": "Métrica “{{name}}”",
       "cancel": "Cancelar",
-      "confirm": "Salvar mesmo assim"
+      "confirm": "Salvar mesmo assim",
+      "segment": "Segmento “{{name}}”",
+      "changed": "outros números",
+      "dataset": "Todo o modelo “{{name}}”",
+      "hidden_one": "mais 1 que você não pode ver",
+      "hidden_other": "mais {{count}} que você não pode ver"
     },
     "graph": {
       "zoomIn": "Aproximar",
@@ -691,7 +697,9 @@
       "embedToken_one": "Token de embed",
       "embedToken_other": "Tokens de embed",
       "share_one": "Compartilhamento",
-      "share_other": "Compartilhamentos"
+      "share_other": "Compartilhamentos",
+      "segment_one": "Segmento",
+      "segment_other": "Segmentos"
     }
   },
   "explore": {
@@ -727,6 +735,7 @@
       "asc": "Menor primeiro",
       "limitRows": "Quantas linhas (máx. {{cap}})",
       "addCalculation": "Calcular",
+      "segment": "Segmento",
       "filterAfter": "Depois de resumir"
     },
     "trail": {
@@ -2449,7 +2458,8 @@
       "fields": "Campos",
       "metrics": "Métricas",
       "preview": "Pré-visualização",
-      "sql": "SQL"
+      "sql": "SQL",
+      "segments": "Segmentos"
     },
     "fields": {
       "name": "Nome",
@@ -2681,7 +2691,8 @@
       "didYouMean": "Você quis dizer “{{name}}”?",
       "expressionWrong": "Linha {{line}}, posição {{col}}: {{message}}",
       "percentile": "Percentil",
-      "percentileHelp": "{{value}}% dos valores ficam até este."
+      "percentileHelp": "{{value}}% dos valores ficam até este.",
+      "history": "Histórico de {{name}}"
     },
     "previewTab": {
       "saveFirst": "Salve o modelo para rodar a pré-visualização.",
@@ -2730,7 +2741,7 @@
       "unknownAlias": "Join referencia uma tabela que não está no modelo: {{alias}}",
       "fieldTableUnknown": "O campo {{name}} referencia uma tabela que não está no modelo",
       "metricFieldUnknown": "A métrica {{name}} referencia um campo desconhecido",
-      "filterFieldUnknown": "Um filtro na métrica {{name}} referencia um campo desconhecido",
+      "filterFieldUnknown": "Uma condição de {{name}} usa um campo que não existe",
       "starOnlyCount": "O campo * só funciona com a agregação de contagem",
       "unjoinedTables": "Tabelas não conectadas à principal: {{aliases}}",
       "sqlRequired": "Escreva o SQL base do modelo",
@@ -2746,7 +2757,10 @@
       "keyRequired": "Escolha ao menos uma coluna para a chave",
       "keyTooWide": "A chave pode ter no máximo 8 colunas",
       "keyDuplicate": "A chave não pode repetir colunas",
-      "percentile": "Informe um número entre 0 e 100."
+      "percentile": "Informe um número entre 0 e 100.",
+      "segmentEmpty": "Adicione ao menos uma condição",
+      "duplicateSegment": "Nome de segmento repetido: {{name}}",
+      "segmentUnknown": "A métrica {{name}} usa um segmento que não existe"
     },
     "modeChooser": {
       "title": "Como você quer construir o modelo?",
@@ -2787,12 +2801,34 @@
     },
     "reader": {
       "description": "Consulte a definição dos indicadores e os relatórios que usam este modelo. As regras abaixo descrevem o cálculo; não são resultados atualizados.",
-      "search": "Buscar campos e métricas",
+      "search": "Buscar campos, métricas e segmentos",
       "allRows": "Todas as linhas",
       "conditions": "Somente quando todas estas condições são atendidas:",
       "noMatches": "Nenhum item corresponde à busca.",
       "noMetrics": "Este modelo ainda não tem métricas nomeadas.",
-      "empty": "Nenhum modelo está disponível para você. Peça a um editor para preparar um modelo ou a um administrador para revisar seu acesso."
+      "empty": "Nenhum modelo está disponível para você. Peça a um editor para preparar um modelo ou a um administrador para revisar seu acesso.",
+      "segment": "Linhas de “{{name}}”",
+      "owner": "Quem responde por ele: {{name}}"
+    },
+    "meaning": {
+      "description": "O que significa (opcional)",
+      "descriptionFor": "O que {{name}} significa",
+      "placeholder": "O que significa, para as pessoas e para o assistente"
+    },
+    "segmentsTab": {
+      "empty": "Um segmento é um grupo de linhas com nome, como “clientes ativos”. Defina uma vez e use em perguntas, métricas e filtros.",
+      "hint": "Mudar um segmento muda todas as perguntas e métricas que o usam. Antes de salvar, você vê quais são.",
+      "add": "Novo segmento",
+      "edit": "Editar segmento {{name}}",
+      "remove": "Remover segmento {{name}} e as métricas feitas com ele",
+      "createTitle": "Novo segmento",
+      "editTitle": "Editar segmento",
+      "description": "Um grupo de linhas com nome, para perguntas e métricas compartilharem.",
+      "labelPlaceholder": "Clientes ativos",
+      "conditions": "Quais linhas entram",
+      "conditionsHint": "Todas as condições precisam ser verdadeiras.",
+      "submitCreate": "Criar segmento",
+      "submitSave": "Salvar segmento"
     }
   },
   "builder": {
@@ -4117,6 +4153,9 @@
     },
     "export": {
       "too_many": "Você já tem três arquivos sendo feitos. Espere um terminar ou cancele um."
+    },
+    "version": {
+      "breaks": "Algo usa o que esta versão não tem."
     }
   },
   "assistant": {
@@ -4387,6 +4426,22 @@
         "whoami": {
           "running": "Conferindo seu acesso…",
           "done": "Acesso conferido"
+        },
+        "get_glossary": {
+          "running": "Lendo o glossário…",
+          "done": "Glossário lido"
+        },
+        "get_dataset_usage": {
+          "running": "Vendo o que usa o modelo…",
+          "done": "Uso do modelo conferido"
+        },
+        "list_versions": {
+          "running": "Lendo o histórico…",
+          "done": "Histórico lido"
+        },
+        "restore_version": {
+          "running": "Voltando a uma versão…",
+          "done": "Versão restaurada"
         }
       }
     },
@@ -4503,7 +4558,8 @@
       "subscription": "Envios agendados",
       "channel": "Canais de notificação",
       "timeline": "Linhas do tempo",
-      "event": "Eventos"
+      "event": "Eventos",
+      "term": "Glossário"
     },
     "deletedBy": "Excluído por {{name}} · {{when}}",
     "deletedUnknown": "Excluído {{when}}",
@@ -5514,5 +5570,73 @@
     "cancelNamed": "Cancelar {{name}}",
     "deleteNamed": "Excluir {{name}}",
     "failed": "O arquivo não pôde ser feito. Tente de novo."
+  },
+  "history": {
+    "open": "Histórico",
+    "title": "Histórico de {{name}}",
+    "description": "Cada vez que alguém salvou. Voltar cria uma versão nova, e nada se perde.",
+    "back": "Voltar",
+    "version": "Versão {{version}}",
+    "current": "Atual",
+    "from": "Igual à versão {{version}}",
+    "nobody": "O sistema",
+    "created": "Criação.",
+    "changed": "Mudou: {{what}}",
+    "how": {
+      "added": "Entrou em {{what}}:",
+      "changed": "Mudou em {{what}}:",
+      "removed": "Saiu de {{what}}:"
+    },
+    "order": "a ordem",
+    "onlyThis": "Ver só o histórico de {{name}}",
+    "only": "Só o que mudou",
+    "showAll": "Mostrar tudo",
+    "restore": "Voltar a esta",
+    "restoreLabel": "Voltar à versão {{version}}",
+    "restored": "Voltou a ser como na versão {{version}}.",
+    "more": "Mostrar mais antigas",
+    "empty": "Ainda não há histórico",
+    "emptyName": "{{name}} não mudou desde que foi criado",
+    "failed": "Não foi possível carregar o histórico.",
+    "sections": {
+      "question": "a pergunta",
+      "display": "a aparência"
+    },
+    "confirm": {
+      "title": "Voltar à versão {{version}}?",
+      "titleOne": "Trazer de volta só {{name}}, como na versão {{version}}?",
+      "description": "Vira uma versão nova, e as outras continuam aqui. O que está aberto no editor e não foi salvo se perde.",
+      "breaks": "Isto está em uso, e deixaria de existir ou daria outros números:",
+      "action": "Voltar",
+      "anyway": "Voltar mesmo assim"
+    },
+    "owner": {
+      "title": "Quem responde por isto",
+      "nobody": "Sem dono",
+      "change": "Dono: {{name}}. Mudar",
+      "saved": "Dono salvo.",
+      "failed": "Não foi possível salvar o dono."
+    }
+  },
+  "glossary": {
+    "nav": "Glossário",
+    "description": "O que as palavras da sua organização significam. O assistente usa para responder do jeito que vocês falam.",
+    "add": "Novo termo",
+    "editTitle": "Editar termo",
+    "formHint": "Escreva como explicaria a alguém que acabou de chegar.",
+    "name": "Termo",
+    "namePlaceholder": "Cliente ativo",
+    "definition": "O que significa",
+    "definitionPlaceholder": "Quem comprou algo nos últimos 90 dias.",
+    "search": "Buscar no glossário",
+    "noMatches": "Nenhum termo corresponde à busca.",
+    "empty": "Nenhum termo ainda",
+    "emptyHint": "Comece pelas palavras que mais geram dúvida.",
+    "emptyReader": "Um editor pode escrever os primeiros.",
+    "saved": "Termo salvo.",
+    "taken": "Já existe um termo com este nome.",
+    "edit": "Editar {{name}}",
+    "remove": "Mover {{name}} para a lixeira",
+    "removed": "{{name}} está na lixeira."
   }
 }
