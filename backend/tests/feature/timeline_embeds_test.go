@@ -212,7 +212,10 @@ func TestATokenOfATimelineIsOfOneCustomer(t *testing.T) {
 	a := openClientele(t, nil)
 	timeline := timelinesURL + "/" + a.made(timelinesURL, map[string]any{"name": "Everybody"})
 	for _, c := range []*customer{a.kilo, a.zulu} {
-		a.made(timeline+"/events", map[string]any{"title": c.word + " record", "at": "2027-01-12", "widget": c.card, "metric": "revenue", "point": c.word + "north"})
+		bars := tableOf("region", "revenue")
+		bars["display"] = map[string]any{"type": "bar"}
+		card := a.made(widgets, map[string]any{"name": c.word + " bars", "kind": "model", "datasetUlid": c.dataset, "collectionUlid": c.collection, "spec": bars})
+		a.made(timeline+"/events", map[string]any{"title": c.word + " record", "at": "2027-01-12", "widget": card, "point": c.word + "north"})
 	}
 	a.made(timeline+"/events", map[string]any{"title": "A holiday", "at": "2027-01-11"})
 	page := embeddedAt(timeline)
