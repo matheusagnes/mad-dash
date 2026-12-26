@@ -35,7 +35,14 @@ function serve({ canChangePassword = true, hasPassword = true } = {}) {
       HttpResponse.json({ data: { enabled: false, label: 'SSO', passwordMin: 12 } }),
     ),
     http.get('*/api/v1/me/account', () =>
-      HttpResponse.json({ data: { hasPassword, canChangePassword } }),
+      HttpResponse.json({
+        data: {
+          method: canChangePassword ? 'password' : 'saml',
+          hasPassword,
+          canChangePassword,
+          secondFactor: { on: false, since: null, recoveryCodesLeft: 0 },
+        },
+      }),
     ),
     http.get('*/api/v1/me/sessions', () => HttpResponse.json({ data: sessions })),
     http.delete('*/api/v1/me/sessions/:id', ({ params }) => {
@@ -124,6 +131,9 @@ describe('for administrators', () => {
     server.use(
       http.get('*/api/v1/organizations/members/LEO/sessions', () =>
         HttpResponse.json({ data: ended.length > 0 ? [] : [session(9, 'Safari, iPhone')] }),
+      ),
+      http.get('*/api/v1/organizations/members/LEO/second-factor', () =>
+        HttpResponse.json({ data: { on: false, hasPassword: true, since: null, kept: null } }),
       ),
       http.delete('*/api/v1/organizations/members/LEO/sessions/:id', ({ params }) => {
         ended.push(String(params.id));

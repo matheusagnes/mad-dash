@@ -3635,7 +3635,8 @@
       "registration_closed": "Public registration is disabled. Ask an administrator for an invitation.",
       "too_many_attempts": "Too many attempts. Try again in {{minutes}} min, or use “Forgot your password?”.",
       "reset_unavailable": "This server does not send emails. Ask an administrator for a new password.",
-      "reset_invalid": "This link was used or expired. Ask for another."
+      "reset_invalid": "This link was used or expired. Ask for another.",
+      "second_factor_required": "This organization requires two-step sign-in. Turn yours on to continue."
     },
     "validation": {
       "failed": "Check the highlighted fields."
@@ -4863,27 +4864,98 @@
       "allEnded": "The sessions were ended."
     },
     "signIns": {
-      "title": "Sign-in history",
-      "hint": "The sign-ins to your account and the attempts that failed.",
-      "teamHint": "Who signed in to the organization, from where, and the attempts that failed.",
+      "title": "Sign-in and security history",
+      "hint": "The sign-ins to your account, the attempts that failed and the changes to the second step.",
+      "teamHint": "Who entered the organization, from where, the attempts that failed and the changes to the second step.",
       "empty": "No sign-ins yet.",
       "only": "Only the ones that failed",
       "outcomes": {
         "ok": "Signed in",
         "wrong_password": "Wrong password",
-        "too_many": "Blocked after too many attempts"
+        "too_many": "Blocked after too many attempts",
+        "wrong_code": "Wrong code",
+        "factor_on": "Turned on the second step",
+        "factor_off": "Turned off the second step",
+        "factor_reset": "Second step was reset"
       },
       "methods": {
         "password": "password",
         "oidc": "SSO",
         "saml": "SAML",
-        "demo": "demonstration"
+        "demo": "demonstration",
+        "administrator": "administrator",
+        "server": "in the server"
       },
       "previous": "Newer",
       "next": "Older",
-      "page": "Page {{page}} of {{pages}}"
+      "page": "Page {{page}} of {{pages}}",
+      "by": "by {{name}}"
     },
-    "failed": "Could not load this."
+    "failed": "Could not load this.",
+    "factor": {
+      "title": "Two-step sign-in",
+      "on": "On",
+      "hint": "Besides the password, signing in asks for a code that changes every 30 seconds on your phone. Whoever finds out the password does not get in.",
+      "provider": "You signed in through your company (SSO), which takes care of the second step. Nobody who signs in through it is asked for a code here.",
+      "start": "Turn on",
+      "continue": "Continue",
+      "scan": "Open your authenticator app (Google Authenticator, Microsoft Authenticator, 1Password or another) and scan this code with the camera.",
+      "qr": "QR code for the authenticator app",
+      "byHand": "I cannot scan the code",
+      "turnOn": "Turn on two-step sign-in",
+      "turnedOn": "Two-step sign-in is on.",
+      "turnedOff": "Two-step sign-in is off.",
+      "code": "Code of the app",
+      "codeHint": "The 6 digits that the app shows now.",
+      "wrongCode": "This code does not work. Wait for the next one in the app and try again.",
+      "recoveryCode": "Recovery code",
+      "recoveryHint": "One of the codes you kept when you turned this on. Each one works once.",
+      "wrongRecovery": "This code does not work or was already used.",
+      "useRecovery": "Use a recovery code",
+      "useApp": "Use the code of the app",
+      "codesTitle": "Keep the recovery codes",
+      "codesHint": "If you lose your phone, each one opens your account once. They are not shown again. Keep them somewhere other than your phone.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "download": "Download",
+      "kept": "I kept them",
+      "since": "On since {{at}}",
+      "left_one": "{{count}} recovery code left",
+      "left_other": "{{count}} recovery codes left",
+      "renew": "Make new recovery codes",
+      "renewHint": "The old codes stop working.",
+      "turnOff": "Turn off",
+      "turnOffHint": "Your account opens with only the password again.",
+      "loginTitle": "Confirm it is you",
+      "loginHint": "Your account uses two-step sign-in.",
+      "back": "Back",
+      "expired": "The time to enter the code ran out. Sign in again.",
+      "requiredTitle": "Turn on two-step sign-in",
+      "requiredHint": "{{name}} asks for a second step from whoever signs in with a password. It takes a minute, and then everything opens as usual.",
+      "memberOff": "This member has not turned it on.",
+      "memberProvider": "Signs in only through the company (SSO), which takes care of the second step.",
+      "keptBecause": {
+        "yourself": "To turn yours off, use My account.",
+        "owner": "Only another owner can reset the one of an owner.",
+        "elsewhere": "This person is also in another organization, so it cannot be reset here. Whoever runs the server can do it."
+      },
+      "reset": "Reset two-step sign-in",
+      "resetHint": "Use it when the person lost the phone and the codes. Check with them first: the account will open with only the password. They are told, and the history says it was you.",
+      "resetConfirm": "Reset",
+      "resetDone": "Two-step sign-in was reset."
+    },
+    "rules": {
+      "title": "Sign-in rules",
+      "factor": "Require two-step sign-in",
+      "factorHint": "Whoever signs in with a password has to turn theirs on to use the organization. Whoever signs in through the company (SSO) is left out: ask for it in the provider.",
+      "without_one": "{{count}} member has not turned it on yet.",
+      "without_other": "{{count}} members have not turned it on yet.",
+      "confirmTitle": "Require it from everybody now?",
+      "confirmHint_one": "{{count}} member has not turned it on yet. If it is you, the next page is the one to turn yours on. Embedded dashboards, public links and deliveries go on working.",
+      "confirmHint_other": "{{count}} members have not turned it on yet, and will only see the page to do it until they do. Embedded dashboards, public links and deliveries go on working.",
+      "confirm": "Require",
+      "saved": "Rules saved."
+    }
   },
   "apiKeys": {
     "title": "API keys",

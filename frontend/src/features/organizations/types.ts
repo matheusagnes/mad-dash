@@ -31,6 +31,8 @@ export interface OrganizationSummary {
   createdAt?: string | null;
   role: OrganizationRole;
   current: boolean;
+  /** Nothing in it opens until the person turns on a second factor. */
+  secondFactorMissing?: boolean;
 }
 
 /** GET /auth/me — the signed-in user plus every organization they belong to. */

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { SecondFactorPanel } from '@/features/second-factor/SecondFactorPanel';
 import { PasswordPanel } from './PasswordPanel';
 import { SessionList } from './SessionList';
 import { SignInsPanel } from './SignInsPanel';
@@ -9,6 +10,7 @@ export function AccountPanels() {
   return (
     <>
       <PasswordPanel />
+      <SecondFactorPanel />
       <section className="flex flex-col gap-4">
         <header>
           <h3 className="text-base font-semibold">{t('sessions.title')}</h3>

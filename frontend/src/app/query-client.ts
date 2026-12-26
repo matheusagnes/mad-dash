@@ -1,8 +1,17 @@
-import { QueryClient } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { isAuthStatus } from '@/lib/auth-error';
 import { ApiError } from '@/lib/http';
 
-export const queryClient = new QueryClient({
+/** The organization began to ask for a second factor: see who is missing one again. */
+function onError(error: unknown) {
+  if (error instanceof ApiError && error.code === 'auth.second_factor_required') {
+    void queryClient.invalidateQueries({ queryKey: ['organizations', 'membership'] });
+  }
+}
+
+export const queryClient: QueryClient = new QueryClient({
+  queryCache: new QueryCache({ onError }),
+  mutationCache: new MutationCache({ onError }),
   defaultOptions: {
     queries: {
       staleTime: 30_000,

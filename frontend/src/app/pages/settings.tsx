@@ -6,6 +6,7 @@ import { useCurrentRole } from '@/features/organizations/queries';
 import { AccountPanels } from '@/features/account/AccountPanels';
 import { ApiKeysPanel } from '@/features/api-keys/ApiKeysPanel';
 import { SignInsPanel } from '@/features/account/SignInsPanel';
+import { SignInRulesPanel } from '@/features/second-factor/SignInRulesPanel';
 import { McpPanel } from '@/features/mcp/components/McpPanel';
 import { ChannelsPanel } from '@/features/notifications/components/ChannelsPanel';
 import { GroupsPanel } from '@/features/access/components/GroupsPanel';
@@ -99,7 +100,12 @@ export function SettingsPage() {
           <h2 className="text-lg font-semibold">{t(`sections.${current.id}`)}</h2>
           <Suspense fallback={<Skeleton className="h-48 w-full" />}>
             {current.id === 'account' && <AccountPanels />}
-            {current.id === 'security' && <SignInsPanel team />}
+            {current.id === 'security' && (
+              <>
+                <SignInRulesPanel />
+                <SignInsPanel team />
+              </>
+            )}
             {current.id === 'team' && (
               <>
                 <MembersPanel />
