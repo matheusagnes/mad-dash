@@ -10,6 +10,7 @@ import { blockToRows } from '../blocks/blockToRows';
 import { columnFormats, readRows } from '../blocks/read-rows';
 import type { Block } from '../blocks/types';
 import type { FilterLike } from '../filters/filters';
+import { cardFailure } from '../filters/texts';
 import { PointedBlock } from '../points/PointedBlock';
 import { PointPath } from '../points/PointPath';
 import { isPart, type TableMeta, type TableReader } from '../table/reading';
@@ -30,6 +31,7 @@ interface Props {
     block?: Block;
     meta?: { table?: TableMeta; [key: string]: unknown };
     status: 'loading' | 'ready' | 'error';
+    /** The code of the failure, for the text of it. */
     error?: string;
   };
   refresh: () => void;
@@ -184,7 +186,7 @@ export function ResultFullscreen({
             )}
             {failed && (
               <p role="alert" className="efs-error">
-                {result?.error || t('widget.error')}
+                {t(cardFailure(result?.error) ?? 'widget.error')}
               </p>
             )}
             <Tabs.Content value="viz" className="efs-body" aria-busy={loading}>

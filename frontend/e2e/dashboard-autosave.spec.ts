@@ -78,7 +78,8 @@ test('failed autosave stays editable, Done awaits acknowledgement and publish sa
       items((await (await request.get(`${path}?mode=draft`, { headers })).json()).data.layout),
     ).toHaveLength(1);
 
-    await page.getByRole('link', { name: 'Edit', exact: true }).click();
+    await page.getByRole('button', { name: 'More actions', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
     await expect(page.getByText('Draft saved', { exact: true })).toBeVisible();
     mode = 'fail';
     await addNote(page);
@@ -103,7 +104,6 @@ test('failed autosave stays editable, Done awaits acknowledgement and publish sa
   } finally {
     mode = 'pass';
     release?.();
-    await page.unroute(`**${path}`);
     await request.delete(path, { headers });
   }
 });
@@ -156,7 +156,6 @@ test('failed discard retains changes until restoring the original document succe
       items((await (await request.get(`${path}?mode=draft`, { headers })).json()).data.layout),
     ).toHaveLength(0);
   } finally {
-    await page.unroute(`**${path}`);
     await request.delete(path, { headers });
   }
 });
