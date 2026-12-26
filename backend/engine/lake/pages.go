@@ -148,7 +148,10 @@ func (t *Table) Page(r Range, after []Mark, limit int) (query string, args []any
 		query += " WHERE " + strings.Join(where, " AND ")
 	}
 	if len(by) > 0 {
-		query += " ORDER BY " + strings.Join(by, ", ")
+		// With the table, because what comes out may have the same name: a type of PostgreSQL that
+		// people make is copied as a text, which has another order.
+		from := quoted(t.Engine, t.Name) + "."
+		query += " ORDER BY " + from + strings.Join(by, ", "+from)
 	}
 	if limit > 0 {
 		query += " LIMIT " + strconv.Itoa(limit)
@@ -158,14 +161,15 @@ func (t *Table) Page(r Range, after []Mark, limit int) (query string, args []any
 }
 
 // param is where the value of a column goes in a query. MySQL compares a number with a text as
-// floating point, which has no room for the digits of the largest ones.
+// floating point, which has no room for the digits of the largest ones. It also takes what it
+// casts to an integer for a signed one, unless it is a text first.
 func (t *Table) param(name string) string {
 	column := t.column(name)
 	switch {
 	case t.Engine != transport.MySQL || !strings.HasPrefix(column.Type, "DECIMAL"):
 		return "?"
 	case strings.HasPrefix(strings.ToLower(column.Native), "bigint"):
-		return "CAST(? AS UNSIGNED)"
+		return "CAST(CAST(? AS CHAR) AS UNSIGNED)"
 	}
 
 	return "CAST(? AS " + column.Type + ")"

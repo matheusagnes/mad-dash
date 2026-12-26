@@ -45,15 +45,15 @@ func TestPages(t *testing.T) {
 		want  string
 		args  []any
 	}{
-		"the first of all": {Range{}, nil, "SELECT `store`, `id`, `id`, `store`, `flag` + 0, `updated_at` FROM `or``ders` ORDER BY `store`, `id` LIMIT 10", nil},
+		"the first of all": {Range{}, nil, "SELECT `store`, `id`, `id`, `store`, `flag` + 0, `updated_at` FROM `or``ders` ORDER BY `or``ders`.`store`, `or``ders`.`id` LIMIT 10", nil},
 		"the next of all": {Range{}, []Mark{{Number: 1}, {Number: 2}}, "SELECT `store`, `id`, `id`, `store`, `flag` + 0, `updated_at` FROM `or``ders`" +
-			" WHERE `store` >= ? AND (`store` > ? OR `store` = ? AND `id` > ?) ORDER BY `store`, `id` LIMIT 10", []any{int64(1), int64(1), int64(1), int64(2)}},
+			" WHERE `store` >= ? AND (`store` > ? OR `store` = ? AND `id` > ?) ORDER BY `or``ders`.`store`, `or``ders`.`id` LIMIT 10", []any{int64(1), int64(1), int64(1), int64(2)}},
 		"what changed": {Range{Since: &since, Until: &until}, []Mark{since, {Number: 1}, {Number: 2}},
 			"SELECT `updated_at`, `store`, `id`, `id`, `store`, `flag` + 0, `updated_at` FROM `or``ders` WHERE `updated_at` >= ? AND `updated_at` <= ?" +
 				" AND `updated_at` >= ? AND (`updated_at` > ? OR `updated_at` = ? AND `store` > ? OR `updated_at` = ? AND `store` = ? AND `id` > ?)" +
-				" ORDER BY `updated_at`, `store`, `id` LIMIT 10",
+				" ORDER BY `or``ders`.`updated_at`, `or``ders`.`store`, `or``ders`.`id` LIMIT 10",
 			[]any{"2026-01-01", "2026-01-02", "2026-01-01", "2026-01-01", "2026-01-01", int64(1), "2026-01-01", int64(1), int64(2)}},
-		"the keys": {Range{KeysOnly: true}, nil, "SELECT `store`, `id`, `id`, `store` FROM `or``ders` ORDER BY `store`, `id` LIMIT 10", nil},
+		"the keys": {Range{KeysOnly: true}, nil, "SELECT `store`, `id`, `id`, `store` FROM `or``ders` ORDER BY `or``ders`.`store`, `or``ders`.`id` LIMIT 10", nil},
 	} {
 		if query, args := table.Page(c.r, c.after, 10); query != c.want || !reflect.DeepEqual(args, c.args) {
 			t.Errorf("%s:\n%s %v\n%s %v", what, query, args, c.want, c.args)
@@ -70,12 +70,12 @@ func TestNumbersWithManyDigitsAreComparedExactly(t *testing.T) {
 		{Name: "id", Native: "bigint(20) unsigned", Type: "DECIMAL(20,0)"}, {Name: "code", Native: "decimal(30,2)", Type: "DECIMAL(30,2)"},
 	}}
 	after := []Mark{{Text: "18446744073709551615", IsText: true}, {Text: "1.50", IsText: true}}
-	const want = "SELECT `id`, `code`, `id`, `code` FROM `t` WHERE `id` >= CAST(? AS UNSIGNED)" +
-		" AND (`id` > CAST(? AS UNSIGNED) OR `id` = CAST(? AS UNSIGNED) AND `code` > CAST(? AS DECIMAL(30,2))) ORDER BY `id`, `code` LIMIT 10"
+	const want = "SELECT `id`, `code`, `id`, `code` FROM `t` WHERE `id` >= CAST(CAST(? AS CHAR) AS UNSIGNED)" +
+		" AND (`id` > CAST(CAST(? AS CHAR) AS UNSIGNED) OR `id` = CAST(CAST(? AS CHAR) AS UNSIGNED) AND `code` > CAST(? AS DECIMAL(30,2))) ORDER BY `t`.`id`, `t`.`code` LIMIT 10"
 	if query, _ := table.Page(Range{}, after, 10); query != want {
 		t.Errorf("%s\n%s", query, want)
 	}
-	const rows = "SELECT `id`, `code` FROM `t` WHERE (`id` = CAST(? AS UNSIGNED) AND `code` = CAST(? AS DECIMAL(30,2))) OR (`id` = CAST(? AS UNSIGNED) AND `code` = CAST(? AS DECIMAL(30,2)))"
+	const rows = "SELECT `id`, `code` FROM `t` WHERE (`id` = CAST(CAST(? AS CHAR) AS UNSIGNED) AND `code` = CAST(? AS DECIMAL(30,2))) OR (`id` = CAST(CAST(? AS CHAR) AS UNSIGNED) AND `code` = CAST(? AS DECIMAL(30,2)))"
 	if query, args := table.Rows([][]Mark{after, after}); query != rows || len(args) != 4 {
 		t.Errorf("%s %v\n%s", query, args, rows)
 	}
