@@ -193,12 +193,13 @@ type Hider struct {
 }
 
 func (h *Hider) treat(column Column, cell any) any {
-	if cell == nil || cell == "" {
+	switch {
+	case column.Treatment == LeaveOut:
+		return nil
+	case cell == nil || cell == "":
 		return cell
 	}
 	switch column.Treatment {
-	case LeaveOut:
-		return nil
 	case Mask:
 		return masked(fmt.Sprint(cell))
 	case Code:

@@ -91,7 +91,7 @@ type place struct {
 func settle(t *testing.T, d *database, variables map[string]string) *place {
 	t.Helper()
 	root := os.Getenv("MD_TEST_LAKE")
-	settings := map[string]string{"MD_LAKE_SOCKET": filepath.Join(root, "engine.sock"), "MD_LAKE_ROOT": root}
+	settings := map[string]string{"MD_LAKE_SOCKET": filepath.Join(root, "engine.sock"), "MD_LAKE_ROOT": root, "MD_SESSION_IDLE_MINUTES": "100000"}
 	for name, value := range variables {
 		settings[name] = value
 	}

@@ -250,7 +250,7 @@ func (j *job) plan(progress *models.LakeProgress) error {
 	if used >= services.From(j.ctx).Settings.Lake.Space {
 		return problem(api.LakeNoSpace)
 	}
-	now, err := j.described(true)
+	now, err := j.described()
 	if err != nil {
 		return err
 	}
@@ -328,8 +328,18 @@ func (j *job) latest() (*lake.Mark, error) {
 }
 
 // described are the columns that the table has now. The run ends when what it needs is gone.
-func (j *job) described(must bool) (map[string]*transport.Field, error) {
-	table, err := described(j.ctx, j.source, j.table.SourceTable, false)
+func (j *job) described() (map[string]*transport.Field, error) {
+	columns, err := j.columns(false)
+	if errors.Is(err, problem(api.LakeSourceChanged)) {
+		// What is remembered may be from before it came back.
+		return j.columns(true)
+	}
+
+	return columns, err
+}
+
+func (j *job) columns(refresh bool) (map[string]*transport.Field, error) {
+	table, err := described(j.ctx, j.source, j.table.SourceTable, refresh)
 	if refused, ok := errors.AsType[*api.Error](err); ok && refused.Code == api.LakeInvalid {
 		return nil, problem(api.LakeSourceChanged)
 	}
@@ -340,11 +350,9 @@ func (j *job) described(must bool) (map[string]*transport.Field, error) {
 	for i := range table.Columns {
 		columns[table.Columns[i].Name] = &table.Columns[i]
 	}
-	if must {
-		for _, name := range j.needed() {
-			if columns[name] == nil {
-				return nil, problem(api.LakeSourceChanged)
-			}
+	for _, name := range j.needed() {
+		if columns[name] == nil {
+			return nil, problem(api.LakeSourceChanged)
 		}
 	}
 
@@ -373,7 +381,7 @@ func (j *job) reading(columns []lake.Column) *lake.Table {
 func (j *job) part(progress *models.LakeProgress) (next, error) {
 	limits := services.From(j.ctx).Settings.Lake
 	home := tenant.Organization(j.ctx).ULID
-	now, err := j.described(true)
+	now, err := j.described()
 	if err != nil {
 		return nothing, err
 	}

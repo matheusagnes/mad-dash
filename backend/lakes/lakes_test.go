@@ -215,6 +215,7 @@ func open(t *testing.T, variables map[string]string) *shop {
 	t.Helper()
 	e, settings := start(t)
 	settings["MD_SQLITE_ROOT"] = filepath.Dir(t.TempDir())
+	settings["MD_SESSION_IDLE_MINUTES"] = "100000" // some tests take weeks
 	maps.Copy(settings, variables)
 	client := tests.New(t, settings)
 	client.TravelTo(time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC))
