@@ -353,6 +353,31 @@ func TestTheAccountsOfOneServiceShareItsTables(t *testing.T) {
 	}
 }
 
+// A service may take back all that a person gave to an app, so it is only told with the last connection.
+func TestTheServiceIsToldWithTheLastConnectionOfAPerson(t *testing.T) {
+	a := open(t, nil)
+	a.register(a.ana)
+	a.register(a.bia) // the same app, as with the one of the installation
+	first, second, away := a.connect(a.ana), a.connect(a.ana), a.connect(a.bia)
+	a.service.set(func() { a.service.who = "eva" })
+	other := a.connect(a.ana)
+	for _, one := range []struct {
+		person     tests.Person
+		connection string
+		told       int
+	}{{a.ana, first.ULID, 0}, {a.ana, other.ULID, 1}, {a.ana, second.ULID, 1}, {a.bia, away.ULID, 2}} {
+		a.as(one.person).Delete(connections + "/" + one.connection).AssertNoContent()
+		told := 0
+		a.service.set(func() { told = len(a.service.revoked) })
+		if told != one.told {
+			t.Errorf("the service was told %d times, and not %d", told, one.told)
+		}
+	}
+	if left, err := model.Query[models.ConnectorConnection]().Count(a.client.Context()); err != nil || left != 0 {
+		t.Error(left, err)
+	}
+}
+
 // Whoever edits the tables does not choose what the credential of somebody else opens.
 func TestOnlyWhoConnectedPointsAnAccountSomewhereElse(t *testing.T) {
 	a := open(t, nil)

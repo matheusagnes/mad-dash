@@ -211,10 +211,29 @@ func Disconnect(ctx context.Context, connection *models.ConnectorConnection) err
 	if count > 0 {
 		return api.Fail(http.StatusConflict, api.ConnectorInUse, "Cards are still sent through this connection.", map[string]int{"outlets": count})
 	}
-	withdraw(ctx, connection)
-	_, err = tenant.Query[models.ConnectorConnection](ctx).WhereEq("id", connection.ID).Delete(ctx)
+	// It goes first here, so that of two at the same time one is the last.
+	if _, err := tenant.Query[models.ConnectorConnection](ctx).WhereEq("id", connection.ID).Delete(ctx); err != nil {
+		return err
+	}
+	shared, err := sharesGrant(ctx, connection)
+	if err == nil && !shared {
+		withdraw(ctx, connection)
+	}
 
 	return err
+}
+
+// sharesGrant tells whether the same person came in again through the same app. Many services take
+// back all that a person gave to an app, and not one token: the other connections would stop too.
+func sharesGrant(ctx context.Context, connection *models.ConnectorConnection) (bool, error) {
+	service := connector.Find(connection.Connector)
+	if service == nil || service.Spec().Auth.OAuth == nil || connection.IdentityRef == nil || connection.ClientID == nil {
+		return false, nil
+	}
+
+	return tenant.Unscoped[models.ConnectorConnection]("organizations may use the same app of the installation").
+		WhereIn("connector", connectorsOf(service.Spec().Auth.OAuth.App)).WhereEq("client_id", *connection.ClientID).WhereEq("identity_ref", *connection.IdentityRef).
+		Where("id", "!=", connection.ID).Where("status", "!=", models.ConnectionReconnect).Exists(ctx)
 }
 
 // withdraw is a courtesy: the credential is forgotten here whatever the service says.
