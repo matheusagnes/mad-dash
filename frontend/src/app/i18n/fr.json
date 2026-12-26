@@ -6612,9 +6612,17 @@
           "running": "Consultation de la table générée…",
           "done": "Table générée consultée"
         },
-        "create_transform": {
-          "running": "Création d’une table générée…",
-          "done": "Table générée créée"
+        "propose_transform": {
+          "running": "Préparation d’une table générée…",
+          "done": "Plan de table prêt pour votre décision"
+        },
+        "get_transform_plan": {
+          "running": "Consultation de la décision sur la table…",
+          "done": "Plan de la table consulté"
+        },
+        "cancel_transform_plan": {
+          "running": "Retrait du plan de la table…",
+          "done": "Plan de la table retiré"
         },
         "run_transform": {
           "running": "Demande d’une nouvelle génération…",
@@ -8932,7 +8940,10 @@
       "transform_removed": "A supprimé une table générée",
       "transform_opened": "A ouvert une table générée à plus de personnes",
       "transform_closed": "A restreint à nouveau une table générée",
-      "transform_schedule_changed": "A modifié un horaire de tables générées"
+      "transform_schedule_changed": "A modifié un horaire de tables générées",
+      "transform_plan_proposed": "A proposé un plan de table générée",
+      "transform_plan_approved": "A approuvé un plan de table générée",
+      "transform_plan_refused": "A refusé un plan de table générée"
     },
     "subjects": {
       "dashboard": "tableau de bord",
@@ -8948,6 +8959,7 @@
       "customer": "client",
       "study": "recherche",
       "lake_plan": "plan de copie",
+      "transform_plan": "plan de table générée",
       "post": "publication",
       "post_profile": "page de publication",
       "post_link": "lien d’approbation",
@@ -12555,6 +12567,13 @@
       "drag": "Ou faites glisser une étape sur un bloc :",
       "dragLink": "Faites-le glisser jusqu’au bloc qui lira celui-ci",
       "run": "Voir le résultat",
+      "seeRows": "Voir les lignes et les compter",
+      "counting": "Comptage des lignes…",
+      "notCounted": "Les lignes n’ont pas pu être comptées.",
+      "comesFrom": "Entrent de {{block}}",
+      "goesOut": "Sortent",
+      "multiplies_one": "Cette jointure multiplie des lignes : {{keys}} valeur de {{columns}} figure plus d’une fois dans {{block}}, et chaque ligne qui la porte en devient plusieurs. Les sommes suivantes peuvent compter la même ligne plus d’une fois.",
+      "multiplies_other": "Cette jointure multiplie des lignes : {{keys}} valeurs de {{columns}} figurent plus d’une fois dans {{block}}, et chaque ligne qui porte l’une d’elles en devient plusieurs. Les sommes suivantes peuvent compter la même ligne plus d’une fois.",
       "isResult": "Devient la table",
       "isUnfinished": "À terminer",
       "readsFrom": "Lit : {{what}}.",
@@ -12717,6 +12736,31 @@
         "sql": "Le SQL de « {{block}} » n’est pas une requête entière.",
         "other": "Le bloc « {{block}} » n’est pas correct."
       }
+    },
+    "plan": {
+      "title": "Plan de table générée",
+      "subtitle": "Un assistant a préparé ce plan. Rien n’est généré tant qu’une personne ne l’approuve pas.",
+      "new": "Générer la table {{table}}",
+      "change": "Modifier la table {{table}}",
+      "waiting_one": "Une table générée attend votre décision",
+      "waiting_other": "{{count}} tables générées attendent votre décision",
+      "columns": "Colonnes",
+      "changedColumn": "Colonne de changement",
+      "key": "Clé",
+      "overlap": "Relu à chaque fois",
+      "checks": "Vérifications",
+      "sameQuestion": "La question dont la table est faite reste la même.",
+      "wasQuestion": "Aujourd’hui la table est faite d’une question de l’explorateur. Une fois le plan approuvé, elle sera faite de la requête ci-dessous.",
+      "queryNow": "La requête d’aujourd’hui",
+      "approve": "Approuver et générer",
+      "approveChange": "Approuver la modification",
+      "did": {
+        "approve": "Approuvé.",
+        "refuse": "Refusé. Rien n’a changé."
+      },
+      "see": "Voir la table",
+      "description": "À quoi elle sert",
+      "tags": "Étiquettes"
     }
   },
   "dataTests": {

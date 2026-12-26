@@ -276,7 +276,7 @@ func (r *reader) grouped(block *Block) bool {
 
 		return ok
 	}
-	for _, function := range summaries {
+	for _, function := range summaries[1:] { // the first one is count(*)
 		opens := function + "("
 		if function == "count_distinct" {
 			opens = "count(DISTINCT "

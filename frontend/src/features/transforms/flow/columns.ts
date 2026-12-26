@@ -14,15 +14,20 @@ export type Tables = Pick<SchemaTable, 'name' | 'columns'>[];
 const typeOf = (columns: Known[] | null, name: string) =>
   columns?.find((column) => same(column.name, name))?.type ?? '';
 
-/** The columns of a block, or null when only the lake knows, as with SQL. */
-export function columnsOf(flow: Flow, id: string, tables: Tables): Known[] | null {
-  const seen = new Set<string>();
+/** The columns of a block, or null when only the lake knows, as with SQL that nobody ran yet. */
+export function columnsOf(
+  flow: Flow,
+  id: string,
+  tables: Tables,
+  seen: (id: string) => Known[] | null = () => null,
+): Known[] | null {
+  const path = new Set<string>();
   const of = (at: string | undefined): Known[] | null => {
     const block = at === undefined ? undefined : find(flow, at);
-    if (!block || seen.has(block.id.toLowerCase())) return null;
-    seen.add(block.id.toLowerCase());
+    if (!block || path.has(block.id.toLowerCase())) return null;
+    path.add(block.id.toLowerCase());
     const columns = given(block);
-    seen.delete(block.id.toLowerCase());
+    path.delete(block.id.toLowerCase());
     return columns;
   };
   const given = (block: Block): Known[] | null => {
@@ -30,7 +35,7 @@ export function columnsOf(flow: Flow, id: string, tables: Tables): Known[] | nul
       const table = tables.find(({ name }) => same(name, block.id));
       return table?.columns.map(({ name, type }) => ({ name, type: adhocFieldType(type) })) ?? null;
     }
-    if (block.kind === 'sql') return null;
+    if (block.kind === 'sql') return seen(block.id);
     const before = of(block.from[0]);
     const chosen = (from: Known[] | null) =>
       (block.columns ?? []).map(({ name, as }) => ({ name: as, type: typeOf(from, name) }));

@@ -13,6 +13,8 @@ const keys = {
   runs: (ulid: string) => [...keys.all, 'runs', ulid] as const,
   versions: (ulid: string) => [...keys.all, 'versions', ulid] as const,
   schedules: () => [...keys.all, 'schedules'] as const,
+  plans: () => [...keys.all, 'plans'] as const,
+  plan: (ulid: string) => [...keys.all, 'plan', ulid] as const,
   limits: () => [...keys.all, 'limits'] as const,
 };
 
@@ -131,3 +133,34 @@ export const useSaveSchedule = (ulid: string | null) =>
   );
 export const useRemoveSchedule = () => useScheduleChange(schedulesApi.remove);
 export const useStartSchedule = () => useScheduleChange(schedulesApi.start);
+
+export const useTransformPlans = (enabled: boolean) =>
+  useQuery({
+    queryKey: keys.plans(),
+    queryFn: transformsApi.plans,
+    enabled,
+    refetchInterval: 30_000,
+  });
+
+export const useTransformPlan = (ulid: string) =>
+  useQuery({ queryKey: keys.plan(ulid), queryFn: () => transformsApi.plan(ulid) });
+
+export function useDecideTransformPlan() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      ulid,
+      what,
+      seal,
+    }: {
+      ulid: string;
+      what: 'approve' | 'refuse';
+      seal: string;
+    }) => transformsApi.decidePlan(ulid, what, seal),
+    // One that is refused because something changed is another plan now, for the person to read.
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: datasourceKeys.all });
+      return client.invalidateQueries({ queryKey: keys.all });
+    },
+  });
+}

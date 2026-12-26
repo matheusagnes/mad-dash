@@ -41,6 +41,7 @@ line, and the application refuses to do either.
 | `lake_plan_proposed`, `lake_plan_approved`, `lake_plan_refused` | a plan that an assistant or an agent wrote, and what a person decided |
 | `lake_person_erased` | a person was erased from the lake: in how many columns, and not who |
 | `transform_added`, `transform_changed`, `transform_removed` | a [generated table](lake.md#tables-made-of-others), by its name in the lake, and not its query |
+| `transform_plan_proposed`, `transform_plan_approved`, `transform_plan_refused` | a plan of a generated table that an assistant or an agent wrote, and what a person decided |
 | `transform_opened`, `transform_closed` | who may see a generated table: the connections that its rows came from, and whether it was closed because its query changed |
 | `transform_schedule_changed` | a schedule of the generated tables was made, changed or deleted |
 | `uploaded_table_deleted` | a table that came from a [spreadsheet](spreadsheet-imports.md#see-and-delete-the-tables): its name and how many rows it had |

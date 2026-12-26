@@ -95,6 +95,12 @@ export function comesFrom(flow: Flow, id: string, other: string): boolean {
   return goes(id);
 }
 
+/** A block with all that it is made of, and nothing else. */
+export const upTo = (flow: Flow, id: string): Flow => ({
+  blocks: flow.blocks.filter((block) => comesFrom(flow, id, block.id)),
+  result: id,
+});
+
 const change = (flow: Flow, id: string, edited: (block: Block) => Block): Flow => ({
   ...flow,
   blocks: flow.blocks.map((block) => (same(block.id, id) ? edited(block) : block)),

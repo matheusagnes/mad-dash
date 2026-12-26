@@ -6,15 +6,18 @@ import {
   useSensors,
   type DragEndEvent,
 } from '@dnd-kit/core';
+import { useQueryClient } from '@tanstack/react-query';
 import { GripVertical } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NativeSelect } from '@/features/datasets/components/NativeSelect';
+import type { SqlRunResult } from '@/features/widgets/types';
 import { PHONE, useMediaQuery } from '@/lib/use-media-query';
 import { Label } from '@/shared/ui/label';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { ErrorBox, useProblem } from '../components/ErrorBox';
 import { BlockPanel } from './BlockPanel';
+import { previewKey } from './BlockRows';
 import { columnsOf, type Tables } from './columns';
 import { ICONS } from './describe';
 import {
@@ -34,7 +37,16 @@ import { FlowMap } from './FlowMap';
 import type { Drawing } from './use-drawing';
 
 /** The blocks that a table is made of, as a drawing and as a list that do the same. */
-export function FlowEditor({ drawing, tables }: { drawing: Drawing; tables: Tables }) {
+export function FlowEditor({
+  source,
+  drawing,
+  tables,
+}: {
+  source: string;
+  drawing: Drawing;
+  tables: Tables;
+}) {
+  const client = useQueryClient();
   const { t } = useTranslation('transforms');
   const problem = useProblem();
   const isPhone = useMediaQuery(PHONE);
@@ -47,6 +59,9 @@ export function FlowEditor({ drawing, tables }: { drawing: Drawing; tables: Tabl
   if (!flow) return <Skeleton className="h-64" />;
   const chosen = picked !== null && find(flow, picked) ? picked : flow.result || null;
 
+  // What SQL gives is known after somebody saw its rows.
+  const seen = (id: string) =>
+    client.getQueryData<SqlRunResult>(previewKey(source, flow, id))?.columns ?? null;
   const start = (name: string) => {
     drawing.change(addTable(flow, name));
     setPicked(name);
@@ -91,7 +106,7 @@ export function FlowEditor({ drawing, tables }: { drawing: Drawing; tables: Tabl
             {t(tables.length === 0 ? 'flow.noTables' : 'flow.empty')}
           </p>
         ) : (
-          <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
+          <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_19rem]">
             <div className="flex min-w-0 flex-col gap-4">
               {!isPhone && <FlowMap {...lists} />}
               {!isPhone && <State drawing={drawing} />}
@@ -100,9 +115,10 @@ export function FlowEditor({ drawing, tables }: { drawing: Drawing; tables: Tabl
               {chosen !== null && (
                 <BlockPanel
                   key={chosen}
+                  source={source}
                   flow={flow}
                   id={chosen}
-                  columnsOf={(id) => columnsOf(flow, id, tables)}
+                  columnsOf={(id) => columnsOf(flow, id, tables, seen)}
                   onChange={drawing.change}
                   onChoose={setPicked}
                   onAdd={add}
@@ -110,7 +126,11 @@ export function FlowEditor({ drawing, tables }: { drawing: Drawing; tables: Tabl
                 />
               )}
             </div>
-            {!isPhone && <FlowList {...lists} onAdd={add} />}
+            {!isPhone && (
+              <div className="min-w-0 self-start lg:max-h-[80vh] lg:overflow-y-auto lg:p-0.5">
+                <FlowList {...lists} onAdd={add} />
+              </div>
+            )}
           </div>
         )}
         {drawing.failed !== null && (

@@ -70,6 +70,48 @@ export interface Wish {
   checks: Check[];
 }
 
+/** How many rows go in and out of a block. */
+export interface BlockCounts {
+  in: { block: string; rows: number }[];
+  out: number;
+  /** How many keys of a join are more than once on its second side. */
+  repeated: number | null;
+}
+
+/** What a plan says of a table. */
+export interface PlannedTable {
+  name: string;
+  label: string;
+  description: string | null;
+  /** Without it the table is made of a question over a model, which a plan does not change. */
+  sql: string | null;
+  datasetUlid: string | null;
+  mode: Mode;
+  changedColumn: string | null;
+  overlap: number;
+  key: string[];
+  tags: string[];
+  checks: Check[];
+}
+
+/** A table that a program asked for, and that waits for a person. */
+export interface TransformPlan {
+  ulid: string;
+  status: 'waiting' | 'approved' | 'refused' | 'expired';
+  changes: boolean;
+  transformUlid: string | null;
+  wish: PlannedTable;
+  before: PlannedTable | null;
+  columns: string[];
+  /** Of what the person reads: the server approves that, or says that it is another. */
+  seal: string;
+  proposedBy: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  expiresAt: string | null;
+  createdAt: string | null;
+}
+
 /** When the tables with some labels are made, or all of them when there are none. */
 export interface Schedule {
   ulid: string;

@@ -269,3 +269,68 @@ it('saves the question that comes back from the explorer', async () => {
   await user.click(screen.getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(saved[0]).toMatchObject({ datasetUlid: 'model', question: spec }));
 });
+
+it('counts what goes in and out of a block when somebody asks, and warns of a join that multiplies', async () => {
+  const user = userEvent.setup();
+  const joined: Flow = {
+    result: 'both',
+    blocks: [
+      ...paid.blocks,
+      { id: 'customers', kind: 'table', from: [] },
+      {
+        id: 'both',
+        kind: 'join',
+        join: 'left',
+        from: ['paid', 'customers'],
+        on: [{ left: 'id', right: 'id' }],
+      },
+    ],
+  };
+  const asked: { block: string; flow: Flow; dataSourceUlid: string }[] = [];
+  let repeated = 2;
+  open('/transforms/one/edit');
+  server.use(
+    http.post('*/api/v1/transforms/flow', () => HttpResponse.json({ data: joined })),
+    http.post('*/api/v1/transforms/flow/preview', () =>
+      HttpResponse.json({
+        data: {
+          columns: [{ name: 'id', type: 'number' }],
+          rows: [[7]],
+          rowCount: 1,
+          execMs: 3,
+          truncated: false,
+        },
+      }),
+    ),
+    http.post('*/api/v1/transforms/flow/counts', async ({ request }) => {
+      asked.push((await request.json()) as (typeof asked)[number]);
+      return HttpResponse.json({
+        data: {
+          in: [
+            { block: 'paid', rows: 1200 },
+            { block: 'customers', rows: 40 },
+          ],
+          out: 1350,
+          repeated,
+        },
+      });
+    }),
+  );
+  await steps();
+  expect(asked).toEqual([]);
+  await user.click(screen.getByRole('button', { name: 'Ver as linhas e contar' }));
+  expect(await screen.findByText('1.350 linhas')).toBeVisible();
+  expect(screen.getByText('Entram de paid').parentElement).toHaveTextContent('1.200 linhas');
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    /2 valores de id aparecem mais de uma vez em customers/,
+  );
+  expect(asked).toMatchObject([{ block: 'both', dataSourceUlid: HOME }]);
+
+  // Only what a block is made of goes with it.
+  repeated = 0;
+  await user.click(within(drawing()).getByRole('button', { name: /^paid/ }));
+  await user.click(screen.getByRole('button', { name: 'Ver as linhas e contar' }));
+  await waitFor(() => expect(asked).toHaveLength(2));
+  expect(asked[1].flow).toEqual({ result: 'paid', blocks: paid.blocks });
+  expect(screen.queryByRole('alert')).toBeNull();
+});

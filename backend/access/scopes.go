@@ -76,6 +76,7 @@ var resources = map[string]string{
 	"ai.org-keys":                           models.OrganizationResource,
 	"ai.slack":                              models.OrganizationResource,
 	"lake":                                  models.OrganizationResource, // it copies whole tables
+	"transform-plans":                       models.OrganizationResource,
 	"transform-schedules":                   models.OrganizationResource,
 	"transforms":                            models.OrganizationResource,
 	"cache":                                 models.OperationResource,
@@ -94,6 +95,7 @@ var asks = []string{
 	"widgets.preview", "widgets.alerts.preview", "dashboards.subscriptions.summary", "datasets.preview", "datasets.probe", "datasources.query", "datasources.replacement.plan",
 	"downloads.store", "widgets.exports.store", "dashboards.exports.store",
 	"browse.business-kits.preview", "semantic-code.plan", "goals.spreadsheet", "formulas.check", "sheets.calculate", "content-code.plan", "content-code.repository.plan", "templates.plan", "widgets.sql", "snippets.write", "solution-packages.inspect", "solution-packages.plan", "posts.caption", "campaigns.changes.refresh",
+	"transforms.flow", "transforms.flow.sql", "transforms.flow.preview", "transforms.flow.counts",
 }
 
 // ScopeOf is what a key needs to have for a route, by the name and the method of it, or "" when

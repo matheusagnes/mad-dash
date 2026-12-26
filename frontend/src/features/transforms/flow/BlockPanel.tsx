@@ -7,6 +7,7 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { AddMenu } from './AddMenu';
 import { BlockFields } from './BlockFields';
+import { BlockRows } from './BlockRows';
 import type { Known } from './columns';
 import { connect, edit, find, isInText, readable, rename, type Flow, type StepKind } from './flow';
 
@@ -14,6 +15,7 @@ const LONGEST = 63;
 
 /** What a block does, to read and to change. */
 export function BlockPanel({
+  source,
   flow,
   id,
   columnsOf,
@@ -22,6 +24,7 @@ export function BlockPanel({
   onAdd,
   onRemove,
 }: {
+  source: string;
   flow: Flow;
   id: string;
   columnsOf: (id: string) => Known[] | null;
@@ -133,6 +136,7 @@ export function BlockPanel({
           />
         </>
       )}
+      <BlockRows source={source} flow={flow} id={id} />
     </section>
   );
 }

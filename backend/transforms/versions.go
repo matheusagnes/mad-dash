@@ -99,5 +99,5 @@ func Restore(ctx context.Context, source *models.DataSource, made *models.Transf
 		}
 	}
 
-	return edit(ctx, source, made, wish, &version.Version)
+	return edit(ctx, source, made, wish, &version.Version, nil)
 }

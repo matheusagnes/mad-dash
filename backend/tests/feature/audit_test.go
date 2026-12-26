@@ -55,7 +55,7 @@ var elsewhere = append([]models.AuditAction{
 	models.TransformAdded, models.TransformEdited, models.TransformRemoved,
 	models.PostConfirmed, models.PostCancelled, models.PostWentOut, models.PostDidNot, models.PostInDoubt, models.PostResolved, models.PostReviewed,
 	models.PostLoginChanged, models.PostProfileChange, models.PostLinkOpened, models.PostLinkChanged, models.PostLinkClosed,
-	models.TransformOpened, models.TransformClosed, models.TimesChanged,
+	models.TransformOpened, models.TransformClosed, models.TimesChanged, models.TransformPlanned, models.TransformPlanLetIn, models.TransformPlanDropped,
 	models.TemplateChosen, models.TemplateApplied, models.TranslationsChanged, models.CommentShared,
 	models.ContentApplied, models.ContentProposed, models.RepositoryChanged, models.SourceReplaced, models.MailChanged,
 	models.AdProposed, models.AdConfirmed, models.AdDiscarded, models.AdChanged, models.AdNotChanged, models.AdInDoubt, models.AdResolved, models.AdAccountChanged,
@@ -537,6 +537,7 @@ var (
 	POST /api/v1/lake/tables PUT /api/v1/lake/tables/{ulid} DELETE /api/v1/lake/tables/{ulid}
 	POST /api/v1/transforms PUT /api/v1/transforms/{ulid} DELETE /api/v1/transforms/{ulid}
 	POST /api/v1/transforms/from-model POST /api/v1/transforms/{ulid}/model POST /api/v1/transforms/{ulid}/versions/{version}/restore PUT /api/v1/transforms/{ulid}/opening
+	POST /api/v1/transform-plans POST /api/v1/transform-plans/{ulid}/approve POST /api/v1/transform-plans/{ulid}/refuse
 	POST /api/v1/transform-schedules PUT /api/v1/transform-schedules/{ulid} DELETE /api/v1/transform-schedules/{ulid}
 	POST /api/v1/lake/plans POST /api/v1/lake/plans/{ulid}/approve POST /api/v1/lake/plans/{ulid}/refuse
 	POST /api/v1/lake/erasures POST /api/v1/lake/erasures/{ulid}/again

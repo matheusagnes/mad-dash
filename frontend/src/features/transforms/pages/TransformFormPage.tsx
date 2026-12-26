@@ -265,7 +265,11 @@ function Form({
             </p>
             {view === 'drawing' ? (
               <>
-                <FlowEditor drawing={drawing} tables={schema.data?.schema.tables ?? []} />
+                <FlowEditor
+                  source={source}
+                  drawing={drawing}
+                  tables={schema.data?.schema.tables ?? []}
+                />
                 <Button
                   variant="outline"
                   className="self-start"

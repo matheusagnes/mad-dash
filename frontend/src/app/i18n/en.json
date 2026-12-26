@@ -6612,9 +6612,17 @@
           "running": "Looking at the generated table…",
           "done": "Generated table consulted"
         },
-        "create_transform": {
-          "running": "Making a generated table…",
-          "done": "Generated table made"
+        "propose_transform": {
+          "running": "Writing a plan for a table…",
+          "done": "Plan of a table ready for your decision"
+        },
+        "get_transform_plan": {
+          "running": "Looking at what was decided about the table…",
+          "done": "Plan of the table looked at"
+        },
+        "cancel_transform_plan": {
+          "running": "Taking back the plan of the table…",
+          "done": "Plan of the table taken back"
         },
         "run_transform": {
           "running": "Asking to make it again…",
@@ -8932,7 +8940,10 @@
       "transform_removed": "Deleted a generated table",
       "transform_opened": "Opened a generated table to more people",
       "transform_closed": "Restricted a generated table again",
-      "transform_schedule_changed": "Changed a schedule of generated tables"
+      "transform_schedule_changed": "Changed a schedule of generated tables",
+      "transform_plan_proposed": "Proposed a plan of a generated table",
+      "transform_plan_approved": "Approved a plan of a generated table",
+      "transform_plan_refused": "Refused a plan of a generated table"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -8948,6 +8959,7 @@
       "customer": "customer",
       "study": "research",
       "lake_plan": "copy plan",
+      "transform_plan": "plan of a generated table",
       "post": "post",
       "post_profile": "publishing page",
       "post_link": "approval link",
@@ -12555,6 +12567,13 @@
       "drag": "Or drag a step onto a block:",
       "dragLink": "Drag it to the block that will read this one",
       "run": "See the result",
+      "seeRows": "See the rows and count them",
+      "counting": "Counting the rows…",
+      "notCounted": "The rows could not be counted.",
+      "comesFrom": "In from {{block}}",
+      "goesOut": "Out",
+      "multiplies_one": "This join multiplies rows: {{keys}} value of {{columns}} is in {{block}} more than once, and each row with it becomes several. Sums after it may count the same row more than once.",
+      "multiplies_other": "This join multiplies rows: {{keys}} values of {{columns}} are in {{block}} more than once, and each row with one of them becomes several. Sums after it may count the same row more than once.",
       "isResult": "Becomes the table",
       "isUnfinished": "To finish",
       "readsFrom": "Reads from: {{what}}.",
@@ -12717,6 +12736,31 @@
         "sql": "The SQL of “{{block}}” is not one whole query.",
         "other": "The block “{{block}}” is not right."
       }
+    },
+    "plan": {
+      "title": "Plan of a generated table",
+      "subtitle": "An assistant wrote this plan. Nothing is made until a person approves it.",
+      "new": "Make the table {{table}}",
+      "change": "Change the table {{table}}",
+      "waiting_one": "A generated table waits for your decision",
+      "waiting_other": "{{count}} generated tables wait for your decision",
+      "columns": "Columns",
+      "changedColumn": "Column of change",
+      "key": "Key",
+      "overlap": "Read again each time",
+      "checks": "Checks",
+      "sameQuestion": "The question that the table is made of stays the same.",
+      "wasQuestion": "Today the table is made of a question of the explorer. Once approved, it is made of the query below.",
+      "queryNow": "The query of today",
+      "approve": "Approve and make",
+      "approveChange": "Approve the change",
+      "did": {
+        "approve": "Approved.",
+        "refuse": "Refused. Nothing changed."
+      },
+      "see": "See the table",
+      "description": "What it is for",
+      "tags": "Labels"
     }
   },
   "dataTests": {

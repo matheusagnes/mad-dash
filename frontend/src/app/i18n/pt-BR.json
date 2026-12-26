@@ -6612,9 +6612,17 @@
           "running": "Vendo a tabela gerada…",
           "done": "Tabela gerada consultada"
         },
-        "create_transform": {
-          "running": "Criando uma tabela gerada…",
-          "done": "Tabela gerada criada"
+        "propose_transform": {
+          "running": "Montando uma tabela gerada…",
+          "done": "Plano de tabela pronto para a sua decisão"
+        },
+        "get_transform_plan": {
+          "running": "Vendo o que foi decidido sobre a tabela…",
+          "done": "Plano da tabela consultado"
+        },
+        "cancel_transform_plan": {
+          "running": "Desistindo do plano da tabela…",
+          "done": "Plano da tabela retirado"
         },
         "run_transform": {
           "running": "Pedindo para gerar de novo…",
@@ -8932,7 +8940,10 @@
       "transform_removed": "Excluiu uma tabela gerada",
       "transform_opened": "Abriu uma tabela gerada para mais pessoas",
       "transform_closed": "Voltou a restringir uma tabela gerada",
-      "transform_schedule_changed": "Mudou um horário de tabelas geradas"
+      "transform_schedule_changed": "Mudou um horário de tabelas geradas",
+      "transform_plan_proposed": "Propôs um plano de tabela gerada",
+      "transform_plan_approved": "Aprovou um plano de tabela gerada",
+      "transform_plan_refused": "Recusou um plano de tabela gerada"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -8948,6 +8959,7 @@
       "customer": "cliente",
       "study": "pesquisa",
       "lake_plan": "plano de cópia",
+      "transform_plan": "plano de tabela gerada",
       "post": "post",
       "post_profile": "página de publicação",
       "post_link": "link de aprovação",
@@ -12555,6 +12567,13 @@
       "drag": "Ou arraste um passo para cima de um bloco:",
       "dragLink": "Arraste até o bloco que vai ler este",
       "run": "Ver o resultado",
+      "seeRows": "Ver as linhas e contar",
+      "counting": "Contando as linhas…",
+      "notCounted": "Não deu para contar as linhas.",
+      "comesFrom": "Entram de {{block}}",
+      "goesOut": "Saem",
+      "multiplies_one": "Esta junção multiplica linhas: {{keys}} valor de {{columns}} aparece mais de uma vez em {{block}}, e cada linha com ele vira várias. As somas depois dela podem contar a mesma linha mais de uma vez.",
+      "multiplies_other": "Esta junção multiplica linhas: {{keys}} valores de {{columns}} aparecem mais de uma vez em {{block}}, e cada linha com um deles vira várias. As somas depois dela podem contar a mesma linha mais de uma vez.",
       "isResult": "Vira a tabela",
       "isUnfinished": "Falta terminar",
       "readsFrom": "Lê de: {{what}}.",
@@ -12717,6 +12736,31 @@
         "sql": "O SQL de “{{block}}” não é uma consulta inteira.",
         "other": "O bloco “{{block}}” não está certo."
       }
+    },
+    "plan": {
+      "title": "Plano de tabela gerada",
+      "subtitle": "Um assistente montou este plano. Nada é gerado enquanto uma pessoa não aprovar.",
+      "new": "Gerar a tabela {{table}}",
+      "change": "Mudar a tabela {{table}}",
+      "waiting_one": "Uma tabela gerada espera a sua decisão",
+      "waiting_other": "{{count}} tabelas geradas esperam a sua decisão",
+      "columns": "Colunas",
+      "changedColumn": "Coluna de mudança",
+      "key": "Chave",
+      "overlap": "Relido a cada vez",
+      "checks": "Conferências",
+      "sameQuestion": "A pergunta de que a tabela é feita continua a mesma.",
+      "wasQuestion": "Hoje a tabela é feita de uma pergunta do explorador. Aprovado o plano, ela passa a ser feita da consulta abaixo.",
+      "queryNow": "A consulta de hoje",
+      "approve": "Aprovar e gerar",
+      "approveChange": "Aprovar a mudança",
+      "did": {
+        "approve": "Aprovado.",
+        "refuse": "Recusado. Nada mudou."
+      },
+      "see": "Ver a tabela",
+      "description": "Para que serve",
+      "tags": "Etiquetas"
     }
   },
   "dataTests": {

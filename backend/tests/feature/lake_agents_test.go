@@ -245,16 +245,53 @@ func TestAnAgentMakesTablesOnlyWithThePermission(t *testing.T) {
 	table := map[string]any{"name": "names", "label": "Names", "sql": "SELECT id, note FROM people", "mode": "whole"}
 	hers := connected(t, client, eva, everything()...)
 	hers.fails("auth.forbidden", "list_transforms", map[string]any{})
-	hers.fails("auth.forbidden", "create_transform", table)
+	hers.fails("auth.forbidden", "propose_transform", table)
 	hers.fails("auth.forbidden", "run_transform", map[string]any{"transformUlid": "01J00000000000000000000000"})
 
 	owner := connected(t, client, ana, everything()...)
 	table["sql"] = "SELECT id, email FROM people" // which does not exist for a program
-	if said, code := owner.use("create_transform", table); !strings.HasPrefix(code, "query.") {
+	if said, code := owner.use("propose_transform", table); !strings.HasPrefix(code, "query.") {
 		t.Errorf("got %v", said)
 	}
 	if all := owner.must("list_transforms", map[string]any{})["untrusted_data"].([]any); len(all) != 0 {
 		t.Errorf("got %v", all)
 	}
-	connected(t, client, ana).fails("auth.forbidden", "create_transform", table)
+	connected(t, client, ana).fails("auth.forbidden", "propose_transform", table)
+
+	// What a program proposes waits for a person, and no tool approves it.
+	table["sql"] = "SELECT * FROM people"
+	said := owner.must("propose_transform", table)
+	plan := said["plan"].(map[string]any)
+	if plan["status"] != "waiting" || !strings.Contains(said["link"].(string), "/lake/transform-plans/"+plan["ulid"].(string)) {
+		t.Errorf("got %v", said)
+	}
+	if tools.Find("approve_transform_plan") != nil || tools.Find("create_transform") != nil {
+		t.Error("a program makes tables by itself")
+	}
+	at := "/api/v1/transform-plans/" + plan["ulid"].(string)
+	client.WithToken(owner.secret).PostJSON(at+"/approve", map[string]any{"seal": "x"}).AssertStatus(http.StatusUnauthorized)
+
+	// The program does not see the column with the e-mails. For Ana the same query has it, so she reads
+	// the plan again before anything is made.
+	seal := func() string {
+		t.Helper()
+		found, err := model.Query[models.TransformPlan]().WhereEq("ulid", plan["ulid"]).First(client.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return found.Seal
+	}
+	hidden := client.WithToken(ana.Token).Get(at).AssertOK().Body
+	if strings.Contains(hidden, `"email"`) {
+		t.Errorf("the program knows of a column that it does not see: %s", hidden)
+	}
+	client.WithToken(ana.Token).PostJSON(at+"/approve", map[string]any{"seal": seal()}).AssertStatus(http.StatusConflict)
+	if again := client.WithToken(ana.Token).Get(at).AssertOK().Body; !strings.Contains(again, `"email"`) {
+		t.Errorf("Ana reads %s", again)
+	}
+	owner.must("cancel_transform_plan", map[string]any{"planUlid": plan["ulid"]})
+	if now := owner.must("get_transform_plan", map[string]any{"planUlid": plan["ulid"]})["plan"].(map[string]any); now["status"] != "refused" {
+		t.Errorf("got %v", now)
+	}
 }

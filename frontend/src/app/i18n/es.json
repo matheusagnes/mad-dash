@@ -6612,9 +6612,17 @@
           "running": "Viendo la tabla generada…",
           "done": "Tabla generada consultada"
         },
-        "create_transform": {
-          "running": "Creando una tabla generada…",
-          "done": "Tabla generada creada"
+        "propose_transform": {
+          "running": "Preparando una tabla generada…",
+          "done": "Plan de tabla listo para su decisión"
+        },
+        "get_transform_plan": {
+          "running": "Viendo lo que se decidió sobre la tabla…",
+          "done": "Plan de la tabla consultado"
+        },
+        "cancel_transform_plan": {
+          "running": "Retirando el plan de la tabla…",
+          "done": "Plan de la tabla retirado"
         },
         "run_transform": {
           "running": "Pidiendo generarla de nuevo…",
@@ -8932,7 +8940,10 @@
       "transform_removed": "Eliminó una tabla generada",
       "transform_opened": "Abrió una tabla generada a más personas",
       "transform_closed": "Volvió a restringir una tabla generada",
-      "transform_schedule_changed": "Cambió un horario de tablas generadas"
+      "transform_schedule_changed": "Cambió un horario de tablas generadas",
+      "transform_plan_proposed": "Propuso un plan de tabla generada",
+      "transform_plan_approved": "Aprobó un plan de tabla generada",
+      "transform_plan_refused": "Rechazó un plan de tabla generada"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -8948,6 +8959,7 @@
       "customer": "cliente",
       "study": "investigación",
       "lake_plan": "plan de copia",
+      "transform_plan": "plan de tabla generada",
       "post": "publicación",
       "post_profile": "página de publicación",
       "post_link": "enlace de aprobación",
@@ -12555,6 +12567,13 @@
       "drag": "O arrastra un paso sobre un bloque:",
       "dragLink": "Arrástralo al bloque que va a leer este",
       "run": "Ver el resultado",
+      "seeRows": "Ver las filas y contarlas",
+      "counting": "Contando las filas…",
+      "notCounted": "No se pudieron contar las filas.",
+      "comesFrom": "Entran de {{block}}",
+      "goesOut": "Salen",
+      "multiplies_one": "Esta unión multiplica filas: {{keys}} valor de {{columns}} aparece más de una vez en {{block}}, y cada fila con él se convierte en varias. Las sumas posteriores pueden contar la misma fila más de una vez.",
+      "multiplies_other": "Esta unión multiplica filas: {{keys}} valores de {{columns}} aparecen más de una vez en {{block}}, y cada fila con uno de ellos se convierte en varias. Las sumas posteriores pueden contar la misma fila más de una vez.",
       "isResult": "Será la tabla",
       "isUnfinished": "Falta terminar",
       "readsFrom": "Lee de: {{what}}.",
@@ -12717,6 +12736,31 @@
         "sql": "El SQL de “{{block}}” no es una consulta entera.",
         "other": "El bloque “{{block}}” no está bien."
       }
+    },
+    "plan": {
+      "title": "Plan de tabla generada",
+      "subtitle": "Un asistente preparó este plan. No se genera nada hasta que una persona lo apruebe.",
+      "new": "Generar la tabla {{table}}",
+      "change": "Cambiar la tabla {{table}}",
+      "waiting_one": "Una tabla generada espera su decisión",
+      "waiting_other": "{{count}} tablas generadas esperan su decisión",
+      "columns": "Columnas",
+      "changedColumn": "Columna de cambio",
+      "key": "Clave",
+      "overlap": "Se relee cada vez",
+      "checks": "Comprobaciones",
+      "sameQuestion": "La pregunta de la que está hecha la tabla sigue siendo la misma.",
+      "wasQuestion": "Hoy la tabla está hecha de una pregunta del explorador. Una vez aprobado, estará hecha de la consulta de abajo.",
+      "queryNow": "La consulta de hoy",
+      "approve": "Aprobar y generar",
+      "approveChange": "Aprobar el cambio",
+      "did": {
+        "approve": "Aprobado.",
+        "refuse": "Rechazado. Nada cambió."
+      },
+      "see": "Ver la tabla",
+      "description": "Para qué sirve",
+      "tags": "Etiquetas"
     }
   },
   "dataTests": {

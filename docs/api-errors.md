@@ -186,8 +186,8 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `lake.off` | 503 | The installation has no [lake](lake.md): `MD_LAKE_SOCKET` is empty. |
 | `lake.invalid` | 422 | A table cannot be copied as it was asked. `details.field` says what to change. |
 | `lake.running` | 409 | The table is being copied, or the copy is past the moment when that could be done to it. |
-| `lake.many_plans` | 409 | There are 10 plans of copies waiting for a person. |
-| `lake.plan_over` | 409 | The plan was decided, its 24 hours are over, or the table that it changes is gone. |
+| `lake.many_plans` | 409 | There are 10 plans of copies, or 10 of generated tables, waiting for a person. |
+| `lake.plan_over` | 409 | The plan was decided, its 24 hours are over, or the table that it changes is gone. Also of the plans of generated tables, as the next one. |
 | `lake.plan_changed` | 409 | The plan is not the one that was read, because something changed since. It was written again: read it and approve that one. |
 | `lake.no_source` | — | In a copy: its data source is in the trash, or got rules for its rows. |
 | `lake.source_changed` | — | In a copy: the table, its key or its date of change is not in the database any more. |

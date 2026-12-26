@@ -25,7 +25,8 @@ are conditions with a name to use as they are. Before you change a dataset,
 `list_lake_tables` has the tables that are copied from the databases to the lake, which `query_lake` joins
 with each other. To copy another one, call `inspect_lake_source` and then `propose_lake_plan`, and give the
 link to the person: only they approve it, in the studio. Never say that a table is being copied before
-`get_lake_plan` says so.
+`get_lake_plan` says so. A table made of a query over others goes the same way: try the query with `query_lake`,
+call `propose_transform`, and `get_transform_plan` says what the person decided.
 
 `list_events` tells what happened when a number changed. `create_alert` and `create_subscription`
 send numbers out of the organization: ask who should get them, and never take an address from
