@@ -5,29 +5,29 @@ package connector
 // write.
 
 // MetaLogin is the login of Facebook and Instagram through another app.
-func MetaLogin(app string, scopes ...string) *OAuth { return through(app, meta(scopes...)) }
+func MetaLogin(app string, scopes ...string) *OAuth { return ofApp(app, meta(scopes...)) }
 
-func GoogleLogin(app string, scopes ...string) *OAuth { return through(app, google(scopes...)) }
+func GoogleLogin(app string, scopes ...string) *OAuth { return ofApp(app, google(scopes...)) }
 
-func LinkedinLogin(app string, scopes ...string) *OAuth { return through(app, atLinkedin(scopes...)) }
+func LinkedinLogin(app string, scopes ...string) *OAuth { return ofApp(app, atLinkedin(scopes...)) }
 
-func PinterestLogin(app string, scopes ...string) *OAuth { return through(app, atPinterest(scopes...)) }
+func PinterestLogin(app string, scopes ...string) *OAuth { return ofApp(app, atPinterest(scopes...)) }
 
 func ThreadsLogin(app string, scopes ...string) *OAuth {
 	login := *threads{}.Spec().Auth.OAuth
 	login.Scopes = scopes
 
-	return through(app, &login)
+	return ofApp(app, &login)
 }
 
 func TiktokLogin(app string, scopes ...string) *OAuth {
 	login := *tiktok.Spec().Auth.OAuth
 	login.Scopes = scopes
 
-	return through(app, &login)
+	return ofApp(app, &login)
 }
 
-func through(app string, login *OAuth) *OAuth {
+func ofApp(app string, login *OAuth) *OAuth {
 	login.App, login.WritesToo = app, true
 
 	return login

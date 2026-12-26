@@ -51,7 +51,7 @@ export function PostPage() {
   const all = [networks, profiles, snippets, ...(ulid ? [post] : [])];
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
+    <div className="relative mx-auto flex w-full max-w-6xl flex-col gap-5">
       <Link
         to="/posts"
         className="inline-flex items-center gap-1.5 self-start text-sm text-muted-foreground hover:text-foreground"
@@ -131,7 +131,9 @@ function Editor({
   const [saved, setSaved] = useState(() => draftOf(post, day, zone));
   const [draft, setDraft] = useState(saved);
   const [files, setFiles] = useState<MediaFile[]>(post?.media ?? []);
-  const [open, setOpen] = useState<'caption' | 'publish' | 'delete' | null>(null);
+  const [open, setOpen] = useState<'caption' | 'delete' | null>(null);
+  // As the server has it, which is what a person confirms.
+  const [confirming, setConfirming] = useState<Post | null>(null);
   const text = useRef<HTMLTextAreaElement>(null);
   const save = useSavePost();
   const cancel = useCancelPost(post?.ulid ?? '');
@@ -163,7 +165,7 @@ function Editor({
     .map((one) => files.find((file) => file.ulid === one.file))
     .filter((one) => one !== undefined);
 
-  const store = (then?: () => void) => {
+  const store = (then?: (made: Post) => void) => {
     const { customer, at, ...rest } = draft;
     const body: PostPayload & { ulid?: string } = {
       ...rest,
@@ -184,7 +186,7 @@ function Editor({
           leaving.current = true;
           void navigate(`/posts/${made.ulid}`, { replace: true });
         }
-        then?.();
+        then?.(made);
       },
     });
   };
@@ -241,7 +243,7 @@ function Editor({
         {canGo && post?.canConfirm && (
           <Button
             disabled={busy || isClosed}
-            onClick={() => (isDirty ? store(() => setOpen('publish')) : setOpen('publish'))}
+            onClick={() => (isDirty ? store(setConfirming) : setConfirming(post))}
           >
             {t(draft.at ? 'schedule' : 'publishNow')}
           </Button>
@@ -420,8 +422,8 @@ function Editor({
           onClose={() => setOpen(null)}
         />
       )}
-      {open === 'publish' && post && (
-        <PublishDialog post={post} zone={zone} onClose={() => setOpen(null)} />
+      {confirming && (
+        <PublishDialog post={confirming} zone={zone} onClose={() => setConfirming(null)} />
       )}
       {open === 'delete' && post && (
         <ConfirmDialog

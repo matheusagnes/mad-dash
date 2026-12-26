@@ -20,7 +20,7 @@ import {
   useLookAgain,
   useResolve,
 } from './api';
-import { NetworkMark, StatusDot } from './Mark';
+import { NetworkMark, StatusDot, TITLES } from './Mark';
 import { Preview } from './Preview';
 import { area, choose } from './styles';
 import { lengthOf, sayProblem, sayReason } from './text';
@@ -307,7 +307,9 @@ function Outcome({ post, place }: { post: Post; place: Place }) {
     <div role="status" className="flex flex-col gap-2 border-b px-3 py-3 text-sm">
       <p className="font-medium">{t('unknown.title')}</p>
       <p className="text-muted-foreground">
-        {t(place.asking ? 'unknown.asking' : 'unknown.hint', { name: place.profileName })}
+        {t(place.asking ? 'unknown.asking' : 'unknown.hint', {
+          name: `${TITLES[place.network] ?? place.network} (${place.profileName})`,
+        })}
       </p>
       {!place.asking && post.canConfirm && (
         <div className="flex flex-wrap gap-2">

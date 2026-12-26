@@ -34,11 +34,10 @@ export function PublishDialog({
 }) {
   const { t, i18n } = useTranslation('posts');
   const confirm = useConfirmPost(post.ulid);
-  // It stays as it was when it opened, whatever is read again behind it.
-  const [shown] = useState(() =>
-    post.places.filter((place) => place.status === 'draft' || place.status === 'failed'),
+  const shown = post.places.filter(
+    (place) => place.status === 'draft' || place.status === 'failed',
   );
-  const [at] = useState(post.publishAt);
+  const at = post.publishAt;
   const ready = shown.filter((place) => place.problems.length === 0);
   const [chosen, setChosen] = useState(() => new Set(ready.map((place) => place.ulid)));
   const [isOver] = useState(() => at !== null && Date.parse(at) < Date.now());

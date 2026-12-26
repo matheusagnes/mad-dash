@@ -10001,7 +10001,7 @@
       "connect": "Conectar conta",
       "fetches": "Para fotos e vídeos, esta rede busca os arquivos no endereço do mad-dash, que precisa estar na internet com https.",
       "states": {
-        "reconnect": "Conectar de novo",
+        "reconnect": "Acesso encerrado",
         "expiring": "Vence em breve"
       },
       "again": "Conectar de novo",

@@ -45,7 +45,7 @@ export function PostAccountsPage() {
   const [app, setApp] = useState<string | null>(null);
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
+    <div className="relative mx-auto flex w-full max-w-4xl flex-col gap-8">
       <header>
         <Link
           to="/posts"

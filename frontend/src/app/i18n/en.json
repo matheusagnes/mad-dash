@@ -10001,7 +10001,7 @@
       "connect": "Connect an account",
       "fetches": "For pictures and videos, this network brings the files from the address of mad-dash, which has to be on the internet with https.",
       "states": {
-        "reconnect": "Connect again",
+        "reconnect": "Access ended",
         "expiring": "Ends soon"
       },
       "again": "Connect again",
