@@ -30,6 +30,7 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { draftSpec, isModelRunnable, isPivotRunnable, useBuilderStore } from '../builder-store';
 import { QueryError } from './QueryError';
+import { useOwnCode } from '@/features/owncode/api';
 import { applyDisplay } from '../lib/apply-display';
 import { scopeOf, scopeUlid } from '../lib/scope';
 import { querySpecHash } from '../lib/spec-hash';
@@ -97,10 +98,14 @@ export function useTierAPreview(): TierAPreview {
 
   const data = query.data as PreviewResult | undefined;
   // Pivot: Tier A only — render the server block untouched (see docblock).
-  const block = useMemo(
-    () => (data ? (kind === 'pivot' ? data.block : applyDisplay(data.block, draft.display)) : null),
-    [data, draft.display, kind],
-  );
+  const own = useOwnCode(draft.display.style.html).data;
+  const runs = own?.enabled === true && own.allowed;
+  const block = useMemo(() => {
+    if (!data || kind === 'pivot') return data?.block ?? null;
+    const drawn = applyDisplay(data.block, draft.display);
+    // Code that nobody let run does not run here either.
+    return drawn.type === 'table' && !runs ? { ...drawn, html: undefined } : drawn;
+  }, [data, draft.display, kind, runs]);
 
   return {
     query,

@@ -93,6 +93,9 @@ func openPostgres(source Source, settings Settings) (engine, error) {
 		opened.before = []string{"BEGIN"}
 		connection.RuntimeParams["options"] = "--attach_mode=single"
 	}
+	if source.As != "" {
+		opened.before = append(opened.before, "SET LOCAL ROLE "+doubleQuoted(source.As))
+	}
 	if source.Identity != "" {
 		configuration.BeforeConnect = func(ctx context.Context, each *pgx.ConnConfig) (err error) {
 			each.Password, _, err = settings.Enter(ctx, source)
@@ -213,22 +216,9 @@ func (p *postgres) read(cancel func(), results *pgconn.MultiResultReader, to *si
 			continue
 		}
 		fields := reader.FieldDescriptions()
-		result.Columns = make([]Column, len(fields))
-		for i, field := range fields {
-			result.Columns[i].Name = field.Name
-			if p.engine == Redshift && field.DataTypeOID == superOID {
-				result.Columns[i].Type = "SUPER"
-			}
-			if known, ok := p.types.TypeForOID(field.DataTypeOID); ok {
-				result.Columns[i].Type = strings.ToUpper(known.Name)
-			}
-		}
+		result.Columns = p.header(fields).Columns
 		for reader.NextRow() {
-			row := make([]any, len(fields))
-			for i, value := range reader.Values() {
-				row[i] = postgresValue(fields[i].DataTypeOID, value)
-			}
-			if err := result.add(row, p.answer); err != nil {
+			if err := result.add(postgresRow(fields, reader.Values()), p.answer); err != nil {
 				cancel()
 
 				return nil, err
@@ -241,6 +231,30 @@ func (p *postgres) read(cancel func(), results *pgconn.MultiResultReader, to *si
 	}
 
 	return result, err
+}
+
+func (p *postgres) header(fields []pgconn.FieldDescription) *Result {
+	result := &Result{Columns: make([]Column, len(fields))}
+	for i, field := range fields {
+		result.Columns[i].Name = field.Name
+		if p.engine == Redshift && field.DataTypeOID == superOID {
+			result.Columns[i].Type = "SUPER"
+		}
+		if known, ok := p.types.TypeForOID(field.DataTypeOID); ok {
+			result.Columns[i].Type = strings.ToUpper(known.Name)
+		}
+	}
+
+	return result
+}
+
+func postgresRow(fields []pgconn.FieldDescription, values [][]byte) []any {
+	row := make([]any, len(fields))
+	for i, value := range values {
+		row[i] = postgresValue(fields[i].DataTypeOID, value)
+	}
+
+	return row
 }
 
 // duckType is for a query that does not give one to its parameters.

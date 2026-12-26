@@ -441,6 +441,7 @@ var loud = strings.Fields(`
 // quiet are the routes with a part to fill in that have nothing of the customers, or that
 // another part of the test looks at. A new route is tried by itself when it is about a
 // connection, a model, a card or a dashboard. Any other fails the test until it is here.
+// What is written needs a database that is a server: writes_test.go has the rules on one.
 var quiet = strings.Fields(`
 	/api/v1/ai/conversations/{conversation} /api/v1/ai/reviews/{conversation} /api/v1/ai/studies/{ulid} /api/v1/ai/studies/{ulid}/file
 	/api/v1/exports/{ulid} /api/v1/exports/{ulid}/file /api/v1/live
@@ -457,7 +458,9 @@ var quiet = strings.Fields(`
 	/api/v1/organizations/current/translations/{locale}
 	/api/v1/collections/{ulid} /api/v1/collections/{ulid}/access /api/v1/customers/{ulid} /api/v1/templates/{ulid} /api/v1/governance/verifications/{type}/{ulid}
 	/api/v1/dashboards/{ulid}/pictures/{picture}
-	/api/v1/browse/xray/{ulid} /api/v1/timelines/{ulid} /api/v1/snippets/{ulid}`)
+	/api/v1/browse/xray/{ulid} /api/v1/timelines/{ulid} /api/v1/snippets/{ulid}
+
+	/api/v1/writes/{ulid} /api/v1/writes/{ulid}/records /api/v1/writes/{ulid}/changes`)
 
 // refusing are the ones that have no answer here: nobody can be let out of the organization
 // to read what has rules, nor copy it, a card in SQL asks nothing that the explorer knows, and
@@ -762,6 +765,7 @@ var writes = strings.Fields(`
 	PATCH /api/v1/organizations/current POST /api/v1/organizations/current/api-keys POST /api/v1/organizations/current/groups
 	PUT /api/v1/organizations/current/groups/{ulid} PUT /api/v1/organizations/current/groups/{ulid}/members POST /api/v1/organizations/current/invitations
 	POST /api/v1/organizations/current/invitations/{ulid}/resend PUT /api/v1/organizations/current/sign-in-rules
+	PUT /api/v1/organizations/current/own-code POST /api/v1/organizations/current/own-code/asked POST /api/v1/organizations/current/own-code/allowed
 	PUT /api/v1/organizations/current/mail POST /api/v1/organizations/current/mail/test
 	POST /api/v1/organizations/members PATCH /api/v1/organizations/members/{userUlid}
 	PUT /api/v1/organizations/members/{userUlid}/attributes PUT /api/v1/organizations/members/{userUlid}/operational-monitoring
@@ -791,6 +795,8 @@ var writes = strings.Fields(`
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/cancel POST /api/v1/lake/tables/{ulid}/runs/{run}/publish
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/discard
 	POST /api/v1/datasources PATCH /api/v1/datasources/{ulid} PUT /api/v1/datasources/{ulid}/access
+	PUT /api/v1/datasources/{ulid}/writing POST /api/v1/datasources/{ulid}/writing/test POST /api/v1/writes PUT /api/v1/writes/{ulid}
+	POST /api/v1/writes/{ulid}/calls POST /api/v1/writes/{ulid}/changes POST /api/v1/writes/{ulid}/changes/{change}/undo
 	POST /api/v1/organizations/current/pictures PUT /api/v1/organizations/current/brand PUT /api/v1/organizations/current/translations/{locale}
 	POST /api/v1/organizations/current/brand/files POST /api/v1/organizations/current/themes
 	POST /api/v1/organizations/current/themes/check PUT /api/v1/organizations/current/themes/{theme}

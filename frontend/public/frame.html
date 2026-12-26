@@ -1,0 +1,80 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>card</title>
+    <!-- Where the code that somebody wrote for a card runs. It has an origin of its own, with no
+         network and nobody's session: see framePolicy in backend/studio/policy.go. The page around
+         it gives the code and the data, once, through a port. -->
+  </head>
+  <body>
+    <script>
+      (() => {
+        // No policy of the browsers reaches these, and they talk to the network.
+        for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport'])
+          delete window[name];
+
+        const readers = new Set();
+        let port;
+        let state;
+        const say = (message) => port.postMessage(message);
+        const tell = (reader) => {
+          try {
+            reader(state);
+          } catch (error) {
+            say({ error: String(error) });
+          }
+        };
+        const dress = () => {
+          const root = document.documentElement;
+          root.lang = state.language;
+          root.style.colorScheme = state.theme;
+          for (const [name, color] of Object.entries(state.colors))
+            root.style.setProperty(name, color);
+        };
+
+        window.mad = Object.freeze({
+          /** Calls the reader now, and again each time that the data, the filters or the theme change. */
+          on(reader) {
+            readers.add(reader);
+            tell(reader);
+            return () => readers.delete(reader);
+          },
+          /** Changes a filter of the dashboard, as the reader could. */
+          filter(key, value) {
+            say({ filter: String(key), value });
+          },
+        });
+
+        const listen = ({ data }) => {
+          if (data.ping) return say({ pong: true });
+          state = data.state;
+          dress();
+          for (const reader of readers) tell(reader);
+        };
+
+        window.addEventListener('message', function start({ source, data, ports }) {
+          if (source !== window.parent || !ports[0]) return;
+          window.removeEventListener('message', start);
+          port = ports[0];
+          state = data.state;
+          // The document is another one after this, in the same window.
+          document.open();
+          window.addEventListener('error', ({ message }) => say({ error: message }));
+          window.addEventListener('unhandledrejection', ({ reason }) =>
+            say({ error: String(reason) }),
+          );
+          document.write(
+            '<!doctype html><html><head><style>html,body{margin:0;height:100%;color:var(--ink);' +
+              'font:14px system-ui,sans-serif;background:transparent}*{box-sizing:border-box}</style>',
+          );
+          dress();
+          document.write('<body>' + data.code);
+          document.close();
+          port.onmessage = listen;
+          say({ ready: true });
+        });
+      })();
+    </script>
+  </body>
+</html>

@@ -498,7 +498,8 @@ func (c *Content) writeBoard(one *board) (*ordered.Map, error) {
 	return d, nil
 }
 
-// withoutPictures leaves out what is not a text. The pictures of a dashboard stay where it is.
+// withoutPictures leaves out what is not a text. The pictures of a dashboard stay where it is, and
+// so does what writes, which an administrator sets.
 func withoutPictures(stored string) ([]byte, error) {
 	tree, err := ordered.Decode([]byte(stored))
 	if err != nil {
@@ -509,6 +510,7 @@ func withoutPictures(stored string) ([]byte, error) {
 		return nil, err
 	}
 	layout.WithoutPictures()
+	layout.WithoutWrites()
 
 	return json.Marshal(layout)
 }

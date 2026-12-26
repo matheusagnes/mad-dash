@@ -47,6 +47,7 @@ import (
 	"app/handlers/oauth"
 	"app/handlers/onboarding"
 	"app/handlers/organizations"
+	"app/handlers/owncode"
 	"app/handlers/questions"
 	"app/handlers/reference"
 	"app/handlers/referrals"
@@ -66,6 +67,7 @@ import (
 	"app/handlers/versions"
 	"app/handlers/webhooks"
 	"app/handlers/widgets"
+	"app/handlers/writes"
 	"app/models"
 )
 
@@ -279,6 +281,9 @@ func connections(route *routing.Router) {
 		people := route.Middleware(access.Person{}, access.Role{Minimum: models.Admin})
 		people.Get("/{ulid}/databases", datasources.Databases).Name("databases.show")
 		people.Put("/{ulid}/databases", datasources.UpdateDatabases).Name("databases.update")
+		people.Get("/{ulid}/writing", writes.ShowLogin).Name("writing.show")
+		people.Put("/{ulid}/writing", writes.UpdateLogin).Name("writing.update")
+		people.Middleware(access.ThrottleConnectionTests{}).Post("/{ulid}/writing/test", writes.TestLogin).Name("writing.test")
 
 		rows := route.Middleware(access.ThrottlePolicies{}, access.Role{Minimum: models.Admin}).Prefix("/{ulid}/row-policy").Name("row-policy.")
 		rows.Get("/", rowpolicies.Show).Name("show")
@@ -289,6 +294,21 @@ func connections(route *routing.Router) {
 
 		editor.Get("/{ulid}/access", grants.ShowDataSource).Name("access.show")
 		editor.Put("/{ulid}/access", grants.UpdateDataSource).Name("access.update")
+	})
+	// Only a person writes, whatever their role: neither the account of a key nor an agent.
+	route.Prefix("/writes").Name("writes.").Middleware(access.Person{}).Group(func(route *routing.Router) {
+		admin := route.Middleware(access.ThrottleSchemas{}, access.Role{Minimum: models.Admin})
+		asking := route.Middleware(access.ThrottleQueries{})
+		route.Get("/", writes.Index).Name("index")
+		admin.Post("/", writes.Store).Name("store")
+		admin.Put("/{ulid}", writes.Update).Name("update")
+		admin.Delete("/{ulid}", writes.Destroy).Name("destroy")
+		route.Get("/{ulid}", writes.Show).Name("show")
+		asking.Get("/{ulid}/records", writes.Records).Name("records")
+		asking.Post("/{ulid}/calls", writes.Call).Name("calls.store")
+		asking.Post("/{ulid}/changes", writes.Change).Name("changes.store")
+		route.Get("/{ulid}/changes", writes.IndexChanges).Name("changes.index")
+		asking.Post("/{ulid}/changes/{change}/undo", writes.Undo).Name("changes.undo")
 	})
 	accountsOfOthers(route.Prefix("/connectors").Name("connectors."))
 	route.Prefix("/lake").Name("lake.").Group(func(route *routing.Router) {
@@ -821,6 +841,11 @@ func inside(route *routing.Router) {
 		settings.Get("/current/brand", appearance.ShowBrand).Name("brand.show")
 		settings.Put("/current/brand", appearance.UpdateBrand).Name("brand.update")
 		settings.Middleware(access.ThrottleQueries{}).Post("/current/brand/files", appearance.StoreBrandFile).Name("brand.files.store")
+		people.Put("/current/own-code", owncode.Update).Name("own-code.update")
+		authors := editor.Middleware(access.Person{})
+		authors.Get("/current/own-code", owncode.Show).Name("own-code.show")
+		authors.Post("/current/own-code/asked", owncode.Ask).Name("own-code.ask")
+		authors.Post("/current/own-code/allowed", owncode.Allow).Name("own-code.allow")
 		editor.Get("/current/themes", appearance.IndexThemes).Name("themes.index")
 		settings.Post("/current/themes", appearance.StoreTheme).Name("themes.store")
 		settings.Post("/current/themes/check", appearance.CheckTheme).Name("themes.check")

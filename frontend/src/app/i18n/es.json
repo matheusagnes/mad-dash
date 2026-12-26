@@ -2510,7 +2510,8 @@
     "tabs": {
       "connection": "Conexión",
       "schema": "Esquema",
-      "diagram": "Diagrama"
+      "diagram": "Diagrama",
+      "writing": "Escritura"
     },
     "form": {
       "createTitle": "Nueva conexión",
@@ -2700,7 +2701,8 @@
         "same_source": "Ya lee de esta conexión.",
         "other_customer": "La otra conexión es de un cliente, y esta no es suya: quien ve los paneles leería los números de otra persona.",
         "unprotected": "En la otra conexión las personas leerían más de lo permitido. Cambia primero sus reglas de filas.",
-        "review_stale": "Algo cambió desde que comprobaste. Comprueba de nuevo."
+        "review_stale": "Algo cambió desde que comprobaste. Comprueba de nuevo.",
+        "roles": "En una de las dos conexiones la base decide qué lee cada persona, así que no se puede decir qué cambiaría para cada una."
       },
       "access": {
         "title": "Las reglas de filas de la otra conexión no son las mismas:",
@@ -3375,6 +3377,14 @@
         "label": "Solo lo que permiten las reglas",
         "hint": "Cada persona ve las filas y columnas de las reglas de esta conexión.",
         "confirm": "Proteger con las reglas"
+      },
+      "roles": {
+        "label": "Lo que la base deja leer a cada uno",
+        "hint": "Cada persona lee con su propio rol de la base, que decide sobre tablas, columnas y filas. Las reglas de aquí no valen.",
+        "confirm": "Proteger con los roles",
+        "attribute": "Atributo con el nombre del rol",
+        "attributeHint": "Cada persona necesita este atributo con un rol, y la cuenta de esta conexión tiene que ser miembro de todos los roles. Quien no tiene ninguno no lee nada.",
+        "effects": "Los análisis en SQL siguen abriéndose, con el rol de cada persona. Los enlaces públicos y las incorporaciones dejan de mostrar estos datos, y solo quien administra escribe en ellos. Los nombres de todas las tablas siguen apareciendo a quien puede usar la conexión."
       },
       "open": {
         "label": "Todo",
@@ -4946,7 +4956,10 @@
       "insertFilterHint": "Muestra en el texto el valor actual del filtro",
       "image": "Imagen",
       "sheet": "Hoja de cálculo",
-      "live": "Cotizaciones y clima"
+      "live": "Cotizaciones y clima",
+      "action": "Botón que escribe",
+      "records": "Tabla para editar",
+      "html": "Código propio"
     },
     "tabs": {
       "label": "Pestañas del dashboard",
@@ -5298,7 +5311,11 @@
         "hooksHint": "Su página recibe cada clic, abre los enlaces y elige qué mostrar en tarjetas sin datos.",
         "translations": "Mostrar las traducciones",
         "translationsHint": "Los textos salen en el idioma de la página, como se escribieron en Configuración › Traducciones."
-      }
+      },
+      "writes": "Quien lo abre puede escribir en",
+      "writesHint": "El visitante escribe en la base real, dentro de los valores fijados arriba.",
+      "writesUnavailable": "Este token no puede escribir ahí. Revisa que se pueda incrustar y que cada valor fijado tenga un campo en la tarjeta.",
+      "writesEverywhere": "No hay ningún valor fijado: quien lo abra puede escribir en cualquier fila de la tabla. Fija un valor arriba para limitarlo a sus filas."
     },
     "drill": {
       "trail": "Ruta de drill-down",
@@ -5678,7 +5695,9 @@
       "depth": "Hay demasiadas colecciones, una dentro de otra. El límite es 8.",
       "personalFolder": "Una colección personal no se puede mover, compartir ni eliminar.",
       "onlyBuilder": "En esta conexión puede usar el constructor, y no SQL. Hable con quien administra su acceso.",
-      "noQueries": "En esta conexión ve lo que hicieron los demás, y no crea consultas. Hable con quien administra su acceso."
+      "noQueries": "En esta conexión ve lo que hicieron los demás, y no crea consultas. Hable con quien administra su acceso.",
+      "noRole": "No tienes un rol para leer estos datos. Habla con quien administra.",
+      "roleWrites": "Estos datos no se pueden cambiar con tu acceso."
     },
     "download": {
       "forbidden": "Descargar resultados está desactivado para ti. Habla con quien administra la organización."
@@ -5835,6 +5854,14 @@
     "live": {
       "off": "Esta instalación no trae cotizaciones ni el clima.",
       "unavailable": "La fuente de estos números no respondió. Inténtelo de nuevo en unos minutos."
+    },
+    "write": {
+      "unavailable": "No se puede escribir en esta conexión.",
+      "refused": "La base no aceptó el cambio y no se guardó nada.",
+      "conflict": "La fila cambió o ya no existe. Cárgala de nuevo.",
+      "repeated": "Este cambio ya se había enviado.",
+      "unknown": "La base no confirmó si guardó. Mira las filas antes de intentarlo de nuevo.",
+      "failed": "El procedimiento falló, y puede haber cambiado algo antes. Mira las filas antes de intentarlo de nuevo."
     }
   },
   "assistant": {
@@ -8460,7 +8487,12 @@
       "lake_person_erased": "Borró a una persona del lake",
       "lake_plan_proposed": "Propuso un plan de copia al lake",
       "lake_plan_approved": "Aprobó un plan de copia al lake",
-      "lake_plan_refused": "Rechazó un plan de copia al lake"
+      "lake_plan_refused": "Rechazó un plan de copia al lake",
+      "writing_changed": "Cambió el usuario que escribe",
+      "write_target_changed": "Cambió lo que se puede escribir",
+      "rows_written": "Escribió filas en la base",
+      "procedure_called": "Ejecutó un procedimiento",
+      "writing_undone": "Deshizo un cambio en la base"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -10994,5 +11026,169 @@
     "relationsOf": "Relaciones de {{name}}",
     "history": "Historial",
     "historyOf": "Historial de {{name}}"
+  },
+  "writing": {
+    "login": {
+      "title": "Usuario que escribe",
+      "hint": "Para escribir en esta base, mad-dash entra con otro usuario, solo para esto. Sin él, nadie escribe nada. Crea en la base un usuario que solo toque las tablas que vas a abrir aquí.",
+      "engine": "Este tipo de base es solo de lectura. Se puede escribir en PostgreSQL, MySQL y SQL Server.",
+      "username": "Usuario",
+      "password": "Contraseña",
+      "kept": "Guardada. Déjala vacía para mantenerla.",
+      "same": "Usa un usuario distinto del que lee esta conexión.",
+      "saved": "Usuario de escritura guardado.",
+      "works": "El usuario pudo entrar.",
+      "test": "Probar",
+      "turnOff": "Desactivar la escritura",
+      "customers": "Cada cliente tiene su propia base, y cada base necesita su usuario de escritura.",
+      "on": "puede escribir",
+      "off": "todavía no escribe"
+    },
+    "targets": {
+      "title": "Lo que se puede escribir",
+      "hint": "Solo cambia lo que está en esta lista, y solo por las personas que elijas. Quien no ve una fila o una columna tampoco la cambia.",
+      "empty": "Todavía no hay nada abierto.",
+      "table": "Tabla",
+      "procedure": "Procedimiento",
+      "people_zero": "solo quienes administran",
+      "people_one": "{{count}} persona o grupo",
+      "people_other": "{{count}} personas o grupos",
+      "addTable": "Abrir una tabla",
+      "addProcedure": "Registrar un procedimiento",
+      "remove": "¿Cerrar \"{{name}}\"?",
+      "removeHint": "Las tarjetas que lo usan dejan de escribir y se borra el historial de lo que se escribió por aquí. La tabla en la base queda como está."
+    },
+    "target": {
+      "edit": "Cambiar lo que se puede escribir",
+      "tableHint": "Solo aparecen tablas con clave primaria: la clave dice qué fila cambia.",
+      "procedureHint": "Las personas completan los parámetros y la base ejecuta el procedimiento. Lo que hace por dentro no se deshace desde aquí.",
+      "table": "Tabla",
+      "procedure": "Procedimiento en la base",
+      "pickTable": "Elige una tabla",
+      "name": "Nombre para las personas",
+      "description": "Descripción (opcional)",
+      "allows": "Las personas pueden",
+      "canCreate": "Crear filas",
+      "canUpdate": "Cambiar filas",
+      "canDelete": "Eliminar filas",
+      "mostRows": "Filas a la vez, como máximo",
+      "fields": "Campos",
+      "fieldsHint": "Lo que aparece y lo que se puede cambiar. Las otras columnas no aparecen.",
+      "parameters": "Parámetros",
+      "parametersHint": "Con los mismos nombres y en el mismo orden que en la base.",
+      "addField": "Agregar un campo",
+      "addParameter": "Agregar un parámetro",
+      "people": "Quién lo usa",
+      "peopleHint": "Los administradores siempre pueden. Las demás personas también necesitan ver esta conexión.",
+      "groups": "Grupos",
+      "noGroups": "Todavía no hay grupos.",
+      "members": "Personas",
+      "embeds": "Se puede usar en tableros incrustados",
+      "embedsHint": "Solo cuando el token del sitio lo nombra. Los enlaces públicos nunca escriben."
+    },
+    "field": {
+      "column": "Columna",
+      "parameter": "Parámetro",
+      "label": "Nombre",
+      "change": "Se puede completar",
+      "never": "Solo aparece",
+      "create": "Al crear la fila",
+      "always": "Siempre",
+      "kind": "Tipo",
+      "key": "clave",
+      "remove": "Quitar {{name}}",
+      "limits": "Límites y ayuda",
+      "min": "Valor mínimo",
+      "max": "Valor máximo",
+      "maxLength": "Largo del texto",
+      "help": "Ayuda para quien completa",
+      "options": "Solo estas opciones, una por línea",
+      "required": "Obligatorio",
+      "secret": "Secreto: no queda en el historial"
+    },
+    "kind": {
+      "text": "Texto",
+      "integer": "Número entero",
+      "number": "Número",
+      "boolean": "Sí o no",
+      "date": "Fecha",
+      "datetime": "Fecha y hora",
+      "moment": "Fecha y hora con zona",
+      "time": "Hora",
+      "uuid": "UUID",
+      "json": "JSON"
+    },
+    "card": {
+      "action": "Botón que escribe",
+      "records": "Tabla para editar",
+      "hint": "Quien no tiene permiso ve el tablero sin esto.",
+      "target": "Dónde escribe",
+      "pick": "Elige",
+      "none": "Un administrador tiene que abrir una tabla en Conexiones, en la pestaña Escritura.",
+      "unknown": "Algo que no puedes usar",
+      "button": "Texto del botón",
+      "title": "Título (opcional)",
+      "text": "Descripción (opcional)",
+      "limits": "Filtros del tablero",
+      "limitsHint": "El valor del filtro elige las filas y ya viene completado. En un tablero incrustado, cada valor fijado por el token necesita un campo aquí.",
+      "noLimit": "No se usa"
+    },
+    "refused": {
+      "taken": "Esto ya está abierto en esta conexión.",
+      "name": "Usa solo letras, números y _ en los nombres, sin repetir.",
+      "table": "Esta tabla no está en esta conexión.",
+      "key": "La tabla necesita clave primaria, y la clave no se puede cambiar después de que la fila existe.",
+      "column": "Una de las columnas ya no está en la tabla.",
+      "kind": "Una de las columnas es de un tipo que no se puede completar aquí.",
+      "range": "El valor mínimo es mayor que el máximo.",
+      "max": "Hay demasiados campos u opciones.",
+      "nothing": "Elige lo que las personas pueden hacer.",
+      "engine": "Este tipo de base es solo de lectura."
+    }
+  },
+  "owncode": {
+    "failed": "No funcionó. Inténtalo de nuevo.",
+    "panel": {
+      "title": "Código en las tarjetas",
+      "name": "Permitir que las tarjetas ejecuten código propio",
+      "hint": "Quien edita puede dibujar una tarjeta con HTML y JavaScript. El código se ejecuta aislado: sin red, sin la sesión de quien lee y solo con los datos de la tarjeta. Aun así, escribe lo que quiera dentro de la tarjeta: actívalo solo si confías en quien edita.",
+      "on": "Las tarjetas ya pueden ejecutar código.",
+      "off": "Ninguna tarjeta ejecuta código."
+    },
+    "sign": {
+      "by": "Código permitido por {{name}} el {{date}}",
+      "waiting": "Este código espera que una persona lo permita",
+      "off": "El código propio está desactivado en esta organización"
+    },
+    "dialog": {
+      "hint": "HTML con estilos y scripts, en un solo texto. No accede a internet: las imágenes y bibliotecas van dentro del propio texto.",
+      "off": "El código propio está desactivado. Un administrador lo activa en Configuración, Seguridad.",
+      "code": "Código",
+      "file": "Abrir archivo",
+      "long": "El código supera los 100 mil bytes.",
+      "preview": "Vista previa",
+      "try": "Probar",
+      "untried": "Haz clic en Probar para ver cómo queda.",
+      "save": "Permitir y usar"
+    },
+    "table": {
+      "title": "Dibujo propio",
+      "hint": "Tu código dibuja las filas en lugar de la tabla. Los archivos y alertas siguen con la tabla.",
+      "write": "Escribir código",
+      "change": "Cambiar código",
+      "remove": "Volver a la tabla"
+    },
+    "card": {
+      "title": "Tarjeta con código propio",
+      "name": "Nombre de la tarjeta",
+      "nameHint": "Lo leen los lectores de pantalla.",
+      "cards": "Tarjetas que el código puede leer",
+      "cardsHint": "El código recibe las filas de estas tarjetas, con los filtros de quien mira.",
+      "short": "Nombre en el código",
+      "card": "Tarjeta",
+      "remove": "Quitar",
+      "add": "Agregar tarjeta",
+      "wrongName": "Usa solo letras sin acento, números, - y _, sin repetir."
+    }
   }
 }

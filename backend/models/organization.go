@@ -38,10 +38,12 @@ type Organization struct {
 	// OpenHours are when it opens for who is not an owner, or nil for always.
 	OpenHours *db.JSON[[]Hours] `json:"-"`
 	// RefusesPasswords only lets owners in with a password of here, while there is another way.
-	RefusesPasswords bool       `json:"-"`
-	CreatedAt        time.Time  `json:"-"`
-	UpdatedAt        time.Time  `json:"-"`
-	DeletedAt        *time.Time `json:"-"`
+	RefusesPasswords bool `json:"-"`
+	// OwnCode lets the cards run the code that its people wrote.
+	OwnCode   bool       `json:"-"`
+	CreatedAt time.Time  `json:"-"`
+	UpdatedAt time.Time  `json:"-"`
+	DeletedAt *time.Time `json:"-"`
 }
 
 func (o *Organization) Creating(ctx context.Context) error {

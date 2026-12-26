@@ -2510,7 +2510,8 @@
     "tabs": {
       "connection": "Connection",
       "schema": "Schema",
-      "diagram": "Diagram"
+      "diagram": "Diagram",
+      "writing": "Writing"
     },
     "form": {
       "createTitle": "New connection",
@@ -2700,7 +2701,8 @@
         "same_source": "It already reads from this connection.",
         "other_customer": "The other connection is of a customer, and this one is not theirs: who sees the dashboards would read the numbers of somebody else.",
         "unprotected": "People would read more than they may in the other connection. Change its rules about rows first.",
-        "review_stale": "Something changed since you checked. Check again."
+        "review_stale": "Something changed since you checked. Check again.",
+        "roles": "In one of the two connections the database decides what each person reads, so it is not possible to tell what would change for each one."
       },
       "access": {
         "title": "The rules about rows of the other connection are not the same:",
@@ -3375,6 +3377,14 @@
         "label": "Only what the rules allow",
         "hint": "Each person sees the rows and columns in the rules of this connection.",
         "confirm": "Protect with the rules"
+      },
+      "roles": {
+        "label": "What the database lets each one read",
+        "hint": "Each person reads with their own role of the database, which decides about tables, columns and rows. The rules here are not used.",
+        "confirm": "Protect with the roles",
+        "attribute": "Attribute with the name of the role",
+        "attributeHint": "Each person needs this attribute with one role in it, and the account of this connection has to be a member of every role. Whoever has none reads nothing.",
+        "effects": "SQL analyses go on opening, with the role of each person. Public links and embeds stop showing this data, and nobody but administrators writes in it. The names of all the tables still appear to whoever may use the connection."
       },
       "open": {
         "label": "Everything",
@@ -4946,7 +4956,10 @@
       "insertFilterHint": "Shows the current value of the filter in the text",
       "image": "Picture",
       "sheet": "Spreadsheet",
-      "live": "Quotes and weather"
+      "live": "Quotes and weather",
+      "action": "Button that writes",
+      "records": "Table to edit",
+      "html": "Own code"
     },
     "tabs": {
       "label": "Dashboard tabs",
@@ -5298,7 +5311,11 @@
         "hooksHint": "Your page hears each click, opens the links and chooses what a card without data shows.",
         "translations": "Show the translations",
         "translationsHint": "Texts come in the language of the page, as written in Settings › Translations."
-      }
+      },
+      "writes": "Whoever opens it can write in",
+      "writesHint": "The visitor writes in the real database, inside of the values locked above.",
+      "writesUnavailable": "This token cannot write there. Check that it can be embedded and that each locked value has a field in the card.",
+      "writesEverywhere": "Nothing is locked: whoever opens this can write in every row of the table. Lock a value above to keep them to their own rows."
     },
     "drill": {
       "trail": "Drill-down trail",
@@ -5678,7 +5695,9 @@
       "depth": "There are too many collections, one inside the other. The limit is 8.",
       "personalFolder": "A personal collection cannot be moved, shared or deleted.",
       "onlyBuilder": "With this connection you may use the builder, and not SQL. Talk to whoever manages its access.",
-      "noQueries": "With this connection you see what others made, and make no queries. Talk to whoever manages its access."
+      "noQueries": "With this connection you see what others made, and make no queries. Talk to whoever manages its access.",
+      "noRole": "You have no role to read this data with. Ask an administrator.",
+      "roleWrites": "This data cannot be written with your access."
     },
     "download": {
       "forbidden": "Downloading results is turned off for you. Talk to whoever manages the organization."
@@ -5835,6 +5854,14 @@
     "live": {
       "off": "This installation does not bring quotes nor the weather.",
       "unavailable": "The source of these numbers did not answer. Try again in a few minutes."
+    },
+    "write": {
+      "unavailable": "This connection cannot be written.",
+      "refused": "The database did not accept the change, and nothing was saved.",
+      "conflict": "The row changed or is no longer there. Load it again.",
+      "repeated": "This change was already sent.",
+      "unknown": "The database did not confirm that it saved. Look at the rows before you try again.",
+      "failed": "The procedure failed, and may have changed something before that. Look at the rows before you try again."
     }
   },
   "assistant": {
@@ -8460,7 +8487,12 @@
       "lake_person_erased": "Erased a person from the lake",
       "lake_plan_proposed": "Proposed a plan to copy to the lake",
       "lake_plan_approved": "Approved a plan to copy to the lake",
-      "lake_plan_refused": "Refused a plan to copy to the lake"
+      "lake_plan_refused": "Refused a plan to copy to the lake",
+      "writing_changed": "Changed the login that writes",
+      "write_target_changed": "Changed what can be written",
+      "rows_written": "Wrote rows in the database",
+      "procedure_called": "Ran a procedure",
+      "writing_undone": "Undid a change in the database"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -10994,5 +11026,169 @@
     "relationsOf": "Relations of {{name}}",
     "history": "History",
     "historyOf": "History of {{name}}"
+  },
+  "writing": {
+    "login": {
+      "title": "Login that writes",
+      "hint": "To write in this database, mad-dash enters with another login, only for this. Without one, nobody writes anything. Create in the database a login that only touches the tables you will open here.",
+      "engine": "This kind of database is only read. You can write in PostgreSQL, MySQL and SQL Server.",
+      "username": "Login",
+      "password": "Password",
+      "kept": "Stored. Leave it empty to keep it.",
+      "same": "Use a login that is not the one that reads this connection.",
+      "saved": "Login that writes saved.",
+      "works": "The login got in.",
+      "test": "Test",
+      "turnOff": "Turn writing off",
+      "customers": "Each customer has its own database, and each database needs its own login to write.",
+      "on": "can write",
+      "off": "does not write yet"
+    },
+    "targets": {
+      "title": "What can be written",
+      "hint": "Only what is in this list changes, and only by the people you choose. Whoever does not see a row or a column does not change it either.",
+      "empty": "Nothing is open yet.",
+      "table": "Table",
+      "procedure": "Procedure",
+      "people_zero": "only administrators",
+      "people_one": "{{count}} person or group",
+      "people_other": "{{count}} people or groups",
+      "addTable": "Open a table",
+      "addProcedure": "Register a procedure",
+      "remove": "Close \"{{name}}\"?",
+      "removeHint": "The cards that use it stop writing, and the history of what was written through it is erased. The table in the database stays as it is."
+    },
+    "target": {
+      "edit": "Change what can be written",
+      "tableHint": "Only tables with a primary key are listed: the key says which row changes.",
+      "procedureHint": "People fill in the parameters and the database runs the procedure. What it does inside is not undone from here.",
+      "table": "Table",
+      "procedure": "Procedure in the database",
+      "pickTable": "Choose a table",
+      "name": "Name for people",
+      "description": "Description (optional)",
+      "allows": "People can",
+      "canCreate": "Create rows",
+      "canUpdate": "Change rows",
+      "canDelete": "Delete rows",
+      "mostRows": "Rows at a time, at most",
+      "fields": "Fields",
+      "fieldsHint": "What is shown and what can be changed. The other columns are not shown.",
+      "parameters": "Parameters",
+      "parametersHint": "With the same names and in the same order as in the database.",
+      "addField": "Add a field",
+      "addParameter": "Add a parameter",
+      "people": "Who uses it",
+      "peopleHint": "Administrators always can. The other people also need to see this connection.",
+      "groups": "Groups",
+      "noGroups": "No groups yet.",
+      "members": "People",
+      "embeds": "Can be used in embedded dashboards",
+      "embedsHint": "Only when the token of the site names it. Public links never write."
+    },
+    "field": {
+      "column": "Column",
+      "parameter": "Parameter",
+      "label": "Name",
+      "change": "Can be filled in",
+      "never": "Only shown",
+      "create": "When the row is created",
+      "always": "Always",
+      "kind": "Kind",
+      "key": "key",
+      "remove": "Remove {{name}}",
+      "limits": "Limits and help",
+      "min": "Smallest value",
+      "max": "Largest value",
+      "maxLength": "Length of the text",
+      "help": "Help for who fills it in",
+      "options": "Only these options, one per line",
+      "required": "Required",
+      "secret": "Secret: it is not kept in the history"
+    },
+    "kind": {
+      "text": "Text",
+      "integer": "Whole number",
+      "number": "Number",
+      "boolean": "Yes or no",
+      "date": "Date",
+      "datetime": "Date and time",
+      "moment": "Date and time with zone",
+      "time": "Time",
+      "uuid": "UUID",
+      "json": "JSON"
+    },
+    "card": {
+      "action": "Button that writes",
+      "records": "Table to edit",
+      "hint": "Whoever has no permission sees the dashboard without it.",
+      "target": "Where it writes",
+      "pick": "Choose",
+      "none": "An administrator has to open a table in Connections, in the Writing tab.",
+      "unknown": "Something that you may not use",
+      "button": "Text of the button",
+      "title": "Title (optional)",
+      "text": "Description (optional)",
+      "limits": "Filters of the dashboard",
+      "limitsHint": "The value of the filter chooses the rows and is already filled in. In an embedded dashboard, each value that the token locks needs a field here.",
+      "noLimit": "Not used"
+    },
+    "refused": {
+      "taken": "This is already open in this connection.",
+      "name": "Use only letters, numbers and _ in the names, without repeating.",
+      "table": "This table is not in this connection.",
+      "key": "The table needs a primary key, and the key cannot be changed after the row exists.",
+      "column": "One of the columns is no longer in the table.",
+      "kind": "One of the columns is of a kind that cannot be filled in here.",
+      "range": "The smallest value is larger than the largest.",
+      "max": "There are too many fields or options.",
+      "nothing": "Choose what people can do.",
+      "engine": "This kind of database is only read."
+    }
+  },
+  "owncode": {
+    "failed": "That did not work. Try again.",
+    "panel": {
+      "title": "Code in cards",
+      "name": "Let cards run your own code",
+      "hint": "Editors can draw a card with HTML and JavaScript. The code runs closed off: no network, no session of the reader, and only the data of the card. It still writes whatever it wants inside the card, so turn this on only if you trust your editors.",
+      "on": "Cards may run code now.",
+      "off": "No card runs code any more."
+    },
+    "sign": {
+      "by": "Code allowed by {{name}} on {{date}}",
+      "waiting": "This code is waiting for a person to allow it",
+      "off": "Own code is off in this organization"
+    },
+    "dialog": {
+      "hint": "HTML with styles and scripts, in one text. It cannot reach the internet: pictures and libraries go inside the text itself.",
+      "off": "Own code is off. An administrator turns it on in Settings, Security.",
+      "code": "Code",
+      "file": "Open a file",
+      "long": "The code is over 100,000 bytes.",
+      "preview": "Preview",
+      "try": "Try it",
+      "untried": "Click Try it to see how it looks.",
+      "save": "Allow and use"
+    },
+    "table": {
+      "title": "Own drawing",
+      "hint": "Your code draws the rows in place of the table. Files and alerts still have the table.",
+      "write": "Write code",
+      "change": "Change code",
+      "remove": "Back to the table"
+    },
+    "card": {
+      "title": "Card with your own code",
+      "name": "Name of the card",
+      "nameHint": "Screen readers read it.",
+      "cards": "Cards that the code may read",
+      "cardsHint": "The code gets the rows of these cards, with the filters of whoever is looking.",
+      "short": "Name in the code",
+      "card": "Card",
+      "remove": "Remove",
+      "add": "Add a card",
+      "wrongName": "Use only plain letters, numbers, - and _, each name once."
+    }
   }
 }
