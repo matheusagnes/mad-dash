@@ -113,8 +113,8 @@ func TestWhoDoesNotSeeTheCardHasTheEventWithoutItsNumber(t *testing.T) {
 	// Nor do they take it to where others would read it.
 	mine := ulidOf(t, editor.PostJSON(timelinesURL, map[string]any{"name": "Mine"}).AssertStatus(http.StatusCreated).Body)
 	refused(t, editor.PatchJSON(event, map[string]any{"timeline": mine}), http.StatusForbidden, "auth.forbidden")
-	refused(t, editor.PostJSON(timeline+"/public-link", map[string]any{"numbers": true}), http.StatusForbidden, "auth.forbidden")
-	editor.PostJSON(timeline+"/public-link", nil).AssertStatus(http.StatusCreated)
+	refused(t, editor.PostJSON(timeline+"/links/public", map[string]any{"numbers": true}), http.StatusForbidden, "auth.forbidden")
+	editor.PostJSON(timeline+"/links/public", nil).AssertStatus(http.StatusCreated)
 }
 
 func TestANumberOfAllTheRowsIsNotOfWhoReadsSome(t *testing.T) {
@@ -132,7 +132,7 @@ func TestANumberOfAllTheRowsIsNotOfWhoReadsSome(t *testing.T) {
 		http.StatusForbidden, "auth.forbidden")
 
 	// A visitor is somebody that no rule is about.
-	token := linked(t, w.client.WithToken(w.ana.Token).PostJSON(timeline+"/public-link", map[string]any{"numbers": true})).Token
+	token := linked(t, w.client.WithToken(w.ana.Token).PostJSON(timeline+"/links/public", map[string]any{"numbers": true})).Token
 	lacks(t, w.client.Get(publicTimelines+token).AssertOK().Body, `"number"`)
 }
 

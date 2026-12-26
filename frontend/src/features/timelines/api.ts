@@ -56,15 +56,15 @@ export const timelinesApi = {
   /** Soft delete — the timeline and its events land in the trash together. */
   remove: (ulid: string) => api.delete<null>(`${BASE}/${ulid}`),
 
-  links: (ulid: string) => api.get<PublicLink[]>(`${BASE}/${ulid}/public-links`),
+  links: (ulid: string) => api.get<PublicLink[]>(`${BASE}/${ulid}/links`),
 
   /** Makes the public link, or changes the one there is without another address. */
   saveLink: (ulid: string, payload: PublicLinkPayload) =>
-    api.post<PublicLink>(`${BASE}/${ulid}/public-link`, payload),
+    api.post<PublicLink>(`${BASE}/${ulid}/links/public`, payload),
 
   revokeLink: (ulid: string, customerUlid: string) =>
     api.delete<null>(
-      `${BASE}/${ulid}/public-link${customerUlid === '' ? '' : `?customerUlid=${customerUlid}`}`,
+      `${BASE}/${ulid}/links/public${customerUlid === '' ? '' : `?customerUlid=${customerUlid}`}`,
     ),
 };
 

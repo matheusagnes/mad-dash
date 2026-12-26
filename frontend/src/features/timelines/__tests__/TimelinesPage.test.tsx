@@ -195,10 +195,10 @@ describe('TimelinesPage', () => {
     server.use(
       http.get('*/api/v1/timelines', () => HttpResponse.json({ data: [TIMELINE] })),
       http.get('*/api/v1/customers', () => HttpResponse.json({ data: [] })),
-      http.get('*/api/v1/timelines/:ulid/public-links', () =>
+      http.get('*/api/v1/timelines/:ulid/links', () =>
         HttpResponse.json({ data: link ? [link] : [] }),
       ),
-      http.post('*/api/v1/timelines/:ulid/public-link', async ({ request }) => {
+      http.post('*/api/v1/timelines/:ulid/links/public', async ({ request }) => {
         const terms = (await request.json()) as Record<string, unknown>;
         sent.push(terms);
         link = {

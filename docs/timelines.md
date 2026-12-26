@@ -324,9 +324,9 @@ PATCH  /api/v1/timelines/events/{ulid}        update                       edito
 DELETE /api/v1/timelines/events/{ulid}        soft delete                  editor+
 POST   /api/v1/timelines/{ulid}/import        CSV bulk import              editor+
 
-GET    /api/v1/timelines/{ulid}/public-links  the links                    editor+
-POST   /api/v1/timelines/{ulid}/public-link   make one, or change it       editor+
-DELETE /api/v1/timelines/{ulid}/public-link   end it (?customerUlid=)      editor+
+GET    /api/v1/timelines/{ulid}/links         the links                    editor+
+POST   /api/v1/timelines/{ulid}/links/public  make one, or change it       editor+
+DELETE /api/v1/timelines/{ulid}/links/public  end it (?customerUlid=)      editor+
 ```
 
 An event is created with the number of a card by sending `widget`, its `ulid`. `dashboard` reads the
