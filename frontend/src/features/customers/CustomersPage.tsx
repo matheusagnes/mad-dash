@@ -113,7 +113,7 @@ export function CustomersPage() {
             {shown.map((customer) => (
               <li key={customer.ulid} className="min-w-0">
                 <Link
-                  to={`/clientes/${customer.ulid}`}
+                  to={`/customers/${customer.ulid}`}
                   className="flex h-full flex-col gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="flex items-center gap-3">
@@ -167,7 +167,7 @@ function NewCustomer({ isOpen, onClose }: { isOpen: boolean; onClose: () => void
       {
         onSuccess: (customer) => {
           close();
-          void navigate(`/clientes/${customer.ulid}`);
+          void navigate(`/customers/${customer.ulid}`);
         },
       },
     );

@@ -131,13 +131,13 @@ export const router = createBrowserRouter([
             }),
           },
           {
-            path: '/clientes',
+            path: '/customers',
             lazy: async () => ({
               Component: (await import('@/features/customers/CustomersPage')).CustomersPage,
             }),
           },
           {
-            path: '/clientes/:ulid',
+            path: '/customers/:ulid',
             lazy: async () => ({
               Component: (await import('@/features/customers/CustomerPage')).CustomerPage,
             }),
