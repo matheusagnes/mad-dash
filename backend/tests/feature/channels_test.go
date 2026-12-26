@@ -296,7 +296,7 @@ var quiet = strings.Fields(`
 	/api/v1/me/llm-keys/{provider}/models /api/v1/mcp/tokens/{id}/logs /api/v1/organizations/current/api-keys/{id}/opened
 	/api/v1/organizations/members/{userUlid}/attributes /api/v1/organizations/members/{userUlid}/second-factor
 	/api/v1/organizations/members/{userUlid}/sessions
-	/api/v1/collections/{ulid} /api/v1/collections/{ulid}/access /api/v1/governance/verifications/{type}/{ulid}
+	/api/v1/collections/{ulid} /api/v1/collections/{ulid}/access /api/v1/customers/{ulid} /api/v1/governance/verifications/{type}/{ulid}
 	/api/v1/dashboards/{ulid}/pictures/{picture}
 	/api/v1/browse/xray/{ulid} /api/v1/timelines/{ulid} /api/v1/snippets/{ulid}`)
 
@@ -770,6 +770,7 @@ func (m *market) agents(t *testing.T) {
 	sheet := tableOf("person", "revenue")
 	arguments := map[string][]map[string]any{
 		"whoami":                  {{}},
+		"list_customers":          {{}},
 		"search":                  {{"q": "customers"}, {"q": "qxpay"}},
 		"list_data_sources":       {{}},
 		"get_data_source_schema":  {{"dataSourceUlid": source}, {"dataSourceUlid": source, "tableFilter": "qx"}, {"dataSourceUlid": source, "refresh": true}},

@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"unicode"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -52,7 +51,7 @@ func shownBrand(ctx context.Context, organization *models.Organization) (*brand,
 
 		return file.ULID
 	}
-	mail, err := appearance.Mail(ctx, organization)
+	mail, err := appearance.Mail(ctx, organization, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +79,7 @@ func UpdateBrand(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	data, err = data.Validate(r,
-		input.F("name", "sometimes|nullable|string|max:60", input.Matching(oneLine)),
+		input.F("name", "sometimes|nullable|string|max:60", input.Matching(appearance.OneLine)),
 		input.F("accent", "sometimes|nullable|string", input.Matching(colorOrNone)),
 		input.F("logo", "sometimes|nullable|string|max:26"),
 		input.F("logoDark", "sometimes|nullable|string|max:26"),
@@ -99,7 +98,7 @@ func UpdateBrand(r *web.Request) *web.Response {
 		if data.Has("accent") {
 			b.Accent = data.String("accent")
 			if _, problems := b.Colors().Resolve(); problems != nil {
-				return unreadable(problems)
+				return appearance.Unreadable(problems)
 			}
 		}
 		for field, file := range map[string]**models.BrandFile{"logo": &b.Logo, "logoDark": &b.LogoDark, "icon": &b.Icon, "font": &b.Font} {
@@ -115,7 +114,7 @@ func UpdateBrand(r *web.Request) *web.Response {
 				if known, err := tenant.Query[models.Theme](ctx).WhereEq("ulid", b.Theme).Exists(ctx); err != nil {
 					return err
 				} else if !known {
-					return missing("theme")
+					return appearance.Missing("theme")
 				}
 			}
 		}
@@ -159,40 +158,19 @@ func changed(before, after models.Brand) []string {
 	return parts
 }
 
-// oneLine refuses what would end the line of a name: it goes in the subject of emails.
-func oneLine(text string) bool {
-	return !strings.ContainsFunc(text, func(r rune) bool { return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' })
-}
-
 func chosen(ctx context.Context, field, ulid string) (*models.BrandFile, error) {
 	if ulid == "" {
 		return nil, nil
 	}
-	file, err := tenant.Query[models.Attachment](ctx).WhereEq("purpose", models.ForBrand).WhereEq("ulid", ulid).First(ctx)
-	if db.IsNotFound(err) || err == nil && (file.Family != nil) != (field == "font") {
-		return nil, missing(field)
-	}
-	if err != nil {
-		return nil, err
-	}
-	found := &models.BrandFile{ULID: file.ULID, Width: int(file.Width), Height: int(file.Height)}
-	if file.Family != nil {
-		found.Family = *file.Family
+	file, err := appearance.File(ctx, ulid, field == "font")
+	if err == nil && file == nil {
+		err = appearance.Missing(field)
 	}
 
-	return found, nil
-}
-
-func missing(field string) error {
-	return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "There is no such one.", map[string][]string{field: {"exists"}})
+	return file, err
 }
 
 func colorOrNone(text string) bool { return text == "" || look.IsColor(text) }
-
-func unreadable(problems []look.Problem) error {
-	return api.Fail(http.StatusUnprocessableEntity, api.ThemeUnreadable, "People could not read what is written with these colors.",
-		map[string]any{"problems": problems})
-}
 
 type theme struct {
 	ULID  string     `json:"ulid"`
@@ -370,7 +348,7 @@ func readTheme(r *web.Request, need string, except *int64) (input.Data, string, 
 	}
 	theme := themeIn(data)
 	if _, problems := theme.Resolve(); problems != nil {
-		return data, "", unreadable(problems)
+		return data, "", appearance.Unreadable(problems)
 	}
 	body, err := json.Marshal(theme)
 

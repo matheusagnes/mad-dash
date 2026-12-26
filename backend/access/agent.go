@@ -50,6 +50,9 @@ func (Agent) Handle(r *web.Request, next web.Next) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if membership.External {
+		return unknown
+	}
 	if err := enters(r, token.Creator, &membership); err != nil {
 		return web.Fail(err)
 	}

@@ -78,6 +78,8 @@ type person struct {
 type name struct {
 	ULID string `json:"ulid"`
 	Name string `json:"name"`
+	// Part is team or people, in the groups of a customer.
+	Part *string `json:"part,omitzero"`
 }
 
 // Show also works when the database of the customer does not answer: an administrator has
@@ -120,7 +122,7 @@ func Show(r *web.Request) *web.Response {
 	slices.SortStableFunc(people, func(a, b person) int { return cmp.Compare(a.Name, b.Name) })
 	names := make([]name, len(groups))
 	for i, group := range groups {
-		names[i], named[group.ID] = name{group.ULID, group.Name}, group.ULID
+		names[i], named[group.ID] = name{group.ULID, group.Name, group.Part}, group.ULID
 	}
 	rules := now.saved(users, named)
 	tables, schema, err := catalog(r, source)
@@ -142,7 +144,7 @@ func Show(r *web.Request) *web.Response {
 		Members            []person    `json:"members"`
 		Groups             []name      `json:"groups"`
 	}{
-		Source: name{source.ULID, source.Name}, Enabled: source.RowSecurityEnabled, ConnectionReviewed: reviewed,
+		Source: name{ULID: source.ULID, Name: source.Name}, Enabled: source.RowSecurityEnabled, ConnectionReviewed: reviewed,
 		Baseline: baseline, Rules: rules, DefaultSchema: schema, SchemaAvailable: available, Tables: tables,
 		Members: people, Groups: names,
 	})

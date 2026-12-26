@@ -27,7 +27,12 @@ type member struct {
 }
 
 func Index(r *web.Request) *web.Response {
-	memberships, err := tenant.People(r).
+	people := tenant.People(r)
+	if !tenant.Role(r).Includes(models.Admin) {
+		// The people of a customer are for administrators, and in the page of the customer for its team.
+		people = people.WhereEq("external", false)
+	}
+	memberships, err := people.
 		WhereNull("deactivated_at").
 		With("user").
 		OrderBy("id").
@@ -38,12 +43,14 @@ func Index(r *web.Request) *web.Response {
 
 	type listed struct {
 		member
+		// External is for the people of the customers.
+		External              bool    `json:"external,omitzero"`
 		JoinedAt              *string `json:"joinedAt"`
 		OperationalMonitoring bool    `json:"operationalMonitoring"`
 	}
 	members := make([]listed, len(memberships))
 	for i, m := range memberships {
-		members[i] = listed{member{m.User, m.Role}, nil, m.OperationalMonitoring}
+		members[i] = listed{member{m.User, m.Role}, m.External, nil, m.OperationalMonitoring}
 		if m.JoinedAt != nil {
 			// The only moment the API writes as the database does.
 			joined := m.JoinedAt.UTC().Format("2006-01-02 15:04:05")
@@ -89,7 +96,7 @@ func Store(r *web.Request) *web.Response {
 		err = api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "Already a member.", failure)
 	default:
 		err = added(func(ctx context.Context) error {
-			if err := model.Update(ctx, &existing, db.Values{"deactivated_at": nil, "role": role}); err != nil {
+			if err := model.Update(ctx, &existing, db.Values{"deactivated_at": nil, "role": role, "external": false}); err != nil {
 				return err
 			}
 
@@ -115,6 +122,10 @@ func Update(r *web.Request) *web.Response {
 	membership, err := find(r, "The owner role cannot be changed.")
 	if err != nil {
 		return web.Fail(err)
+	}
+	if membership.External {
+		return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The people of a customer only read.",
+			map[string][]string{"role": {"external"}}))
 	}
 	details := audit.Details{"from": membership.Role, "role": data.String("role")}
 	err = audit.Change(r, models.MemberRole, audit.OfUser(membership.User), details, func(ctx context.Context) error {

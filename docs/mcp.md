@@ -74,12 +74,12 @@ SPA; it defaults to `APP_URL`. (`MD_STUDIO_URL` is deliberately **not** used her
 
 ## 3. What the agent can do
 
-33 tools. Roles are enforced per tool, so a `viewer` token reads and a token
+34 tools. Roles are enforced per tool, so a `viewer` token reads and a token
 whose owner is an `editor` can build and publish.
 
 | Group | Tools |
 |---|---|
-| Orientation | `whoami`, `search`, `get_glossary` |
+| Orientation | `whoami`, `search`, `list_customers`, `get_glossary` |
 | Connections | `list_data_sources`, `get_data_source_schema`, `run_sql`, `test_data_source` |
 | Semantic models | `list_datasets`, `get_dataset`, `create_dataset`, `update_dataset`, `delete_dataset`, `get_dataset_usage` |
 | Widgets | `list_widgets`, `get_widget`, `preview_widget`, `create_widget`, `update_widget`, `render_widget`, `delete_widget` |

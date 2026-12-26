@@ -246,6 +246,9 @@ func Reactivate(ctx context.Context, m *models.Membership) error {
 
 // ranked gives a member another role.
 func ranked(ctx context.Context, m *models.Membership, role models.Role) error {
+	if m.External {
+		return nil
+	}
 	details := audit.Details{"from": m.Role, "role": role, "by": m.ProvisionSource}
 
 	return audit.Change(ctx, models.MemberRole, audit.OfUser(m.User), details, func(ctx context.Context) error {

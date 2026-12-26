@@ -210,6 +210,15 @@ func Describe(ctx context.Context, may *permissions.Permissions, kind models.Kin
 		if owner := find(owners, item.Owner); owner != nil {
 			described[i].Owner = &Person{owner.User.ULID, owner.User.Name}
 		}
+		if may.External() {
+			// Who works for the organization, and the names it gives to its databases, are its own.
+			described[i].DataSource, described[i].Owner = nil, nil
+			if item.VerifiedAt != nil && item.Stands() {
+				described[i].Verification = &Badge{State: "verified", VerifiedAt: api.Time(item.VerifiedAt)}
+			}
+
+			continue
+		}
 		if item.VerifiedAt == nil {
 			continue
 		}
@@ -318,7 +327,7 @@ func Owned(ctx context.Context, data input.Data, from *int64) (*int64, error) {
 	if ulid == "" {
 		return nil, nil
 	}
-	member, err := tenant.People(ctx).WhereNull("deactivated_at").
+	member, err := tenant.People(ctx).WhereNull("deactivated_at").WhereEq("external", false).
 		WhereIn("user_id", db.Table("users").WhereEq("ulid", ulid).Select("id")).First(ctx)
 	if db.IsNotFound(err) {
 		return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The owner has to be a member of the organization.",
