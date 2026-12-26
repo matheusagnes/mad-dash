@@ -666,17 +666,24 @@ func ParseWith(kind Kind, value any, m *sqlgen.Model) (*Spec, error) {
 	return spec, err
 }
 
+// Declared are the :names that the SELECT of the spec may have.
+func (s *Spec) Declared() []model.Param {
+	declared := make([]model.Param, len(s.Params))
+	for i := range s.Params {
+		declared[i] = s.Params[i].InSQL()
+	}
+	for _, read := range s.Reads {
+		declared = append(declared, model.Param{Name: read.Name, Type: ByTable})
+	}
+
+	return declared
+}
+
 // Check writes the query of the spec for a database, without running it, so that a
 // widget is refused for what would be wrong when somebody looks at it.
 func (s *Spec) Check(m *sqlgen.Model, engine string) error {
 	if s.Kind == SQL {
-		declared := make([]model.Param, len(s.Params))
-		for i := range s.Params {
-			declared[i] = s.Params[i].InSQL()
-		}
-		for _, read := range s.Reads {
-			declared = append(declared, model.Param{Name: read.Name, Type: ByTable})
-		}
+		declared := s.Declared()
 		seen := map[string]bool{}
 		for _, param := range declared {
 			if model.Clashes(seen, param) {

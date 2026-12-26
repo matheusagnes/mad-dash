@@ -383,7 +383,7 @@ func selected(name string, spec *widget.Spec) (*Feed, error) {
 		field := &definition.Fields[i]
 		field.Table, field.Column, field.Type = "", given[i].Name, given[i].Type
 	}
-	m, err := sqlgen.PrepareRows(definition)
+	m, err := sqlgen.PrepareRows(definition, spec.Declared())
 
 	return &Feed{Name: name, Spec: spec, model: m}, err
 }
