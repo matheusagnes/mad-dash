@@ -51,7 +51,7 @@ async function signedIn(page: Page) {
   };
   const sources = await page.request.get('/api/v1/datasources', { headers });
   const source = ((await sources.json()) as { data: Array<{ ulid: string }> }).data[0]!.ulid;
-  return { board, source, send };
+  return { board, source, send, headers };
 }
 
 test('a script that is not ours does not run, and this suite hears of it', async ({
@@ -143,6 +143,68 @@ test('neither does a public link', async ({ page, refused }) => {
   await expect(page.getByText('Revenue by month')).toBeVisible();
   await page.reload();
   await expect(page.getByText('Revenue by month')).toBeVisible();
+  await settled(page);
+  expect(refused).toEqual([]);
+});
+
+test('the brand, a theme and a picture are seen by who signs in and by a visitor', async ({
+  page,
+  refused,
+}) => {
+  const { board, send, headers } = await signedIn(page);
+  const own = '/api/v1/organizations/current';
+  const drawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 20" onload="window.ranInline = true">
+    <script>window.ranInline = true</script><path d="M0 0h80v20z" fill="#c2410c"/></svg>`;
+  const file = { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(drawing) };
+  const sent = async (path: string, kind?: string) => {
+    const answer = await page.request.post(`${own}/${path}`, {
+      headers,
+      multipart: kind ? { file, kind } : { file },
+    });
+    expect(answer.ok(), await answer.text()).toBe(true);
+    return ((await answer.json()) as { data: { ulid: string } }).data.ulid;
+  };
+  const logo = await sent('brand/files', 'picture');
+  const picture = await sent('pictures');
+  const theme = { mode: 'auto', light: { accent: '#0f766e', page: '#fff7ed' }, dark: {} };
+  const read = await page.request.get(`/api/v1/dashboards/${board}`, { headers });
+  const before = ((await read.json()) as { data: { layout: { items: object[] } } }).data.layout;
+  const sand = `Sand ${test.info().retry}`;
+  const card = { kind: 'text', id: 'shop', variant: 'image', picture, text: 'The shop' };
+  const layout = { ...before, items: [...before.items, { ...card, x: 0, y: 90, w: 4, h: 3 }] };
+  for (const [method, path, data] of [
+    ['put', `${own}/brand`, { name: 'Acme Insights', logo }],
+    ['post', `${own}/themes`, { name: sand, theme }],
+    ['patch', `/api/v1/dashboards/${board}`, { layout, theme: sand }],
+    ['post', `/api/v1/dashboards/${board}/publish`, {}],
+  ] as const) {
+    const answer = await page.request[method](path, { headers, data });
+    expect(answer.ok(), await answer.text()).toBe(true);
+  }
+  const isDrawn = async (name: string) => {
+    const image = page.getByRole('img', { name }).first();
+    await expect(image).toBeVisible();
+    await expect
+      .poll(() => image.evaluate((one: HTMLImageElement) => one.naturalWidth))
+      .toBeGreaterThan(0);
+  };
+  const accent = () =>
+    page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
+    );
+
+  await page.goto(`/dashboards/${board}`);
+  await isDrawn('Acme Insights');
+  await isDrawn('The shop');
+  await expect(page).toHaveTitle(/Acme Insights/);
+
+  const token = await send('public-link', {});
+  await page.context().clearCookies();
+  await page.goto(`/p/${token}`);
+  await isDrawn('Acme Insights');
+  await isDrawn('The shop');
+  await expect.poll(accent).toBe('#0f766e');
+  expect(await page.evaluate(() => 'ranInline' in window)).toBe(false);
   await settled(page);
   expect(refused).toEqual([]);
 });
