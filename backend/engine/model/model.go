@@ -59,6 +59,9 @@ type (
 const (
 	LeftJoin  JoinType = "left"
 	InnerJoin JoinType = "inner"
+	// These are only for the joins of a question. In a model the first table always has its rows.
+	RightJoin JoinType = "right"
+	FullJoin  JoinType = "full"
 
 	One  Cardinality = "one"
 	Many Cardinality = "many"

@@ -138,6 +138,11 @@ func (w *writer) measure(metric *model.Metric) (*measure, error) {
 	if len(m.value.tables) == 0 {
 		m.value.reads(w.model.primary)
 	}
+	// What only the other side of a join has is no row of the model.
+	if metric.Field == model.AllRows && w.model.missing() != "" {
+		w.numbers[w.model.primary] = true
+		m.value.fragment = format("case when {0} is not null then 1 end", raw(w.quote(w.model.primary, rowMark)))
+	}
 
 	return m, nil
 }
@@ -176,9 +181,23 @@ type plan struct {
 
 func (m *Model) plan(tables []string) plan {
 	needed := map[string]bool{}
+	var need func(table string)
+	need = func(table string) {
+		if table == m.primary || needed[table] {
+			return
+		}
+		needed[table] = true
+		for _, parent := range m.parentsOf(table) {
+			need(parent)
+		}
+	}
 	for _, table := range tables {
-		for ; table != m.primary && !needed[table]; table = m.parents[table].parent {
-			needed[table] = true
+		need(table)
+	}
+	// A join that chooses rows does it even when nobody asks for its fields.
+	for _, table := range m.order {
+		if m.isAnswer(table) && m.parents[table].join.Type != model.LeftJoin {
+			need(table)
 		}
 	}
 
@@ -205,6 +224,10 @@ func (m *Model) copies(p plan, read []string) []string {
 		if !slices.ContainsFunc(read, func(other string) bool { return m.leadsTo(table, other) }) {
 			copies = append(copies, table)
 		}
+	}
+	// A customer that a join brings is there once for each of their orders.
+	if len(read) > 0 && !slices.ContainsFunc(read, func(table string) bool { return !m.isAnswer(table) }) {
+		copies = append(copies, m.primary)
 	}
 
 	return copies
@@ -246,16 +269,14 @@ func (w *writer) windows(p plan, dims []fragment, by []string, measures []*measu
 		partition := slices.Clone(dims)
 		keyed := true
 		for _, table := range tables {
-			key := w.model.tables[table].Key
+			key := w.key(table, copies)
 			if key == nil {
 				if err := w.missingKey(table, copies); err != nil {
 					return windows{}, err
 				}
 				keyed = false
 			}
-			for _, column := range key {
-				partition = append(partition, raw(w.quote(table, column)))
-			}
+			partition = append(partition, key...)
 		}
 		if !keyed {
 			out.inflated = true
@@ -263,7 +284,9 @@ func (w *writer) windows(p plan, dims []fragment, by []string, measures []*measu
 			continue
 		}
 		measure.overlaps = slices.ContainsFunc(copies, func(copy string) bool {
-			return slices.ContainsFunc(by, func(table string) bool { return w.model.leadsTo(copy, table) })
+			return slices.ContainsFunc(by, func(table string) bool {
+				return !slices.Contains(measure.value.tables, table) && w.model.leadsTo(copy, table)
+			})
 		})
 
 		// When the condition differs among the copies, as "orders with item X" does, the
@@ -284,8 +307,8 @@ func (w *writer) windows(p plan, dims []fragment, by []string, measures []*measu
 		}
 		measure.window = names[identity]
 		for _, table := range tables {
-			if !slices.Contains(out.deduplicated, table) {
-				out.deduplicated = append(out.deduplicated, table)
+			if name := w.model.called(table); !slices.Contains(out.deduplicated, name) {
+				out.deduplicated = append(out.deduplicated, name)
 			}
 		}
 	}

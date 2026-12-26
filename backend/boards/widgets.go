@@ -33,11 +33,11 @@ import (
 // Define puts in the widget a spec that somebody sent, after checking that it can be asked
 // to the database. The model is nil for a SELECT of its own.
 func Define(ctx context.Context, w *models.Widget, kind string, written any, dataset *models.Dataset, source *models.DataSource) error {
-	spec, err := check(ctx, kind, written, dataset, source)
+	card, err := compose(ctx, w, kind, written, dataset, source)
 	if err != nil {
 		return err
 	}
-	stored, err := json.Marshal(spec)
+	stored, err := json.Marshal(card.Spec)
 	if err != nil {
 		return err
 	}
@@ -48,18 +48,6 @@ func Define(ctx context.Context, w *models.Widget, kind string, written any, dat
 	w.SpecHash, err = hash(stored)
 
 	return err
-}
-
-func check(ctx context.Context, kind string, written any, dataset *models.Dataset, source *models.DataSource) (*widget.Spec, error) {
-	var m *sqlgen.Model
-	if dataset != nil {
-		var err error
-		if m, err = openFor(ctx, dataset, source); err != nil {
-			return nil, err
-		}
-	}
-
-	return widget.ParseFor(widget.Kind(kind), written, m, source.Engine)
 }
 
 // openFor opens a model for somebody who writes with it: the names that are hidden from them

@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"maps"
 	"slices"
+	"time"
 
 	"app/engine/dashboard"
 	enginemodel "app/engine/model"
@@ -75,14 +76,24 @@ func (c *Card) hidden(ctx context.Context) (func(name string) bool, error) {
 	if c.Model == nil || c.Kind == widget.SQL {
 		return func(string) bool { return true }, nil
 	}
-	if definition := c.Model.Definition(); definition.IsSQL() {
+	if definition := c.stored.Definition(); definition.IsSQL() {
 		return func(string) bool { return true }, nil
 	}
-	names := c.Model.Hidden(rows)
+	if c.feeds != nil {
+		// What it reads besides its model has names of its own, and one hidden part closes it.
+		known, err := c.view(time.Unix(0, 0), func(m *sqlgen.Model) *sqlgen.Model { return m.Under(rows) })
+		if err == nil {
+			err = c.Spec.Check(known, c.Source.Engine)
+		}
+		if err != nil || c.typed() {
+			return func(string) bool { return true }, nil
+		}
+	}
+	names := c.stored.Hidden(rows)
 	if names == nil {
 		return nil, nil
 	}
-	segments := c.Model.HiddenSegments(rows)
+	segments := c.stored.HiddenSegments(rows)
 	asks := slices.ContainsFunc(c.Spec.Refs(), func(name string) bool { return slices.Contains(names, name) }) ||
 		slices.ContainsFunc(c.Spec.Segments(), func(name string) bool { return slices.Contains(segments, name) })
 
@@ -98,7 +109,7 @@ func Conceals(ctx context.Context, w *models.Widget) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if err := card.open(w.Spec); err != nil {
+	if err := card.open(w.Spec, kept(ctx, card.Source)); err != nil {
 		return true, nil
 	}
 

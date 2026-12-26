@@ -1,6 +1,7 @@
 package boards
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -9,7 +10,6 @@ import (
 	"app/engine/model"
 	"app/models"
 	"app/permissions"
-	"app/semantic"
 )
 
 // Published tells what a version says of itself, with nothing about how its numbers are
@@ -141,11 +141,11 @@ func (d *Document) eachCard(see func(ulid string, card *Card)) error {
 				return fmt.Errorf("the model %s is not in the version", *frozen.Dataset)
 			}
 			card.Dataset = &models.Dataset{ULID: *frozen.Dataset, Definition: string(frozen.Definition)}
-			if card.Model, err = semantic.Open(card.Dataset); err != nil {
-				return err
-			}
 		}
-		if card.Spec, err = specOf(string(frozen.Kind), string(d.version.Widgets[frozen.Widget].Spec)); err != nil {
+		stored := d.version.Widgets[frozen.Widget]
+		card.Widget, card.Name = &models.Widget{ULID: frozen.Widget}, stored.Name
+		card.Source = &models.DataSource{Engine: d.version.DataSources[*cmp.Or(frozen.Source, new(string))].Engine}
+		if err = card.open(string(stored.Spec), d.frozenFeeds()); err != nil {
 			return err
 		}
 		see(frozen.Widget, &card)
@@ -157,6 +157,6 @@ func (d *Document) eachCard(see func(ulid string, card *Card)) error {
 // Seen tells whether the member may see the widget and the numbers. The source of a
 // published widget may not be the one it has now.
 func (c *Card) Seen(may *permissions.Permissions) bool {
-	return may.SeeContent(permissions.Place{Collection: c.Widget.CollectionID, Source: &c.Widget.DataSourceID}) &&
+	return c.Sees(may) && may.SeeContent(permissions.Place{Collection: c.Widget.CollectionID, Source: &c.Widget.DataSourceID}) &&
 		(c.Source == nil || may.See(models.DataSourceSubject, c.Source.ID))
 }

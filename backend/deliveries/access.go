@@ -99,7 +99,7 @@ func (p *permit) seal(parts ...any) error {
 // sees refuses a card that the owner may not see, and gives what decides its numbers.
 func (p *permit) sees(ctx context.Context, card *boards.Card) ([]any, error) {
 	w := card.Widget
-	if !p.may.SeeContent(place(w)) {
+	if !p.may.SeeContent(place(w)) || !card.Sees(p.may) {
 		return nil, errDenied
 	}
 	definition := ""
@@ -119,12 +119,8 @@ func (p *permit) sees(ctx context.Context, card *boards.Card) ([]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, typed := "", card.Kind == widget.SQL
-	if card.Model != nil {
-		definition := card.Model.Definition()
-		typed = typed || definition.IsSQL()
-	}
-	if typed {
+	rows := ""
+	if card.Typed() {
 		if err := rowaccess.MustReadAll(p.as(ctx), card.Source); err != nil {
 			return nil, err
 		}
@@ -138,7 +134,7 @@ func (p *permit) sees(ctx context.Context, card *boards.Card) ([]any, error) {
 		}
 	}
 
-	return []any{w.ULID, string(card.Kind), w.Spec, definition, connection, rows}, nil
+	return append([]any{w.ULID, string(card.Kind), w.Spec, definition, connection, rows}, card.Written()...), nil
 }
 
 func place(w *models.Widget) permissions.Place {

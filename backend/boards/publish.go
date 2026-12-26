@@ -205,6 +205,7 @@ func (s *snapshot) keep(card *Card) {
 		kept.Dataset = &dataset.ULID
 		s.Datasets[dataset.ULID] = &frozenDataset{dataset.Name, jsontext.Value(dataset.Definition), dataset.Version}
 	}
+	s.keepFeeds(card)
 	s.Widgets[card.Widget.ULID] = kept
 }
 
@@ -236,7 +237,7 @@ func problems(filters []dashboard.Filter, bindings map[string]dashboard.Binding,
 	case card.Source == nil:
 		return []Issue{{Code: "widget.missing_data_source", Widget: ulid, Message: "Widget " + named + " has no data source — it cannot be published."}}, nil
 	}
-	if err := card.open(card.Widget.Spec); err != nil {
+	if err := card.open(card.Widget.Spec, kept(ctx, card.Source)); err != nil {
 		return nil, fmt.Errorf("the widget %d: %w", card.Widget.ID, err)
 	}
 

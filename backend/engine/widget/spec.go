@@ -476,16 +476,22 @@ func (s *Spec) Emit() []Emit {
 // ParseFor reads a spec that somebody saves, for a database. The model is nil when they
 // chose none, which only a SELECT allows.
 func ParseFor(kind Kind, value any, m *sqlgen.Model, engine string) (*Spec, error) {
-	if required := map[Kind]string{Model: "Model", Pivot: "Pivot"}[kind]; required != "" && m == nil {
-		return nil, failure.New(failure.InvalidWidget, required+" widgets require a dataset (datasetUlid).",
-			failure.Details("field", "datasetUlid", "reason", "dataset_required"))
-	}
-	spec, err := Parse(kind, value)
+	spec, err := ParseWith(kind, value, m)
 	if err != nil {
 		return nil, err
 	}
 
 	return spec, spec.Check(m, engine)
+}
+
+// ParseWith is ParseFor before the check, for a question that reads more than the model.
+func ParseWith(kind Kind, value any, m *sqlgen.Model) (*Spec, error) {
+	if required := map[Kind]string{Model: "Model", Pivot: "Pivot"}[kind]; required != "" && m == nil {
+		return nil, failure.New(failure.InvalidWidget, required+" widgets require a dataset (datasetUlid).",
+			failure.Details("field", "datasetUlid", "reason", "dataset_required"))
+	}
+
+	return Parse(kind, value)
 }
 
 // Check writes the query of the spec for a database, without running it, so that a
@@ -582,6 +588,20 @@ func (s *Spec) filters() []model.Filter {
 	return filters
 }
 
+// Sources are what the questions read besides the model, each once.
+func (s *Spec) Sources() []sqlgen.Source {
+	var sources []sqlgen.Source
+	for _, question := range s.Questions() {
+		for _, source := range question.Sources() {
+			if !slices.Contains(sources, source) {
+				sources = append(sources, source)
+			}
+		}
+	}
+
+	return sources
+}
+
 // Questions are the steps of the widget, from the one that asks the model.
 func (s *Spec) Questions() []sqlgen.Question {
 	var first sqlgen.Question
@@ -595,7 +615,7 @@ func (s *Spec) Questions() []sqlgen.Question {
 		}
 		table := sqlgen.Question{
 			Dimensions: s.Pivot.Dimensions(), Metrics: metrics, Filters: s.Pivot.Filters, Calculations: s.Pivot.Calculations,
-			Columns: s.Pivot.Written, Measures: s.Pivot.Measures,
+			Source: s.Pivot.Source, Joins: s.Pivot.Joins, Columns: s.Pivot.Written, Measures: s.Pivot.Measures,
 		}
 		if s.Pivot.From == nil {
 			return []sqlgen.Question{table}

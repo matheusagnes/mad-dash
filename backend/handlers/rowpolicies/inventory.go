@@ -379,6 +379,18 @@ func (i *inspection) reads(ctx context.Context, document *boards.Document) (used
 			of.SQLAnalyses++
 		}
 		of.Tables = append(of.Tables, tables(definition)...)
+		for _, written := range frozen.Feeds {
+			read, err := parse(written)
+			if err != nil {
+				complete = false
+
+				continue
+			}
+			if read.IsSQL() {
+				of.SQLAnalyses++
+			}
+			of.Tables = append(of.Tables, tables(read)...)
+		}
 	}
 	for _, ulid := range document.Layout.Widgets() {
 		complete = complete && kept[ulid]
