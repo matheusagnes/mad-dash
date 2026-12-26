@@ -245,7 +245,11 @@ function Editor({
                 hint={t(`can.${one}.hint`)}
                 checked={form.can.includes(one)}
                 onChange={(checked) =>
-                  set({ can: INSIDE_ABILITIES.filter((other) => (other === one ? checked : form.can.includes(other))) })
+                  set({
+                    can: INSIDE_ABILITIES.filter((other) =>
+                      other === one ? checked : form.can.includes(other),
+                    ),
+                  })
                 }
               />
             ))}
@@ -326,15 +330,7 @@ function Choice({
 }
 
 /** The only time that the secret is on a screen. */
-function Secret({
-  ulid,
-  secret,
-  onClose,
-}: {
-  ulid: string;
-  secret: string;
-  onClose: () => void;
-}) {
+function Secret({ ulid, secret, onClose }: { ulid: string; secret: string; onClose: () => void }) {
   const { t } = useTranslation('hostLogins');
   const { copy, copied } = useCopy();
   return (

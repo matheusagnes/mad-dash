@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { createMemoryRouter } from 'react-router';
-import { RouterProvider } from 'react-router/dom';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import i18n, { SUPPORTED_LOCALES } from '@/app/i18n';
 import { RouteFallback } from '@/app/layouts/RouteFallback';
 import { useUiStore } from '@/app/ui-store';
@@ -60,13 +59,13 @@ export function InsideApp() {
     const own = ++turn.current;
     dress(theme);
     try {
-      const ends = await enter(jwt);
+      const { from, until } = await enter(jwt);
       if (own !== turn.current) return;
       await i18n.changeLanguage(
         language(locale) ?? language(useSessionStore.getState().user?.locale) ?? i18n.language,
       );
-      enteredAt.current = Date.now();
-      setEndsAt(ends);
+      enteredAt.current = from;
+      setEndsAt(until);
       setIsRefused(false);
       if (!router) setRouter(newRouter(addressOf(dashboard)));
       else if (asked.current !== dashboard) void router.navigate(addressOf(dashboard));

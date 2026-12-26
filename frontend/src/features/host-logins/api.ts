@@ -38,9 +38,7 @@ function useChange<T, A>(change: (value: T) => Promise<A>) {
 
 /** The answer is the only one with the secret, so it stays out of the cache. */
 export const useAddHostLogin = () =>
-  useChange((payload: HostLoginPayload) =>
-    api.post<HostLogin & { secret: string }>(BASE, payload),
-  );
+  useChange((payload: HostLoginPayload) => api.post<HostLogin & { secret: string }>(BASE, payload));
 
 export const useSaveHostLogin = () =>
   useChange(({ ulid, ...payload }: Partial<HostLoginPayload> & { ulid: string }) =>

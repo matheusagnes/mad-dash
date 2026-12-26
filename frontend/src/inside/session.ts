@@ -27,8 +27,8 @@ function reach({ user, organizations }: Membership): string {
   ]);
 }
 
-/** Answers with the moment when the session ends. */
-export async function enter(jwt: string): Promise<number> {
+/** Answers with the moments when the session began and when it ends. */
+export async function enter(jwt: string): Promise<{ from: number; until: number }> {
   const { token, expiresAt } = await ask<{ token: string; expiresAt: string }>(
     '/api/embed/v1/session',
     {
@@ -48,5 +48,5 @@ export async function enter(jwt: string): Promise<number> {
     session.setSession(next.user, token);
   }
   queryClient.setQueryData(organizationKeys.membership(), next);
-  return Date.parse(expiresAt);
+  return { from: Date.now(), until: Date.parse(expiresAt) };
 }

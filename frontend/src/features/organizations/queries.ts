@@ -7,12 +7,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { organizationsApi } from './api';
-import {
-  type Ability,
-  ADMIN_ROLES,
-  type InsideAbility,
-  type OrganizationRole,
-} from './types';
+import { type Ability, ADMIN_ROLES, type InsideAbility, type OrganizationRole } from './types';
 
 const STALE_MS = 5 * 60_000;
 

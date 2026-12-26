@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation } from 'react-router';
 import { useStudioBrand } from '@/features/brand/studio-look';
@@ -15,7 +15,7 @@ export function InsideLayout() {
   const { external, customer } = useOpenCustomer();
   const organization = useCurrentOrganization().data;
   const { pathname, search } = useLocation();
-  const folder = useRef('');
+  const [folder, setFolder] = useState('');
   const isDashboard = pathname.startsWith('/dashboards/');
   const palette = organization?.palette;
   useStudioBrand(external ? customer?.brand : organization?.brand);
@@ -23,15 +23,13 @@ export function InsideLayout() {
     applyPalette(palette);
     return () => applyPalette(null);
   }, [palette]);
-  useEffect(() => {
-    if (!isDashboard) folder.current = search;
-  }, [isDashboard, search]);
+  if (!isDashboard && folder !== search) setFolder(search);
 
   return (
     <main className="min-h-screen bg-background p-4">
       {isDashboard && inside?.includes('browse') && (
         <Link
-          to={{ pathname: '/', search: folder.current }}
+          to={{ pathname: '/', search: folder }}
           className="mb-3 inline-flex min-h-9 items-center gap-1.5 rounded text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden />
