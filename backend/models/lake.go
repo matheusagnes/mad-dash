@@ -34,7 +34,7 @@ const (
 	LakeChanged = "changed" // only the rows that are newer than the last ones
 	LakeKeys    = "keys"    // only of a run: the keys, to find out what was deleted
 	LakeAccount = "account" // only of a run: the rows of a connected account
-	LakeLeft    = "left"    // only of a run: what must not be in the lake any more, nor in its past
+	LakeForget  = "left"    // only of a run: what must not be in the lake any more, nor in its past
 	LakePeriod  = "period"  // only of a run: the rows of some days
 	LakeBack    = "back"    // only of a run: the table as another run left it, and nothing is read
 )

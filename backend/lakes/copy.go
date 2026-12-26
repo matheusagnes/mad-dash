@@ -284,7 +284,7 @@ func (j *job) fits() error {
 	if err != nil {
 		return err
 	}
-	if used >= services.From(j.ctx).Settings.Lake.Space && j.run.Kind != models.LakeLeft {
+	if used >= services.From(j.ctx).Settings.Lake.Space && j.run.Kind != models.LakeForget {
 		return problem(api.LakeNoSpace)
 	}
 
@@ -528,7 +528,7 @@ func (j *job) part(progress *models.LakeProgress) (next, error) {
 	}
 	if used, err := j.engine.Size(home); err != nil {
 		return nothing, err
-	} else if used > limits.Space && j.run.Kind != models.LakeLeft {
+	} else if used > limits.Space && j.run.Kind != models.LakeForget {
 		return nothing, problem(api.LakeNoSpace)
 	}
 	progress.Ready = done
@@ -724,7 +724,7 @@ func (j *job) publish() (next, error) {
 	if !j.takesAway() {
 		values["told"] = nil
 	}
-	if j.table.ForgetPast || j.run.Kind == models.LakeLeft {
+	if j.table.ForgetPast || j.run.Kind == models.LakeForget {
 		made, err := retire(j.ctx, j.engine, []int64{j.table.DataSourceID}, nil)
 		if err != nil {
 			return nothing, err
@@ -832,7 +832,7 @@ func (j *job) delivery(progress *models.LakeProgress) *lake.Delivery {
 		delivery.Of = map[string]string{AccountColumn: *j.run.Account}
 	}
 	// Nobody would want to keep them because there are many.
-	delivery.Anyway = delivery.Anyway || j.run.Kind == models.LakeLeft
+	delivery.Anyway = delivery.Anyway || j.run.Kind == models.LakeForget
 	if j.table.ChangedColumn != nil && delivery.Mode != lake.ModeKeep {
 		delivery.Newest = *j.table.ChangedColumn
 	}
