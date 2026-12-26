@@ -34,9 +34,9 @@ func linked(t *testing.T, response *webtest.Response) link {
 	return answer.Data
 }
 
-// pair publishes a dashboard with two cards. Both have a filter called place, and only the
+// twoCards publishes a dashboard with two cards. Both have a filter called place, and only the
 // second one has the filter called kind, whose name would tell what else there is.
-func pair(t *testing.T, client *laraveltest.Client, as tests.Person) (board, first, second string) {
+func twoCards(t *testing.T, client *laraveltest.Client, as tests.Person) (board, first, second string) {
 	t.Helper()
 	_, dataset := modeled(t, client, as, connect(t, client, as, nil), sales())
 	first, second = drawn(t, client, as, dataset), drawn(t, client, as, dataset)
@@ -67,7 +67,7 @@ func pair(t *testing.T, client *laraveltest.Client, as tests.Person) (board, fir
 func TestALinkOrATokenOfOneCardOpensNothingElse(t *testing.T) {
 	client := tests.New(t, nil)
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
-	board, first, second := pair(t, client, ana)
+	board, first, second := twoCards(t, client, ana)
 	owner, address := client.WithToken(ana.Token), dashboards+"/"+board
 	of := map[string]any{"widget": first}
 
@@ -143,7 +143,7 @@ func TestALinkOrATokenOfOneCardOpensNothingElse(t *testing.T) {
 func TestAPasswordClosesALink(t *testing.T) {
 	client := tests.New(t, nil)
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
-	board, first, _ := pair(t, client, ana)
+	board, first, _ := twoCards(t, client, ana)
 	owner, address := client.WithToken(ana.Token), dashboards+"/"+board+"/public-link"
 
 	for _, wrong := range []string{"short", strings.Repeat("ã", 37)} { // 74 bytes
@@ -200,7 +200,7 @@ func TestAPasswordClosesALink(t *testing.T) {
 func TestGuessingThePasswordOfALinkIsSlow(t *testing.T) {
 	client := tests.New(t, nil)
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
-	board, _, _ := pair(t, client, ana)
+	board, _, _ := twoCards(t, client, ana)
 	token := linked(t, client.WithToken(ana.Token).PostJSON(dashboards+"/"+board+"/public-link", map[string]any{"password": "a long password"})).Token
 	from := func(address, password string) *webtest.Response {
 		return client.WithIP(address).PostJSON(public+token+"/unlock", map[string]any{"password": password})
@@ -230,7 +230,7 @@ func TestALinkEndsAfterItsLastDay(t *testing.T) {
 	client := tests.New(t, nil)
 	client.TravelTo(time.Date(2027, 1, 10, 12, 0, 0, 0, time.UTC))
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
-	board, _, _ := pair(t, client, ana)
+	board, _, _ := twoCards(t, client, ana)
 	owner, address := client.WithToken(ana.Token), dashboards+"/"+board+"/public-link"
 	owner.PatchJSON("/api/v1/organizations/current", map[string]any{"timezone": "America/Sao_Paulo"}).AssertOK()
 
@@ -266,7 +266,7 @@ func TestTheVisitsOfALinkAreOfPeopleOutside(t *testing.T) {
 	client := tests.New(t, nil)
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
 	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
-	board, _, _ := pair(t, client, ana)
+	board, _, _ := twoCards(t, client, ana)
 	owner, address := client.WithToken(ana.Token), dashboards+"/"+board+"/public-link"
 	token := linked(t, owner.PostJSON(address, nil)).Token
 	visit := func(browser string, teams ...string) {
@@ -300,7 +300,7 @@ func TestWhoMayMakeALinkToACard(t *testing.T) {
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
 	leo := tests.Join(t, client, "leo@example.com", models.Viewer, &ana.Organization)
 	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
-	board, first, _ := pair(t, client, ana)
+	board, first, _ := twoCards(t, client, ana)
 	address := dashboards + "/" + board
 	client.WithToken(ana.Token).PostJSON(address+"/public-link", map[string]any{"widget": first}).AssertStatus(http.StatusCreated)
 
@@ -321,8 +321,8 @@ func TestWhoMayMakeALinkToACard(t *testing.T) {
 func TestOnlyTheSitesOfADashboardShowIt(t *testing.T) {
 	client := tests.New(t, map[string]string{"MD_EMBED_ALLOWED_ORIGINS": "https://shop.example"})
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
-	board, _, _ := pair(t, client, ana)
-	other, _, _ := pair(t, client, ana)
+	board, _, _ := twoCards(t, client, ana)
+	other, _, _ := twoCards(t, client, ana)
 	owner := client.WithToken(ana.Token)
 	owner.PutJSON(dashboards+"/"+other+"/share", map[string]any{"embedOrigins": []string{"https://erp.example"}}).AssertOK()
 	shows := func(board, host string) *webtest.Response {
@@ -357,7 +357,7 @@ func TestThePagesOnlyRunWhatIsOurs(t *testing.T) {
 		"MD_CAPTCHA_PROVIDER": "turnstile", "MD_CAPTCHA_SITE_KEY": "a", "MD_CAPTCHA_SECRET": "b",
 	})
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
-	board, _, _ := pair(t, client, ana)
+	board, _, _ := twoCards(t, client, ana)
 	client.WithToken(ana.Token).PutJSON(dashboards+"/"+board+"/share", map[string]any{"embedOrigins": []string{"https://erp.example"}}).AssertOK()
 
 	policy := func(path, from string) map[string]string {
