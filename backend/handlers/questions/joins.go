@@ -148,8 +148,8 @@ func suggest(ctx context.Context, may *permissions.Permissions, source *models.D
 
 	found := []suggestion{}
 	for _, one := range candidates {
-		for _, relation := range relations {
-			for _, r := range []relation{relation, relation.turned()} {
+		for _, known := range relations {
+			for _, r := range []relation{known, known.turned()} {
 				if r.right != one.table || len(found) == maxSuggestions {
 					continue
 				}

@@ -279,6 +279,10 @@ func PreviewAlert(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	may, err := permissions.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	if !card.Sees(may) {
 		return web.Fail(boards.ErrFeed)
 	}

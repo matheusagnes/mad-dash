@@ -82,8 +82,8 @@ func inJoins(t *testing.T, prefix string) []question {
 			want: "\n1 | 3 | 93.75\n2 | 2 | 27.5\n3 | 0 | null"},
 		{text: `{"joins":[` + toCustomers("full") + `],"dimensions":["c__id"],"metrics":["orders","revenue"]}`,
 			want: "\n1 | 3 | 93.75\n2 | 2 | 27.5\n3 | 0 | null\nnull | 2 | 50"},
-		{text: `{"joins":[` + toCustomers("full") + `],"dimensions":["c__id"],"metrics":["orders"],"steps":[{"measures":[{"name":"all","agg":"sum","field":"orders"}],"metrics":["all"]}]}`,
-			want: "\n7"},
+		{text: `{"joins":[` + toCustomers("full") + `],"dimensions":["c__id"],"metrics":["orders"],"steps":[{"measures":[{"name":"all","agg":"max","field":"orders"}],"metrics":["all"]}]}`,
+			want: "\n3"},
 		{text: `{"joins":[{"name":"c","type":"inner","source":{"table":"customers"},"on":[{"left":"upper(country)","right":"upper(country)"},{"left":"id","op":">","right":"id"}]}],` +
 			`"metrics":["orders"]}`, want: "\n3"},
 		{text: `{"joins":[{"name":"c","type":"inner","source":{"table":"customers"},"on":[{"left":"id","op":"<=","right":"id"}]}],"metrics":["orders","revenue"]}`,

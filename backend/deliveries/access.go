@@ -12,7 +12,6 @@ import (
 	"app/boards"
 	"app/engine/failure"
 	"app/engine/ordered"
-	"app/engine/widget"
 	"app/models"
 	"app/permissions"
 	"app/rowaccess"

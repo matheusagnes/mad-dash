@@ -18,7 +18,6 @@ import (
 	"app/content"
 	"app/engine/dashboard"
 	"app/engine/failure"
-	"app/engine/widget"
 	"app/models"
 	"app/permissions"
 	"app/rowaccess"

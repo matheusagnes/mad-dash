@@ -95,7 +95,7 @@ func TestAQuestionJoinsOtherSources(t *testing.T) {
 	for _, row := range []string{"Sofia", "Saul", "Nina"} {
 		contains(t, body, row)
 	}
-	total := ask(map[string]any{"display": map[string]any{"type": "kpi"}, "query": map[string]any{
+	total := ask(map[string]any{"display": map[string]any{"type": "kpis"}, "query": map[string]any{
 		"joins": []any{map[string]any{"name": "r", "type": "inner", "source": map[string]any{"model": r.regions.ULID}, "on": []any{
 			map[string]any{"left": "region", "right": "called"},
 		}}}, "metrics": []string{"revenue"},

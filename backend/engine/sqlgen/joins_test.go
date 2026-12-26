@@ -26,7 +26,7 @@ func withSources(t *testing.T, m *Model, rows *RowScope) *Model {
 		t.Fatal(err)
 	}
 
-	return m.Among(map[Source]*Model{{Table: "payments"}: payments.For(rows), {Widget: "countries"}: countries})
+	return m.For(rows).Among(map[Source]*Model{{Table: "payments"}: payments.For(rows), {Widget: "countries"}: countries})
 }
 
 const paid = `{"name":"p","source":{"table":"payments"},"on":[{"left":"total","right":"amount"}]}`
