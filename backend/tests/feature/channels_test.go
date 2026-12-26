@@ -867,6 +867,7 @@ func (m *market) questions(t *testing.T) {
 		{"POST /api/v1/downloads", "/api/v1/downloads", map[string]any{"dashboard": m.places["dashboard"], "widget": m.cards["closed"], "format": "csv"}},
 		{"POST /api/v1/downloads", "/api/v1/downloads", map[string]any{"widget": m.cards["raw"], "format": "csv"}},
 		{"POST /api/v1/dashboards/{ulid}/integration-preview", board + "/integration-preview", nil},
+		{"POST /api/v1/dashboards/{dashboard}/subscriptions/summary", board + "/subscriptions/summary", map[string]any{"summary": "{{revenue}} {{dashboard}}"}},
 	}
 	through, read := connecting+"/connections/"+m.connection, connecting+"/accounts/"+m.account
 	asked = append(asked,
@@ -1156,11 +1157,13 @@ func (m *market) agents(t *testing.T) {
 		"create_event":            {{"timelineUlid": timeline, "title": "Another", "at": "2026-01-04"}},
 		"update_event":            {{"eventUlid": event, "title": "The store"}},
 
-		"list_notification_channels": {{}},
-		"update_alert":               {{"widgetUlid": m.cards["open"], "alertUlid": alert, "threshold": 2}},
-		"list_subscriptions":         {{"dashboardUlid": board}},
-		"create_subscription":        {{"dashboardUlid": board, "scheduleKind": "daily", "hour": 11, "recipients": []string{"ops@example.com"}}},
-		"update_subscription":        {{"dashboardUlid": board, "subscriptionUlid": subscription, "hour": 12}},
+		"list_notification_channels":   {{}},
+		"list_recipient_groups":        {{}},
+		"update_alert":                 {{"widgetUlid": m.cards["open"], "alertUlid": alert, "threshold": 2}},
+		"list_subscriptions":           {{"dashboardUlid": board}},
+		"preview_subscription_summary": {{"dashboardUlid": board}, {"dashboardUlid": board, "summary": "{{revenue}}"}},
+		"create_subscription":          {{"dashboardUlid": board, "scheduleKind": "daily", "hour": 11, "recipients": []string{"ops@example.com"}}},
+		"update_subscription":          {{"dashboardUlid": board, "subscriptionUlid": subscription, "hour": 12}},
 
 		"create_widget": {{"name": "Agent", "kind": "model", "datasetUlid": m.dataset, "spec": sheet}},
 	}

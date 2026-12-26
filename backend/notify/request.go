@@ -42,8 +42,9 @@ func form(fields map[string]string, files ...upload) (body []byte, kind string, 
 		}
 		err = errors.Join(err, failed)
 	}
+	err = errors.Join(err, w.Close()) // it writes the end of the form
 
-	return written.Bytes(), w.FormDataContentType(), errors.Join(err, w.Close())
+	return written.Bytes(), w.FormDataContentType(), err
 }
 
 // ask makes one request to a service and gives the beginning of its answer, whatever the status
