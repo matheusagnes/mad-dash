@@ -16,7 +16,7 @@
  * restores the conversation.
  */
 import { useQueryClient } from '@tanstack/react-query';
-import { MessageSquarePlus, Settings, Sparkles, X } from 'lucide-react';
+import { MessageSquarePlus, Settings, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
@@ -27,8 +27,9 @@ import type { ChatContext } from '../api';
 import { useChatStore } from '../chat-store';
 import { readStoredConversationId } from '../conversation-storage';
 import { preloadMarkdown } from '../lib/markdown';
-import { useHasLlmKey } from '../queries';
+import { assistantKeys, useAssistantInfo, useCanAsk } from '../queries';
 import { AiSettings } from './AiSettings';
+import { AssistantIcon } from './AssistantIcon';
 import { ChatInput } from './ChatInput';
 import { ContextChip } from './ContextChip';
 import { DockResizeHandle } from './DockResizeHandle';
@@ -54,7 +55,7 @@ const SUGGESTIONS = [
 ] as const;
 
 export function AssistantDock() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const open = useUiStore((state) => state.assistantOpen);
   const toggle = useUiStore((state) => state.toggleAssistant);
   const width = useUiStore((state) => state.assistantWidth);
@@ -77,7 +78,10 @@ export function AssistantDock() {
   const bindQueryClient = useChatStore((state) => state.bindQueryClient);
   const setContext = useChatStore((state) => state.setContext);
 
-  const { hasKey, isPending: keysPending } = useHasLlmKey(open);
+  const { canAsk, isPending: accountsPending } = useCanAsk(open);
+  const about = useAssistantInfo(open);
+  const info = about.data;
+  const quota = info?.quota ?? null;
 
   // StrictMode double-invokes effects; the replay must be attempted once.
   const resumed = useRef(false);
@@ -89,6 +93,11 @@ export function AssistantDock() {
   useEffect(() => {
     setContext(contextFromPathname(location.pathname));
   }, [location.pathname, setContext]);
+
+  // Each answer takes one more from what is left of the month.
+  useEffect(() => {
+    if (open && !streaming) void queryClient.invalidateQueries({ queryKey: assistantKeys.info() });
+  }, [open, streaming, queryClient]);
 
   // Opening the dock is the earliest reliable signal that an answer is coming;
   // fetching the markdown chunk now hides its latency behind the model's.
@@ -129,8 +138,10 @@ export function AssistantDock() {
       <DockResizeHandle />
 
       <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border px-2">
-        <Sparkles className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-        <span className="flex-1 truncate text-sm font-semibold">{t('assistant:title')}</span>
+        <AssistantIcon face={info} className="h-4 w-4" />
+        <span className="flex-1 truncate text-sm font-semibold">
+          {info?.name || t('assistant:title')}
+        </span>
         <HistoryMenu onSelect={(id) => void resume(id)} />
         <Button
           variant="ghost"
@@ -163,7 +174,7 @@ export function AssistantDock() {
 
       {empty ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-4 text-center">
-          {!hasKey && !keysPending ? (
+          {!canAsk && !accountsPending ? (
             <>
               <p className="text-xs text-muted-foreground">{t('assistant:noKey.description')}</p>
               <Button size="sm" onClick={() => setSettingsOpen(true)}>
@@ -181,6 +192,7 @@ export function AssistantDock() {
                     <button
                       key={suggestion.key}
                       type="button"
+                      disabled={about.isPending}
                       className="rounded-full border border-border bg-muted/40 px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                       onClick={() => void send(label)}
                     >
@@ -206,7 +218,7 @@ export function AssistantDock() {
           <p className="min-w-0 flex-1">
             {t(`errors:${error.code}`, { defaultValue: t('errors:http.unexpected') })}
           </p>
-          {lastUserMessage !== null && !streaming && (
+          {lastUserMessage !== null && !streaming && error.code !== 'ai.limit_reached' && (
             <Button
               size="sm"
               variant="outline"
@@ -221,11 +233,23 @@ export function AssistantDock() {
 
       <div className="shrink-0 px-2 pt-1.5">
         <ContextChip context={context} />
+        <p className="px-1 pt-1.5 text-[11px] text-muted-foreground" data-testid="assistant-notice">
+          {info !== undefined
+            ? t(info.readable ? 'assistant:notice.readable' : 'assistant:notice.counted')
+            : about.isError && t('assistant:notice.unknown')}
+          {quota !== null &&
+            ` ${t('assistant:notice.quota', {
+              count: quota.remaining,
+              left: quota.remaining.toLocaleString(i18n.language),
+              limit: quota.limit.toLocaleString(i18n.language),
+            })}`}
+        </p>
       </div>
 
       <ChatInput
         streaming={streaming}
-        disabled={!hasKey && !keysPending}
+        disabled={!canAsk && !accountsPending}
+        held={about.isPending}
         onSend={(message) => void send(message)}
         onAbort={abort}
       />

@@ -74,26 +74,6 @@
       "toggle": "Assistente de IA no link público",
       "hint": "Somente leitura e limitado aos dados da versão publicada.",
       "warning": "Qualquer pessoa com o link pode perguntar — e cada pergunta é paga com a chave de IA da organização."
-    },
-    "orgKey": {
-      "title": "Chave da organização",
-      "description": "Esta chave paga o assistente embutido (embeds e links públicos) e os resumos com IA agendados. A chave pessoal acima é usada só no chat do estúdio.",
-      "disabled": "O assistente embutido está desligado nesta instalação.",
-      "loading": "Carregando a chave da organização…",
-      "loadFailed": "Não foi possível carregar a chave da organização.",
-      "empty": "Nenhuma chave da organização configurada — o assistente embutido e os resumos com IA ficam indisponíveis.",
-      "keyLabel": "Chave de API da organização",
-      "keyPlaceholder": "cole a chave (ela não aparece de novo)",
-      "keySet": "Chave configurada (…{{suffix}})",
-      "keyMissing": "Sem chave",
-      "modelLabel": "Modelo padrão",
-      "modelPlaceholder": "ex.: minimax/minimax-m2",
-      "remove": "Remover a chave {{provider}} da organização",
-      "saveFailed": "Não foi possível salvar a chave da organização.",
-      "usagePeriod": "Uso em {{period}}",
-      "usage": "{{used}} de {{limit}} perguntas usadas neste mês",
-      "usageUncapped": "{{used}} perguntas usadas neste mês · sem limite",
-      "usageDigest": "{{used}} resumos com IA enviados neste mês"
     }
   },
   "digest": {
@@ -1667,7 +1647,15 @@
         "hidesColumns": "Este grupo esconde colunas de quem está nele. Mude as regras de acesso aos dados antes de excluir.",
         "downloads": "Pode baixar resultados",
         "downloadsHint": "Desligado, ninguém deste grupo baixa planilha, CSV, imagem ou PDF, mesmo que outro grupo deixe. Os números continuam na tela. Não vale para administradores.",
-        "noDownloads": "não baixa resultados"
+        "noDownloads": "não baixa resultados",
+        "questions": "Perguntas pagas pela organização por mês",
+        "questionsHint": "Quantas o assistente responde para cada pessoa do grupo com a conta da organização. Vazio segue o limite de todos.",
+        "questionsEach_one": "{{count}} pergunta por mês para cada pessoa",
+        "questionsEach_other": "{{count}} perguntas por mês para cada pessoa",
+        "tools": "Escolher o que programas de IA podem fazer",
+        "toolsHint": "Para os programas que as pessoas deste grupo conectam por MCP. Desligado, valem o papel delas e o que elas permitirem. Quem está em mais de um grupo tem as ferramentas de todos. Não vale para administradores, nem para o assistente do estúdio.",
+        "toolsAllowed_one": "{{count}} ferramenta para programas de IA",
+        "toolsAllowed_other": "{{count}} ferramentas para programas de IA"
       },
       "levels": {
         "view": "Visualizar",
@@ -2406,18 +2394,16 @@
       "footnote": "Os dias são agrupados em UTC. Leituras por link público e incorporado são anônimas e não contam como usuários ativos."
     },
     "mcp": {
-      "title": "MCP — agentes externos",
-      "subtitle": "Conecte o Claude Code (ou outro cliente MCP) para criar widgets, montar dashboards e gerar links.",
-      "endpoint": "Endpoint",
+      "title": "MCP: programas de IA",
+      "subtitle": "O Claude, um editor ou outro programa que fala MCP lê seus dados, cria cards e painéis e os envia, sempre com o acesso de quem conectou.",
+      "endpoint": "Endereço",
       "copy": "Copiar",
-      "cli": "Adicionar no Claude Code",
-      "snippet": "Ou cole no .mcp.json",
-      "orgHint": "O token já carrega a organização ({{name}}) — o cliente não precisa mandar nada além dele.",
-      "tokens": "Tokens",
+      "cli": "No Claude Code",
+      "tokens": "Programas conectados e tokens",
       "newToken": "Novo token",
-      "empty": "Nenhum token ainda. Crie um para conectar o Claude Code.",
+      "empty": "Nada conectado ainda.",
       "lastUsed": "Último uso: {{at}}",
-      "defaultScope": "Escopo padrão (sem apagar)",
+      "defaultScope": "Tudo, menos apagar",
       "toolCount": "{{count}} ferramenta liberada",
       "toolCount_other": "{{count}} ferramentas liberadas",
       "logs": "Log",
@@ -2438,7 +2424,65 @@
       "secretDone": "Copiei, pode fechar",
       "logsTitle": "Chamadas de \"{{name}}\"",
       "logsHint": "Tudo que este token chamou, inclusive o que foi recusado.",
-      "logsEmpty": "Este token ainda não foi usado."
+      "logsEmpty": "Este token ainda não foi usado.",
+      "connectHint": "Cole no programa, onde ele adiciona um servidor ou conector. Ele abre este estúdio para você permitir, e trabalha na organização que você escolher lá. Agora é {{name}}.",
+      "everyone": "Todos podem conectar programas",
+      "everyoneHint": "Desligado, só administradores conectam, e os programas das outras pessoas param. O que cada programa faz é limitado pelo papel da pessoa e pelos grupos dela.",
+      "tokensHint": "Crie um token só para um programa que não consegue pedir acesso sozinho, como um script.",
+      "mine": "Programas conectados à sua conta",
+      "mineHint": "Programas de IA que leem e trabalham aqui como você.",
+      "mineEmpty": "Você não conectou nenhum programa.",
+      "connectedBy": "Conectado por {{name}}",
+      "logsOf": "Log de {{name}}",
+      "revokeOf": "Revogar {{name}}",
+      "revokeFailed": "Não foi revogado. Tente de novo.",
+      "disconnectTitle": "Desconectar este programa?",
+      "disconnectBody": "\"{{name}}\" para de funcionar na hora. Para usar de novo, a pessoa conecta outra vez.",
+      "loadFailed": "Não foi possível carregar os programas.",
+      "saveFailed": "Não foi salvo. Tente de novo.",
+      "scopes": {
+        "read": {
+          "short": "lê",
+          "title": "Ler",
+          "hint": "Ver os painéis, os cards e os dados que você vê."
+        },
+        "write": {
+          "short": "cria e muda",
+          "title": "Criar e mudar",
+          "hint": "Fazer e editar painéis, cards, modelos, coleções e o glossário."
+        },
+        "share": {
+          "short": "publica e envia",
+          "title": "Publicar e enviar",
+          "hint": "Publicar painéis, abrir links deles e criar alertas e assinaturas que enviam números a outras pessoas."
+        },
+        "delete": {
+          "short": "apaga",
+          "title": "Apagar",
+          "hint": "Mover coisas para a lixeira, de onde podem voltar por algumas semanas."
+        }
+      },
+      "connect": {
+        "loading": "Conferindo o programa…",
+        "title": "Permitir que {{program}} use sua conta?",
+        "hint": "O próprio programa informou esse nome. A resposta vai para {{address}}. Permita só se você estava conectando agora.",
+        "account": "Conta",
+        "organization": "Organização",
+        "may": "O que ele pode fazer",
+        "tools_one": "{{count}} ferramenta",
+        "tools_other": "{{count}} ferramentas",
+        "limits": "Ele nunca faz mais do que você pode. Você desconecta quando quiser em Configurações, Minha conta.",
+        "forbidden": "Nesta organização só administradores conectam programas. Peça a um deles para liberar para todos.",
+        "allow": "Permitir",
+        "deny": "Não permitir",
+        "done": "{{program}} está conectado",
+        "denied": "{{program}} não foi conectado",
+        "close": "Volte para o programa. Você pode fechar esta página.",
+        "invalid": "Não dá para conectar este programa",
+        "invalidHint": "O endereço que ele abriu está errado ou é antigo. Remova a conexão no programa e adicione de novo.",
+        "failed": "Não deu certo. Tente de novo.",
+        "studio": "Abrir o estúdio"
+      }
     },
     "navigation": "Seções de configurações",
     "navigationHint": "Encontre as preferências do time, integrações e operação em um só lugar.",
@@ -2455,7 +2499,8 @@
       "account": "Minha conta",
       "security": "Segurança",
       "audit": "Auditoria",
-      "appearance": "Aparência"
+      "appearance": "Aparência",
+      "assistant": "Assistente"
     },
     "dataAccess": {
       "description": "Decida quais linhas e colunas cada pessoa vê, e confira o que depende de cada conexão antes de mudar.",
@@ -3651,7 +3696,8 @@
       "preview": {
         "filter": "Clicar em um ponto filtra o dashboard por {{keys}}.",
         "dashboard": "Clicar em um ponto abre outro dashboard com {{keys}} aplicado.",
-        "url": "Clicar em um ponto abre uma URL externa montada com os valores clicados."
+        "url": "Clicar em um ponto abre uma URL externa montada com os valores clicados.",
+        "levels": "Cada clique em um ponto abre o próximo nível dele."
       },
       "noDims": "Adicione ao menos uma dimensão para habilitar o drill-down.",
       "emitTitle": "Colunas emitidas",
@@ -3666,7 +3712,33 @@
       "paramKeyFor": "Chave de filtro do destino para {{token}}",
       "urlTemplate": "Modelo de URL",
       "insertToken": "Inserir token de valor",
-      "newTab": "Abrir em nova aba"
+      "newTab": "Abrir em nova aba",
+      "levels": "Descer nível por nível",
+      "levelsTitle": "Níveis",
+      "levelsHint": "O primeiro clique abre o primeiro da lista, o seguinte abre o próximo. O caminho de volta fica no topo do cartão.",
+      "periodOf": "Período de {{field}}",
+      "moveUp": "Subir {{field}}",
+      "removeField": "Remover {{field}}",
+      "addField": "Adicionar em {{list}}",
+      "chooseField": "Escolher um campo…",
+      "columnsTitle": "Clique em cada coluna",
+      "columnsHint": "Uma coluna pode levar a outro lugar, diferente do resto da tabela.",
+      "clickOn": "Clique em {{column}}",
+      "asTheCard": "Como o cartão",
+      "pointsHint": "Quem clica em um número também encontra um menu, quando o clique não tem outra função acima.",
+      "byTitle": "Quebrar por",
+      "byHint": "Sem escolher, a equipe vê os campos de texto e de data do modelo.",
+      "recordsTitle": "Campos dos registros",
+      "recordsHint": "Colunas da lista de registros por trás de um número. Sem escolher, a equipe vê os primeiros do modelo.",
+      "outsideTitle": "Para quem vê por link público ou incorporado",
+      "outsideHint": "Sem marcar nada, o clique dessas pessoas não abre nada.",
+      "chooseFirst": "Escolha acima quais campos: só eles aparecem para essas pessoas.",
+      "opens": {
+        "filter": "Filtrar o painel pelo valor clicado",
+        "records": "Ver os registros",
+        "by": "Quebrar por outro campo",
+        "zoom": "Aproximar no tempo"
+      }
     },
     "inspector": {
       "label": "Configurar análise",
@@ -4441,6 +4513,12 @@
       "sending": "Enviando…",
       "text": "O que a imagem mostra",
       "textHint": "Lido para quem não enxerga a imagem. Se ela for só enfeite, deixe vazio."
+    },
+    "xray": {
+      "title": "Raio-x de {{point}}",
+      "hint": "{{name}}: o que há neste ponto, e no que ele é diferente de todo o resto.",
+      "inside": "O que há neste ponto",
+      "compared": "Este ponto e o resto"
     }
   },
   "embed": {
@@ -4546,6 +4624,7 @@
       "catalog_unavailable": "Não foi possível carregar o catálogo de modelos.",
       "conversation_not_found": "Conversa não encontrada.",
       "stream_failed": "A resposta do assistente foi interrompida.",
+      "limit_reached": "As perguntas da organização acabaram neste mês. Elas voltam no mês que vem, ou quando um administrador aumentar o limite. Você também pode usar uma conta de IA sua.",
       "embed_disabled": "O assistente está desligado neste dashboard.",
       "embed_limit_reached": "As perguntas deste período acabaram.",
       "embed_unavailable": "O assistente está indisponível no momento."
@@ -4601,6 +4680,7 @@
       "sql": "Consultas escritas em SQL não funcionam com as regras de acesso aos dados. Use um modelo ou fale com quem administra.",
       "hiddenParts": "Parte disto está escondida de você. Só quem vê tudo pode salvar ou exportar.",
       "administrators": "Com as regras de acesso ligadas, só quem administra a organização pode mudar isto.",
+      "connectedAccounts": "Com as regras de acesso ligadas, só quem administra a organização vê as contas conectadas.",
       "summarizedTwice": "Este número não pode ser somado nem ter a média calculada de novo: já é uma média ou contagem distinta de cada grupo. Calcule-o na primeira etapa, com grupos maiores, ou use menor, maior ou mediana."
     },
     "download": {
@@ -4615,6 +4695,40 @@
     },
     "theme": {
       "unreadable": "Com estas cores, as pessoas não conseguiriam ler o que está escrito."
+    },
+    "mcp": {
+      "connection_invalid": "O programa pediu a conexão de um jeito que não é aceito. Adicione de novo."
+    },
+    "connector": {
+      "unknown": "Este serviço não existe aqui.",
+      "unauthorized": "O serviço recusou o acesso. Reconecte ou confira a chave.",
+      "forbidden": "Quem se conectou não tem permissão para ler isto no serviço.",
+      "limited": "O serviço pediu para esperar.",
+      "unavailable": "O serviço não respondeu. Tentamos de novo sozinhos.",
+      "address": "Este endereço não pode ser usado.",
+      "rejected": "O serviço não aceitou o pedido. Confira as opções.",
+      "missing": "Isto não existe mais no serviço, ou a conexão não alcança.",
+      "unexpected": "A resposta do serviço não veio como esperado.",
+      "too_large": "O arquivo ou a resposta é grande demais.",
+      "values": "Um valor não combina com o tipo da coluna.",
+      "no_app": "Falta cadastrar esta instalação no serviço.",
+      "needs_login": "Este serviço se conecta pela página dele.",
+      "needs_key": "Este serviço se conecta com uma chave.",
+      "login_expired": "Esta entrada venceu ou foi começada por outra pessoa. Comece de novo.",
+      "login_refused": "O serviço não liberou o acesso.",
+      "other_person": "Você entrou com outro usuário do serviço. Use o mesmo de antes.",
+      "in_use": "Remova antes as contas que são lidas por esta conexão.",
+      "duplicate": "Esta conta já é lida nesta conexão de dados.",
+      "table_taken": "Já existe uma tabela com este nome aqui. Escolha outro.",
+      "not_shelf": "Esta conexão de dados não guarda contas de serviços.",
+      "paused": "A conta está pausada.",
+      "running": "Esta conta já está sendo lida.",
+      "no_source": "A conexão de dados desta conta foi apagada.",
+      "no_space": "O espaço para contas conectadas acabou.",
+      "insecure": "Uma chave só é enviada por https.",
+      "private": "Este endereço é da rede interna, e esta instalação não permite.",
+      "not_yours": "Só quem fez a conexão, ou um administrador, muda o que é lido por ela.",
+      "page": "A página do serviço não é um arquivo. Use o endereço de publicação ou de download."
     },
     "alert": {
       "metric_unavailable": "A métrica deste alerta não existe mais na análise. Escolha outra."
@@ -4648,6 +4762,22 @@
       "permission_denied": "O usuário da conexão não pode ler uma das tabelas.",
       "syntax_error": "O banco não entendeu o SQL. Confira a escrita.",
       "answer_too_large": "A resposta é grande demais. Peça menos colunas ou menos linhas."
+    },
+    "lake": {
+      "off": "Esta instalação não tem um lake. Quem cuida do servidor pode ligar.",
+      "invalid": "Confira os dados da cópia desta tabela.",
+      "running": "Isto não pode ser feito agora com a cópia desta tabela. Atualize a página para ver como ela está.",
+      "no_source": "A conexão foi para a lixeira, ou as linhas dela não podem ser copiadas.",
+      "source_changed": "A tabela, a chave ou a data de alteração não existe mais no banco.",
+      "no_key": "Uma tabela sem chave só pode ser copiada com menos linhas. Escolha uma chave.",
+      "too_many_rows": "A tabela tem mais linhas do que se pode copiar.",
+      "too_long": "A cópia demorou mais do que pode e parou.",
+      "no_space": "Não há espaço para copiar esta tabela.",
+      "out_of_order": "O banco devolveu as linhas fora de ordem, e a cópia parou para não ficar errada.",
+      "types_changed": "As colunas mudaram e não cabem mais na tabela que já foi copiada.",
+      "engine_off": "O motor do lake não respondeu. Tente de novo em alguns minutos.",
+      "engine_memory": "Faltou memória no motor do lake para esta cópia.",
+      "engine_failed": "O motor do lake não conseguiu terminar a cópia."
     }
   },
   "assistant": {
@@ -4661,7 +4791,7 @@
       "description": "Peça para criar conectores, modelos, widgets e dashboards — ou para explicar os dados que você já tem."
     },
     "noKey": {
-      "description": "Informe sua própria chave de IA (OpenRouter ou MiniMax) para conversar com o assistente.",
+      "description": "Cadastre uma conta de IA para conversar com o assistente.",
       "action": "Configurar chave"
     },
     "composer": {
@@ -4685,21 +4815,10 @@
     },
     "settings": {
       "open": "Configurações de IA",
-      "title": "Configurações de IA",
-      "description": "Sua chave fica criptografada no servidor e nunca volta para o navegador.",
-      "keyLabel": "Chave de API",
-      "keyPlaceholder": "Cole sua chave",
-      "keySet": "Chave configurada (…{{suffix}})",
-      "keyMissing": "Sem chave",
-      "keySaveFailed": "Não foi possível salvar a chave.",
-      "removeKey": "Remover chave",
-      "modelLabel": "Modelo padrão",
-      "modelPlaceholder": "Selecione um modelo",
-      "modelSearch": "Buscar modelo…",
-      "modelsEmpty": "Nenhum modelo encontrado.",
-      "modelsLoading": "Carregando modelos…",
-      "modelNeedsKey": "Salve uma chave para escolher o modelo.",
-      "currentModel": "Atual: {{model}}"
+      "title": "Sua conta de IA",
+      "description": "Suas perguntas usam esta conta, e o provedor cobra nela. A chave fica guardada com criptografia e não aparece de novo.",
+      "organization": "A conta, os limites e o nome para toda a organização ficam em",
+      "organizationLink": "Configurações, Assistente"
     },
     "tools": {
       "status": {
@@ -5001,6 +5120,147 @@
         "table": "Analise a tabela {{table}} da conexão {{datasource}} ({{ulid}}): inspecione o schema dessa tabela e, se ainda não existir um modelo semântico sobre ela, crie um primeiro. Depois execute previews para entender a distribuição dos dados e crie um dashboard chamado 'Insights: {{table}}' com 4 a 6 widgets cobrindo os principais recortes (tendência temporal se houver campo de data, top categorias, KPIs de totais). Ao final me dê um resumo dos insights.",
         "firstDashboard": "Ainda não tenho nenhum dashboard. Liste os modelos e as conexões disponíveis, escolha o conjunto de dados mais relevante e crie meu primeiro dashboard chamado 'Insights: <nome do modelo>' com 4 a 6 widgets cobrindo os principais recortes (tendência temporal se houver campo de data, top categorias, KPIs de totais). Ao final me dê um resumo dos insights."
       }
+    },
+    "account": {
+      "provider": "Provedor",
+      "compatible": "Outro servidor (formato da OpenAI)",
+      "inUse": "em uso",
+      "saved": "salva",
+      "loadFailed": "Não foi possível carregar as contas.",
+      "key": "Chave de API",
+      "optionalKey": "Chave de API (se o servidor pedir)",
+      "keyPlaceholder": "Cole a chave",
+      "keySet": "Salva (…{{suffix}}). Cole outra para trocar",
+      "keyWrong": "A chave tem entre 8 e 400 caracteres.",
+      "model": "Modelo",
+      "modelHint": "O que responde. Vazio usa o padrão desta instalação, quando existe.",
+      "deploymentHint": "O nome da implantação que você criou lá.",
+      "smallModel": "Modelo menor (opcional)",
+      "smallModelHint": "Mais barato, para tarefas simples: dar nome às conversas e escrever o texto dos resumos.",
+      "modelsFailed": "O provedor não enviou a lista de modelos. Você pode digitar o nome.",
+      "test": "Testar",
+      "testing": "Testando…",
+      "use": "Usar esta",
+      "remove": "Remover a conta {{provider}}",
+      "saveFailed": "Não deu certo. Tente de novo.",
+      "place": {
+        "address": {
+          "label": "Endereço do servidor",
+          "hint": "Começa com https:// e vai até a versão, como o provedor mostra.",
+          "wrong": "Isto não é o endereço de um servidor. Ele começa com https:// e não tem usuário, senha nem interrogação."
+        },
+        "region": {
+          "label": "Região",
+          "hint": "Onde os modelos estão, como us-east-1.",
+          "wrong": "Isto não é o nome de uma região."
+        },
+        "losesKey": "A chave salva não vai para outro endereço: cole de novo.",
+        "private": "Esta instalação não acessa endereços privados.",
+        "forbidden": "Só editores e administradores podem informar o endereço de um servidor.",
+        "insecure": "Sem https, a chave passaria pela internet à vista de qualquer um. Use um endereço com https."
+      },
+      "trial": {
+        "good": "Responde e consegue usar ferramentas.",
+        "noTools": "Responde, mas não consegue usar ferramentas. Serve para escrever resumos, e não para a conversa."
+      },
+      "problems": {
+        "key_refused": "O provedor recusou a chave.",
+        "no_credit": "A conta está sem crédito.",
+        "model_unavailable": "O provedor não tem este modelo.",
+        "too_many_requests": "Muitos pedidos em pouco tempo. Tente de novo daqui a pouco.",
+        "refused": "O provedor não aceitou o pedido. Tente outro modelo.",
+        "timeout": "O provedor demorou demais para responder.",
+        "no_answer": "O modelo não escreveu nada.",
+        "no_model_chosen": "Digite o nome de um modelo e salve.",
+        "unavailable": "Não foi possível falar com o provedor."
+      }
+    },
+    "organization": {
+      "saved": "Salvo.",
+      "account": {
+        "title": "Conta de IA da organização",
+        "hint": "Ela paga as perguntas em painéis incorporados e links públicos, e o texto dos resumos."
+      },
+      "face": {
+        "title": "Nome e ícone",
+        "hint": "Como o assistente se apresenta no estúdio, em painéis incorporados e em links públicos.",
+        "name": "Nome do assistente",
+        "icon": "Ícone do assistente",
+        "choose": "Escolher imagem",
+        "removeIcon": "Remover o ícone"
+      },
+      "instructions": {
+        "title": "Instruções",
+        "hint": "O que o assistente deve sempre levar em conta: termos da empresa, tom, o que olhar primeiro. Elas não deixam ninguém ver nem fazer mais do que já pode.",
+        "team": "Para a sua equipe",
+        "teamHint": "Usadas no estúdio e pelos programas conectados por MCP.",
+        "visitors": "Para visitantes",
+        "visitorsHint": "Usadas em painéis incorporados e links públicos. Um visitante pode descobrir o que está escrito aqui."
+      },
+      "limits": {
+        "title": "Limites da conta da organização",
+        "hint": "Quantas perguntas a conta da organização paga por mês. Quando um limite acaba, o assistente avisa e para até o mês seguinte. Vazio é sem limite, e 0 é nenhuma. Perguntas com a conta da própria pessoa são contadas e não têm limite.",
+        "none": "Sem limite",
+        "person": "Cada pessoa, no estúdio",
+        "studio": "Estúdio, todos juntos",
+        "embed": "Painéis incorporados",
+        "link": "Links públicos",
+        "digest": "Texto dos resumos",
+        "groupsHint": "Um grupo pode ter o próprio limite por pessoa, em Equipe e acesso. Quem está em vários fica com o maior.",
+        "installation": "Esta instalação permite {{limit}} perguntas por mês em painéis incorporados e links públicos, somados.",
+        "visitorsOff": "Esta instalação não oferece o assistente a visitantes."
+      },
+      "sharesKey": "Deixar quem não tem conta usar a da organização",
+      "sharesKeyHint": "Editores e administradores perguntam no estúdio sem chave própria, e a organização paga."
+    },
+    "usage": {
+      "title": "Uso",
+      "hint": "Perguntas e tokens de cada mês. Um token é um pedaço de palavra, e é o que os provedores cobram.",
+      "month": "Mês",
+      "origin": "De onde",
+      "person": "Pessoa",
+      "questions": "Perguntas",
+      "tokens": "Tokens",
+      "good": "Respostas boas",
+      "bad": "Respostas ruins",
+      "ofLimit": "{{used}} de {{limit}}",
+      "empty": "Ninguém perguntou no estúdio neste mês.",
+      "origins": {
+        "studio_assistant": "Estúdio, conta da organização",
+        "embed_assistant": "Painéis incorporados",
+        "link_assistant": "Links públicos",
+        "digest": "Texto dos resumos",
+        "studio_own_account": "Estúdio, contas das pessoas"
+      }
+    },
+    "reviews": {
+      "title": "Conversas da equipe",
+      "hint": "Para ver do que as pessoas precisam e onde o assistente falha.",
+      "readable": "Administradores podem ler as conversas",
+      "readableHint": "Todos veem um aviso no assistente. Só dá para ler o que for escrito a partir de agora, e cada leitura fica na trilha de auditoria.",
+      "since": "Desde {{when}}.",
+      "anyone": "Qualquer pessoa",
+      "rating": "Avaliação",
+      "anyRating": "Qualquer uma",
+      "empty": "Ainda não há conversas aqui.",
+      "of": "Conversa de {{name}}. O que as ferramentas mostraram não aparece aqui.",
+      "asked": "Perguntou",
+      "answered": "Assistente",
+      "tools": "Ferramentas usadas: {{names}}"
+    },
+    "notice": {
+      "counted": "Administradores veem quantas perguntas você faz, e não o que você escreve.",
+      "readable": "Administradores da organização podem ler esta conversa.",
+      "quota_one": "Resta {{left}} de {{limit}} perguntas neste mês.",
+      "quota_other": "Restam {{left}} de {{limit}} perguntas neste mês.",
+      "unknown": "Não foi possível conferir quem pode ler esta conversa. Administradores talvez possam."
+    },
+    "rating": {
+      "up": "Resposta boa",
+      "down": "Resposta ruim",
+      "why": "O que estava errado? (opcional)",
+      "send": "Enviar",
+      "failed": "Sua avaliação não foi salva."
     }
   },
   "sql": {
@@ -6330,7 +6590,15 @@
       "brand_changed": "Mudou a marca",
       "theme_created": "Criou um tema",
       "theme_changed": "Mudou um tema",
-      "theme_deleted": "Excluiu um tema"
+      "theme_deleted": "Excluiu um tema",
+      "lake_table_added": "Começou a copiar uma tabela para o lake",
+      "lake_table_changed": "Mudou o que é copiado para o lake",
+      "lake_table_removed": "Parou de copiar uma tabela para o lake",
+      "lake_copy_published": "Mostrou uma cópia que não passou na conferência",
+      "lake_copy_discarded": "Descartou uma cópia que não passou na conferência",
+      "assistant_changed": "Mudou o assistente",
+      "conversation_read": "Leu uma conversa com o assistente",
+      "agent_acted": "Um programa mudou algo"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -6339,7 +6607,8 @@
       "data_source": "conexão",
       "collection": "coleção",
       "audit": "trilha de auditoria",
-      "theme": "tema"
+      "theme": "tema",
+      "lake_table": "tabela do lake"
     },
     "details": {
       "role": "papel",
@@ -6367,7 +6636,17 @@
       "card": "cartão",
       "password": "senha",
       "until": "até",
-      "changed": "mudou"
+      "changed": "mudou",
+      "columns": "colunas copiadas",
+      "personal": "dados pessoais como estão",
+      "records": "registros abertos",
+      "readable": "Conversas podem ser lidas",
+      "questions": "Perguntas por mês",
+      "tool": "ferramenta",
+      "about": "sobre",
+      "scopes": "pode",
+      "everyone": "todos conectam programas",
+      "agentTools": "ferramentas de programas"
     },
     "values": {
       "viewer": "leitor",
@@ -6380,7 +6659,8 @@
       "ai": "modelo de IA",
       "api": "API",
       "mcp": "agente",
-      "scim": "diretório da empresa"
+      "scim": "diretório da empresa",
+      "program": "programa de IA"
     },
     "parts": {
       "name": "nome",
@@ -6389,7 +6669,12 @@
       "logoDark": "logo para fundo escuro",
       "icon": "ícone",
       "font": "fonte",
-      "theme": "tema padrão"
+      "theme": "tema padrão",
+      "instructions": "instruções",
+      "visitorInstructions": "instruções para visitantes",
+      "sharesKey": "uso da chave da organização",
+      "readable": "leitura das conversas",
+      "limits": "limites"
     }
   },
   "brand": {
@@ -6492,6 +6777,266 @@
       "ofDashboard": "Tema do painel",
       "usual": "Tema padrão",
       "none": "Só a cor da marca"
+    }
+  },
+  "connectors": {
+    "nav": "Contas conectadas",
+    "title": "Contas conectadas",
+    "subtitle": "Planilhas, APIs e outros serviços lidos de tempos em tempos. Os dados ficam em tabelas suas, prontas para os dashboards.",
+    "new": "Conectar conta",
+    "newOf": "Conectar: {{service}}",
+    "changeService": "Trocar de serviço",
+    "emptyTitle": "Nenhuma conta conectada",
+    "emptyHint": "Conecte a primeira e escolha o que ler e a cada quantas horas.",
+    "emptyViewer": "Peça a quem edita as conexões para conectar uma conta.",
+    "searchService": "Buscar serviço",
+    "noService": "Nenhum serviço com esse nome.",
+    "searchAccount": "Buscar conta",
+    "noAvailable": "Esta conexão não dá acesso a nenhuma conta.",
+    "categories": {
+      "files": "Planilhas e APIs"
+    },
+    "services": {
+      "rest": "Qualquer endereço que responda em JSON",
+      "file": "Um arquivo CSV ou XLSX publicado em um endereço",
+      "google_sheets": "Uma aba de uma planilha do Google"
+    },
+    "steps": {
+      "connect": "Conexão",
+      "accounts": "Contas",
+      "table": "O que ler",
+      "keep": "Onde guardar e de quanto em quanto tempo"
+    },
+    "through": "Pela conexão {{name}}",
+    "use": "Usar",
+    "useNamed": "Usar {{name}}",
+    "connectAnother": "Usar outra conexão",
+    "connect": "Conectar",
+    "connecting": "Conectando…",
+    "login": "Entrar em {{service}}",
+    "loginHint": "Você vai para a página de {{service}} e volta para cá. Pedimos só leitura, e a sua senha nunca passa por aqui.",
+    "next": "Continuar",
+    "chosenAccounts_one": "{{count}} conta escolhida",
+    "chosenAccounts_other": "{{count}} contas escolhidas",
+    "keepIn": "Guardar em",
+    "newSource": "Uma conexão de dados nova",
+    "sourceName": "Nome da conexão de dados",
+    "sourceNameHint": "É com este nome que as tabelas aparecem na hora de montar um widget.",
+    "restricted": "Só para quem eu liberar",
+    "restrictedHint": "Sem isto, toda a organização pode usar as tabelas.",
+    "rhythm": "Atualizar",
+    "every_one": "a cada hora",
+    "every_other": "a cada {{count}} horas",
+    "start": "Começar a ler",
+    "starting": "Começando…",
+    "started": "Conta conectada. A primeira leitura já começou.",
+    "keptSecret": "Guardada. Preencha só para trocar.",
+    "wrongField": "Confira este campo.",
+    "fields": {
+      "url": "Endereço",
+      "auth": "Acesso",
+      "keyName": "Nome do cabeçalho ou do parâmetro",
+      "username": "Usuário",
+      "key": "Chave ou senha"
+    },
+    "placeholders": {
+      "url": "https://"
+    },
+    "hints": {
+      "url": "Mudar o endereço para outro servidor pede a chave de novo.",
+      "key": "Fica cifrada e não aparece de novo, nem para você."
+    },
+    "choices": {
+      "auth": {
+        "none": "Aberto, sem chave",
+        "bearer": "Chave de acesso (Bearer)",
+        "header": "Chave em um cabeçalho",
+        "query": "Chave no endereço",
+        "basic": "Usuário e senha"
+      }
+    },
+    "where": {
+      "spreadsheet": "Endereço da planilha",
+      "sheet": "Aba",
+      "header": "Linha dos títulos",
+      "path": "Caminho",
+      "records": "Onde está a lista",
+      "query": "Parâmetros",
+      "paging": "Páginas",
+      "param": "Parâmetro da página",
+      "next": "Onde vem a próxima página",
+      "sinceParam": "Parâmetro de \"alterado desde\""
+    },
+    "whereHints": {
+      "spreadsheet": "Copie da barra do navegador, com a planilha aberta.",
+      "header": "Quase sempre a 1.",
+      "path": "O que vem depois do endereço da conexão. Exemplo: pedidos",
+      "records": "Vazio quando a resposta já é a lista. Exemplo: data.items",
+      "query": "Um por linha. Exemplo: status=pago. Não coloque chaves aqui.",
+      "param": "O nome que a API dá. Exemplo: page",
+      "next": "O campo da resposta. Exemplo: paging.next",
+      "sinceParam": "Se a API tiver um, só o que mudou é pedido a cada vez. Exemplo: updated_after"
+    },
+    "paging": {
+      "none": "Tudo em uma resposta",
+      "page": "Por número da página",
+      "offset": "Por posição",
+      "cursor": "Por um código da próxima página",
+      "link": "Por um endereço da próxima página"
+    },
+    "more": "Parâmetros, páginas e só o que mudou",
+    "look": "Ver os dados",
+    "looking": "Lendo…",
+    "foundLists": "Listas encontradas na resposta",
+    "chooseList": "Escolha uma",
+    "nothingThere": "Não há linhas aqui. Confira onde está a lista.",
+    "tableName": "Nome da tabela",
+    "tableNameHint": "Comece com uma letra. Exemplo: Pedidos",
+    "tableNameAs": "No banco: {{name}}",
+    "columns": "Colunas",
+    "columnHead": {
+      "read": "Ler",
+      "title": "Título",
+      "type": "Tipo",
+      "example": "Exemplo",
+      "identifies": "Identifica a linha"
+    },
+    "readColumn": "Ler {{name}}",
+    "titleOf": "Título de {{name}}",
+    "typeOf": "Tipo de {{name}}",
+    "identifiesRow": "{{name}} identifica a linha",
+    "personal": "Pessoal",
+    "types": {
+      "text": "Texto",
+      "integer": "Número inteiro",
+      "number": "Número",
+      "date": "Data",
+      "moment": "Data e hora",
+      "boolean": "Sim ou não"
+    },
+    "wholeHint": "A cada leitura a tabela inteira é trocada pelo que está lá.",
+    "changedHint": "Só o que mudou é lido a cada vez, então marque a coluna que identifica a linha. O que for apagado lá só sai daqui na leitura completa, uma vez por semana.",
+    "states": {
+      "paused": "Pausada",
+      "reconnect": "Precisa reconectar",
+      "reading": "Lendo",
+      "waiting": "Na fila",
+      "failed": "Falhou",
+      "ok": "Em dia",
+      "none": "Ainda não lida"
+    },
+    "runStates": {
+      "waiting": "Na fila",
+      "reading": "Lendo",
+      "done": "Concluída",
+      "failed": "Falhou",
+      "cancelled": "Parada"
+    },
+    "kinds": {
+      "scheduled": "Automática",
+      "asked": "Pedida por alguém",
+      "again": "Período lido de novo"
+    },
+    "rows_one": "{{count, number}} linha",
+    "rows_other": "{{count, number}} linhas",
+    "neverUpdated": "Ainda sem dados completos",
+    "updated": "Atualizada em {{at}}",
+    "goesOn": "Continua em {{at}}.",
+    "missingColumns": "O serviço deixou de enviar: {{names}}. Fica sem valor, e não zero.",
+    "freshColumns": "O serviço passou a enviar: {{names}}.",
+    "readNow": "Atualizar agora",
+    "readNowNamed": "Atualizar {{name}} agora",
+    "stop": "Parar",
+    "stopNamed": "Parar a leitura de {{name}}",
+    "moreOf": "Mais opções de {{name}}",
+    "settings": "Configurar",
+    "settingsOf": "Configurar {{name}}",
+    "settingsHint": "O que é lido desta conta e de quanto em quanto tempo.",
+    "accountName": "Nome",
+    "keepReading": "Continuar atualizando",
+    "tables": "Tabelas",
+    "personalTitle": "Dados pessoais",
+    "personalHint": "Só são lidos se você marcar. Desmarcar apaga o que já foi lido.",
+    "personalLocked": "Você pode parar de ler. Para começar, peça a quem fez a conexão ou a um administrador.",
+    "changeTable": "Mudar o que é lido",
+    "reconnectFirst": "Reconecte antes de mudar o que é lido.",
+    "period": "Ler um período de novo",
+    "periodTitle": "Ler de novo: {{name}}",
+    "periodHint": "Os números do período são trocados pelos que o serviço der agora.",
+    "periodDaily": "O que o serviço só mostra no dia, como seguidores, não muda.",
+    "from": "De",
+    "to": "Até",
+    "readAgain": "Ler de novo",
+    "asked": "Leitura pedida.",
+    "history": "Histórico de leituras",
+    "historyOf": "Leituras de {{name}}",
+    "historyHint": "As últimas 100.",
+    "noHistory": "Nenhuma leitura ainda.",
+    "remove": "Remover",
+    "removeNamed": "Remover {{name}}?",
+    "removeHint": "As linhas desta conta são apagadas daqui, e os widgets que usam elas ficam vazios. Nada muda no serviço.",
+    "connections": "Conexões",
+    "connectionsAll": "Com que login ou chave cada serviço é lido.",
+    "connectionsMine": "As que você fez. Ninguém mais escolhe o que é lido por elas, a não ser um administrador.",
+    "noConnections": "Nenhuma conexão ainda.",
+    "accountCount_one": "{{count}} conta",
+    "accountCount_other": "{{count}} contas",
+    "connectionStates": {
+      "active": "Funcionando",
+      "expiring": "Perto de vencer",
+      "reconnect": "Precisa reconectar"
+    },
+    "ends": "vence em {{at}}",
+    "reconnect": "Reconectar",
+    "reconnectNamed": "Reconectar {{name}}",
+    "changeKey": "Mudar acesso",
+    "changeNamed": "Mudar o acesso de {{name}}",
+    "changeKeyHint": "Testamos antes de guardar. Se não funcionar, o acesso de hoje continua.",
+    "check": "Testar",
+    "checkNamed": "Testar {{name}}",
+    "works": "A conexão funciona.",
+    "disconnect": "Desconectar",
+    "disconnectNamed": "Desconectar {{name}}",
+    "disconnectHint": "O acesso é apagado daqui. Antes, remova as contas que são lidas por ela.",
+    "appsTitle": "Aplicativos nos serviços",
+    "appsHint": "Para entrar com a página de um serviço, esta instalação precisa de um cadastro nele. É feito uma vez.",
+    "appStates": {
+      "organization": "Cadastrado por vocês",
+      "installation": "Da instalação",
+      "none": "Falta cadastrar"
+    },
+    "setNamed": "Configurar {{app}}",
+    "app": {
+      "set": "Configurar",
+      "title": "Cadastro em {{app}}",
+      "hint": "Faça uma vez. O segredo fica cifrado e não aparece de novo.",
+      "callback": "Endereço de retorno",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "clientId": "ID do cliente",
+      "clientSecret": "Segredo do cliente",
+      "fromInstallation": "Esta instalação já tem um cadastro. Preencha só se quiser usar o seu.",
+      "inUse": "Desconecte antes as conexões que usam este cadastro.",
+      "forget": "Apagar cadastro",
+      "needed": "Falta cadastrar esta instalação em {{service}}. É feito uma vez, com passo a passo.",
+      "neededAsk": "Falta cadastrar esta instalação em {{service}}. Peça a um administrador."
+    },
+    "apps": {
+      "google": {
+        "name": "Google",
+        "steps": [
+          "Em console.cloud.google.com, crie um projeto ou escolha um.",
+          "Em \"APIs e serviços\", ative a Google Sheets API.",
+          "Em \"Google Auth Platform\", preencha o nome do aplicativo e o público. Com público externo em teste, só entram os endereços que você listar, e o acesso vence em 7 dias.",
+          "Em \"Clientes\", crie um do tipo \"Aplicativo da Web\" e cole o endereço de retorno abaixo em \"URIs de redirecionamento autorizados\".",
+          "Copie o ID e o segredo do cliente para cá."
+        ]
+      }
+    },
+    "callback": {
+      "finishing": "Concluindo a conexão…",
+      "failed": "A conexão não foi feita",
+      "again": "Tentar de novo"
     }
   }
 }

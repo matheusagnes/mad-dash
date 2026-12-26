@@ -32,6 +32,7 @@ type Settings struct {
 	Uploads                    string        // where the product keeps the files it made
 	Copies                     string        // where it keeps the copies of the rows of a source
 	CopyRows                   int           // the most of one
+	Lake                       string        // where the copies of whole tables are
 	Export                     time.Duration // how long the query of a file may take
 	BlockPrivate               bool
 	BigQueryMaxBytes           int64
@@ -93,7 +94,7 @@ func (d *Databases) Check(ctx context.Context, source *models.DataSource) error 
 		return err
 	}
 
-	if err := d.leaveOthersAlone(ctx, to); err != nil {
+	if err := d.leaveOthersAlone(ctx, source, to); err != nil {
 		return err
 	}
 	if to.TLS == (transport.TLS{}) {
@@ -127,7 +128,7 @@ func (d *Databases) allowFile(path string) error {
 	if !d.settings.AllowSQLite {
 		return invalid("SQLite data sources are disabled on this server.")
 	}
-	if holds(d.settings.Copies, path) {
+	if holds(d.settings.Copies, path) || holds(d.settings.Lake, path) {
 		return invalid("SQLite database path is outside the allowed directory.")
 	}
 	if d.settings.SQLiteRoot == "" {
@@ -153,7 +154,7 @@ func invalid(message string) error { return failure.New(failure.InvalidDatasourc
 // connection is how to connect to a source, with its secrets in the clear.
 func (d *Databases) connection(ctx context.Context, source *models.DataSource) (transport.Source, error) {
 	to := address(source)
-	if err := d.leaveOthersAlone(ctx, to); err != nil {
+	if err := d.leaveOthersAlone(ctx, source, to); err != nil {
 		return to, err
 	}
 	if source.Engine == transport.BigQuery {

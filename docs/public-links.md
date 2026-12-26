@@ -46,7 +46,8 @@ embedded dashboard goes on with the font of the page around it, unless the brand
 
 ## What visitors may do
 
-They change filters, sort and read. **Visitors may download** and the **assistant** are
+They change filters, sort and read. A click on a number opens what the author marked in the
+card, and [nothing else](clicks.md#visitors). **Visitors may download** and the **assistant** are
 switches of the link: the second one spends the AI key of the organization. Nobody lets others
 download what they may not download themselves.
 

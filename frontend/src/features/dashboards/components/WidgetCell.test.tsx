@@ -253,6 +253,27 @@ describe('WidgetCell toolbar', () => {
  * form factor, and the title row reserves the corner the visible one occupies.
  */
 describe('WidgetCell toolbar on touch', () => {
+  it('opens the menu of the numbers, which stays when the button has the focus again', async () => {
+    captureRenderUrls({
+      points: { groups: [], whole: true, parts: true, by: [{ field: 'city', label: 'Cidade' }] },
+    });
+    renderWithProviders(
+      <WidgetCell item={layoutItem('w1')} dashUlid={DASH_ULID} filterDefs={[]} editMode={false} />,
+    );
+    await screen.findByText('Vendas');
+    const more = screen.getByRole('button', { name: 'Mais ações' });
+    await userEvent.click(more);
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Explorar os números deste cartão' }),
+    );
+    const opened = await screen.findByRole('dialog', { hidden: true });
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+    expect(opened).toBeInTheDocument();
+    expect(opened).toContainElement(document.activeElement as HTMLElement);
+    await userEvent.keyboard('{Escape}');
+    expect(more).toHaveFocus();
+  });
+
   const TOUCH_ONLY = '[@media(hover:none)]:hidden';
 
   it('offers every action twice — as a button and as a menu item', async () => {

@@ -13,7 +13,7 @@
 import { create } from 'zustand';
 import { type FileInTheMaking, makePdf } from '@/shared/export/follow';
 import type { Asked, Choices } from '@/shared/filters/filters';
-import { type ColumnSummary, type Reading, turned } from '@/shared/table/reading';
+import { carried, type ColumnSummary, type Reading } from '@/shared/table/reading';
 import { teamsHere } from '@/shared/team-browser';
 import type { Block } from '@/shared/blocks/types';
 import { applyPalette } from '@/shared/blocks/palette';
@@ -129,8 +129,8 @@ export const usePublicStore = create<PublicState>((set, get) => {
     const filters = dashboardFiltersForWidget(dashboard.filters, filterValues, item);
     const key = renderParamsKey(params, filters);
     const { reading, paramsKey } = cells[widgetUlid] ?? {};
-    const isPast = reading?.page !== undefined && paramsKey !== key;
-    return { params, filters, key, reading: isPast ? turned(reading, 1) : reading };
+    const isPast = (reading?.page ?? reading?.path) !== undefined && paramsKey !== key;
+    return { params, filters, key, reading: reading && isPast ? carried(reading) : reading };
   }
 
   /** Re-render exactly the cells whose resolved params changed. */

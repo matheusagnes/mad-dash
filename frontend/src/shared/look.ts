@@ -45,6 +45,12 @@ export interface Brand {
   accent?: { light: string; dark: string; onLight: string; onDark: string };
 }
 
+/** Who answers the questions of whoever sees a dashboard, when the organization chose. */
+export interface AssistantFace {
+  name?: string;
+  icon?: BrandImage;
+}
+
 const VARIABLES: Record<string, keyof Shades> = {
   '--page': 'page',
   '--surface': 'surface',

@@ -83,6 +83,21 @@ export const router = createBrowserRouter([
       {
         element: (
           <OrganizationGate>
+            <AuthLayout />
+          </OrganizationGate>
+        ),
+        children: [
+          {
+            path: '/conectar',
+            lazy: async () => ({
+              Component: (await import('@/features/mcp/ConnectProgramPage')).ConnectProgramPage,
+            }),
+          },
+        ],
+      },
+      {
+        element: (
+          <OrganizationGate>
             <StudioLayout />
           </OrganizationGate>
         ),
@@ -204,6 +219,20 @@ export const router = createBrowserRouter([
             }),
           },
           {
+            path: '/connectors',
+            lazy: async () => ({
+              Component: (await import('@/features/connectors/AccountsPage')).AccountsPage,
+            }),
+          },
+          {
+            // Where a service sends the browser back to. It is written in the app of each
+            // customer at that service, so it cannot change.
+            path: '/connectors/callback',
+            lazy: async () => ({
+              Component: (await import('@/features/connectors/CallbackPage')).CallbackPage,
+            }),
+          },
+          {
             // Timelines & events — the commentary layer on time charts. A
             // Portuguese path like every other user-facing destination.
             path: '/linhas-do-tempo',
@@ -249,6 +278,12 @@ export const router = createBrowserRouter([
                 lazy: async () => ({
                   Component: (await import('@/features/business-kits/BusinessKitsPage'))
                     .BusinessKitsPage,
+                }),
+              },
+              {
+                path: '/connectors/new',
+                lazy: async () => ({
+                  Component: (await import('@/features/connectors/NewAccountPage')).NewAccountPage,
                 }),
               },
               {
