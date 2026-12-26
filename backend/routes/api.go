@@ -599,6 +599,15 @@ func notices(route *routing.Router) {
 		editor.Patch("/{alert}", notifications.UpdateAlert).Name("update")
 		editor.Delete("/{alert}", notifications.DestroyAlert).Name("destroy")
 	})
+	// A key may not send all the rows of a card somewhere else, and only who edits it sees where they go.
+	route.Prefix("/widgets/{widget}/outlets").Name("widgets.outlets.").Middleware(access.Role{Minimum: models.Editor}).Group(func(route *routing.Router) {
+		person := route.Middleware(access.Person{})
+		route.Get("/", notifications.IndexOutlets).Name("index")
+		person.Post("/", notifications.StoreOutlet).Name("store")
+		person.Patch("/{outlet}", notifications.UpdateOutlet).Name("update")
+		person.Delete("/{outlet}", notifications.DestroyOutlet).Name("destroy")
+		person.Middleware(access.ThrottleQueries{}).Post("/{outlet}/send", notifications.SendOutlet).Name("send")
+	})
 	route.Prefix("/dashboards/{dashboard}/subscriptions").Name("dashboards.subscriptions.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Person{}, access.Role{Minimum: models.Editor})
 		route.Get("/", notifications.IndexSubscriptions).Name("index")

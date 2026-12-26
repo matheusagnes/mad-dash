@@ -122,5 +122,33 @@ func deliveryTables(ctx context.Context) error {
 
 			table.Unique("dashboard_subscription_id", "notification_channel_id")
 		}},
+		table{"widget_outlets", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("widget_id").Constrained().CascadeOnDelete()
+			table.ForeignID("connector_connection_id").Index().Constrained().CascadeOnDelete()
+			table.String("name").Length(120)
+			table.JSON("place")
+			table.JSON("types")
+			table.String("schedule_kind").Length(8)
+			table.SmallInteger("hour")
+			table.SmallInteger("weekday").Nullable()
+			table.SmallInteger("monthday").Nullable()
+			table.String("timezone").Length(64).Default("UTC")
+			table.Boolean("enabled").Default(true).Index()
+			table.ForeignID("customer_id").Nullable().Index().Constrained().CascadeOnDelete()
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.ForeignID("run_as_user_id").Nullable().References("users").NullOnDelete()
+			table.Boolean("execution_bound").Default(false)
+			table.Text("customers_json").Default("[]")
+			table.Timestamp("last_run_at").Nullable()
+			table.Timestamp("last_sent_at").Nullable()
+			table.BigInteger("sent_rows").Nullable()
+			table.JSON("last_delivery").Nullable()
+			table.Timestamps()
+
+			table.Index("organization_id", "widget_id")
+		}},
 	)
 }

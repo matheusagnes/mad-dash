@@ -4,6 +4,7 @@ package customers
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -343,39 +344,25 @@ func Archive(ctx context.Context, c *models.Customer) error {
 			return err
 		}
 		collections, sources := owned(ctx, "collections", c.ID), owned(ctx, "data_sources", c.ID)
-		alerts := tenant.Query[models.WidgetAlert](ctx).WhereEq("enabled", true).
-			WhereGroup(func(alerts *model.Builder[models.WidgetAlert]) *model.Builder[models.WidgetAlert] {
-				return alerts.WhereEq("customer_id", c.ID).OrWhereGroup(func(alerts *model.Builder[models.WidgetAlert]) *model.Builder[models.WidgetAlert] {
-					return alerts.WhereIn("widget_id", db.Table("widgets").WhereEq("organization_id", c.OrganizationID).WhereGroup(func(q *db.Query) *db.Query {
-						return q.WhereIn("collection_id", collections).OrWhereGroup(func(q *db.Query) *db.Query { return q.WhereIn("data_source_id", sources) })
-					}).Select("id"))
-				})
-			})
-		subscriptions := tenant.Query[models.DashboardSubscription](ctx).WhereEq("enabled", true).
-			WhereGroup(func(sent *model.Builder[models.DashboardSubscription]) *model.Builder[models.DashboardSubscription] {
-				return sent.WhereEq("customer_id", c.ID).OrWhereGroup(func(sent *model.Builder[models.DashboardSubscription]) *model.Builder[models.DashboardSubscription] {
-					return sent.WhereIn("dashboard_id", db.Table("dashboards").WhereEq("organization_id", c.OrganizationID).WhereIn("collection_id", collections).Select("id"))
-				})
-			})
+		cards := db.Table("widgets").WhereEq("organization_id", c.OrganizationID).WhereGroup(func(q *db.Query) *db.Query {
+			return q.WhereIn("collection_id", collections).OrWhereGroup(func(q *db.Query) *db.Query { return q.WhereIn("data_source_id", sources) })
+		}).Select("id")
+		boards := db.Table("dashboards").WhereEq("organization_id", c.OrganizationID).WhereIn("collection_id", collections).Select("id")
 		paused := append([]models.Pause{}, c.Paused.V...)
-		stopped, err := alerts.Pluck[string](ctx, "ulid")
-		if err != nil {
-			return err
-		}
-		for _, ulid := range stopped {
-			paused = append(paused, models.Pause{Kind: Alert, ULID: ulid})
-		}
-		if stopped, err = subscriptions.Pluck[string](ctx, "ulid"); err != nil {
-			return err
-		}
-		for _, ulid := range stopped {
-			paused = append(paused, models.Pause{Kind: Subscription, ULID: ulid})
-		}
-		if _, err := alerts.Update(ctx, db.Values{"enabled": false}); err != nil {
-			return err
-		}
-		if _, err := subscriptions.Update(ctx, db.Values{"enabled": false}); err != nil {
-			return err
+		for _, stop := range []func() ([]models.Pause, error){
+			func() ([]models.Pause, error) { return pause[models.WidgetAlert](ctx, Alert, c.ID, "widget_id", cards) },
+			func() ([]models.Pause, error) {
+				return pause[models.WidgetOutlet](ctx, Outlet, c.ID, "widget_id", cards)
+			},
+			func() ([]models.Pause, error) {
+				return pause[models.DashboardSubscription](ctx, Subscription, c.ID, "dashboard_id", boards)
+			},
+		} {
+			stopped, err := stop()
+			if err != nil {
+				return err
+			}
+			paused = append(paused, stopped...)
 		}
 		c.ArchivedAt, c.Paused.V = new(date.Now(ctx)), paused
 
@@ -386,8 +373,36 @@ func Archive(ctx context.Context, c *models.Customer) error {
 // The kinds of a pause.
 const (
 	Alert        = "alert"
+	Outlet       = "outlet"
 	Subscription = "subscription"
 )
+
+// pause turns off what is sent to the customer, or of what is theirs.
+func pause[M any](ctx context.Context, kind string, customer int64, column string, theirs *db.Query) ([]models.Pause, error) {
+	sent := tenant.Query[M](ctx).WhereEq("enabled", true).WhereGroup(func(sent *model.Builder[M]) *model.Builder[M] {
+		return sent.WhereEq("customer_id", customer).OrWhereGroup(func(sent *model.Builder[M]) *model.Builder[M] { return sent.WhereIn(column, theirs) })
+	})
+	ulids, err := sent.Pluck[string](ctx, "ulid")
+	if err != nil {
+		return nil, err
+	}
+	stopped := make([]models.Pause, len(ulids))
+	for i, ulid := range ulids {
+		stopped[i] = models.Pause{Kind: kind, ULID: ulid}
+	}
+	_, err = sent.Update(ctx, db.Values{"enabled": false})
+
+	return stopped, err
+}
+
+func resume[M any](ctx context.Context, ulids []string) error {
+	if len(ulids) == 0 {
+		return nil
+	}
+	_, err := tenant.Query[M](ctx).WhereIn("ulid", ulids).Update(ctx, db.Values{"enabled": true})
+
+	return err
+}
 
 func owned(ctx context.Context, table string, customer int64) *db.Query {
 	return db.Table(table).WhereEq("organization_id", tenant.Organization(ctx).ID).WhereEq("customer_id", customer).Select("id")
@@ -444,27 +459,18 @@ func Resume(ctx context.Context, c *models.Customer, chosen []string) error {
 		if err := tenant.Lock(ctx); err != nil {
 			return err
 		}
-		var alerts, subscriptions []string
+		of := map[string][]string{}
 		for _, ulid := range chosen {
 			i := slices.IndexFunc(c.Paused.V, func(p models.Pause) bool { return p.ULID == ulid })
-			switch {
-			case i < 0:
+			if i < 0 {
 				return refuse("chosen", "exists", "This is not waiting.")
-			case c.Paused.V[i].Kind == Alert:
-				alerts = append(alerts, ulid)
-			default:
-				subscriptions = append(subscriptions, ulid)
 			}
+			of[c.Paused.V[i].Kind] = append(of[c.Paused.V[i].Kind], ulid)
 		}
-		if len(alerts) > 0 {
-			if _, err := tenant.Query[models.WidgetAlert](ctx).WhereIn("ulid", alerts).Update(ctx, db.Values{"enabled": true}); err != nil {
-				return err
-			}
-		}
-		if len(subscriptions) > 0 {
-			if _, err := tenant.Query[models.DashboardSubscription](ctx).WhereIn("ulid", subscriptions).Update(ctx, db.Values{"enabled": true}); err != nil {
-				return err
-			}
+		if err := errors.Join(
+			resume[models.WidgetAlert](ctx, of[Alert]), resume[models.WidgetOutlet](ctx, of[Outlet]), resume[models.DashboardSubscription](ctx, of[Subscription]),
+		); err != nil {
+			return err
 		}
 		c.Paused.V = []models.Pause{}
 

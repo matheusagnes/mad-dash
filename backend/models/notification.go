@@ -6,6 +6,8 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+
+	"app/engine/connector"
 )
 
 // NotificationChannel is where the organization wants to be told of things. Config holds
@@ -117,6 +119,46 @@ type DashboardSubscription struct {
 	UpdatedAt      time.Time                   `json:"-"`
 	DeletedAt      *time.Time                  `json:"-"`
 	DeletedBy      *int64                      `json:"-"`
+}
+
+// WidgetOutlet keeps a table of another service with all the rows of a widget, as RunAsUserID sees
+// them. Each time the new rows go in the place of the ones from before.
+type WidgetOutlet struct {
+	model.Model
+
+	ID                    int64                              `json:"-"`
+	ULID                  string                             `json:"-" db:"ulid"`
+	OrganizationID        int64                              `json:"-"`
+	WidgetID              int64                              `json:"-"`
+	ConnectorConnectionID int64                              `json:"-"`
+	Name                  string                             `json:"-"`
+	Place                 db.JSON[connector.Place]           `json:"-"`
+	Types                 db.JSON[map[string]connector.Type] `json:"-"` // of the columns, the last time
+	ScheduleKind          string                             `json:"-"` // with the next ones, a schedule.Schedule
+	Hour                  int64                              `json:"-"`
+	Weekday               *int64                             `json:"-"`
+	Monthday              *int64                             `json:"-"`
+	Timezone              string                             `json:"-"`
+	Enabled               bool                               `json:"-"`
+	RunAsUserID           *int64                             `json:"-"`
+	ExecutionBound        bool                               `json:"-"`
+	Customers             db.JSON[[]int64]                   `json:"-" db:"customers_json"` // as in WidgetAlert
+	CustomerID            *int64                             `json:"-"`                     // whose databases it reads, where each one has its own
+	LastRunAt             *time.Time                         `json:"-"`
+	LastSentAt            *time.Time                         `json:"-"`
+	Rows                  *int64                             `json:"-" db:"sent_rows"`
+	LastDelivery          *db.JSON[DeliveryState]            `json:"-"`
+	CreatedBy             *int64                             `json:"-"`
+	CreatedAt             time.Time                          `json:"-"`
+	UpdatedAt             time.Time                          `json:"-"`
+}
+
+func (o *WidgetOutlet) SetOrganization(id int64) { o.OrganizationID = id }
+
+func (o *WidgetOutlet) Creating(ctx context.Context) error {
+	o.ULID = newULID(ctx)
+
+	return nil
 }
 
 type InsightOptions struct {

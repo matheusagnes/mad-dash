@@ -7,6 +7,7 @@ import (
 
 	"app/api"
 	"app/deliveries"
+	"app/engine/schedule"
 	"app/models"
 )
 
@@ -126,21 +127,25 @@ func ofAlert(alert *models.WidgetAlert, outcome *models.DeliveryOutcome, now tim
 
 // ofReport also notices one whose hour came and went.
 func ofReport(subscription *models.DashboardSubscription, outcome *models.DeliveryOutcome, now time.Time) Signal {
+	return ofScheduled(deliveries.ScheduleOf(subscription), subscription.CreatedAt, subscription.UpdatedAt, subscription.LastSentAt, outcome, now)
+}
+
+func ofScheduled(when schedule.Schedule, created, saved time.Time, last *time.Time, outcome *models.DeliveryOutcome, now time.Time) Signal {
 	signal := ofDelivery(outcome, now)
 	if outcome != nil && signal.State != Fine {
 		return signal
 	}
-	since := subscription.CreatedAt
-	if subscription.LastSentAt != nil {
-		since = *subscription.LastSentAt
+	since := created
+	if last != nil {
+		since = *last
 	}
-	due, err := deliveries.ScheduleOf(subscription).Last(now)
-	if err != nil || since.After(now) || subscription.UpdatedAt.After(now) {
+	due, err := when.Last(now)
+	if err != nil || since.After(now) || saved.After(now) {
 		return Signal{Unverified, "delivery_unverified", nil}
 	}
 	// Saving it forgets how the last one went, and the schedule needs a moment to notice.
 	late := now.Add(-grace)
-	if due.After(since) && due.Before(late) && subscription.UpdatedAt.Before(late) {
+	if due.After(since) && due.Before(late) && saved.Before(late) {
 		return Signal{Attention, "report_overdue", signal.CheckedAt}
 	}
 

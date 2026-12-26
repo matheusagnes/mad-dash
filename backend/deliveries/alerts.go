@@ -205,18 +205,33 @@ func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.Widget
 
 // allowAlert gives what an alert reads, if whoever saved it may still see it.
 func allowAlert(ctx context.Context, alert *models.WidgetAlert) (*permit, *boards.Card, []models.NotificationChannel, error) {
-	owner, err := become(ctx, alert.RunAsUserID, alert.ExecutionBound)
+	owner, card, seen, err := allowCard(ctx, alert.WidgetID, alert.RunAsUserID, alert.ExecutionBound, alert.CustomerID, alert.Customers.V)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	w, err := tenant.Query[models.Widget](ctx).WhereEq("id", alert.WidgetID).First(ctx)
+	channels, to, err := destinations(ctx, "widget_alert_channels", "widget_alert_id", alert.ID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+
+	return owner, card, channels, owner.seal("alert", alert.ULID, seen, to, []any{alert.MetricPath, alert.Aggregation, alert.Operator, alert.Threshold})
+}
+
+// allowCard gives the card of a delivery to whoever saved it, if they may still have it sent, and
+// what decides its rows. The customers are the ones that it had something of when they saved it.
+func allowCard(ctx context.Context, widget int64, saved *int64, bound bool, customer *int64, agreed []int64) (*permit, *boards.Card, []any, error) {
+	owner, err := become(ctx, saved, bound)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	w, err := tenant.Query[models.Widget](ctx).WhereEq("id", widget).First(ctx)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 	if !owner.may.EditContent(place(&w)) {
 		return nil, nil, nil, errDenied
 	}
-	if err := owner.attend(ctx, alert.CustomerID, w.CollectionID); err != nil {
+	if err := owner.attend(ctx, customer, w.CollectionID); err != nil {
 		return nil, nil, nil, err
 	}
 	card, err := boards.Live(ctx, &w)
@@ -235,26 +250,19 @@ func allowAlert(ctx context.Context, alert *models.WidgetAlert) (*permit, *board
 	} else if closed {
 		return nil, nil, nil, errDenied
 	}
-	if err := stillOf(ctx, w.CollectionID, parts, alert.Customers.V); err != nil {
+	if err := stillOf(ctx, w.CollectionID, parts, agreed); err != nil {
 		return nil, nil, nil, err
 	}
-	customer, err := customers.Of(ctx, w.CollectionID)
+	of, err := customers.Of(ctx, w.CollectionID)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	if err := card.MayGoTo(ctx, customer); err != nil {
+	if err := card.MayGoTo(ctx, of); err != nil {
 		return nil, nil, nil, err
 	}
 	seen, err := owner.sees(ctx, nil, card)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	channels, to, err := destinations(ctx, "widget_alert_channels", "widget_alert_id", alert.ID)
-	if err != nil {
-		return nil, nil, nil, err
-	}
 
-	return owner, card, channels, owner.seal("alert", alert.ULID, seen, to, []any{alert.MetricPath, alert.Aggregation, alert.Operator, alert.Threshold})
+	return owner, card, seen, err
 }
 
 // storable is nil for a number that does not fit in the column.

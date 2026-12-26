@@ -71,6 +71,37 @@ func (s *SendSubscriptions) Run(ctx context.Context, c *console.Console) error {
 	return nil
 }
 
+// SendOutlets puts in the queue the widgets whose rows are due at other services.
+type SendOutlets struct{ dry bool }
+
+func (*SendOutlets) Name() string { return "mad-dash:send-outlets" }
+func (*SendOutlets) Description() string {
+	return "Send the rows of widgets to spreadsheets and BigQuery"
+}
+
+func (s *SendOutlets) Flags(flags *flag.FlagSet) {
+	flags.BoolVar(&s.dry, "dry-run", false, "Only list the outlets that would be sent")
+}
+
+func (s *SendOutlets) Run(ctx context.Context, c *console.Console) error {
+	if !s.dry {
+		count, err := deliveries.QueueOutlets(ctx)
+		c.Successf("Queued %d outlet(s).", count)
+
+		return err
+	}
+	due, err := deliveries.DueOutlets(ctx)
+	if err != nil {
+		return err
+	}
+	for _, one := range due {
+		c.Linef("due: %s (%s %dh %s)", one.ULID, one.ScheduleKind, one.Hour, one.Timezone)
+	}
+	c.Successf("%d outlet(s) due.", len(due))
+
+	return nil
+}
+
 // SendWebhooks tries again the events that did not arrive.
 type SendWebhooks struct{}
 

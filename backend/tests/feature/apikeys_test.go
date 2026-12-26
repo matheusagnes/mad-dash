@@ -157,7 +157,7 @@ func TestAKeyDoesNotDecideWhoEnters(t *testing.T) {
 		case name == "GET /api/v1/auth/me", strings.HasPrefix(name, "GET /api/v1/auth/s"), strings.HasPrefix(name, "GET /api/v1/auth/oidc"),
 			strings.HasSuffix(name, "/acs"), strings.Contains(name, "/demo/"), name == "GET /api/v1/organizations/members":
 			return
-		case strings.Contains(name, "/mcp/tokens"), strings.Contains(name, "/alerts"), strings.Contains(name, "/subscriptions"):
+		case strings.Contains(name, "/mcp/tokens"), strings.Contains(name, "/alerts"), strings.Contains(name, "/outlets"), strings.Contains(name, "/subscriptions"):
 			about = method != http.MethodGet && !strings.HasSuffix(name, "/preview")
 		}
 		if !about {

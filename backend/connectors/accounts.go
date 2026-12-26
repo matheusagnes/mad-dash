@@ -181,6 +181,9 @@ func Add(ctx context.Context, may *permissions.Permissions, connection *models.C
 	if err != nil {
 		return nil, err
 	}
+	if _, takes := service.(connector.Destination); takes {
+		return nil, api.Fail(http.StatusUnprocessableEntity, api.ConnectorNotSource, "This service takes rows, and gives none.")
+	}
 	if !slices.Contains(Rhythms, adding.Hours) || adding.Hours < service.Spec().Hours {
 		return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "This service cannot be read so often.", map[string][]string{"hours": {"in"}})
 	}

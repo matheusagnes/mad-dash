@@ -47,7 +47,7 @@ const (
 func options() queue.Options { return queue.Options{Timeout: timeout, UniqueFor: time.Hour} }
 
 type delivery interface {
-	models.WidgetAlert | models.DashboardSubscription
+	models.WidgetAlert | models.DashboardSubscription | models.WidgetOutlet
 }
 
 // inside gives the context of the organization that a delivery belongs to, in its language,
@@ -93,7 +93,8 @@ type try[M delivery] struct {
 	column string
 	of     func(*M) *db.JSON[models.DeliveryState]
 	state  models.DeliveryState
-	before string // the reason of the one before
+	before string        // the reason of the one before
+	lease  time.Duration // in the place of the usual one, for what takes longer
 	began  time.Time
 }
 
@@ -108,7 +109,7 @@ func (t *try[M]) begin(ctx context.Context, ready func(*M) (bool, error)) (*M, e
 		}
 		now := date.Now(ctx)
 		if last := t.of(row); last != nil && last.V.Status == "started" {
-			if since, err := time.Parse(time.RFC3339, last.V.StartedAt); err == nil && now.Sub(since) < lease {
+			if since, err := time.Parse(time.RFC3339, last.V.StartedAt); err == nil && now.Sub(since) < cmp.Or(t.lease, lease) {
 				return nil
 			}
 		}

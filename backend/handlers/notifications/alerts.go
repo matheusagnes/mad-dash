@@ -76,7 +76,7 @@ func presentAlerts(ctx context.Context, w *models.Widget, rows ...models.WidgetA
 	for i := range rows {
 		row := &rows[i]
 		to := destinations{channels: channels[row.ID]}
-		how := deliveries.ShowAlert(ctx, guard.Alert(w), row)
+		how := deliveries.ShowAlert(ctx, guard.Card(w), row)
 		shown[i] = alert{
 			ULID: row.ULID, MetricPath: row.MetricPath, Operator: row.Operator, Threshold: row.Threshold, Aggregation: row.Aggregation,
 			Recipients: append([]string{}, row.Recipients.V...), Channels: to.ulids(),
@@ -186,7 +186,7 @@ func saveAlert(r *web.Request, w *models.Widget, row *models.WidgetAlert, to des
 		return web.Fail(err)
 	}
 	row.RunAsUserID, row.ExecutionBound, row.LastEvaluation = tenant.Author(r), true, nil
-	if row.Customers.V, err = deliveries.AlertIsOf(r, w); err != nil {
+	if row.Customers.V, err = deliveries.CardIsOf(r, w); err != nil {
 		return web.Fail(err)
 	}
 	err = db.Transaction(r, func(ctx context.Context) error {

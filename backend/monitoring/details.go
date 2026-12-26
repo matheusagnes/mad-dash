@@ -94,7 +94,7 @@ func alerts(ctx context.Context, may *permissions.Permissions) ([]Detail, error)
 			continue
 		}
 		signal := ofDelivery(nil, date.Now(ctx))
-		closed := guard.Alert(w)
+		closed := guard.Card(w)
 		if shown := deliveries.ShowAlert(ctx, closed, a).State; !withheld(ctx, closed, a.RunAsUserID, a.LastEvaluation != nil, shown) {
 			signal = ofAlert(a, shown, date.Now(ctx))
 		}

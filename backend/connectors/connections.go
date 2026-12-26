@@ -192,7 +192,8 @@ func Check(ctx context.Context, connection *models.ConnectorConnection) error {
 }
 
 // Disconnect tells the service, and forgets the credential. The accounts that are read
-// through it have to go first, because somebody decides what becomes of their rows.
+// through it have to go first, because somebody decides what becomes of their rows, and so do the
+// cards that are sent through it.
 func Disconnect(ctx context.Context, connection *models.ConnectorConnection) error {
 	if err := rowaccess.MustManageSources(ctx); err != nil {
 		return err
@@ -203,6 +204,12 @@ func Disconnect(ctx context.Context, connection *models.ConnectorConnection) err
 	}
 	if count > 0 {
 		return api.Fail(http.StatusConflict, api.ConnectorInUse, "Take away the accounts of this connection first.", map[string]int{"accounts": count})
+	}
+	if count, err = tenant.Query[models.WidgetOutlet](ctx).WhereEq("connector_connection_id", connection.ID).Count(ctx); err != nil {
+		return err
+	}
+	if count > 0 {
+		return api.Fail(http.StatusConflict, api.ConnectorInUse, "Cards are still sent through this connection.", map[string]int{"outlets": count})
 	}
 	withdraw(ctx, connection)
 	_, err = tenant.Query[models.ConnectorConnection](ctx).WhereEq("id", connection.ID).Delete(ctx)

@@ -416,7 +416,7 @@ func (b *builder) addDashboards(dashboards []models.Dashboard) error {
 
 // addReaders adds who receives the dashboards and the widgets.
 func (b *builder) addReaders() error {
-	for _, add := range []func() error{b.addSubscriptions, b.addAlerts, b.addPublicLinks, b.addEmbedTokens, b.addShares} {
+	for _, add := range []func() error{b.addSubscriptions, b.addAlerts, b.addOutlets, b.addPublicLinks, b.addEmbedTokens, b.addShares} {
 		if err := add(); err != nil {
 			return err
 		}
@@ -470,6 +470,23 @@ func (b *builder) addAlerts() error {
 		alert := b.add(lineage.Alert, one.ULID, &one.ULID, one.MetricPath, "/widgets/"+w.ULID+"/edit",
 			map[string]any{"enabled": one.Enabled, "metricPath": one.MetricPath})
 		b.graph.Link(lineage.ID(lineage.Widget, w.ULID), alert, lineage.Distributes, lineage.Certain)
+	}
+
+	return err
+}
+
+func (b *builder) addOutlets() error {
+	found, err := rows[struct {
+		ULID     string `db:"ulid"`
+		WidgetID int64
+		Name     string
+		Enabled  bool
+	}](b, db.Table("widget_outlets").WhereEq("organization_id", tenant.Organization(b.ctx).ID).
+		Select("ulid", "widget_id", "name", "enabled"), "widget_id", b.widgets)
+	for _, one := range found {
+		w := b.widgets[one.WidgetID]
+		outlet := b.add(lineage.Outlet, one.ULID, &one.ULID, one.Name, "/widgets/"+w.ULID+"/edit", map[string]any{"enabled": one.Enabled})
+		b.graph.Link(lineage.ID(lineage.Widget, w.ULID), outlet, lineage.Distributes, lineage.Certain)
 	}
 
 	return err

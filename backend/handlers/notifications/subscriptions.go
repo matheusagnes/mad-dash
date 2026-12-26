@@ -220,22 +220,13 @@ func saveSubscription(r *web.Request, board *models.Dashboard, row *models.Dashb
 	if err != nil {
 		return web.Fail(err)
 	}
-	hour := presence
-	if data.String("scheduleKind") == string(schedule.Hourly) {
-		hour = "sometimes"
-	}
-	data, err = data.Validate(r, append(destinationFields(r),
+	data, err = data.Validate(r, slices.Concat(destinationFields(r), scheduleFields(data, presence), []input.Field{
 		input.F(customers.Field, "sometimes|nullable|string|max:26"),
 		input.F("attachments", "sometimes|array|max:3"),
 		input.F("attachments.*", "required|string", oneOf(formats)),
 		input.F("mode", "sometimes|string", input.In("digest", "insight")),
 		input.F("insight", "sometimes|array"),
 		input.F("insight.drill", "sometimes|boolean"),
-		input.F("scheduleKind", presence+"|string", oneOf([]schedule.Kind{schedule.Hourly, schedule.Daily, schedule.Weekly, schedule.Monthly})),
-		input.F("hour", hour+"|integer|between:0,23"),
-		input.F("weekday", "sometimes|nullable|integer|between:0,6"),
-		input.F("monthday", "sometimes|nullable|integer|between:1,31"),
-		input.F("timezone", "sometimes|string|max:64"),
 		input.F("enabled", "sometimes|boolean"),
 		input.F("filters", "sometimes|nullable|array"),
 		input.F("filters.*", "present|nullable|string|max:1000"),
@@ -243,7 +234,7 @@ func saveSubscription(r *web.Request, board *models.Dashboard, row *models.Dashb
 		input.F("onlyWithRows", "sometimes|boolean"),
 		input.F("subject", "sometimes|nullable|string|max:200"),
 		input.F("replyTo", "sometimes|nullable|email:rfc|max:255"),
-	)...)
+	})...)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -297,7 +288,7 @@ func saveSubscription(r *web.Request, board *models.Dashboard, row *models.Dashb
 	if data.Has("enabled") {
 		row.Enabled = data.Bool("enabled")
 	}
-	if err := follow(data, row); err != nil {
+	if err := timetableOf(row).follow(data); err != nil {
 		return web.Fail(err)
 	}
 	if board.PublishedVersionID != nil {
@@ -375,24 +366,53 @@ func filter(ctx context.Context, board *models.Dashboard, row *models.DashboardS
 	return nil
 }
 
+// timetable is where a row keeps when it is sent.
+type timetable struct {
+	kind              *string
+	hour              *int64
+	weekday, monthday **int64
+	timezone          *string
+	schedule          func() schedule.Schedule
+}
+
+func timetableOf(row *models.DashboardSubscription) timetable {
+	return timetable{&row.ScheduleKind, &row.Hour, &row.Weekday, &row.Monthday, &row.Timezone, func() schedule.Schedule { return deliveries.ScheduleOf(row) }}
+}
+
+// scheduleFields are the ones of a timetable. No hour is needed for what is sent in all of them.
+func scheduleFields(sent input.Data, presence string) []input.Field {
+	hour := presence
+	if sent.String("scheduleKind") == string(schedule.Hourly) {
+		hour = "sometimes"
+	}
+
+	return []input.Field{
+		input.F("scheduleKind", presence+"|string", oneOf([]schedule.Kind{schedule.Hourly, schedule.Daily, schedule.Weekly, schedule.Monthly})),
+		input.F("hour", hour+"|integer|between:0,23"),
+		input.F("weekday", "sometimes|nullable|integer|between:0,6"),
+		input.F("monthday", "sometimes|nullable|integer|between:1,31"),
+		input.F("timezone", "sometimes|string|max:64"),
+	}
+}
+
 // follow changes when it is sent. A day that the kind does not use is forgotten.
-func follow(data input.Data, row *models.DashboardSubscription) error {
+func (t timetable) follow(data input.Data) error {
 	if data.Has("scheduleKind") {
-		row.ScheduleKind = data.String("scheduleKind")
+		*t.kind = data.String("scheduleKind")
 	}
 	if hour := data.IntOrNil("hour"); hour != nil {
-		row.Hour = *hour
+		*t.hour = *hour
 	}
 	if data.Has("weekday") {
-		row.Weekday = data.IntOrNil("weekday")
+		*t.weekday = data.IntOrNil("weekday")
 	}
 	if data.Has("monthday") {
-		row.Monthday = data.IntOrNil("monthday")
+		*t.monthday = data.IntOrNil("monthday")
 	}
 	if data.Has("timezone") {
-		row.Timezone = data.String("timezone")
+		*t.timezone = data.String("timezone")
 	}
-	when := deliveries.ScheduleOf(row)
+	when := t.schedule()
 	if err := when.Check(); err != nil {
 		if wrong, ok := errors.AsType[*schedule.Invalid](err); ok {
 			return api.Fail(http.StatusUnprocessableEntity, api.SubscriptionScheduleInvalid, wrong.Message, map[string]string{"field": wrong.Field})
@@ -401,10 +421,10 @@ func follow(data input.Data, row *models.DashboardSubscription) error {
 		return err
 	}
 	if when.Weekday == nil {
-		row.Weekday = nil
+		*t.weekday = nil
 	}
 	if when.Monthday == nil {
-		row.Monthday = nil
+		*t.monthday = nil
 	}
 
 	return nil

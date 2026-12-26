@@ -180,6 +180,12 @@ func (c *Content) Unused(ctx context.Context, since time.Time) ([]content.Ref, e
 		return nil, err
 	}
 
+	sending, err := tenant.Query[models.WidgetOutlet](ctx).WhereEq("enabled", true).Pluck[int64](ctx, "widget_id")
+	if err != nil {
+		return nil, err
+	}
+	watched = append(watched, sending...)
+
 	var found []content.Ref
 	used, home := slices.Concat(seen, read, sent), organization.HomePage()
 	for i := range c.boards {
