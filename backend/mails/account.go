@@ -102,7 +102,7 @@ func Passkey(ctx context.Context, from Brand, user *models.User, added bool, nam
 // Provider warns that an account of Google, Microsoft or GitHub opens the one of the person, or
 // that it does not any more.
 func Provider(ctx context.Context, from Brand, user *models.User, opens bool, name string, at time.Time, studio string) error {
-	ctx = speaking(ctx, user)
+	ctx = Speaking(ctx, user)
 	subject := lang.Get(ctx, "An account was unlinked from yours")
 	text := lang.Get(ctx, "It does not open your account any more:")
 	if opens {
@@ -139,7 +139,7 @@ func NewSignIn(ctx context.Context, from Brand, user *models.User, device, ip st
 
 // DirectoryHeld tells that the directory seems to have lost so many people that nothing was done.
 func DirectoryHeld(ctx context.Context, from Brand, user *models.User, organization string, lost, all int, studio string) error {
-	ctx = speaking(ctx, user)
+	ctx = Speaking(ctx, user)
 
 	return Account{
 		Subject: lang.Get(ctx, "Many people are missing from the directory of :organization", "organization", organization),
