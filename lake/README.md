@@ -1,8 +1,8 @@
 # The engine of the copies of the data
 
 `mad-lake` keeps copies of the data of each organization, and answers queries about them. The
-copies are Parquet files that DuckDB writes and reads, with the DuckLake format. The server does
-not use it yet, and an installation without it has everything that it had.
+copies are Parquet files that DuckDB writes and reads, with the DuckLake format. The server
+asks it, and an installation without it has everything else.
 
 ```
 docker build -t mad-lake:latest lake
