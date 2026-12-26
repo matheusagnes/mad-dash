@@ -4,7 +4,7 @@ What an organization shows to others can have its own name, logo, icon, colors a
 
 ## The brand
 
-**Settings › Organization › Brand**, for owners and admins.
+**Settings › Appearance**, for owners and admins.
 
 | | Where it is |
 |---|---|
@@ -44,8 +44,7 @@ Everybody who has the address of a file of the brand can open it, as the page to
 ## Themes
 
 A theme has a name, and a look for dashboards: colors for light and dark pages (highlight, page,
-card and text), round corners, spacing and the colors of the charts. **Settings › Organization ›
-Themes** has them, for owners and admins. The rest of the colors is computed from these.
+card and text), round corners, spacing and the colors of the charts. **Settings › Appearance** has them, for owners and admins. The rest of the colors is computed from these.
 
 A theme that people could not read is not saved: texts need a contrast of 4.5 over the card and the
 page, and the highlight needs 3. The screen shows the problem while you choose.
