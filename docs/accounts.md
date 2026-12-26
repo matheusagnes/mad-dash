@@ -78,12 +78,59 @@ opens nothing by itself.
 `MD_AUTH_PER_MINUTE` also limits each network, whatever the addresses. Behind a proxy, set
 `MD_TRUSTED_PROXIES`, or every person has the address of the proxy.
 
+## Two-step sign-in
+
+A person turns it on in **Settings › My account**: they scan a QR code with an authenticator
+app (any that follows RFC 6238) and type the first code. From then on, signing in with the
+password also asks for the code of the moment, and the other sessions of the account end,
+because they entered without one.
+
+- The secret is stored encrypted with `APP_KEY`. It is shown only while it is being turned on.
+- A code works once, and for 30 seconds more or less than its own, for a phone whose clock is
+  a little off. A server with the wrong time refuses every code.
+- There are ten **recovery codes** for when the phone is gone. Each one works once and is
+  stored as a hash. Asking for new ones ends the old ones.
+- Turning it off, or asking for new recovery codes, takes the password and a code.
+- After choosing a new password with the link of an email, the code is still asked for: who
+  reads the emails is not enough.
+
+Over the API, `POST /api/v1/auth/login` answers `{"data": {"challenge": "..."}}` instead of a
+session. `POST /api/v1/auth/login/code` takes it with the `code`, for ten minutes.
+
+Wrong codes have the same limits as wrong passwords, but **for the whole account**: six digits
+would not last if each network had a count of its own. Only somebody who knows the password
+can use up the attempts. When they do, a browser where the person already signed in with a
+code still works.
+
+### Asking everybody for it
+
+An administrator turns on **Require two-step sign-in** in **Settings › Security**, where the
+number of members without it is shown. From that moment, whoever signed in with a password and
+has none only reaches the page to turn it on. The same goes for the agents (MCP) that they
+connected. In another organization that does not ask for it, they work as before.
+
+Whoever signs in at a provider (OIDC or SAML) is not asked for a code here: ask for it in the
+provider. Embeds, public links, subscriptions and [API keys](api-keys.md) do not go through
+sign-in, so nothing changes for them.
+
+### When somebody loses the phone and the codes
+
+An administrator resets it in **Settings › Team and access**, in the sessions of the member.
+The person gets an email, and the history says who did it. It is refused:
+
+- for an owner, unless another owner asks;
+- for oneself: that takes the password and a code;
+- when the person is also in another organization, whose administrators were not asked.
+
+In those cases, somebody with access to the server runs `mad-dash:reset-second-factor EMAIL`.
+
 ## Who signed in
 
 `Settings › My account` shows the sign-ins and the refused attempts of the person, and
 `Settings › Security` those of every member, with the browser and the address. An
 administrator does not see what a member did before joining, nor the sign-ins at the SAML
 provider of another organization. They are kept for `MD_SIGN_IN_RETENTION_DAYS`.
+Turning the second step on, off or resetting it is in the same list.
 
 An attempt with an address that nobody has is stored without the address: people type
 passwords in the wrong field.
