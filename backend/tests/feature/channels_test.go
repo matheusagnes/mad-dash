@@ -796,6 +796,8 @@ var writes = strings.Fields(`
 	POST /api/v1/transforms/from-model POST /api/v1/transforms/{ulid}/model POST /api/v1/transforms/{ulid}/versions/{version}/restore PUT /api/v1/transforms/{ulid}/opening
 	POST /api/v1/transform-schedules PUT /api/v1/transform-schedules/{ulid} POST /api/v1/transform-schedules/{ulid}/runs
 	POST /api/v1/datasets/{ulid}/tests PUT /api/v1/datasets/{ulid}/tests/{test} POST /api/v1/datasets/{ulid}/tests/{test}/runs
+	POST /api/v1/lake/plans/{ulid}/refuse POST /api/v1/lake/plans/{ulid}/approve
+	POST /api/v1/lake/people/search POST /api/v1/lake/erasures POST /api/v1/lake/erasures/{ulid}/again
 	POST /api/v1/datasources PATCH /api/v1/datasources/{ulid} PUT /api/v1/datasources/{ulid}/access
 	POST /api/v1/organizations/current/pictures PUT /api/v1/organizations/current/brand PUT /api/v1/organizations/current/translations/{locale}
 	POST /api/v1/organizations/current/brand/files POST /api/v1/organizations/current/themes
@@ -925,6 +927,8 @@ func (m *market) questions(t *testing.T) {
 		{"POST /api/v1/downloads", "/api/v1/downloads", map[string]any{"dashboard": m.places["dashboard"], "widget": m.cards["closed"], "format": "csv"}},
 		{"POST /api/v1/downloads", "/api/v1/downloads", map[string]any{"widget": m.cards["raw"], "format": "csv"}},
 		{"POST /api/v1/dashboards/{ulid}/integration-preview", board + "/integration-preview", nil},
+		{"POST /api/v1/lake/plans", "/api/v1/lake/plans", map[string]any{"dataSourceUlid": source, "sourceTable": "customers"}},
+		{"POST /api/v1/lake/plans", "/api/v1/lake/plans", map[string]any{"tableUlid": m.places["copy"], "mode": "whole"}},
 		{"POST /api/v1/dashboards/{dashboard}/subscriptions/summary", board + "/subscriptions/summary", map[string]any{"summary": "{{revenue}} {{dashboard}}"}},
 	}
 	through, read := connecting+"/connections/"+m.connection, connecting+"/accounts/"+m.account
@@ -1097,7 +1101,18 @@ func (m *market) names(t *testing.T) {
 			// The name that is most like it is one that they see, which check has looked at.
 			said := regexp.MustCompile(`,"suggestion":"[^"]*"`).ReplaceAllString(answer.Body, "")
 
-			return fmt.Sprint(answer.Status, " ", strings.ReplaceAll(said, hidden, name))
+			said = strings.ReplaceAll(said, hidden, name)
+			// The names in an answer come in any order.
+			var value any
+			if json.Unmarshal([]byte(said), &value) == nil {
+				ordered, err := json.Marshal(value, json.Deterministic(true))
+				if err != nil {
+					t.Fatal(err)
+				}
+				said = string(ordered)
+			}
+
+			return fmt.Sprint(answer.Status, " ", said)
 		}
 		for _, person := range []*tests.Person{&m.eva, &m.leo} {
 			nothing := ask(person, "qxnone")
@@ -1258,7 +1273,8 @@ func (m *market) agents(t *testing.T) {
 		agent := connected(t, m.client, *person)
 		m.becomes(person, now)
 		for _, tool := range everything() {
-			if slices.Contains(silent, tool) {
+			// The lake has a test of its own: TestAProgramThatObeysTheDataGetsNothingApproved.
+			if slices.Contains(silent, tool) || strings.Contains(tool, "lake") {
 				continue
 			}
 			if arguments[tool] == nil {
@@ -1397,13 +1413,29 @@ func (m *market) deliveries(t *testing.T) {
 }
 
 func (m *market) files(t *testing.T) {
+	words := map[string]string{} // the document of each card, with everything that Ana sees in it
+	for name, card := range m.cards {
+		shelf := "/api/v1/widgets/" + card + "/documents"
+		if starter := m.send(&m.ana, http.MethodGet, shelf+"/starter", nil); starter.Status == http.StatusOK {
+			m.client.Travel(61 * time.Second)
+			words[name] = ulidOf(t, m.client.WithToken(m.ana.Token).
+				Upload(shelf, url.Values{"name": {"All of it"}}, asFile("a.docx", []byte(starter.Body))).AssertStatus(http.StatusCreated).Body)
+		}
+	}
+	if words["open"] == "" {
+		t.Error("the open card has no document to fill in")
+	}
 	for _, person := range m.people() {
 		for _, name := range slices.Sorted(stdmaps.Keys(m.cards)) {
 			for _, format := range exports.Formats {
 				if format == "pdf" {
 					continue // its text is only in what draws it: TestNoPDFGivesWhatARuleHides
 				}
-				answer := m.send(person, http.MethodPost, "/api/v1/widgets/"+m.cards[name]+"/exports", map[string]any{"format": format, "raw": true})
+				asked := map[string]any{"format": format, "raw": true}
+				if format == "docx" {
+					asked["document"] = words[name]
+				}
+				answer := m.send(person, http.MethodPost, "/api/v1/widgets/"+m.cards[name]+"/exports", asked)
 				m.check(t, "asking for a file", person, answer.Body)
 				if answer.Status != http.StatusAccepted {
 					// The ones that are split are charts, which have no table to put in a file.
@@ -1416,10 +1448,15 @@ func (m *market) files(t *testing.T) {
 				file := "/api/v1/exports/" + ulidOf(t, answer.Body)
 				m.check(t, "the export", person, m.send(person, http.MethodGet, file, nil).Body)
 				answer = m.send(person, http.MethodGet, file+"/file", nil)
-				if tells := m.check(t, "a "+format+" of "+name, person, unpacked(t, answer)); person == &m.ana && !tells {
+				inside := unpacked(t, answer)
+				if format == "xls" {
+					inside = strings.ReplaceAll(inside, "\x00", "") // each letter has two bytes there
+				}
+				if tells := m.check(t, "a "+format+" of "+name, person, inside); person == &m.ana && !tells {
 					t.Errorf("the %s of %s has nothing of the customers", format, name)
 				}
-				if name == "open" && answer.Status != http.StatusOK {
+				// A document asks for each column by its name, and there is none without one of them.
+				if name == "open" && answer.Status != http.StatusOK && (format != "docx" || person == &m.ana) {
 					t.Errorf("%s has no file of %s: %s", person.User.Name, name, answer.Body)
 				}
 			}

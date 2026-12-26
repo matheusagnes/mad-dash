@@ -84,10 +84,10 @@ func TestEachDataSourceIsReadWhenItsPeopleChose(t *testing.T) {
 	path := func(source models.DataSource) string { return "/api/v1/datasources/" + source.ULID }
 
 	contains(t, as.Get(path(usual)).AssertOK().Body, `"sync":{"kind":"interval","hour":0,"weekday":null,"monthday":null,"timezone":"UTC","minutes":360}`)
-	as.PutJSON(path(nightly), map[string]any{"sync": map[string]any{"kind": "daily", "hour": 3, "timezone": "America/Sao_Paulo"}}).AssertOK()
-	as.PutJSON(path(never), map[string]any{"sync": map[string]any{"kind": "manual"}}).AssertOK()
+	as.PatchJSON(path(nightly), map[string]any{"sync": map[string]any{"kind": "daily", "hour": 3, "timezone": "America/Sao_Paulo"}}).AssertOK()
+	as.PatchJSON(path(never), map[string]any{"sync": map[string]any{"kind": "manual"}}).AssertOK()
 	for _, wrong := range []map[string]any{{"kind": "often"}, {"kind": "interval", "minutes": 1}, {"kind": "daily", "hour": 24}, {"kind": "daily", "hour": 1, "timezone": "Mars"}, {}} {
-		as.PutJSON(path(usual), map[string]any{"sync": wrong}).AssertUnprocessable()
+		as.PatchJSON(path(usual), map[string]any{"sync": wrong}).AssertUnprocessable()
 	}
 
 	due := func(want int) {
@@ -106,7 +106,7 @@ func TestEachDataSourceIsReadWhenItsPeopleChose(t *testing.T) {
 	seen := client.Now()
 	client.AssertDatabaseHas("data_source_schemas", db.Values{"data_source_id": nightly.ID})
 	client.AssertDatabaseMissing("data_source_schemas", db.Values{"data_source_id": never.ID})
-	as.PutJSON(path(nightly), map[string]any{"sync": map[string]any{"kind": "monthly", "hour": 3, "monthday": 1}}).AssertOK()
+	as.PatchJSON(path(nightly), map[string]any{"sync": map[string]any{"kind": "monthly", "hour": 3, "monthday": 1}}).AssertOK()
 	client.Travel(3 * 24 * time.Hour)
 	contains(t, as.Get(path(nightly)+"/schema").AssertOK().Body, `"cached":true`)
 	contains(t, as.Get(path(usual)+"/schema").AssertOK().Body, `"cached":false`)
@@ -133,7 +133,7 @@ func TestTablesThatNobodyWantsToSeeAreLeftOut(t *testing.T) {
 	before := fingerprint()
 
 	contains(t, as.Get(url+"/schema").AssertOK().Body, `"name":"orders"`)
-	as.PutJSON(url, map[string]any{"tables": map[string]any{"except": []string{"ORD*"}}}).AssertOK()
+	as.PatchJSON(url, map[string]any{"tables": map[string]any{"except": []string{"ORD*"}}}).AssertOK()
 	if body := as.Get(url + "/schema").AssertOK().Body; strings.Contains(body, `"orders"`) {
 		t.Errorf("the table is still there: %s", body)
 	}
@@ -141,8 +141,8 @@ func TestTablesThatNobodyWantsToSeeAreLeftOut(t *testing.T) {
 	if fingerprint() != before {
 		t.Error("it is not another database, and the rules about rows are of the same one")
 	}
-	as.PutJSON(url, map[string]any{"tables": map[string]any{"only": []string{"orders"}}}).AssertOK()
+	as.PatchJSON(url, map[string]any{"tables": map[string]any{"only": []string{"orders"}}}).AssertOK()
 	contains(t, as.Get(url+"/schema").AssertOK().Body, `"name":"orders"`)
-	as.PutJSON(url, map[string]any{"tables": map[string]any{"only": []string{""}}}).AssertUnprocessable()
-	client.WithToken(eva.Token).PutJSON(url, map[string]any{"tables": map[string]any{"only": []string{}}}).AssertForbidden()
+	as.PatchJSON(url, map[string]any{"tables": map[string]any{"only": []string{""}}}).AssertUnprocessable()
+	client.WithToken(eva.Token).PatchJSON(url, map[string]any{"tables": map[string]any{"only": []string{}}}).AssertForbidden()
 }

@@ -679,7 +679,7 @@ func notices(route *routing.Router) {
 		route.Middleware(access.ThrottleConnectionTests{}, access.Ability{Of: models.DeliveriesAbility}).
 			Post("/{channel}/test", notifications.TestChannel).Name("test")
 		keeper.Get("/{channel}/whatsapp", notifications.ShowWhatsApp).Name("whatsapp")
-		route.Middleware(access.ThrottleConnectionTests{}, access.Ability{Of: models.DeliveriesAbility}).
+		keeper.Middleware(access.ThrottleConnectionTests{}).
 			Post("/whatsapp/templates", notifications.WhatsAppTemplates).Name("whatsapp.templates")
 	})
 	route.Middleware(access.Role{Minimum: models.Editor}).Get("/recipient-groups", notifications.IndexGroups).Name("recipient-groups.index")
