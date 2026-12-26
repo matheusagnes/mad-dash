@@ -31,10 +31,16 @@ cd /tmp
 sleep 5
 timeout 600 vcluster create_db --db-name test --hosts 127.0.0.1 --catalog-path /data --data-path /data --password secret \
 	--license /opt/vertica/config/licensing/vertica_community_edition.license.key --config /tmp/v.yaml > /tmp/made.log 2>&1 ||
-	tail -40 /tmp/made.log /tmp/agent.log
+	tail -n 40 /tmp/made.log /tmp/agent.log
 # What reads JSON, and lists of rows, is in packages.
-ls /opt/vertica/packages
-timeout 300 vcluster install_packages --force-reinstall --config /tmp/v.yaml --password secret 2>&1 | grep -v 'in progress' | tail -40
+timeout 300 vcluster install_packages --db-name test --hosts 127.0.0.1 --password secret 2>&1 | grep -v 'in progress' | tail -n 40
+for package in flextable ComplexTypes VFunctions; do
+	cd "/opt/vertica/packages/$package"
+	if [ -z "$(vsql -h 127.0.0.1 -w secret -tAc "select lib_name from user_libraries where lib_name ilike '$package%'")" ]; then
+		ls . ddl
+		vsql -h 127.0.0.1 -w secret -f ddl/install.sql | tail -n 20
+	fi
+done
 UP
 setpriv --reuid=997 --regid=995 --clear-groups bash /tmp/up.sh
 SH
