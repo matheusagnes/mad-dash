@@ -165,6 +165,10 @@ func (d *Databases) DefaultSchema(ctx context.Context, source *models.DataSource
 		question = "SELECT SCHEMA_NAME()"
 	case transport.ClickHouse:
 		question = "SELECT currentDatabase()"
+	case transport.Oracle:
+		question = "SELECT SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') FROM dual"
+	case transport.Firebird: // it has no schemas
+		return "", nil
 	}
 	found, err := d.run(ctx, source, question, nil, Origin{Name: "introspect"})
 	if err != nil {

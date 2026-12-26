@@ -2114,7 +2114,10 @@
       "sslMode": "SSL",
       "sslCa": "Authority certificate (CA)",
       "sslCert": "Client certificate (optional)",
-      "sslKey": "Client private key"
+      "sslKey": "Client private key",
+      "nameType": "Kind of name",
+      "firebirdPath": "Path or alias of the database",
+      "charset": "Characters"
     },
     "test": "Test connection",
     "testing": "Testing…",
@@ -2134,6 +2137,8 @@
       "clickhouse": "ClickHouse",
       "bigquery": "BigQuery",
       "snowflake": "Snowflake",
+      "oracle": "Oracle",
+      "firebird": "Firebird",
       "lake": "Lake"
     },
     "status": {
@@ -2194,7 +2199,15 @@
       "sslFile": "Upload file",
       "sslCaHint": "Leave it blank to trust the authorities known to the mad-dash server. Cloud providers usually have a file of their own to download.",
       "sslCertHint": "Only if the database asks clients to identify themselves with a certificate.",
-      "sslKeyHint": "Without a password. It is stored encrypted and never shown again."
+      "sslKeyHint": "Without a password. It is stored encrypted and never shown again.",
+      "oracleService": "Service name",
+      "oracleSid": "SID",
+      "nameTypeHint": "Old databases usually have a SID.",
+      "oracleSchemaHint": "Who owns the tables. When blank, the schema of the user itself.",
+      "firebirdPathHint": "As the Firebird server sees the file, or its alias in databases.conf (aliases.conf in 2.5).",
+      "firebirdRoleHint": "Only if the right to read comes from a role. When blank, none.",
+      "charsetAuto": "Automatic",
+      "charsetHint": "Automatic asks the database. Choose Windows-1252 if letters with accents look wrong."
     },
     "validation": {
       "nameRequired": "Enter a name",
@@ -4797,7 +4810,8 @@
     "query": {
       "cost_limit": "The query would scan more data than this connection allows. Narrow the query or raise the limit on the connection.",
       "failed": "The database refused the query.",
-      "timeout": "The query took longer than it may. Filter the table and try again."
+      "timeout": "The query took longer than it may. Filter the table and try again.",
+      "engine_too_old": "This calculation needs a newer version of the database. In Firebird, from 3 on."
     },
     "sql": {
       "forbidden": "Only read queries are allowed.",

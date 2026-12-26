@@ -2,6 +2,7 @@ package sqlgen_test
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -12,10 +13,12 @@ import (
 	"time"
 
 	"app/engine/dbtest"
+	"app/engine/failure"
 	"app/engine/model"
 	"app/engine/ordered"
 	"app/engine/pivot"
 	"app/engine/sqlgen"
+	"app/engine/sqltext"
 	"app/engine/transport"
 )
 
@@ -89,8 +92,7 @@ type question struct {
 
 func TestEveryDatabaseGivesTheSameAnswers(t *testing.T) {
 	prefix := "md" + strconv.FormatInt(time.Now().UnixNano(), 36) + "_"
-	questions := slices.Concat(shopQuestions(t, prefix), inSteps(t, prefix), inJoins(t, prefix), madeOfOthers(t, prefix), statistics(t, prefix), expressionQuestions(t, prefix), filterQuestions(t, prefix),
-		calendarQuestions(t, prefix), filteredDays(t, prefix), otherQuestions(t, prefix), listings(t, prefix), conditions(prefix), recordQuestions(t, prefix))
+	questions := everyQuestion(t, prefix)
 
 	answers := ask(t, dbtest.All[0], prefix, questions)
 	for i, q := range questions {
@@ -103,6 +105,59 @@ func TestEveryDatabaseGivesTheSameAnswers(t *testing.T) {
 			t.Parallel()
 			ask(t, d, prefix, questions)
 		})
+	}
+}
+
+func everyQuestion(t *testing.T, prefix string) []question {
+	return slices.Concat(shopQuestions(t, prefix), inSteps(t, prefix), inJoins(t, prefix), madeOfOthers(t, prefix), statistics(t, prefix), expressionQuestions(t, prefix), filterQuestions(t, prefix),
+		calendarQuestions(t, prefix), filteredDays(t, prefix), otherQuestions(t, prefix), listings(t, prefix), conditions(prefix), recordQuestions(t, prefix))
+}
+
+// Oracle only takes the word before the name of a column. Its server is not in every run, so
+// this looks at the text of all the questions.
+func TestOracleNamesATableWithoutAs(t *testing.T) {
+	dialect := sqltext.Dialects(transport.Oracle)[0]
+	named := func(sql string) (tables []string) {
+		tokens, err := dialect.Tokens(sql)
+		if err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+		for i, token := range tokens {
+			if !token.Is("from") && !token.Is("join") {
+				continue
+			}
+			depth, end := 0, i+1
+			for ; end < len(tokens); end++ {
+				if tokens[end].Is("(") {
+					depth++
+				} else if tokens[end].Is(")") {
+					depth--
+				}
+				if depth <= 0 && (end+1 == len(tokens) || !tokens[end+1].Is(".") && !tokens[end].Is(".")) {
+					break
+				}
+			}
+			if end+1 < len(tokens) && tokens[end+1].Is("as") {
+				tables = append(tables, tokens[min(end+2, len(tokens)-1)].Text)
+			}
+		}
+
+		return tables
+	}
+	if got := named(`select a as "b" from (select extract(day from c) as "d" from e) as "f" cross join g.h as "i"`); len(got) != 2 {
+		t.Fatalf("the test found %q", got)
+	}
+	for _, q := range everyQuestion(t, "md_") {
+		if q.skip[sqlgen.Oracle] != "" {
+			continue
+		}
+		query, err := q.build(sqlgen.Oracle)
+		if err != nil {
+			t.Fatalf("%s: %v", q.name, err)
+		}
+		if tables := named(query.SQL); tables != nil {
+			t.Errorf("%s: %q has as before it in\n%s", q.name, tables, query.SQL)
+		}
 	}
 }
 
@@ -130,8 +185,18 @@ func ask(t *testing.T, d dbtest.Database, prefix string, questions []question) [
 
 					continue
 				}
-				sql, args := d.Native(query.SQL, query.Args)
+				written, err := d.Handwritten(query.SQL)
+				if err != nil {
+					t.Errorf("%s: %v", q.name, err)
+
+					continue
+				}
+				sql, args := d.Native(written, query.Args)
 				result, err := pools.Run(t.Context(), source, sql, args...)
+				if refused, ok := errors.AsType[*failure.Error](err); ok && d.Old && refused.Code == failure.EngineTooOld &&
+					(strings.Contains(query.SQL, "over (") || strings.Contains(query.SQL, "_samp(")) {
+					continue
+				}
 				if err != nil {
 					t.Errorf("%s: %v\n%s\n%v", q.name, err, query.SQL, query.Args)
 
@@ -516,9 +581,6 @@ func expressionQuestions(t *testing.T, prefix string) []question {
 			name := fmt.Sprintf("x%d", len(questions))
 			fields = append(fields, sqlgen.WithField(name, kind, expression))
 			q := question{name: expression, divides: divides}
-			if kind == model.Boolean {
-				q.skip = map[string]string{sqlgen.SQLServer: "a condition is not a value there"}
-			}
 			questions = append(questions, q)
 		}
 	}

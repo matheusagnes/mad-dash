@@ -2114,7 +2114,10 @@
       "sslMode": "SSL",
       "sslCa": "Certificado da autoridade (CA)",
       "sslCert": "Certificado do cliente (opcional)",
-      "sslKey": "Chave privada do cliente"
+      "sslKey": "Chave privada do cliente",
+      "nameType": "Tipo do nome",
+      "firebirdPath": "Caminho ou apelido do banco",
+      "charset": "Caracteres"
     },
     "test": "Testar conexão",
     "testing": "Testando…",
@@ -2134,6 +2137,8 @@
       "clickhouse": "ClickHouse",
       "bigquery": "BigQuery",
       "snowflake": "Snowflake",
+      "oracle": "Oracle",
+      "firebird": "Firebird",
       "lake": "Lake"
     },
     "status": {
@@ -2194,7 +2199,15 @@
       "sslFile": "Enviar arquivo",
       "sslCaHint": "Em branco, vale a lista de autoridades do servidor do mad-dash. Provedores de nuvem costumam ter um arquivo próprio para baixar.",
       "sslCertHint": "Só se o banco exige que o cliente se identifique com um certificado.",
-      "sslKeyHint": "Sem senha. Fica guardada com criptografia e nunca é mostrada de novo."
+      "sslKeyHint": "Sem senha. Fica guardada com criptografia e nunca é mostrada de novo.",
+      "oracleService": "Serviço (service name)",
+      "oracleSid": "SID",
+      "nameTypeHint": "Bancos antigos costumam usar SID.",
+      "oracleSchemaHint": "De quem são as tabelas. Em branco, vale o esquema do próprio usuário.",
+      "firebirdPathHint": "Como o servidor do Firebird enxerga o arquivo, ou o apelido dele em databases.conf (aliases.conf no 2.5).",
+      "firebirdRoleHint": "Só se as permissões de leitura vêm de um papel (ROLE). Em branco, nenhum.",
+      "charsetAuto": "Automático",
+      "charsetHint": "Automático pergunta ao banco. Escolha Windows-1252 se os acentos aparecem trocados."
     },
     "validation": {
       "nameRequired": "Informe um nome",
@@ -4797,7 +4810,8 @@
     "query": {
       "cost_limit": "A consulta leria mais dados do que o limite desta conexão permite. Filtre a consulta ou aumente o limite na conexão.",
       "failed": "O banco de dados recusou a consulta.",
-      "timeout": "A consulta demorou mais do que o tempo permitido. Filtre a tabela e tente de novo."
+      "timeout": "A consulta demorou mais do que o tempo permitido. Filtre a tabela e tente de novo.",
+      "engine_too_old": "Este cálculo precisa de uma versão mais nova do banco de dados. No Firebird, a partir da 3."
     },
     "sql": {
       "forbidden": "Apenas consultas de leitura são permitidas.",

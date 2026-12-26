@@ -588,6 +588,8 @@ formatting ("mar/2026" vs "Mar 2026") is the client's job.
 | ClickHouse | `toDate()` / `toStartOfWeek(expr, 1)` / `toStartOfMonth|Quarter|Year()`. Mode `1` is the Monday-start week (the default mode starts on Sunday); `toDate()` rather than `toStartOfDay()`, which would return a DateTime at midnight instead of a Date. |
 | BigQuery | `date_trunc(date(expr), <unit>)`, with `week(monday)` for the week |
 | Snowflake | `to_date(date_trunc('<unit>', expr))` — except the week, computed with `DAYOFWEEKISO` arithmetic rather than `date_trunc('week', …)`, because that one obeys the account-level `WEEK_START` parameter and a bucket must not move because a DBA changed a setting |
+| Oracle | `trunc(expr, 'IW')`, `'MM'`, `'Q'` and `'YYYY'` |
+| Firebird | `dateadd()` back to the first day, with `extract(weekday from expr)` for the week |
 
 ### Organization timezone
 
@@ -610,6 +612,8 @@ Per engine:
 | ClickHouse | `toTimeZone(toDateTime(expr,'UTC'), '<IANA>')` | DST-correct with **no server setup**: ClickHouse embeds its own tzdata and a `DateTime` stores an absolute instant (its declared zone is presentation only). The inner `toDateTime(…, 'UTC')` makes the fragment work for `Date` columns too and pins the UTC-storage assumption. |
 | BigQuery | `datetime(timestamp(expr), '<IANA>')` | DST-correct with no setup — BigQuery carries its own tzdata and accepts IANA ids directly. `timestamp()` pins the UTC-storage assumption for `DATETIME` columns. |
 | Snowflake | `convert_timezone('UTC', '<IANA>', to_timestamp_ntz(expr))` | DST-correct, IANA ids accepted natively. The `to_timestamp_ntz()` wrapper keeps the source and target zones explicit rather than depending on the session's `TIMEZONE` parameter. |
+| Oracle | `cast(sys_extract_utc(expr) as date) + case when expr < <change of clocks> then … end / 1440` | The zones of a server are the ones of when it was installed: an Oracle 11 still gives Brazil a summer time. So the changes of the clocks are written in the query, from ten years ago until ten from now. |
+| Firebird | `dateadd(minute, case when expr < <change of clocks> then … end, expr)` | It has no zones before version 4, so the changes of the clocks are written in the query, from ten years ago until ten from now. |
 | SQLite | **not supported — documented no-op** | SQLite ships no timezone database; `datetime(x,'localtime')` would silently use the *server's* zone, not the organization's, and is wrong for historical dates. Buckets on a SQLite source always use the values as stored, whatever the organization's timezone is. |
 
 Changing the timezone re-keys the query cache (the effective zone is part of every

@@ -480,7 +480,7 @@ func TestPlan(t *testing.T) {
 	}
 
 	broken := organization()
-	broken.Sources[0].Engine = "oracle"
+	broken.Sources[0].Engine = "db2"
 	if _, err := NewPlan(Files{"a.yaml": sales}, broken, false); err == nil {
 		t.Error("a fault of ours was blamed on the file")
 	}
@@ -521,7 +521,7 @@ func TestLint(t *testing.T) {
 			t.Errorf("got %v (ok: %v), want %s", got, report.OK, test.want)
 		}
 	}
-	if _, err := Lint(Files{"paid-orders.yaml": sql}, "oracle"); err == nil {
+	if _, err := Lint(Files{"paid-orders.yaml": sql}, "db2"); err == nil {
 		t.Error("an unknown engine was accepted")
 	}
 }

@@ -2114,7 +2114,10 @@
       "sslMode": "SSL",
       "sslCa": "Certificado de la autoridad (CA)",
       "sslCert": "Certificado del cliente (opcional)",
-      "sslKey": "Clave privada del cliente"
+      "sslKey": "Clave privada del cliente",
+      "nameType": "Tipo de nombre",
+      "firebirdPath": "Ruta o alias de la base",
+      "charset": "Caracteres"
     },
     "test": "Probar conexión",
     "testing": "Probando…",
@@ -2134,6 +2137,8 @@
       "clickhouse": "ClickHouse",
       "bigquery": "BigQuery",
       "snowflake": "Snowflake",
+      "oracle": "Oracle",
+      "firebird": "Firebird",
       "lake": "Lake"
     },
     "status": {
@@ -2194,7 +2199,15 @@
       "sslFile": "Subir archivo",
       "sslCaHint": "En blanco, valen las autoridades que conoce el servidor de mad-dash. Los proveedores de nube suelen tener un archivo propio para descargar.",
       "sslCertHint": "Solo si la base exige que el cliente se identifique con un certificado.",
-      "sslKeyHint": "Sin contraseña. Se guarda cifrada y nunca se vuelve a mostrar."
+      "sslKeyHint": "Sin contraseña. Se guarda cifrada y nunca se vuelve a mostrar.",
+      "oracleService": "Servicio (service name)",
+      "oracleSid": "SID",
+      "nameTypeHint": "Las bases antiguas suelen usar SID.",
+      "oracleSchemaHint": "De quién son las tablas. En blanco, vale el esquema del propio usuario.",
+      "firebirdPathHint": "Como el servidor de Firebird ve el archivo, o su alias en databases.conf (aliases.conf en 2.5).",
+      "firebirdRoleHint": "Solo si los permisos de lectura vienen de un rol (ROLE). En blanco, ninguno.",
+      "charsetAuto": "Automático",
+      "charsetHint": "Automático le pregunta a la base. Elige Windows-1252 si los acentos aparecen cambiados."
     },
     "validation": {
       "nameRequired": "Ingresa un nombre",
@@ -4797,7 +4810,8 @@
     "query": {
       "cost_limit": "La consulta leería más datos de los que permite el límite de esta conexión. Filtra la consulta o aumenta el límite en la conexión.",
       "failed": "La base de datos rechazó la consulta.",
-      "timeout": "La consulta tardó más de lo permitido. Filtra la tabla e inténtalo de nuevo."
+      "timeout": "La consulta tardó más de lo permitido. Filtra la tabla e inténtalo de nuevo.",
+      "engine_too_old": "Este cálculo necesita una versión más nueva de la base de datos. En Firebird, a partir de la 3."
     },
     "sql": {
       "forbidden": "Solo se permiten consultas de lectura.",

@@ -378,11 +378,11 @@ func (m *Model) called(table string) string {
 // each gets a number before anything is joined to it.
 func (w *writer) numbered(from fragment, alias string) fragment {
 	if !w.numbers[alias] {
-		return format("{0} as {1}", from, raw(w.quote(alias)))
+		return w.aliased(from, alias)
 	}
 
-	return format("(select {0}.*, row_number() over ({1}) as {2} from {3} as {0}) as {4}",
-		raw(w.quote(countedRows)), raw(strings.TrimSpace(w.windowOrder)), raw(w.quote(rowMark)), from, raw(w.quote(alias)))
+	return w.aliased(format("(select {0}.*, row_number() over ({1}) as {2} from {3})",
+		raw(w.quote(countedRows)), raw(strings.TrimSpace(w.windowOrder)), raw(w.quote(rowMark)), w.aliased(from, countedRows)), alias)
 }
 
 // key are the columns that identify a row of a table. A join of the question repeats rows that

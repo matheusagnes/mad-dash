@@ -15,7 +15,7 @@ import (
 const LakeEngine = "lake"
 
 // Engines are the databases that somebody can connect a data source to.
-var Engines = []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake"}
+var Engines = []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake", "oracle", "firebird"}
 
 // DataSource is a database of a customer. Password, Credentials, SSHPassword and
 // SSHPrivateKey hold what is stored, which is encrypted: package sources opens them, and

@@ -152,6 +152,58 @@ var catalogs = map[string]catalog{
 			ORDER BY i.name, k.key_ordinal`,
 		quote: [2]string{"[", "]"},
 	},
+	// Names that nobody wrote in quotes are in upper case in these two, and are shown so.
+	Oracle: {
+		tables: `SELECT o.object_name, CASE o.object_type WHEN 'TABLE' THEN 0 ELSE 1 END, t.num_rows
+			FROM all_objects o LEFT JOIN all_tables t ON t.owner = o.owner AND t.table_name = o.object_name
+			WHERE o.owner = SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') AND o.object_type IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW')
+				AND o.object_name NOT LIKE 'BIN$%'
+				AND NOT (o.object_type = 'TABLE' AND EXISTS (SELECT 1 FROM all_mviews m WHERE m.owner = o.owner AND m.mview_name = o.object_name))
+			ORDER BY o.object_name`,
+		columns: `SELECT table_name, column_name, data_type, CASE nullable WHEN 'Y' THEN 1 ELSE 0 END
+			FROM all_tab_columns WHERE owner = SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') ORDER BY table_name, column_id`,
+		primary: `SELECT c.table_name, c.column_name
+			FROM all_constraints k JOIN all_cons_columns c ON c.owner = k.owner AND c.constraint_name = k.constraint_name
+			WHERE k.owner = SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') AND k.constraint_type = 'P'`,
+		foreign: `SELECT c.table_name, c.column_name, o.table_name, o.column_name
+			FROM all_constraints k JOIN all_cons_columns c ON c.owner = k.owner AND c.constraint_name = k.constraint_name
+			JOIN all_cons_columns o ON o.owner = k.r_owner AND o.constraint_name = k.r_constraint_name AND o.position = c.position
+			WHERE k.owner = SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') AND k.constraint_type = 'R'
+			ORDER BY k.constraint_name, c.position`,
+		indexes: `SELECT i.table_name, i.index_name, CASE i.uniqueness WHEN 'UNIQUE' THEN 1 ELSE 0 END, c.column_name
+			FROM all_indexes i JOIN all_ind_columns c ON c.index_owner = i.owner AND c.index_name = i.index_name
+			WHERE i.table_owner = SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA')
+			ORDER BY i.table_name, i.index_name, c.column_position`,
+		quote: [2]string{`"`, `"`},
+	},
+	Firebird: {
+		tables: `SELECT TRIM(rdb$relation_name), CASE WHEN rdb$view_blr IS NULL THEN 0 ELSE 1 END, NULL
+			FROM rdb$relations WHERE COALESCE(rdb$system_flag, 0) = 0 ORDER BY 1`,
+		// 14 is CHAR, 37 VARCHAR, 261 BLOB, and the numbers with decimals are integers inside.
+		columns: `SELECT TRIM(r.rdb$relation_name), TRIM(r.rdb$field_name), CASE
+				WHEN f.rdb$field_type IN (7, 8, 16, 26) AND f.rdb$field_scale < 0 THEN 'NUMERIC'
+				ELSE CASE f.rdb$field_type WHEN 7 THEN 'SMALLINT' WHEN 8 THEN 'INTEGER' WHEN 10 THEN 'FLOAT' WHEN 12 THEN 'DATE'
+					WHEN 13 THEN 'TIME' WHEN 14 THEN 'CHAR' WHEN 16 THEN 'BIGINT' WHEN 23 THEN 'BOOLEAN' WHEN 24 THEN 'DECFLOAT'
+					WHEN 25 THEN 'DECFLOAT' WHEN 26 THEN 'INT128' WHEN 27 THEN 'DOUBLE PRECISION' WHEN 28 THEN 'TIME WITH TIME ZONE'
+					WHEN 29 THEN 'TIMESTAMP WITH TIME ZONE' WHEN 35 THEN 'TIMESTAMP' WHEN 37 THEN 'VARCHAR'
+					WHEN 261 THEN CASE f.rdb$field_sub_type WHEN 1 THEN 'BLOB SUB_TYPE TEXT' ELSE 'BLOB' END ELSE 'OTHER' END END,
+				CASE WHEN COALESCE(r.rdb$null_flag, f.rdb$null_flag, 0) = 1 THEN 0 ELSE 1 END
+			FROM rdb$relation_fields r JOIN rdb$fields f ON f.rdb$field_name = r.rdb$field_source
+			WHERE COALESCE(r.rdb$system_flag, 0) = 0 ORDER BY r.rdb$relation_name, r.rdb$field_position`,
+		primary: `SELECT TRIM(c.rdb$relation_name), TRIM(s.rdb$field_name)
+			FROM rdb$relation_constraints c JOIN rdb$index_segments s ON s.rdb$index_name = c.rdb$index_name
+			WHERE c.rdb$constraint_type = 'PRIMARY KEY'`,
+		foreign: `SELECT TRIM(c.rdb$relation_name), TRIM(s.rdb$field_name), TRIM(o.rdb$relation_name), TRIM(os.rdb$field_name)
+			FROM rdb$relation_constraints c JOIN rdb$ref_constraints r ON r.rdb$constraint_name = c.rdb$constraint_name
+			JOIN rdb$relation_constraints o ON o.rdb$constraint_name = r.rdb$const_name_uq
+			JOIN rdb$index_segments s ON s.rdb$index_name = c.rdb$index_name
+			JOIN rdb$index_segments os ON os.rdb$index_name = o.rdb$index_name AND os.rdb$field_position = s.rdb$field_position
+			WHERE c.rdb$constraint_type = 'FOREIGN KEY' ORDER BY c.rdb$constraint_name, s.rdb$field_position`,
+		indexes: `SELECT TRIM(i.rdb$relation_name), TRIM(i.rdb$index_name), CASE i.rdb$unique_flag WHEN 1 THEN 1 ELSE 0 END, TRIM(s.rdb$field_name)
+			FROM rdb$indices i JOIN rdb$index_segments s ON s.rdb$index_name = i.rdb$index_name
+			WHERE COALESCE(i.rdb$system_flag, 0) = 0 ORDER BY i.rdb$relation_name, i.rdb$index_name, s.rdb$field_position`,
+		quote: [2]string{`"`, `"`},
+	},
 	// These three have no keys that they enforce, nor indexes.
 	ClickHouse: {
 		tables: `SELECT name, engine LIKE '%View%', total_rows

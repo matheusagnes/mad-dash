@@ -116,6 +116,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   - `lake/`: reads a table in parts, hides what is personal and talks to the engine of `../lake`.
   - `target/`: how a number is doing against what is wanted of it in a period.
   - `dbtest/`: the real databases of the tests that compare answers.
+- `third_party/`: libraries that we had to change, each with the reason in its README. The notices
+  of the drivers are in `DRIVER-LICENSES.txt`, which goes in the image.
 - `tests/contract/`: the cases recorded from PHP. `tests/feature/`: tests through HTTP.
   `tests/docs/`: what the documents promise. `tests/browser/`: does what the browser
   tests cannot wait for, like the hour of an alert.
@@ -128,9 +130,10 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `MD_TEST_POSTGRES=postgres://… go test ./tests/...`: the same tests on PostgreSQL. Use
   a throwaway server: each run leaves a template database behind.
 - `MD_TEST_POSTGRES`, `MD_TEST_MYSQL`, `MD_TEST_MARIADB`, `MD_TEST_CLICKHOUSE` and
-  `MD_TEST_SQLSERVER`, each `scheme://user:password@host:port/database`, make
+  `MD_TEST_SQLSERVER`, or `MD_TEST_ORACLE`, `MD_TEST_ORACLE23`, `MD_TEST_FIREBIRD25`,
+  `MD_TEST_FIREBIRD` and `MD_TEST_FIREBIRD5`, each `scheme://user:password@host:port/database`, make
   `go test ./engine/transport ./engine/sqltext ./engine/sqlgen` try those databases too.
-  SQLite needs none. CI has all but the last. BigQuery and Snowflake are servers inside the
+  SQLite needs none. CI has all but SQL Server. BigQuery and Snowflake are servers inside the
   test.
 - `./typst.sh DIRECTORY` brings Typst, and `npm run build:charts` in `../frontend` the code of
   the charts. Without them their tests are skipped. `MD_TEST_TYPST=DIRECTORY/typst` and

@@ -129,6 +129,7 @@ const (
 	AINoFormula                   = "ai.no_formula"
 	AIEmbedUnavailable            = "ai.embed_unavailable"
 	QueryTimeout                  = "query.timeout"
+	QueryEngineTooOld             = "query.engine_too_old"
 	ServiceNotReady               = "service.not_ready"
 	LakeOff                       = "lake.off"
 	LakeInvalid                   = "lake.invalid"

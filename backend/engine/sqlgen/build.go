@@ -205,7 +205,7 @@ func (w *writer) answer(question Question) (*Query, selection, []sorting, error)
 		}
 		order, err := w.orders(question)
 		if rows.others != nil {
-			whole := selection{from: format("({0}) as {1}", w.rows(rows), raw(w.quote(derivedAlias)))}
+			whole := selection{from: w.aliased(format("({0})", w.rows(rows)), derivedAlias)}
 			for _, column := range query.Columns {
 				whole.columns = append(whole.columns, raw(w.quote(w.mark+column.Key)))
 			}
@@ -345,7 +345,7 @@ func (w *writer) total(p plan, query *Query, wheres []fragment) (fragment, error
 		return raw("max(" + w.quote(totalAlias, fmt.Sprintf("t%d", at[measure])) + ")")
 	}
 
-	return format("cross join ({0}) as {1}", w.selection(rows), raw(w.quote(totalAlias))), nil
+	return format("cross join {0}", w.aliased(format("({0})", w.selection(rows)), totalAlias)), nil
 }
 
 // Rows writes the query for the rows behind a model, with one column for each field. A
@@ -473,7 +473,7 @@ func (w *writer) derive(rows selection, dims []fragment, measures []*measure, wi
 	}
 	rows.columns = append(rows.columns, windows...)
 
-	outer := selection{from: format("({0}) as {1}", w.rows(rows), raw(w.quote(derivedAlias)))}
+	outer := selection{from: w.aliased(format("({0})", w.rows(rows)), derivedAlias)}
 
 	return outer, func(measure *measure) fragment { return measure.aggregate(w.one(measure, places[measure])) }
 }
@@ -513,7 +513,7 @@ func (w *writer) spread(rows selection, dims []fragment, measures []*measure) (s
 			}
 		}
 	}
-	outer := selection{from: format("({0}) as {1}", w.selection(rows), raw(w.quote(derivedAlias)))}
+	outer := selection{from: w.aliased(format("({0})", w.selection(rows)), derivedAlias)}
 
 	return outer, func(measure *measure) fragment {
 		column := func(prefix string) fragment {
