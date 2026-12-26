@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/queue"
 
 	"app/api"
+	"app/boards"
 	"app/engine/block"
 	"app/engine/failure"
 	"app/engine/locale"
