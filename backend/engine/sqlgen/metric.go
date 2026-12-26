@@ -1,10 +1,13 @@
 package sqlgen
 
 import (
+	"cmp"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
+	"app/engine/expr"
 	"app/engine/failure"
 	"app/engine/model"
 )
@@ -25,6 +28,77 @@ type measure struct {
 	condition operand
 	// window is the column that numbers the copies of a row, when there are any.
 	window string
+	// overlaps: a row is in more than one group, so the groups do not add up to the total.
+	overlaps bool
+}
+
+// level is where the rows are put together: in the groups of a query, or all of them.
+type level struct {
+	measures []*measure
+	byName   map[string]*measure
+	visited  map[string]bool
+	written  map[string]fragment
+	// aggregated writes a measure in the SELECT of the answer.
+	aggregated func(*measure) fragment
+}
+
+func newLevel() *level {
+	return &level{byName: map[string]*measure{}, visited: map[string]bool{}, written: map[string]fragment{}}
+}
+
+// gather finds the measures that a metric is made of, and the tables they need.
+func (w *writer) gather(name string, at *level, used *operand) error {
+	if at.visited[name] {
+		return nil
+	}
+	at.visited[name] = true
+	if node := w.model.formulas[name]; node != nil {
+		groups, totals := expr.Metrics(node)
+		for _, part := range groups {
+			if err := w.gather(part, at, used); err != nil {
+				return err
+			}
+		}
+		for _, part := range totals {
+			if err := w.gather(part, w.all, used); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	}
+
+	measure, err := w.measure(w.model.metrics[name])
+	if err != nil {
+		return err
+	}
+	at.byName[name], at.measures = measure, append(at.measures, measure)
+	used.reads(measure.value.tables...)
+	used.reads(measure.condition.tables...)
+
+	return nil
+}
+
+func (w *writer) figures(at *level) names {
+	return names{cmp.Or(w.ratio, w.divide), func(name string) (fragment, error) { return w.figure(name, at) }}
+}
+
+// figure writes the value of a metric.
+func (w *writer) figure(name string, at *level) (fragment, error) {
+	if measure := at.byName[name]; measure != nil {
+		return at.aggregated(measure), nil
+	}
+	if done, ok := at.written[name]; ok {
+		return done, nil
+	}
+	out, err := w.expression(w.model.formulas[name], w.figures(at))
+	if errors.Is(err, errTooLarge) {
+		err = failure.New(failure.InvalidExpression,
+			fmt.Sprintf("Metric '%s' is too large once the metrics it uses are written out.", name), failure.Details("metric", name))
+	}
+	at.written[name] = out
+
+	return out, err
 }
 
 func (w *writer) measure(metric *model.Metric) (*measure, error) {
@@ -125,7 +199,8 @@ func (m *Model) copies(p plan, read []string) []string {
 }
 
 // windows number the copies of the rows that metrics read, for each metric to count only
-// the first. dims are the groups of the query: an order belongs once to each of them.
+// the first. dims are the groups of the query, read from the tables by: an order belongs
+// once to each of them.
 type windows struct {
 	columns      []fragment
 	deduplicated []string
@@ -134,7 +209,7 @@ type windows struct {
 	inflated bool
 }
 
-func (w *writer) windows(p plan, dims []fragment, measures []*measure) (windows, error) {
+func (w *writer) windows(p plan, dims []fragment, by []string, measures []*measure) (windows, error) {
 	var out windows
 	names := map[string]string{}
 	if w.windowsByAlias {
@@ -176,6 +251,9 @@ func (w *writer) windows(p plan, dims []fragment, measures []*measure) (windows,
 
 			continue
 		}
+		measure.overlaps = slices.ContainsFunc(copies, func(copy string) bool {
+			return slices.ContainsFunc(by, func(table string) bool { return w.model.leadsTo(copy, table) })
+		})
 
 		// When the condition differs among the copies, as "orders with item X" does, the
 		// copies it accepts are numbered apart, or the first could be one it leaves out.

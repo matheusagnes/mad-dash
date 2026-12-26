@@ -3,6 +3,7 @@ package sqlgen
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"app/engine/failure"
@@ -14,6 +15,7 @@ import (
 
 const (
 	derivedAlias    = "__md_fan"
+	totalAlias      = "__md_total"
 	rowNumberPrefix = "__md_rn_"
 )
 
@@ -65,11 +67,6 @@ type Column struct {
 	Format *model.Format   `json:"format,omitzero"`
 }
 
-type condition struct {
-	measure *measure
-	filter  model.Filter
-}
-
 // Build writes the query that answers a question for one database.
 func Build(m *Model, question Question, engine string, options Options) (*Query, error) {
 	w, err := newWriter(m, engine, options)
@@ -94,98 +91,83 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 		dims = append(dims, dim.fragment)
 		used.reads(dim.tables...)
 	}
+	by := slices.Clone(used.tables)
 
-	var measures []*measure
-	byName := map[string]*measure{}
-	measureOf := func(name string) (*measure, error) {
-		if known := byName[name]; known != nil {
-			return known, nil
-		}
-		measure, err := w.measure(m.metrics[name])
-		if err != nil {
-			return nil, err
-		}
-		byName[name] = measure
-		measures = append(measures, measure)
-		used.reads(measure.value.tables...)
-		used.reads(measure.condition.tables...)
-
-		return measure, nil
+	groups := newLevel()
+	w.all = groups
+	if len(dims) > 0 {
+		w.all = newLevel()
 	}
-
-	var selected []*measure
-	for i, name := range question.Metrics {
-		metric := m.metrics[name]
-		if metric == nil {
+	for _, name := range question.Metrics {
+		if m.metrics[name] == nil {
 			return nil, m.UnknownMetric(name)
 		}
-		measure, err := measureOf(name)
-		if err != nil {
+		if err := w.gather(name, groups, &used); err != nil {
 			return nil, err
 		}
-		selected = append(selected, measure)
-		query.Columns = append(query.Columns, Column{
-			Key: fmt.Sprintf("m%d", i), Ref: name, Label: metric.Label, Type: model.Number,
-			Format: metric.Format(m.fields[metric.Field]),
-		})
 	}
 
 	var wheres []fragment
-	var havings []condition
+	var havings []model.Filter
 	for _, filter := range question.Filters {
-		if m.metrics[filter.Field] == nil {
-			where, err := w.where(filter)
-			if err != nil {
+		if m.metrics[filter.Field] != nil {
+			if err := w.gather(filter.Field, groups, &used); err != nil {
 				return nil, err
 			}
-			wheres = append(wheres, where.fragment)
-			used.reads(where.tables...)
+			havings = append(havings, filter)
 
 			continue
 		}
-		measure, err := measureOf(filter.Field)
+		where, err := w.where(filter)
 		if err != nil {
 			return nil, err
 		}
-		havings = append(havings, condition{measure, filter})
+		wheres = append(wheres, where.fragment)
+		used.reads(where.tables...)
 	}
 
 	p := m.plan(used.tables)
-	windows, err := w.windows(p, dims, measures)
+	rows, columns, err := w.grouped(p, query, wheres, dims, by, groups)
 	if err != nil {
 		return nil, err
 	}
-	query.Inflated, query.Deduplicated = windows.inflated, windows.deduplicated
-
-	rows, err := w.read(p, query)
-	if err != nil {
-		return nil, err
-	}
-	rows.where = wheres
-
-	// A database only accepts "group by a || ?" for a selected "a || ?" when it knows both
-	// values to be the same, and it does not. Grouping by a column of a subquery works.
-	derived := len(windows.columns) > 0
-	for _, dim := range dims {
-		derived = derived || len(dim.args) > 0
-	}
-	aggregated := (*measure).direct
-	if derived {
-		rows, aggregated = w.derive(rows, dims, measures, windows.columns)
-	}
-
-	for i, dim := range dims {
-		if derived {
-			dim = raw(w.quote(derivedAlias, fmt.Sprintf("d%d", i)))
+	if w.all != groups && len(w.all.measures) > 0 {
+		total, err := w.total(p, query, wheres)
+		if err != nil {
+			return nil, err
 		}
-		rows.columns = append(rows.columns, w.as(dim, "d", i))
-		rows.group = append(rows.group, dim)
+		rows.joins = append(rows.joins, total)
 	}
-	for i, measure := range selected {
-		rows.columns = append(rows.columns, w.as(aggregated(measure), "m", i))
+
+	for i, column := range columns {
+		rows.columns = append(rows.columns, w.as(column, "d", i))
+		rows.group = append(rows.group, column)
 	}
-	for _, having := range havings {
-		condition, err := w.having(aggregated(having.measure), having.filter)
+	for i, name := range question.Metrics {
+		figure, err := w.figure(name, groups)
+		if err != nil {
+			return nil, err
+		}
+		rows.columns = append(rows.columns, w.as(figure, "m", i))
+
+		metric := m.metrics[name]
+		column := Column{
+			Key: fmt.Sprintf("m%d", i), Ref: name, Label: metric.Label, Type: model.Number, Format: metric.Format(m.fields[metric.Field]),
+		}
+		if measure := groups.byName[name]; measure != nil && measure.overlaps {
+			if column.Format == nil {
+				column.Format = &model.Format{Kind: "number"}
+			}
+			column.Format.NoSum = true
+		}
+		query.Columns = append(query.Columns, column)
+	}
+	for _, filter := range havings {
+		figure, err := w.figure(filter.Field, groups)
+		if err != nil {
+			return nil, err
+		}
+		condition, err := w.having(figure, filter)
 		if err != nil {
 			return nil, err
 		}
@@ -208,6 +190,61 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 	query.SQL, query.Args = sql.sql, sql.args
 
 	return query, nil
+}
+
+// grouped starts the SELECT that puts the rows of a plan together by some groups. It gives
+// the columns with the groups, and the level how to write its measures.
+func (w *writer) grouped(p plan, query *Query, wheres, dims []fragment, by []string, at *level) (selection, []fragment, error) {
+	windows, err := w.windows(p, dims, by, at.measures)
+	if err != nil {
+		return selection{}, nil, err
+	}
+	query.Inflated = query.Inflated || windows.inflated
+	for _, table := range windows.deduplicated {
+		if !slices.Contains(query.Deduplicated, table) {
+			query.Deduplicated = append(query.Deduplicated, table)
+		}
+	}
+	rows, err := w.read(p, query)
+	if err != nil {
+		return selection{}, nil, err
+	}
+	rows.where = wheres
+
+	// A database only accepts "group by a || ?" for a selected "a || ?" when it knows both
+	// values to be the same, and it does not. Grouping by a column of a subquery works.
+	if len(windows.columns) == 0 && !slices.ContainsFunc(dims, func(dim fragment) bool { return len(dim.args) > 0 }) {
+		at.aggregated = (*measure).direct
+
+		return rows, dims, nil
+	}
+	rows, at.aggregated = w.derive(rows, dims, at.measures, windows.columns)
+	columns := make([]fragment, len(dims))
+	for i := range dims {
+		columns[i] = raw(w.quote(derivedAlias, fmt.Sprintf("d%d", i)))
+	}
+
+	return rows, columns, nil
+}
+
+// total joins every group to one row with the metrics of all of them, read from the same
+// rows. A window over the groups would only add up, and an average or a count of different
+// values is not a sum.
+func (w *writer) total(p plan, query *Query, wheres []fragment) (fragment, error) {
+	rows, _, err := w.grouped(p, query, wheres, nil, nil, w.all)
+	if err != nil {
+		return fragment{}, err
+	}
+	at := map[*measure]int{}
+	for i, measure := range w.all.measures {
+		rows.columns = append(rows.columns, w.as(w.all.aggregated(measure), "t", i))
+		at[measure] = i
+	}
+	w.all.aggregated = func(measure *measure) fragment {
+		return raw("max(" + w.quote(totalAlias, fmt.Sprintf("t%d", at[measure])) + ")")
+	}
+
+	return format("cross join ({0}) as {1}", w.selection(rows), raw(w.quote(totalAlias))), nil
 }
 
 // Rows writes the query for the rows behind a model, with one column for each field. A
@@ -268,6 +305,7 @@ func newWriter(m *Model, engine string, options Options) (*writer, error) {
 func (w *writer) read(p plan, query *Query) (selection, error) {
 	var rows selection
 	var err error
+	query.Joined = nil
 	if rows.from, err = w.from(); err != nil {
 		return rows, err
 	}

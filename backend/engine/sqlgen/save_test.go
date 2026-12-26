@@ -21,6 +21,10 @@ func TestEveryRecordedModel(t *testing.T) {
 		if err != nil && refusal(t, err).Message == "tables[0].key[0] must be a text." {
 			return
 		}
+		// We also tell the way around a circle.
+		if err != nil && strings.HasPrefix(refusal(t, err).Message, "Circular reference detected in field 'a': a → ") {
+			return
+		}
 		if refusedAsRecorded(t, c, err) {
 			return
 		}

@@ -17,6 +17,8 @@ type writer struct {
 	*dialect
 	model    *Model
 	resolved map[string]operand
+	// all is where the metrics inside a total(...) are put together.
+	all *level
 }
 
 // operand is a value and the tables it is read from.
@@ -53,12 +55,12 @@ func (w *writer) field(name string) (operand, error) {
 		out = operand{raw(w.quote(table, field.Column)), []string{table}}
 	} else {
 		var err error
-		out.fragment, err = w.expression(node, func(reference string) (fragment, error) {
+		out.fragment, err = w.expression(node, names{w.divide, func(reference string) (fragment, error) {
 			inner, err := w.field(reference)
 			out.reads(inner.tables...)
 
 			return inner.fragment, err
-		})
+		}})
 		if errors.Is(err, errTooLarge) {
 			err = failure.New(failure.InvalidExpression,
 				fmt.Sprintf("Field '%s' is too large once the fields it refers to are written out.", name),
@@ -78,7 +80,13 @@ func (w *writer) unknownField(message, name string, candidates []string) error {
 		failure.Details("field", name, "suggestion", model.Suggest(name, candidates)))
 }
 
-func (w *writer) expression(node expr.Node, field func(string) (fragment, error)) (fragment, error) {
+// names is what the names in an expression stand for, and how two of them are divided.
+type names struct {
+	divide string
+	value  func(string) (fragment, error)
+}
+
+func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 	// The first error is kept, so that the cases below can write their operands in place.
 	var failed error
 	write := func(node expr.Node) fragment {
@@ -86,7 +94,7 @@ func (w *writer) expression(node expr.Node, field func(string) (fragment, error)
 			return fragment{}
 		}
 		var out fragment
-		out, failed = w.expression(node, field)
+		out, failed = w.expression(node, names)
 
 		return out
 	}
@@ -110,7 +118,7 @@ func (w *writer) expression(node expr.Node, field func(string) (fragment, error)
 	case *expr.Null:
 		out = raw("null")
 	case *expr.Field:
-		out, failed = field(node.Name)
+		out, failed = names.value(node.Name)
 	case *expr.Unary:
 		if node.Op == "not" {
 			out = format("(not {0})", write(node.Operand))
@@ -121,7 +129,7 @@ func (w *writer) expression(node expr.Node, field func(string) (fragment, error)
 		left, right := write(node.Left), write(node.Right)
 		switch {
 		case node.Op == "/":
-			out = format(w.divide, left, right)
+			out = format(names.divide, left, right)
 		case node.Op == "%":
 			out = format(w.modulo, left, right)
 		default:
@@ -146,6 +154,8 @@ func (w *writer) expression(node expr.Node, field func(string) (fragment, error)
 		out = format("{0} end)", out)
 	case *expr.Cast:
 		out = format(w.casts[node.Type], write(node.Operand))
+	case *expr.Total:
+		out, failed = w.expression(node.Operand, w.figures(w.all))
 	case *expr.Extract:
 		out = w.extractUnit(node.Unit, write(node.Operand))
 	case *expr.DateDiff:
@@ -193,12 +203,12 @@ func (w *writer) branch(result fragment, number bool) fragment {
 // isNumber tells whether an expression gives a number, as far as its text says.
 func (m *Model) isNumber(node expr.Node) bool {
 	switch node := node.(type) {
-	case *expr.Number, *expr.Extract, *expr.DateDiff:
+	case *expr.Number, *expr.Extract, *expr.DateDiff, *expr.Total:
 		return true
 	case *expr.Field:
 		field := m.fields[node.Name]
 
-		return field != nil && field.Type == model.Number
+		return field != nil && field.Type == model.Number || m.metrics[node.Name] != nil
 	case *expr.Unary:
 		return node.Op == "-"
 	case *expr.Binary:

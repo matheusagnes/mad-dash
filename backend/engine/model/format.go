@@ -11,6 +11,8 @@ type FormatOptions struct {
 type Format struct {
 	Kind          string `json:"kind"`
 	FormatOptions `json:",inline"`
+	// NoSum: several of them do not add up to the one of all, as averages do not.
+	NoSum bool `json:"noSum,omitzero"`
 }
 
 var formatKinds = map[string]string{
@@ -22,28 +24,38 @@ var formatKinds = map[string]string{
 }
 
 // Format is nil when the meaning of the field asks for no special presentation.
-func (f *Field) Format() *Format {
-	kind, ok := formatKinds[f.SemanticType]
+func (f *Field) Format() *Format { return formatOf(f.SemanticType, f.FormatOptions) }
+
+func formatOf(semanticType string, options *FormatOptions) *Format {
+	kind, ok := formatKinds[semanticType]
 	if !ok {
 		return nil
 	}
 	format := &Format{Kind: kind}
-	if f.FormatOptions != nil {
-		format.FormatOptions = *f.FormatOptions
+	if options != nil {
+		format.FormatOptions = *options
 	}
 
 	return format
 }
 
-// Format follows the field the metric reads, nil for all rows: the average of an amount
-// is an amount. A count is always a plain number.
+// Format follows the field the metric reads, nil for all rows, unless the metric says how
+// it is written: the average of an amount is an amount. A count is always a plain number.
 func (m *Metric) Format(field *Field) *Format {
-	switch {
-	case m.Agg == Count || m.Agg == CountDistinct:
-		return &Format{Kind: "number"}
-	case field == nil:
-		return nil
+	format := formatOf(m.SemanticType, m.FormatOptions)
+	counts := m.Agg == Count || m.Agg == CountDistinct
+	if format == nil && field != nil && !counts {
+		format = field.Format()
+	}
+	if format == nil && (counts || !m.Adds() && (field == nil || field.Type == Number)) {
+		format = &Format{Kind: "number"}
+	}
+	if format != nil {
+		format.NoSum = !m.Adds()
 	}
 
-	return field.Format()
+	return format
 }
+
+// Adds tells whether the metric of several groups is the sum of theirs.
+func (m *Metric) Adds() bool { return m.Agg == Sum || m.Agg == Count }

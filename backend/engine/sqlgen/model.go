@@ -27,6 +27,7 @@ type Model struct {
 	fields     map[string]*model.Field
 	nodes      map[string]expr.Node // of calculated fields
 	metrics    map[string]*model.Metric
+	formulas   map[string]expr.Node // of the metrics that are made of others
 	primary    string
 	parents    map[string]edge // the join that brings each table but the primary
 	order      []string        // tables but the primary, each after its parent
@@ -52,6 +53,7 @@ func Prepare(definition model.Definition) (*Model, error) {
 		fields:     checked.Fields,
 		nodes:      checked.Expressions,
 		metrics:    checked.Metrics,
+		formulas:   checked.Calculations,
 		primary:    definition.Primary,
 		parents:    map[string]edge{},
 	}
@@ -156,6 +158,40 @@ func (m *Model) With(metrics ...model.Metric) (*Model, error) {
 // Field and Metric are nil when the model has none of that name.
 func (m *Model) Field(name string) *model.Field   { return m.fields[name] }
 func (m *Model) Metric(name string) *model.Metric { return m.metrics[name] }
+
+// Parts are the metrics that a metric is made of, each once: itself, unless it has an
+// expression.
+func (m *Model) Parts(name string) []*model.Metric {
+	var parts []*model.Metric
+	seen := map[string]bool{}
+	var walk func(string)
+	walk = func(name string) {
+		if seen[name] {
+			return
+		}
+		seen[name] = true
+		node := m.formulas[name]
+		if node == nil {
+			parts = append(parts, m.metrics[name])
+
+			return
+		}
+		for _, part := range expr.Fields(node) {
+			walk(part)
+		}
+	}
+	walk(name)
+
+	return parts
+}
+
+// IsSensitive tells whether a small error in the parts of a metric can make a large one in
+// it, or decide otherwise.
+func (m *Model) IsSensitive(name string) bool {
+	node := m.formulas[name]
+
+	return node != nil && (expr.IsSensitive(node) || slices.ContainsFunc(expr.Fields(node), m.IsSensitive))
+}
 
 // UnknownMetric is the error for a name that is not of a metric.
 func (m *Model) UnknownMetric(name string) error {

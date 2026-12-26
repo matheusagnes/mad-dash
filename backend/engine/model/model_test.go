@@ -21,7 +21,14 @@ func TestFormatOfEveryRecordedMetric(t *testing.T) {
 		if err := json.Unmarshal(c.In["metric"], &metric); err != nil {
 			t.Fatal(err)
 		}
-		compareFormat(t, c, metric.Format(field(t, c.In["baseField"])))
+		format := metric.Format(field(t, c.In["baseField"]))
+		if format != nil && !metric.Adds() {
+			// PHP did not say that these cannot be added up, and gave none to a plain number.
+			if format.NoSum = false; *format == (Format{Kind: "number"}) && string(c.Out) == "null" {
+				format = nil
+			}
+		}
+		compareFormat(t, c, format)
 	})
 }
 
