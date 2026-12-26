@@ -53,6 +53,7 @@ import { ViewActions } from '../components/ViewActions';
 import { TabBar } from '../components/TabBar';
 import { useEditorStore } from '../editor-store';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
+import { useLiveCards } from '../hooks/useLiveCards';
 import { usePictures } from '../hooks/usePictures';
 import { useHasCustomers } from '@/features/customers/queries';
 import { useChooseTemplate } from '@/features/templates/queries';
@@ -173,6 +174,7 @@ export function DashboardViewPage() {
   const hasCustomers = useHasCustomers();
   const choose = useChooseTemplate(ulid);
   const loadPicture = usePictures(ulid);
+  const loadLive = useLiveCards(ulid);
   useDashboardLook(dashboard?.look);
 
   // Auto-refresh: re-run every render query of THIS dashboard. Paused while
@@ -494,6 +496,7 @@ export function DashboardViewPage() {
 
       <Canvas
         loadPicture={loadPicture}
+        loadLive={loadLive}
         gap={gapOf(dashboard.look)}
         dashUlid={ulid}
         doc={doc}

@@ -32,8 +32,8 @@ type User struct {
 	// RefusedProviders are the ones that the person does not want to open the account. Without
 	// it, the next sign-in there would link the same address again.
 	RefusedProviders *db.JSON[[]Method] `json:"-"`
-	CreatedAt             time.Time  `json:"-"`
-	UpdatedAt             time.Time  `json:"-"`
+	CreatedAt        time.Time          `json:"-"`
+	UpdatedAt        time.Time          `json:"-"`
 
 	// The next ones are about the session of the request. OnlyIn is the one organization it
 	// works in, or zero for all the ones of the person but EndedIn.

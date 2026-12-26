@@ -6,6 +6,7 @@ import { SheetCardDialog } from '../components/SheetCardDialog';
 import { errorText } from '@/lib/error-text';
 import { useDashboardLook } from '@/features/brand/studio-look';
 import { ThemeSelect } from '@/features/brand/ThemeSelect';
+import { useLiveCards } from '../hooks/useLiveCards';
 import { usePictures } from '../hooks/usePictures';
 import type { AnyLayoutItem, DashboardTab, TextItem } from '../types';
 import { DuplicateTabDialog } from '../components/DuplicateTabDialog';
@@ -110,6 +111,8 @@ function DashboardEditor() {
   const dashboard = query.data;
   const updateMutation = useUpdateDashboard(ulid);
   const loadPicture = usePictures(ulid, true);
+  // In the studio a card may not be saved yet.
+  const loadLive = useLiveCards(ulid, true);
   useDashboardLook(dashboard?.look);
 
   const draftLayout = useEditorStore((s) => s.draftLayout);
@@ -399,6 +402,8 @@ function DashboardEditor() {
             savedLayout={dashboard.layout}
             filterDefs={dashboard.filters}
             loadPicture={loadPicture}
+            loadLive={inside === null ? undefined : loadLive}
+            isInside={inside !== null}
             onAddWidget={() => setAddOpen(true)}
             onAddLink={() => setLink('new')}
             onAddPicture={() => setLink('picture')}
@@ -420,6 +425,8 @@ function DashboardEditor() {
 
             <Canvas
               loadPicture={loadPicture}
+              loadLive={inside === null ? undefined : loadLive}
+              isInside={inside !== null}
               gap={gapOf(dashboard.look)}
               dashUlid={ulid}
               doc={doc}

@@ -60,7 +60,7 @@ beforeEach(() => {
   );
 });
 
-function Editor() {
+function Editor({ isInside = false }) {
   const draft = useEditorStore((s) => s.draftLayout);
   const words = useEditorStore((s) => s.draftWords);
   return (
@@ -69,6 +69,7 @@ function Editor() {
       doc={{ tabs: [], items: draft ?? [], ...words }}
       savedLayout={saved}
       filterDefs={[]}
+      isInside={isInside}
       loadPicture={() => Promise.reject(new Error('none'))}
       onAddWidget={() => useEditorStore.getState().addWidget('w2')}
       onAddLink={() => {}}
@@ -135,4 +136,16 @@ it('writes a new text where it was asked for, with a ready sentence about a ques
   );
   await user.click(screen.getByRole('button', { name: 'Pronto' }));
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+});
+
+it('makes no picture in the page of another system', async () => {
+  const user = userEvent.setup();
+  renderWithProviders(<Editor isInside />);
+  await user.click(await screen.findByRole('button', { name: i18n.t('documents:add.label') }));
+  expect(
+    screen.getByRole('menuitem', { name: i18n.t('documents:add.analysis') }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole('menuitem', { name: i18n.t('documents:add.image') }),
+  ).not.toBeInTheDocument();
 });

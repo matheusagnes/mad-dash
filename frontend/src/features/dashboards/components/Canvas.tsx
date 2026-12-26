@@ -37,6 +37,7 @@ import { todayIn } from '@/shared/period/period';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { useEditorStore } from '../editor-store';
+import type { LiveShown } from '@/shared/layout/LiveCard';
 import { useFigures } from '../queries';
 import {
   fromGridLayout,
@@ -85,10 +86,13 @@ interface Props {
   onTextRemove?: (id: string) => void;
   /** Brings the picture of a card. It has to stay the same function. */
   loadPicture?: (picture: string) => Promise<Blob>;
+  /** Brings a live card by its id, for who only reads the ones of this dashboard. */
+  loadLive?: (item: string, locale: string) => Promise<LiveShown>;
   /** The pixels between two cards. */
   gap?: number;
   /** Opens the dialog of a card that is a link or a picture. */
   onLinkEdit?: (item: TextItem) => void;
+  isInside?: boolean;
   onArrange?: (item: AnyLayoutItem) => void;
   /** How many conversations go on about each card and text, for who may open them. */
   comments?: Record<string, number>;
@@ -113,6 +117,8 @@ export function Canvas({
   onTextRemove,
   onLinkEdit,
   loadPicture,
+  loadLive,
+  isInside,
   gap = GRID_GAP,
   onArrange,
   savedLayout,
@@ -192,6 +198,8 @@ export function Canvas({
         onRemove={onTextRemove}
         onLinkEdit={onLinkEdit}
         loadPicture={loadPicture}
+        loadLive={loadLive}
+        isInside={isInside}
         fill={fill}
         url={item.url && fillAddress(item.url, filterDefs, filterValues)}
         filters={<CardFilterControls dashUlid={dashUlid} defs={filterDefs} at={item.id} />}

@@ -49,8 +49,8 @@ import (
 	"app/handlers/organizations"
 	"app/handlers/questions"
 	"app/handlers/reference"
-	"app/handlers/regions"
 	"app/handlers/referrals"
+	"app/handlers/regions"
 	"app/handlers/rowpolicies"
 	"app/handlers/search"
 	"app/handlers/semanticcode"
@@ -556,6 +556,7 @@ func boards(route *routing.Router) {
 		route.Get("/{ulid}/pictures/{picture}", dashboards.Picture).Name("pictures.show")
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/filters/{key}/options", dashboards.Options).Name("filters.options")
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/figures", dashboards.Figures).Name("figures.index")
+		route.Get("/{ulid}/live/{item}", dashboards.LiveCard).Name("live.show")
 		route.Middleware(access.ThrottleQueries{}).Post("/{ulid}/exports", exports.StoreBoard).Name("exports.store")
 		route.Put("/{ulid}/chosen-filters", dashboards.KeepChosen).Name("chosen-filters.update")
 		route.Delete("/{ulid}/chosen-filters", dashboards.ForgetChosen).Name("chosen-filters.destroy")
