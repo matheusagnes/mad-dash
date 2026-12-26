@@ -15,7 +15,7 @@ export function PeriodGoalPanel({ dataset }: { dataset: Dataset | null }) {
   const model = useBuilderStore((s) => s.draft.model);
   const [editing, setEditing] = useState(false);
   const { t } = useTranslation('builder');
-  const { data: goals = [] } = useGoals();
+  const { data: goals = [] } = useGoals(editing || Boolean(model.goal));
   const sets = goals.filter(
     (goal) => goal.dataset.ulid === model.datasetUlid && goal.metric === model.metrics[0]?.ref,
   );

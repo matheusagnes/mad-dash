@@ -31,9 +31,10 @@ export function GoalsEditor({ columns }: { columns: ShownColumn[] }) {
   const type = useBuilderStore((s) => s.draft.display.type);
   const goals = useBuilderStore((s) => s.draft.display.style.goals) ?? [];
   const dataset = useBuilderStore((s) => (s.kind === 'model' ? s.draft.model.datasetUlid : null));
-  const { data: allSets = [] } = useGoals();
   const hasPeriodGoal = useBuilderStore((s) => s.kind === 'model' && s.draft.model.goal);
-  if (!GOALS.includes(type) || hasPeriodGoal) return null;
+  const isShown = GOALS.includes(type) && !hasPeriodGoal;
+  const { data: allSets = [] } = useGoals(isShown && dataset !== null);
+  if (!isShown) return null;
 
   const numbers = columns.filter((column) => column.isNumber);
   const sets = allSets.filter(
