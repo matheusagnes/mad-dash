@@ -85,20 +85,36 @@ function toHit(k: DrillKeyRecord | undefined): DrillHit | null {
 }
 
 /**
- * Drill hit for an ECharts data-point click (`dataIndex` indexes the item /
- * category / x position for every chart shape we emit).
+ * Drill hit for an ECharts data-point click: `dataIndex` indexes the item, the
+ * category or the x position.
  */
-export function chartHit(block: Block, dataIndex: number): DrillHit | null {
+export function chartHit(
+  block: Block,
+  { dataIndex, data }: { dataIndex: number; data?: unknown },
+): DrillHit | null {
   switch (block.type) {
     case 'bar':
     case 'donut':
+    case 'pie':
+    case 'map_br':
       return toHit(block.data[dataIndex]?.k);
     case 'funnel':
+    case 'waterfall':
       return toHit(block.steps[dataIndex]?.k);
     case 'bars':
     case 'line':
     case 'area':
       return toHit(block.k?.[dataIndex]);
+    // These have no list of points: each one carries its own keys.
+    case 'heatmap':
+    case 'calendar':
+    case 'boxplot':
+    case 'treemap':
+    case 'sunburst':
+    case 'sankey':
+      return isObj(data) && isObj(data.k) ? toHit(data.k as DrillKeyRecord) : null;
+    case 'gantt':
+      return toHit(block.tasks[dataIndex]?.k);
     default:
       return null;
   }

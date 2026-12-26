@@ -23,8 +23,10 @@ export type VizAccept = { ok: true } | { ok: false; reasonKey: string };
  * grouping plays the label column, the aggregates play the value columns.
  */
 export function questionMapping(question: ExploreQuestion): WellMapping {
+  const groups = question.steps.filter(isGroupStep).map((step) => step.field);
   return {
-    labelCol: question.steps.find(isGroupStep)?.field ?? null,
+    labelCol: groups[0] ?? null,
+    groupCols: groups.slice(1),
     valueCols: question.steps.filter(isAggregateStep).map((step) => step.metric),
     calculations: questionCalculations(question.steps).map((calculation) => calculation.name),
   };

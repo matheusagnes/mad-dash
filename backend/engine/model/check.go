@@ -43,7 +43,7 @@ var meanings = []struct {
 	name string
 	of   FieldType
 }{
-	{"currency", Number}, {"percent", Number}, {"quantity", Number},
+	{"currency", Number}, {"percent", Number}, {"quantity", Number}, {"duration", Number},
 	{"country", String}, {"url", String}, {"email", String}, {"identifier", String},
 }
 
@@ -385,6 +385,22 @@ func checkOptions(options *FormatOptions, semanticType, at string, mismatch, wro
 	}
 	if options.Decimals != nil && (*options.Decimals < 0 || *options.Decimals > maxDecimals) {
 		return invalid(wrong, "%s.decimals must be an integer between 0 and %d.", at, maxDecimals)
+	}
+	if options.Unit != "" {
+		if semanticType != "duration" {
+			return invalid(mismatch, `%s.unit requires semanticType "duration".`, at)
+		}
+		if err := oneOf(TimeUnits, options.Unit, wrong, "%s.unit", at); err != nil {
+			return err
+		}
+	}
+	if options.Scale != nil && !Scales(*options.Scale) {
+		return invalid(wrong, "%s.scale must be a number other than zero.", at)
+	}
+	for name, text := range map[string]string{"prefix": options.Prefix, "suffix": options.Suffix} {
+		if len([]rune(text)) > MaxAffix {
+			return invalid(wrong, "%s.%s must have at most %d characters.", at, name, MaxAffix)
+		}
 	}
 
 	return nil

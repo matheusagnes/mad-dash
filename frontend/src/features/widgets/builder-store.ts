@@ -33,7 +33,7 @@ import {
 } from './lib/pivot-spec';
 import type { Calculation } from './lib/calculations';
 import { specHash } from './lib/spec-hash';
-import { deriveMap, mappingFromSpec } from './lib/spec-map';
+import { deriveMap, drawnMapping, groupsOf, mappingFromSpec } from './lib/spec-map';
 import { vizMeta } from './viz-registry';
 import {
   isModelSpec,
@@ -229,15 +229,19 @@ const pruned = (model: ModelDraft): ModelDraft => {
   return { ...model, orderBy: model.orderBy.filter((o) => declared.has(o.ref)) };
 };
 
+function withGroups(mapping: WellMapping, groups: string[]): WellMapping {
+  return { ...mapping, labelCol: groups[0] ?? null, groupCols: groups.slice(1) };
+}
+
 /** The canonical spec derived from a draft (backend WidgetSpec shape). */
 export function draftSpec(draft: BuilderDraft, kind?: 'sql'): SqlWidgetSpec;
 export function draftSpec(draft: BuilderDraft, kind: 'model'): ModelWidgetSpec;
 export function draftSpec(draft: BuilderDraft, kind: 'pivot'): PivotWidgetSpec;
 export function draftSpec(draft: BuilderDraft, kind: WidgetKind): WidgetSpec;
 export function draftSpec(draft: BuilderDraft, kind: WidgetKind = 'sql'): WidgetSpec {
-  if (kind === 'pivot') return pivotDraftSpec(draft.pivot, draft.display.drill);
+  if (kind === 'pivot') return pivotDraftSpec(draft.pivot, draft.display);
   if (kind === 'model') return modelDraftSpec(draft.model, draft.display, draft.limit);
-  const map = deriveMap(draft.display.type, draft.mapping);
+  const map = deriveMap(draft.display.type, drawnMapping(draft.mapping, draft.display.style));
   return {
     sql: draft.sql.lastRunText ?? draft.sql.text,
     params: draft.params,
@@ -288,6 +292,7 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
     if (args.spec && isPivotSpec(args.spec)) {
       draft.pivot = hydratePivotDraft(args.spec, draft.pivot.datasetUlid);
       if (args.spec.display?.drill) draft.display.drill = args.spec.display.drill;
+      draft.display.style = args.spec.display?.style ?? {};
     } else if (args.spec && isModelSpec(args.spec)) {
       const hydrated = hydrateModelDraft(args.spec, draft.model.datasetUlid);
       draft.model = hydrated.model;
@@ -380,7 +385,11 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
 
   addColumn: (well, col) =>
     get().commit((draft) => {
-      if (well === 'dimension') return { mapping: { ...draft.mapping, labelCol: col } };
+      if (well === 'dimension') {
+        const groups = groupsOf(draft.mapping);
+        if (groups.includes(col)) return {};
+        return { mapping: withGroups(draft.mapping, [...groups, col]) };
+      }
       if (draft.mapping.valueCols.includes(col)) return {};
       return { mapping: { ...draft.mapping, valueCols: [...draft.mapping.valueCols, col] } };
     }),
@@ -388,8 +397,14 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
   removeColumn: (well, col) =>
     get().commit((draft) => {
       if (well === 'dimension') {
-        return draft.mapping.labelCol === col
-          ? { mapping: { ...draft.mapping, labelCol: null } }
+        const groups = groupsOf(draft.mapping);
+        return groups.includes(col)
+          ? {
+              mapping: withGroups(
+                draft.mapping,
+                groups.filter((c) => c !== col),
+              ),
+            }
           : {};
       }
       return {

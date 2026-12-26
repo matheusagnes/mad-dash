@@ -1,13 +1,56 @@
 package model
 
+import "math"
+
 // FormatOptions says how a number is written. Nil means nobody chose.
 type FormatOptions struct {
 	Currency string `json:"currency,omitzero"`
 	Decimals *int   `json:"decimals,omitzero"`
 	Compact  *bool  `json:"compact,omitzero"`
+	Prefix   string `json:"prefix,omitzero"`
+	Suffix   string `json:"suffix,omitzero"`
+	// Scale multiplies the number as it is written, so that cents are read as an amount.
+	Scale *float64 `json:"scale,omitzero"`
+	// Unit is what a duration is counted in.
+	Unit TimeUnit `json:"unit,omitzero"`
+	// Date is how much of a date is written.
+	Date DateStyle `json:"date,omitzero"`
 }
 
-// Format is what a chart or a table column needs to know to present a value.
+type (
+	TimeUnit  string
+	DateStyle string
+)
+
+var (
+	TimeUnits  = []TimeUnit{"milliseconds", "seconds", "minutes", "hours", "days"}
+	DateStyles = []DateStyle{"short", "medium", "long", "weekday", "day_month", "month", "month_long", "quarter", "year"}
+)
+
+// MaxAffix is the longest prefix or suffix, in characters.
+const MaxAffix = 12
+
+// Scales tells whether a number may multiply others.
+func Scales(by float64) bool { return by != 0 && !math.IsNaN(by) && !math.IsInf(by, 0) }
+
+// Seconds of one of the unit. A duration without one is in seconds.
+func (u TimeUnit) Seconds() float64 {
+	switch u {
+	case "milliseconds":
+		return 0.001
+	case "minutes":
+		return 60
+	case "hours":
+		return 3600
+	case "days":
+		return 86400
+	}
+
+	return 1
+}
+
+// Format is what a chart or a table column needs to know to present a value. Kind is number,
+// currency, percent, duration, date, url or email.
 type Format struct {
 	Kind          string `json:"kind"`
 	FormatOptions `json:",inline"`
@@ -21,6 +64,7 @@ var formatKinds = map[string]string{
 	"currency": "currency",
 	"percent":  "percent",
 	"quantity": "number",
+	"duration": "duration",
 	"url":      "url",
 	"email":    "email",
 }

@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { KpisBlock } from './types';
 import { canonicalValue } from './format';
+import { LookChip } from './Look';
 import { Comparisons } from './Comparisons';
 import { InfoHint } from './InfoHint';
 
@@ -41,6 +42,7 @@ export function Kpis({ block }: { block: KpisBlock }) {
                 ) : null}
                 {k.sub ? <span className="kpi-sub">{k.sub}</span> : null}
               </div>
+              <LookChip look={k.look} />
               <Comparisons items={k.comparisons} empty={empty} />
             </div>
           );

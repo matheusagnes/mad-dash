@@ -215,6 +215,11 @@ func format(options *model.FormatOptions) *yaml.Node {
 	if options.Compact != nil {
 		pairs = append(pairs, "compact", exact(*options.Compact))
 	}
+	pairs = append(pairs, "prefix", options.Prefix, "suffix", options.Suffix)
+	if options.Scale != nil {
+		pairs = append(pairs, "scale", *options.Scale)
+	}
+	pairs = append(pairs, "unit", string(options.Unit))
 
 	return mapping(pairs...)
 }

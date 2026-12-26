@@ -29,6 +29,7 @@ import {
   JOIN_TYPES,
   METRIC_AGGS,
   SEMANTIC_TYPES,
+  TIME_UNITS,
   isCalculatedField,
   isCalculatedMetric,
   isNumericSemanticType,
@@ -45,13 +46,17 @@ const semanticShape = {
       currency: z.enum(CURRENCIES).optional(),
       decimals: z.number().int().min(0).max(6).optional(),
       compact: z.boolean().optional(),
+      prefix: z.string().max(12).optional(),
+      suffix: z.string().max(12).optional(),
+      scale: z.number().optional(),
+      unit: z.enum(TIME_UNITS).optional(),
     })
     .optional(),
 };
 
 /**
  * Pairing rules the backend enforces on semanticType/formatOptions:
- * - currency|percent|quantity only on `number`, country|url|email|identifier
+ * - currency|percent|quantity|duration only on `number`, country|url|email|identifier
  *   only on `string`
  * - formatOptions requires a semanticType, and only a NUMERIC one
  * - formatOptions.currency requires semanticType === 'currency'

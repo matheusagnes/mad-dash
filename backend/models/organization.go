@@ -65,8 +65,41 @@ func (o *Organization) Locale() *string {
 	return nil
 }
 
-// Speak chooses the language, or none with nil. The other settings stay.
+// Palette are the colors of the charts, or nil for the ones of the product.
+func (o *Organization) Palette() []string {
+	if o.Settings == nil {
+		return nil
+	}
+	var settings struct {
+		Palette []string `json:"palette"`
+	}
+	if json.Unmarshal([]byte(*o.Settings), &settings) != nil {
+		return nil
+	}
+
+	return settings.Palette
+}
+
+// Speak chooses the language, or none with nil.
 func (o *Organization) Speak(locale *string) error {
+	if locale == nil {
+		return o.set("locale", nil)
+	}
+
+	return o.set("locale", *locale)
+}
+
+// Paint chooses the colors of the charts, or the ones of the product with none.
+func (o *Organization) Paint(palette []string) error {
+	if len(palette) == 0 {
+		return o.set("palette", nil)
+	}
+
+	return o.set("palette", palette)
+}
+
+// set changes one of the settings, or removes it with nil. The others stay.
+func (o *Organization) set(name string, chosen any) error {
 	settings := &ordered.Map{}
 	if o.Settings != nil {
 		stored, err := ordered.Decode([]byte(*o.Settings))
@@ -74,13 +107,13 @@ func (o *Organization) Speak(locale *string) error {
 			return err
 		}
 		for key, value := range ordered.Entries(stored) {
-			if key != "locale" {
+			if key != name {
 				settings.Set(key, value)
 			}
 		}
 	}
-	if locale != nil {
-		settings.Set("locale", *locale)
+	if chosen != nil {
+		settings.Set(name, chosen)
 	}
 	text, err := json.Marshal(settings)
 	o.Settings = new(string(text))
@@ -99,15 +132,17 @@ func (o *Organization) Clock() (*time.Location, error) {
 
 // OrganizationSummary is what the API shows of an organization.
 type OrganizationSummary struct {
-	ULID      string  `json:"ulid"`
-	Name      string  `json:"name"`
-	Slug      string  `json:"slug"`
-	PlanCode  string  `json:"planCode"`
-	Locale    *string `json:"locale"`
-	Timezone  *string `json:"timezone"`
-	CreatedAt *string `json:"createdAt"`
+	ULID     string  `json:"ulid"`
+	Name     string  `json:"name"`
+	Slug     string  `json:"slug"`
+	PlanCode string  `json:"planCode"`
+	Locale   *string `json:"locale"`
+	Timezone *string `json:"timezone"`
+	// Palette takes the place of the first colors of the charts. It is left out when nobody chose.
+	Palette   []string `json:"palette,omitzero"`
+	CreatedAt *string  `json:"createdAt"`
 }
 
 func (o *Organization) Summary() OrganizationSummary {
-	return OrganizationSummary{o.ULID, o.Name, o.Slug, o.PlanCode, o.Locale(), o.Timezone, api.Time(&o.CreatedAt)}
+	return OrganizationSummary{o.ULID, o.Name, o.Slug, o.PlanCode, o.Locale(), o.Timezone, o.Palette(), api.Time(&o.CreatedAt)}
 }

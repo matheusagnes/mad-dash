@@ -1,6 +1,6 @@
 /**
- * Settings › Organization — the organization-wide time zone and the language
- * the workspace PUBLISHES in.
+ * Settings › Organization — the organization-wide time zone, the language
+ * the workspace PUBLISHES in and the colors of its charts.
  *
  * What the zone actually does: it is the calendar the server groups by, so
  * day/week/month buckets in charts are cut at midnight IN THAT ZONE instead
@@ -16,16 +16,11 @@ import { useTranslation } from 'react-i18next';
 import { SUPPORTED_LOCALES } from '@/app/i18n';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { ApiError } from '@/lib/http';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
 import { useCurrentOrganization, useUpdateOrganization } from '../queries';
+import { PaletteEditor } from './PaletteEditor';
 import { TimezoneSelect } from './TimezoneSelect';
 
 /** Sentinel for "no workspace language" — Radix Select forbids an empty value. */
@@ -73,12 +68,25 @@ export function OrganizationPanel() {
           toast.success(
             next === null
               ? t('organization.locale.cleared')
-              : t('organization.locale.saved', { language: t(`organization.locale.names.${next}`) }),
+              : t('organization.locale.saved', {
+                  language: t(`organization.locale.names.${next}`),
+                }),
           ),
         onError: failed,
       },
     );
   };
+
+  const palette = organization.data?.palette ?? [];
+  const savePalette = (next: string[] | null) =>
+    update.mutate(
+      { palette: next },
+      {
+        onSuccess: () =>
+          toast.success(t(`organization.palette.${next === null ? 'cleared' : 'saved'}`)),
+        onError: failed,
+      },
+    );
 
   const errorMessage = update.error
     ? update.error instanceof ApiError
@@ -190,6 +198,41 @@ export function OrganizationPanel() {
           <li>{t('organization.locale.unsetMeaning')}</li>
           <li>{t('organization.locale.override')}</li>
         </ul>
+      </div>
+
+      <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
+        <div>
+          <h3 className="text-sm font-medium text-foreground">{t('organization.palette.label')}</h3>
+          <p className="text-xs text-muted-foreground">{t('organization.palette.help')}</p>
+        </div>
+        {organization.isPending ? (
+          <Skeleton className="h-10 w-full" />
+        ) : isAdmin ? (
+          <PaletteEditor
+            key={palette.join()}
+            palette={palette}
+            isBusy={update.isPending}
+            onSave={savePalette}
+          />
+        ) : (
+          <>
+            {palette.length > 0 && (
+              <ul className="flex flex-wrap gap-2">
+                {palette.map((color, i) => (
+                  <li key={i} className="flex items-center gap-1.5 font-mono text-xs">
+                    <span
+                      aria-hidden
+                      className="h-5 w-5 rounded border border-border"
+                      style={{ background: color }}
+                    />
+                    {color}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="text-xs text-muted-foreground">{t('organization.palette.adminOnly')}</p>
+          </>
+        )}
       </div>
     </section>
   );

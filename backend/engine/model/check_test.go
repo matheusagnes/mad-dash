@@ -97,7 +97,7 @@ func TestRules(t *testing.T) {
 		{orders, `"expression":"total * 2"`, `"expression":"1 + double"`, "Circular reference detected in field 'double': double → double."},
 		{orders, `"expression":"total * 2"`, `"expression":"f0"},` + many(`{"name":"f%[1]d","type":"number","expression":"f%[1]d0"},{"name":"f%[1]d0","type":"number","expression":"f%[1]d00"},{"name":"f%[1]d00","type":"number","expression":"f%[1]d000"},{"name":"f%[1]d000","type":"number","expression":"f%[1]d0000"},{"name":"f%[1]d0000","type":"number","expression":"1"`, 1), "Field 'double': calculated-field references nest deeper than 5 levels."},
 
-		{orders, `"column":"total"`, `"column":"total","semanticType":"money"`, "fields[0].semanticType must be one of: currency, percent, quantity, country, url, email, identifier."},
+		{orders, `"column":"total"`, `"column":"total","semanticType":"money"`, "fields[0].semanticType must be one of: currency, percent, quantity, duration, country, url, email, identifier."},
 		{orders, `"column":"total"`, `"column":"total","semanticType":"url"`, `fields[0].semanticType "url" requires a string field ('total' is number).`},
 		{orders, `"column":"total"`, `"column":"total","formatOptions":{"compact":true}`, "fields[0].formatOptions requires a semanticType."},
 		{orders, `"column":"total"`, `"column":"total","semanticType":"percent","formatOptions":[1]`, "fields[0].formatOptions must be an object."},

@@ -2189,6 +2189,22 @@
           "en": "Inglés",
           "es": "Español"
         }
+      },
+      "palette": {
+        "label": "Colores de los gráficos",
+        "help": "Los colores de la marca, en el orden en que los usan los gráficos. Valen en el estudio, en los enlaces públicos y en los dashboards integrados. Sin colores aquí, valen los del producto.",
+        "color": "Color {{n}}",
+        "add": "Añadir color",
+        "remove": "Quitar {{name}}",
+        "save": "Guardar colores",
+        "saved": "Colores de los gráficos guardados.",
+        "cleared": "Los gráficos volvieron a los colores del producto.",
+        "adminOnly": "Solo los administradores pueden cambiar los colores.",
+        "faint": {
+          "light": "Difícil de ver en el modo claro.",
+          "dark": "Difícil de ver en el modo oscuro.",
+          "both": "Difícil de ver en el modo claro y en el oscuro."
+        }
       }
     },
     "usage": {
@@ -2547,7 +2563,8 @@
       "labelFor": "Etiqueta de {{name}}",
       "semanticTypeFor": "Tipo semántico de {{name}}",
       "semanticTypeNone": "Sin tipo semántico",
-      "currencyFor": "Moneda de {{name}}"
+      "currencyFor": "Moneda de {{name}}",
+      "unitFor": "Unidad de {{name}}"
     },
     "calc": {
       "createTitle": "Nuevo campo calculado",
@@ -2693,7 +2710,8 @@
       "country": "país",
       "url": "URL",
       "email": "correo electrónico",
-      "identifier": "identificador"
+      "identifier": "identificador",
+      "duration": "duración"
     },
     "validation": {
       "nameRequired": "Ingresa un nombre para el modelo",
@@ -2836,7 +2854,9 @@
       "emptyModel": {
         "dimension": "Arrastra campos para agrupar por ellos.",
         "metric": "Arrastra métricas o campos numéricos."
-      }
+      },
+      "unusedDimensions_one": "Este gráfico usa solo la primera dimensión.",
+      "unusedDimensions_other": "Este gráfico usa solo las primeras {{count}} dimensiones."
     },
     "calculations": {
       "title": "Cálculos",
@@ -2970,14 +2990,27 @@
         "needMetric": "Necesita al menos una métrica.",
         "singleMetric": "Acepta solo una métrica.",
         "needTwoMetrics": "Necesita al menos dos métricas.",
-        "needTemporal": "Necesita una dimensión de fecha."
+        "needTemporal": "Necesita una dimensión de fecha.",
+        "needTwoDimensions": "Necesita dos dimensiones.",
+        "needTask": "Necesita un nombre y dos fechas, la de inicio y la de fin."
       },
       "scatter": "Dispersión",
       "combo": "Combinado",
       "trend": "Tendencia",
       "stages": "Etapas",
       "showAll": "Ver todas las visualizaciones",
-      "showRecommended": "Mostrar sugerencias"
+      "showRecommended": "Mostrar sugerencias",
+      "pie": "Pastel",
+      "waterfall": "Cascada",
+      "heatmap": "Mapa de calor",
+      "calendar": "Calendario",
+      "map_br": "Mapa de Brasil",
+      "radar": "Radar",
+      "treemap": "Bloques",
+      "sunburst": "Anillos",
+      "sankey": "Flujo",
+      "boxplot": "Distribución",
+      "gantt": "Cronograma"
     },
     "preview": {
       "emptyTitle": "Aún sin vista previa",
@@ -3022,9 +3055,6 @@
       "limitPlaceholder": "Predeterminado del servidor",
       "format": "Formato",
       "formatNone": "Sin formato",
-      "formatNumber": "Número",
-      "formatCurrency": "Moneda",
-      "formatPercent": "Porcentaje",
       "decimals": "Decimales",
       "pointSize": "Tamaño del punto",
       "dualAxis": "Eje secundario para las líneas",
@@ -3083,7 +3113,7 @@
       "stageNote": "Leyenda entre {{from}} y {{to}}",
       "stageNotePlaceholder": "de la base histórica…",
       "advanced": "Más opciones de visualización",
-      "advancedHint": "Colores, leyendas, ejes, detalles del gráfico y límite de filas."
+      "advancedHint": "Etiquetas, leyendas, ejes, colores de las series y límite de filas."
     },
     "params": {
       "detected": "Detectados en el SQL (haz clic para declarar):",
@@ -3342,6 +3372,137 @@
       "apply": "Aplicar meta",
       "remove": "Quitar meta y período",
       "locked": "Quita la meta por período antes de cambiar la visualización."
+    },
+    "format": {
+      "kinds": {
+        "number": "Número",
+        "currency": "Moneda",
+        "percent": "Porcentaje",
+        "duration": "Duración",
+        "date": "Fecha"
+      },
+      "byColumn": "Formato de cada columna",
+      "currency": "Moneda",
+      "unit": "El número está en",
+      "units": {
+        "milliseconds": "milisegundos",
+        "seconds": "segundos",
+        "minutes": "minutos",
+        "hours": "horas",
+        "days": "días"
+      },
+      "prefix": "Texto antes",
+      "suffix": "Texto después",
+      "scale": "Multiplicar por",
+      "scaleHint": "0,01 muestra centavos como importe.",
+      "dateStyle": "Estilo de la fecha",
+      "dates": {
+        "short": "31/01/2026",
+        "medium": "31 ene 2026",
+        "long": "31 de enero de 2026",
+        "weekday": "sáb, 31/01",
+        "day_month": "31 ene",
+        "month": "ene 2026",
+        "month_long": "enero de 2026",
+        "quarter": "T1 2026",
+        "year": "2026"
+      }
+    },
+    "conditions": {
+      "title": "Colores por regla",
+      "hint": "Cuando sirve más de una regla, vale la primera.",
+      "noColumns": "Elige las métricas para poder colorear.",
+      "nth": "Regla {{n}}",
+      "add": "Añadir color",
+      "raise": "Subir {{name}}",
+      "remove": "Quitar {{name}}",
+      "column": "Columna",
+      "kind": "Cómo colorear",
+      "kinds": {
+        "rule": "Cuando sigue una regla",
+        "scale": "Por el tamaño del número",
+        "bar": "Con una barra en la celda"
+      },
+      "op": "Cuando el valor",
+      "ops": {
+        "=": "es igual a",
+        "!=": "es distinto de",
+        ">": "es mayor que",
+        ">=": "es mayor o igual a",
+        "<": "es menor que",
+        "<=": "es menor o igual a",
+        "between": "está entre",
+        "contains": "contiene",
+        "is_null": "está vacío",
+        "is_not_null": "no está vacío"
+      },
+      "than": "Comparar con",
+      "fixed": "Un valor fijo",
+      "value": "Valor",
+      "from": "De",
+      "to": "Hasta",
+      "tone": "Color",
+      "tones": {
+        "pos": "Verde: bueno",
+        "warn": "Amarillo: atención",
+        "neg": "Rojo: malo",
+        "neutral": "Gris: neutro"
+      },
+      "label": "Qué significa el color",
+      "labelHint": "Aparece para quien no distingue los colores. Ej.: Por debajo de la meta"
+    },
+    "scale": {
+      "title": "Qué muestran los colores",
+      "kinds": {
+        "intensity": "Poco → mucho",
+        "good_bad": "Malo → bueno"
+      },
+      "auto": "Automático",
+      "middle": "Punto neutro",
+      "middleHint": "Por debajo es malo; por encima, bueno.",
+      "invert": "Cuanto menor, mejor"
+    },
+    "goals": {
+      "title": "Metas",
+      "hint": "La meta aparece en el gráfico con el nombre que le des.",
+      "tableHint": "La tabla gana una columna con cuánto de la meta se alcanzó.",
+      "nth": "Meta {{n}}",
+      "add": "Añadir meta",
+      "remove": "Quitar {{name}}",
+      "of": "Meta de",
+      "from": "De dónde viene la meta",
+      "fromHint": "Para usar otra métrica, ponla antes en Métricas.",
+      "fixed": "Un número fijo",
+      "value": "Valor de la meta",
+      "label": "Nombre",
+      "labelPlaceholder": "Meta"
+    },
+    "guides": {
+      "percent": "Apilado al 100%",
+      "percentHint": "Muestra la parte de cada serie en el total.",
+      "byYear": "Un año por serie",
+      "byYearHint": "Pone los mismos meses de cada año lado a lado. Necesita más de un año de datos.",
+      "trendLine": "Línea de tendencia",
+      "trendLineHint": "La recta que pasa más cerca de los puntos.",
+      "totalLabel": "Nombre de la barra del total"
+    },
+    "axes": {
+      "title": "Ejes",
+      "x": "Título del eje de las etiquetas",
+      "y": "Título del eje de los números",
+      "min": "Empieza en",
+      "max": "Termina en",
+      "ticks": "Número de marcas",
+      "zero": "Empezar en cero",
+      "zeroHint": "Sin el cero, las diferencias pequeñas parecen grandes.",
+      "log": "Escala logarítmica",
+      "logHint": "Para números de tamaños muy distintos. No acepta cero ni negativos."
+    },
+    "order": {
+      "title": "Orden de los elementos",
+      "up": "Subir {{label}}",
+      "down": "Bajar {{label}}",
+      "reset": "Volver al orden de la consulta"
     }
   },
   "dash": {

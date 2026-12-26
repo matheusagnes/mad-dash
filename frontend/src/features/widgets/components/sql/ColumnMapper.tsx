@@ -30,6 +30,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
 import { useBuilderStore } from '../../builder-store';
 import { defaultWell, wellAccepts, type WellId } from '../../lib/field-compat';
+import { groupsOf } from '../../lib/spec-map';
 import { suggestViz } from '../../lib/suggest-viz';
 import type { ResultColumn } from '../../types';
 import { MappingWells } from '../wells/MappingWells';
@@ -124,7 +125,7 @@ export function ColumnMapper({ columns }: { columns: ResultColumn[] }) {
   };
 
   const mappedNames = new Set([
-    ...(mapping.labelCol ? [mapping.labelCol] : []),
+    ...groupsOf(mapping),
     ...mapping.valueCols,
   ]);
 

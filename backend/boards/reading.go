@@ -1,6 +1,7 @@
 package boards
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
@@ -371,6 +372,47 @@ func (d *drawer) finish(ctx context.Context, drawing *Drawing) error {
 	return nil
 }
 
+// ranged gives the colors that depend on the least and on the most of a column the ones of
+// the whole table, so that a number looks the same on every page.
+func (d *drawer) ranged(ctx context.Context) error {
+	conditions := slices.Clone(d.Spec.Display.Style.Conditions)
+	var ends []sqlgen.Total
+	var of []*widget.Condition
+	for i := range conditions {
+		c := &conditions[i]
+		at, err := d.table.find(c.Col)
+		if err != nil || c.Kind == widget.RuleCondition || c.Min != nil && c.Max != nil || d.table.columns[at].Type != model.Number {
+			continue
+		}
+		of = append(of, c)
+		ends = append(ends, sqlgen.Total{Column: at, Aggregation: model.Min}, sqlgen.Total{Column: at, Aggregation: model.Max})
+	}
+	if len(of) == 0 {
+		return nil
+	}
+	row, err := d.sums(ctx, ends)
+	if err != nil {
+		return err
+	}
+	for i, c := range of {
+		least, isNumber := block.Number(row[1+2*i])
+		most, _ := block.Number(row[2+2*i])
+		if !isNumber {
+			continue
+		}
+		if c.Kind == widget.BarCondition { // which begins at zero
+			least, most = min(least, 0), max(most, 0)
+		}
+		c.Min, c.Max = cmp.Or(c.Min, &least), cmp.Or(c.Max, &most)
+	}
+	spec := *d.Spec
+	spec.Display.Style.Conditions = conditions
+	card := *d.Card
+	card.Spec, d.Card = &spec, &card
+
+	return nil
+}
+
 // sums gives how many rows the table has, and then each total of them.
 func (d *drawer) sums(ctx context.Context, totals []sqlgen.Total) ([]any, error) {
 	if err := d.describe(ctx); err != nil {
@@ -498,7 +540,7 @@ func (c *Card) Every(ctx context.Context, request *Request, most int, give func(
 			return false, err
 		}
 
-		return page.Truncated, draw(modeled(page.query, page.Rows, question.Calculations))
+		return page.Truncated, draw(modeled(page.query, page.Rows, question))
 	}
 	question = d.inOrder(question, listing)
 	options := d.options
@@ -511,7 +553,7 @@ func (c *Card) Every(ctx context.Context, request *Request, most int, give func(
 		query, err = sqlgen.Build(d.Model, question, d.Source.Engine, options)
 
 		return query, err
-	}, func(_ []sources.Column, rows [][]any) error { return draw(modeled(query, rows, nil)) })
+	}, func(_ []sources.Column, rows [][]any) error { return draw(modeled(query, rows, question)) })
 }
 
 // Summarize sums up one column of a table, over all the rows that the person reads in it.

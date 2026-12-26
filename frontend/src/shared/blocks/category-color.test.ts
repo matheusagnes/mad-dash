@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { categoryColor } from './category-color';
+import { categoryColor, categoryColors } from './category-color';
 import vectors from './category-color.vectors.json';
 import { validateBlock } from './contract/validate';
 import { blockToOption, isEChartable } from './echarts/options';
@@ -29,6 +29,21 @@ describe('stable automatic categorical colors', () => {
       expect(colors(type, ['Bruno'])).toEqual({ Bruno: baseline.Bruno });
     }
     expect(new Set(Object.values(baseline)).size).toBeGreaterThan(1);
+  });
+
+  it('tells apart names that ask for the same color, in any order', () => {
+    const names = ['Ana', 'Bia', 'Caio', 'Davi', 'Eva', 'Fábio'];
+    expect(new Set(names.map(categoryColor)).size).toBeLessThan(6);
+    const colors = categoryColors(names);
+    expect(new Set(colors).size).toBe(6);
+    expect(categoryColors([...names].reverse()).reverse()).toEqual(colors);
+  });
+
+  it('never repeats a color side by side, even with many names', () => {
+    const colors = categoryColors(Array.from({ length: 40 }, (_, i) => `Category ${i}`));
+    colors.forEach((color, i) => expect(color).not.toBe(colors.at(i - 1)));
+    expect(categoryColors(['Ana'])).toEqual([categoryColor('Ana')]);
+    expect(categoryColors([])).toEqual([]);
   });
 
   it('keeps named series colors across wells and chart types, and honors explicit overrides', () => {

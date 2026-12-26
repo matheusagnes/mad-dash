@@ -15,7 +15,8 @@
 //                        ancestor header cells keep spanning)
 //   footer rows        = column totals + grand total, when provided
 
-import type { PivotBlock } from './types';
+import { formatLabel } from './format';
+import type { BlockFormat, Look, PivotBlock } from './types';
 
 export type PivotCellKind =
   | 'corner'          // row-field label in the header
@@ -42,6 +43,9 @@ export interface PivotModelCell {
   rowPath?: string[];
   colPath?: string[];
   measure?: string;
+  /** How the text of a header is written. */
+  format?: BlockFormat | null;
+  look?: Look | null;
 }
 
 export interface PivotModelRow {
@@ -104,6 +108,7 @@ export function buildPivotModel(block: PivotBlock): PivotModel {
       headerRows[d].push(cell({
         kind: 'colgroup',
         text: groups[g][d],
+        format: block.colFormats?.[d],
         colSpan: M,
         colPath: groups[g].slice(0, d + 1),
         // Single-measure leaf: the leaf header IS the value-column header.
@@ -147,13 +152,14 @@ export function buildPivotModel(block: PivotBlock): PivotModel {
   const open: Array<PivotModelCell | null> = Array.from({ length: R }, () => null);
   const nRows = Math.min(block.rowHeaders.length, block.cells.length);
 
-  const valueCells = (values: Array<number | null>, rowPath: string[], kind: 'value' | 'subtotal-value'): PivotModelCell[] => {
+  const valueCells = (values: Array<number | null>, rowPath: string[], kind: 'value' | 'subtotal-value', looks?: Array<Look | null>): PivotModelCell[] => {
     const out: PivotModelCell[] = [];
     for (let g = 0; g < G; g++) {
       for (let m = 0; m < M; m++) {
         out.push(cell({
           kind,
           value: values[g * M + m] ?? null,
+          look: looks?.[g * M + m],
           rowPath,
           colPath: groups[g],
           measure: measures[m].key,
@@ -174,13 +180,13 @@ export function buildPivotModel(block: PivotBlock): PivotModel {
       if (i > 0 && openCell && samePrefix(path, block.rowHeaders[i - 1], d + 1)) {
         openCell.rowSpan += 1;
       } else {
-        const rh = cell({ kind: 'rowhead', text: path[d], depth: d, rowPath: path.slice(0, d + 1) });
+        const rh = cell({ kind: 'rowhead', text: path[d], format: block.rowFormats?.[d], depth: d, rowPath: path.slice(0, d + 1) });
         cells.push(rh);
         open[d] = rh;
       }
     }
 
-    cells.push(...valueCells(block.cells[i], path, 'value'));
+    cells.push(...valueCells(block.cells[i], path, 'value', block.looks?.[i]));
 
     if (hasRowTotals) {
       for (let m = 0; m < M; m++) {
@@ -205,7 +211,7 @@ export function buildPivotModel(block: PivotBlock): PivotModel {
       const stCells: PivotModelCell[] = [
         cell({
           kind: 'subtotal-label',
-          text: `${st.path[len - 1]} — Total`,
+          text: `${formatLabel(st.path[len - 1] ?? '', block.rowFormats?.[len - 1])} — Total`,
           colSpan: R - (len - 1),
           depth: len - 1,
           rowPath: st.path,

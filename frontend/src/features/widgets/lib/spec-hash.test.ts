@@ -54,7 +54,7 @@ describe('querySpecHash', () => {
 
   // Tier B proof for the table presentation controls: they live in `style`
   // precisely so a grouping or alignment toggle never refetches. `map` would.
-  it('does not change on table grouping / totals / alignment / compact', () => {
+  it('does not change on table grouping / totals / alignment', () => {
     const a = baseSpec();
     const b = baseSpec();
     b.display.style = {
@@ -62,9 +62,31 @@ describe('querySpecHash', () => {
       totals: ['total'],
       grandTotal: false,
       align: { country: 'right' },
-      format: { kind: 'number', compact: true },
     };
     expect(querySpecHash(a)).toBe(querySpecHash(b));
+  });
+
+  it.each([
+    { format: { kind: 'number', compact: true } },
+    { formats: { total: { kind: 'currency' } } },
+    { conditions: [{ col: 'total', kind: 'bar' }] },
+    { goals: [{ value: 10 }] },
+    { trendLine: true },
+    { byYear: true },
+    { axes: { log: true } },
+    { percent: true },
+    { order: ['BR'] },
+  ])('changes on what the server draws with: %o', (style) => {
+    const spec = baseSpec();
+    spec.display.style = style as typeof spec.display.style;
+    expect(querySpecHash(spec)).not.toBe(querySpecHash(baseSpec()));
+  });
+
+  it('changes on every choice of a chart that is drawn whole on the server', () => {
+    const spec = (style: Record<string, unknown>) =>
+      querySpecHash({ ...baseSpec(), display: { type: 'heatmap', style } });
+    expect(spec({ scale: 'good_bad' })).not.toBe(spec({}));
+    expect(spec({ title: 'Sales' })).not.toBe(spec({}));
   });
 
   it('changes on the totals of a table made of a model, which the server may have to calculate', () => {
@@ -138,7 +160,14 @@ describe('querySpecHash', () => {
     const a = baseSpec();
     const b = baseSpec();
     b.params = [
-      { name: 'country', label: 'País', kind: 'select', type: 'string', default: null, required: true },
+      {
+        name: 'country',
+        label: 'País',
+        kind: 'select',
+        type: 'string',
+        default: null,
+        required: true,
+      },
     ];
     expect(querySpecHash(b)).toBe(querySpecHash(a));
   });

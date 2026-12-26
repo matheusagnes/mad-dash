@@ -14,7 +14,9 @@ import { dataActionLabel, tableRegionLabel } from './accessibility';
 import type { PivotBlock } from './types';
 import { buildPivotModel, type PivotModelCell } from './pivot-model';
 
-import { formatNumber } from './format';
+import { formatLabel, formatNumber } from './format';
+import { Looked } from './Look';
+import { lookProps } from './look-props';
 
 export interface PivotCellClickInfo {
   /** Row-axis path of the clicked cell (full for data cells, prefix for subtotals). */
@@ -85,15 +87,16 @@ export function PivotTable({ block, onCellClick }: Props) {
       ? c.value == null
         ? ''
         : formatNumber(c.value, block.measures.find((m) => m.key === c.measure)?.format)
-      : c.text;
+      : formatLabel(c.text ?? '', c.format);
     const canClick = clickable(c);
+    const { cls, style } = lookProps(c.look);
     return (
       <Tag
         key={key}
-        className={cellClass(c) + (canClick ? ' pvt-click' : '')}
+        className={cellClass(c) + (canClick ? ' pvt-click' : '') + cls}
         colSpan={c.colSpan > 1 ? c.colSpan : undefined}
         rowSpan={c.rowSpan > 1 ? c.rowSpan : undefined}
-        style={stickyStyle(c)}
+        style={style ?? stickyStyle(c)}
         scope={c.kind === 'corner' || c.kind === 'colgroup' ? 'col' : undefined}
         onClick={canClick ? () => handleClick(c) : undefined}
       >
@@ -104,9 +107,9 @@ export function PivotTable({ block, onCellClick }: Props) {
             aria-label={dataActionLabel([...(c.rowPath ?? []), ...(c.colPath ?? []), block.measures.find((m) => m.key === c.measure)?.label, String(content ?? '')])}
             onClick={(event) => { event.stopPropagation(); handleClick(c); }}
           >
-            {content || '—'}
+            <Looked look={c.look}>{content || '—'}</Looked>
           </button>
-        ) : content}
+        ) : <Looked look={c.look}>{content}</Looked>}
       </Tag>
     );
   };

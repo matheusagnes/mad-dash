@@ -4,6 +4,8 @@
 
 const PATHS: Record<string, string> = {
   spark: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z',
+  cross: 'M6 6l12 12M18 6L6 18',
+  dot: 'M12 11v2M11 12h2',
   check: 'M5 12l4 4 10-10',
   alert: 'M12 4l9 16H3L12 4zM12 10v4M12 17v.5',
   shield: 'M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z',

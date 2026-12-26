@@ -11,6 +11,11 @@ import {
   FunnelChart,
   ScatterChart,
   HeatmapChart,
+  RadarChart,
+  TreemapChart,
+  SunburstChart,
+  SankeyChart,
+  BoxplotChart,
 } from 'echarts/charts';
 import {
   GridComponent,
@@ -22,6 +27,9 @@ import {
   // registered — silently, with no warning — so the option is built, the
   // tests that assert on it pass, and nothing is ever drawn.
   MarkLineComponent,
+  RadarComponent,
+  CalendarComponent,
+  DataZoomComponent,
 } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
 
@@ -33,11 +41,19 @@ echarts.use([
   FunnelChart,
   ScatterChart,
   HeatmapChart,
+  RadarChart,
+  TreemapChart,
+  SunburstChart,
+  SankeyChart,
+  BoxplotChart,
   GridComponent,
   TooltipComponent,
   LegendComponent,
   VisualMapComponent,
   MarkLineComponent,
+  RadarComponent,
+  CalendarComponent,
+  DataZoomComponent,
   SVGRenderer,
 ]);
 
