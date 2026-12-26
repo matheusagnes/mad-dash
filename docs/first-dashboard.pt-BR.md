@@ -16,7 +16,7 @@ Use uma instalação local de avaliação e uma conta que possa criar análises.
 
 Baixe o [CSV de vendas](../examples/sales-dashboard/sales.csv). São 36 pedidos fictícios de junho a agosto de 2026, incluindo pedidos pagos, pendentes e cancelados. Cada linha representa um pedido. Os valores já estão em reais; não há conversão de moeda.
 
-Na sua instalação, abra **Primeiros passos → Enviar planilha CSV ou XLSX**. Se já concluiu os primeiros passos, abra a importação em **Dados → Conexões**.
+Na sua instalação, abra **Primeiros passos → Enviar uma planilha: Excel, ODS ou CSV**. Se já concluiu os primeiros passos, abra a importação em **Dados → Conexões**.
 
 Escolha `sales.csv`. Confira na prévia:
 
