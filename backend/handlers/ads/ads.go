@@ -3,6 +3,7 @@ package ads
 
 import (
 	"context"
+	"regexp"
 
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -16,6 +17,9 @@ import (
 	"app/posting"
 	"app/tenant"
 )
+
+// isID accepts the ids of the network, which go in its addresses.
+var isID = input.Matching(regexp.MustCompile(`\A[0-9]+\z`).MatchString)
 
 // shown writes money as people do. It leaves here as a number of the currency.
 func shown(money advertising.Money) float64 { return float64(money) / 100 }
@@ -217,7 +221,7 @@ func Store(r *web.Request) *web.Response {
 		input.F("accountUlid", "required|string|max:26"),
 		input.F("kind", "required|string", input.In(texts(advertising.Kinds)...)),
 		input.F("level", "required|string", input.In(texts(advertising.Levels)...)),
-		input.F("id", "required|string|max:40|regex:/^[0-9]+$/"),
+		input.F("id", "required|string|max:40", isID),
 		input.F("creativeId", "sometimes|nullable|string|max:40"),
 		input.F("why", "sometimes|nullable|string|max:500"),
 	)
