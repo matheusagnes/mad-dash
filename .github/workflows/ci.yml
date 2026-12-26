@@ -115,6 +115,10 @@ jobs:
       - name: Run Playwright suite (assistant)
         working-directory: frontend
         run: npm run test:e2e:assistant
+      # The built pages, as the server gives them: with the policy of what may run in them.
+      - name: Run Playwright suite (content policy)
+        working-directory: frontend
+        run: npm run test:e2e:policy
       # The public demonstration, which has no accounts.
       - name: Run Playwright suite (demonstration)
         working-directory: frontend
