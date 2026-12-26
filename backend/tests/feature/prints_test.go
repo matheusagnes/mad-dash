@@ -5,7 +5,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"io"
-	"maps"
+	stdmaps "maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -419,7 +419,7 @@ func TestADashboardInAWorkbook(t *testing.T) {
 	ask := func(token string, more map[string]any) models.ExportSummary {
 		t.Helper()
 		asking := map[string]any{"format": "xlsx", "locale": "en"}
-		maps.Copy(asking, more)
+		stdmaps.Copy(asking, more)
 
 		return summaryOf(t, w.client.WithToken(token).PostJSON(w.board+"/exports", asking).AssertStatus(http.StatusAccepted).Body)
 	}
