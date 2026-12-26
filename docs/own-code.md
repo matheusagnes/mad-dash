@@ -72,7 +72,7 @@ read the rows, and never run it.
 
 ## What keeps it closed in
 
-The code runs in the browser of the reader, in a page of its own (`/frame.html`):
+The code runs in the browser of the reader, in a page of its own (`/code.html`):
 
 - An `iframe` with `sandbox="allow-scripts"` and nothing else, and the same `sandbox` in the policy that the server
   sends with the page. Its origin is nobody's: it reaches no cookie, no storage and nothing of the page around
@@ -82,8 +82,9 @@ The code runs in the browser of the reader, in a page of its own (`/frame.html`)
 - No code can make a frame, or anything else that opens another page or connects by itself: `iframe`, `frame`,
   `object`, `embed` and `link` are refused, in the text and when a script makes them. A new page would have
   WebRTC, which no policy stops, and the page of the code does not.
-- Every page of ours that shows cards only lets a frame have that one address. A code that sends its frame
-  somewhere else, with what it read in the address, goes nowhere.
+- That page is inside of another one (`/frame.html`), that has nothing else and lets a frame have that one
+  address. A code that sends its frame somewhere else, with what it read in the address, goes nowhere, not even
+  to a site that `MD_ALLOWED_SITES` lets a dashboard show.
 - It gets a message with the state above, and no token, name or address.
 
 The refusal uses Trusted Types, which browsers have since Chrome and Edge 83, Safari 26 and Firefox 148. In an

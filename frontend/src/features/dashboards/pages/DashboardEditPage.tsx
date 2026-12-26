@@ -77,7 +77,7 @@ import { useEditorStore } from '../editor-store';
 import { useAutosave } from '../hooks/useAutosave';
 import { DocumentEditor } from '../components/DocumentEditor';
 import { DraftSaveStatus } from '../components/DraftSaveStatus';
-import { itemsForTab, normalizeDoc, sourcesOf } from '../lib/layout';
+import { itemsForTab, normalizeDoc, sourcesOf, widgetItems } from '../lib/layout';
 import { useDashboard, useUpdateDashboard } from '../queries';
 
 const isNote = (link: TextItem | string | null, variant: TextItem['variant']): link is TextItem =>
