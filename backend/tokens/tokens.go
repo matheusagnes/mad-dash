@@ -53,6 +53,12 @@ func User(r *web.Request) (*models.User, error) {
 	if token.EndedIn != nil {
 		user.EndedIn = token.EndedIn.V
 	}
+	if token.Can != nil {
+		user.Inside = &models.Inside{Can: token.Can.V}
+		if token.CustomerID != nil {
+			user.Inside.Customer = *token.CustomerID
+		}
+	}
 	if token.LastUsedAt != nil && now.Sub(*token.LastUsedAt) < touchEvery {
 		return &user, nil
 	}
@@ -77,6 +83,10 @@ type Session struct {
 	OnlyIn     *int64     // the one organization it works in, or nil for all
 	Until      *time.Time // when it ends by itself, if before the others do
 	Provider   *models.ProviderSession
+	Host       *int64 // the system that vouched for the person
+	// Can is what it may do in the page of that system, or nil for a session of the studio.
+	Can      []string
+	Customer *int64
 }
 
 // Issue returns the token to hand over. It cannot be read again later.
@@ -87,6 +97,10 @@ func Issue(ctx context.Context, user *models.User, session Session) (string, err
 
 	token := models.AccessToken{
 		UserID: user.ID, Method: session.Method, Token: Digest(secret), OnlyIn: session.OnlyIn, ExpiresAt: session.Until,
+		HostLoginID: session.Host, CustomerID: session.Customer,
+	}
+	if session.Can != nil {
+		token.Can = &db.JSON[[]string]{V: session.Can}
 	}
 	if session.IP != "" {
 		token.IPAddress = &session.IP

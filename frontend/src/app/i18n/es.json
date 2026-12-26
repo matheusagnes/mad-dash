@@ -374,7 +374,7 @@
         "hint": "Una conexión es el acceso de lectura a tu base de datos. Se guarda cifrada y nunca se usa para escribir nada: aquí mad-dash solo consulta."
       },
       "channels": {
-        "hint": "Un canal es a dónde llegan las alertas y los resúmenes programados: un correo, un canal de Slack o un webhook tuyo. Sin canal, los avisos se quedan dentro de mad-dash."
+        "hint": "Un canal es a dónde llegan las alertas y los resúmenes programados: un correo, un chat de Slack, de Telegram o de Discord o un webhook tuyo. Sin canal, los avisos se quedan dentro de mad-dash."
       },
       "timelines": {
         "hint": "Una línea de tiempo marca las fechas que importan en los gráficos temporales, para que una caída aparezca junto al despliegue que la provocó."
@@ -1234,7 +1234,7 @@
     "subscriptions": {
       "button": "Suscripciones",
       "title": "Suscripciones",
-      "description": "Envíe este dashboard por correo, Slack o webhook con una programación.",
+      "description": "Envíe este dashboard por correo, a un chat o a un webhook con una programación.",
       "empty": "Aún no hay suscripciones.",
       "new": "Nueva suscripción",
       "editTitle": "Editar suscripción",
@@ -1252,7 +1252,7 @@
       "sendNow": "Enviar ahora",
       "sendNowNamed": "Enviar ahora la suscripción {{schedule}}",
       "charts": "Mostrar los gráficos en el mensaje",
-      "chartsHint": "En el correo y en Slack. Lo que no es gráfico va como tabla. Para Slack, cada imagen queda 7 días en una dirección secreta de este servidor.",
+      "chartsHint": "En el correo y en los chats. Lo que no es gráfico va como tabla. En el webhook de Slack, cada imagen queda 1 día en una dirección secreta de este servidor.",
       "onlyWithRows": "No enviar cuando esté vacío",
       "onlyWithRowsHint": "Si ninguna tarjeta tiene filas, no se envía nada y el motivo queda registrado aquí.",
       "subject": "Asunto del correo",
@@ -1272,8 +1272,8 @@
     "alerts": {
       "button": "Alertas",
       "title": "Alertas de umbral",
-      "description": "Recibe un correo electrónico cuando este análisis cruce un valor.",
-      "descriptionFor": "Recibe un correo electrónico cuando “{{widget}}” cruce un valor.",
+      "description": "Recibe un aviso cuando este análisis cruce un valor.",
+      "descriptionFor": "Recibe un aviso cuando “{{widget}}” cruce un valor.",
       "empty": "Aún no hay alertas.",
       "new": "Nueva alerta",
       "editTitle": "Editar alerta",
@@ -1294,7 +1294,7 @@
       "operatorLabel": "Condición",
       "thresholdLabel": "Umbral",
       "cooldownLabel": "Intervalo mínimo (minutos)",
-      "cooldownHint": "Mientras dure, una condición que sigue siendo verdadera no envía un nuevo correo electrónico.",
+      "cooldownHint": "Mientras dure, una condición que sigue siendo verdadera no envía un nuevo aviso.",
       "percentThreshold": "Límite de variación (%)",
       "percentHint": "Compara los dos últimos días o meses consecutivos del resultado. De 100 a 75 es una caída del 25%. Los períodos pueden estar en curso; ajusta el filtro de fechas del análisis si necesitas períodos cerrados.",
       "dropPreset": "Caída mayor al 10%",
@@ -1333,7 +1333,10 @@
       "rowsHint": "Avisa por la cantidad de filas del resultado. Con “mayor que 0”, avisa cuando haya cualquier resultado.",
       "goalChanges": "Cuando cambie la situación de la meta",
       "goalHint": "Avisa una vez por cada cambio: por debajo del ritmo, meta alcanzada, límite que va a pasar o pasó. En un período nuevo, solo avisa si algo está mal.",
-      "goalUnavailable": "Use un medidor con meta por período. El período de hoy necesita un valor."
+      "goalUnavailable": "Use un medidor con meta por período. El período de hoy necesita un valor.",
+      "once": "avisa una vez",
+      "onceLabel": "Avisar una sola vez",
+      "onceHint": "Cuando alguien lo recibe, la alerta se desactiva."
     },
     "schedule": {
       "kindLabel": "Frecuencia",
@@ -1346,12 +1349,21 @@
       "weeklyAt": "Cada {{day}} a las {{hour}}",
       "monthlyAt": "Día {{day}} de cada mes a las {{hour}}",
       "kind": {
+        "minutes": "Cada pocos minutos",
         "hourly": "Cada hora",
         "daily": "Diaria",
         "weekly": "Semanal",
-        "monthly": "Mensual"
+        "monthly": "Mensual",
+        "cron": "Personalizada (cron)"
       },
-      "everyHour": "Cada hora"
+      "everyHour": "Cada hora",
+      "everyLabel": "Intervalo",
+      "minutes_one": "Cada minuto",
+      "minutes_other": "Cada {{count}} minutos",
+      "everyMinutes_one": "Cada minuto",
+      "everyMinutes_other": "Cada {{count}} minutos",
+      "cronLabel": "Expresión cron",
+      "cronHint": "Minuto, hora, día del mes, mes y día de la semana. “0 9 * * 1-5” es a las 9 en días laborables."
     },
     "weekday": {
       "0": "domingo",
@@ -1391,7 +1403,7 @@
       "loadFailed": "No se pudo cargar la lista.",
       "saveFailed": "No se pudo guardar.",
       "noRecipients": "Agrega al menos un destinatario.",
-      "noDestination": "Agrega al menos un destinatario o un canal.",
+      "noDestination": "Añade al menos un destinatario, un grupo o un canal.",
       "noMetric": "Elige la métrica a monitorear.",
       "badThreshold": "Ingresa un umbral numérico."
     },
@@ -1468,15 +1480,70 @@
         "empty": "Ninguna tarjeta tenía resultado. No había qué enviar.",
         "filters": "El dashboard ya no tiene un filtro que esta suscripción usa. Para no enviar datos de más, no se envía nada: edite la suscripción."
       },
-      "pdfFailed": "El PDF no se pudo hacer esta vez. El resto se envió."
+      "pdfFailed": "El PDF no se pudo hacer esta vez. El resto se envió.",
+      "unsaid_one": "El resumen cita {{count}} nombre que nada tenía.",
+      "unsaid_other": "El resumen cita {{count}} nombres que nada tenía."
+    },
+    "groups": {
+      "label": "Grupos",
+      "hint": "Quien esté en el grupo al enviarlo lo recibe por correo.",
+      "loadFailed": "No se pudieron cargar los grupos.",
+      "people_one": "{{count}} persona",
+      "people_other": "{{count}} personas",
+      "count_one": "{{count}} grupo",
+      "count_other": "{{count}} grupos"
+    },
+    "summary": {
+      "label": "Texto del resumen",
+      "placeholder": "Hoy vendimos {{Ventas}}.",
+      "hint": "Abre el mensaje, igual en todos los canales. Un nombre entre llaves dobles se convierte en el número al enviarlo.",
+      "preview": "Ver cómo queda",
+      "insert": "Insertar un número",
+      "failed": "No se pudo preparar el resumen.",
+      "noNumbers": "Ahora no hay ningún número para mostrar.",
+      "missing": "Nada tiene este nombre, y en su lugar va “—”: {{names}}",
+      "needsCondition": "Completa la condición para ver los números."
+    },
+    "own": {
+      "title": "Mis avisos",
+      "hint": "Este panel va a {{email}}, con lo que usted ve en él. Nadie más lo recibe.",
+      "hintShort": "Avisos de este panel, solo para usted.",
+      "button": "Avíseme",
+      "email": "Recibir el panel por correo",
+      "filters_one": "Con {{count}} filtro elegido",
+      "filters_other": "Con {{count}} filtros elegidos",
+      "noFilters": "Con los filtros que el panel ya trae",
+      "useFilters": "Usar los filtros de la pantalla",
+      "clearFilters": "Quitar los filtros",
+      "files": "Archivos con el correo",
+      "saved": "Aviso guardado",
+      "stop": "Dejar de recibirlo",
+      "start": "Empezar a recibirlo",
+      "numbers": "Avisar cuando un número cambie",
+      "noNumbers": "Todavía no sigue ningún número.",
+      "when": "{{metric}} {{operator}} {{threshold}}",
+      "add": "Seguir un número",
+      "card": "Análisis",
+      "chooseCard": "Elija un análisis",
+      "number": "Número",
+      "noMetrics": "Este análisis no tiene un número para seguir.",
+      "limit": "Valor",
+      "pause": "Avisar como máximo",
+      "pauses": {
+        "60": "una vez por hora",
+        "1440": "una vez al día",
+        "10080": "una vez por semana"
+      },
+      "publishedHint": "El número es el de la versión publicada, con los filtros que el panel ya trae.",
+      "create": "Crear aviso"
     }
   },
   "channels": {
     "title": "Notificaciones",
-    "subtitle": "A dónde se envían las suscripciones y las alertas: correo, Slack o un webhook propio.",
+    "subtitle": "Adónde se envían las suscripciones y las alertas: correo, Slack, Telegram, Discord o un webhook propio.",
     "empty": {
       "title": "Todavía no hay canales",
-      "description": "Crea uno para enviar alertas a Slack, por correo o a un sistema propio."
+      "description": "Crea uno para enviar alertas a Slack, a Telegram, a Discord, por correo o a un sistema tuyo."
     },
     "loadFailed": "No se pudieron cargar los canales.",
     "saveFailed": "No se pudo guardar el canal.",
@@ -1497,12 +1564,52 @@
     "type": {
       "email": "Correo",
       "slack": "Slack",
+      "telegram": "Telegram",
+      "discord": "Discord",
+      "slack_app": "Slack (aplicación)",
       "webhook": "Webhook"
     },
     "typeHint": {
       "email": "Una lista de direcciones reutilizable. Recibe el resumen en tabla y los adjuntos.",
       "slack": "Una URL de incoming webhook de Slack. El mensaje lleva los números principales y un enlace.",
+      "telegram": "Un bot tuyo escribe en el chat. El mensaje lleva los números, los gráficos y los archivos.",
+      "discord": "Un webhook de un canal de Discord. El mensaje lleva los números, los gráficos y los archivos.",
+      "slack_app": "Una aplicación tuya en Slack. Además de los números, envía los gráficos y los archivos directamente, sin dejar imágenes en una dirección pública.",
       "webhook": "Un endpoint propio. Recibe un JSON firmado con HMAC-SHA256 en la cabecera X-MadDash-Signature."
+    },
+    "chat": {
+      "keep": "Vacío, sigue el que está guardado.",
+      "telegram": {
+        "token": {
+          "label": "Token del bot",
+          "hint": "En Telegram, habla con @BotFather, envía /newbot y copia el token.",
+          "wrong": "Esto no parece un token de @BotFather, como 123456789:AAH…"
+        },
+        "chat": {
+          "label": "Chat",
+          "hint": "Pon el bot en el grupo o canal. Usa el número del chat, que en los grupos empieza con -, o el @nombre de un canal público.",
+          "wrong": "El chat es un número, como -1001234567890, o el @nombre de un canal público."
+        }
+      },
+      "discord": {
+        "url": {
+          "label": "URL del webhook",
+          "hint": "En Discord, abre Editar canal › Integraciones › Webhooks, crea uno y copia la URL.",
+          "wrong": "La URL de un webhook de Discord empieza con https://discord.com/api/webhooks/."
+        }
+      },
+      "slack_app": {
+        "token": {
+          "label": "Token del bot",
+          "hint": "En api.slack.com/apps, crea una aplicación con los permisos chat:write y files:write, instálala en tu Slack y copia el Bot User OAuth Token.",
+          "wrong": "El token del bot empieza con xoxb-."
+        },
+        "chat": {
+          "label": "Canal",
+          "hint": "El #nombre del canal o su ID, como C0123456789. Antes, invita la aplicación al canal con /invite.",
+          "wrong": "El canal es un #nombre o un ID, como C0123456789."
+        }
+      }
     },
     "urlLabel": "URL",
     "urlHintSlack": "Créala en api.slack.com › Incoming Webhooks. Empieza con https://hooks.slack.com/services/.",
@@ -1526,7 +1633,7 @@
       "label": "Canales",
       "none": "No hay canales configurados. Crea uno en Configuración › Canales de entrega.",
       "loadFailed": "No se pudieron cargar los canales.",
-      "delivery": "Slack y los webhooks reciben los números principales y un enlace; los adjuntos van solo por correo.",
+      "delivery": "El correo, Telegram, Discord y la aplicación de Slack reciben los gráficos y los adjuntos. Los webhooks, también los de Slack, reciben los números principales y un enlace.",
       "count_one": "{{count}} canal",
       "count_other": "{{count}} canales",
       "disabled": "Desactivado"
@@ -1536,7 +1643,7 @@
       "pdf": "PDF — el dashboard entero, como en la pantalla",
       "csv": "CSV — un archivo por análisis",
       "xlsx": "XLSX — un libro con una hoja por análisis",
-      "hint": "Se generan en el servidor y se adjuntan solo a los envíos por correo. Si superan el límite de tamaño, el correo llega con el enlace del dashboard en lugar del archivo.",
+      "hint": "Se generan en el servidor y se envían por correo y a los chats, menos a un webhook de Slack. Si superan el límite de tamaño, el mensaje llega con el enlace del dashboard en lugar del archivo.",
       "denied": "No puedes descargar resultados, así que el mensaje va sin archivos."
     },
     "mail": {
@@ -1946,7 +2053,20 @@
       "description": "Pide a un editor que cree o comparta un análisis con tu equipo."
     },
     "skipToContent": "Saltar al contenido",
-    "withheld": "Las reglas de acceso a los datos te ocultan una parte de esto, por eso no puedes editarlo. Habla con quien administra la organización."
+    "withheld": "Las reglas de acceso a los datos te ocultan una parte de esto, por eso no puedes editarlo. Habla con quien administra la organización.",
+    "inside": {
+      "refused": "No fue posible entrar",
+      "refusedHint": "Vuelva a cargar esta página. Si continúa, hable con quien cuida de este sistema.",
+      "back": "Volver a las carpetas",
+      "nothing": "Elija un panel en esta página.",
+      "path": "Ruta de las carpetas",
+      "title": "Paneles",
+      "search": "Buscar un panel",
+      "folders": "Carpetas",
+      "notFound": "Ningún panel con este nombre.",
+      "empty": "Todavía no hay paneles aquí.",
+      "more": "Mostrando {{shown}} de {{total}}. Busque por nombre para encontrar los otros."
+    }
   },
   "auth": {
     "login": {
@@ -2611,7 +2731,8 @@
         "sources": {
           "local": "Local",
           "saml": "SAML",
-          "scim": "SCIM"
+          "scim": "SCIM",
+          "host": "Su sistema"
         },
         "page_one": "Página {{page}} de {{pages}} — {{count}} persona",
         "page_other": "Página {{page}} de {{pages}} — {{count}} personas",
@@ -2867,7 +2988,8 @@
       "packages": "Paquetes de solución",
       "cache": "Caché",
       "usage": "Uso",
-      "performance": "Rendimiento de las consultas"
+      "performance": "Rendimiento de las consultas",
+      "own-systems": "Personas de su sistema"
     },
     "dataAccess": {
       "description": "Decide qué filas y columnas ve cada persona, y revisa qué depende de cada conexión antes de cambiarla.",
@@ -3127,7 +3249,8 @@
         "scim": "SCIM",
         "saml": "SAML",
         "ldap": "LDAP",
-        "oidc": "OIDC"
+        "oidc": "OIDC",
+        "host": "su sistema"
       },
       "nameHint": "El nombre empieza con una letra y solo tiene minúsculas sin acento, números y _.",
       "twice": "El mismo atributo está escrito dos veces. Junta los valores en uno solo.",
@@ -7054,6 +7177,10 @@
         "encrypted_address": {
           "title": "La dirección usa HTTPS",
           "help": "Las contraseñas y los números se pueden leer en el camino. Solo quien administra el servidor pone HTTPS delante, y la dirección en APP_URL."
+        },
+        "systems_open_studio": {
+          "title": "Ningún sistema externo abre el estudio",
+          "help": "Quien tenga el secreto de un sistema que abre el estudio entra como cualquier persona, menos el propietario, sin segundo paso. Desactive lo que no usa."
         }
       }
     }
@@ -7115,7 +7242,8 @@
         "google": "Google",
         "microsoft": "Microsoft",
         "github": "GitHub",
-        "passkey": "llave de acceso"
+        "passkey": "llave de acceso",
+        "host": "sistema de la organización"
       },
       "previous": "Más recientes",
       "next": "Más antiguos",
@@ -9659,5 +9787,65 @@
     "notSaved": "No se pudieron guardar las traducciones.",
     "missing_one": "{{count}} texto sin traducción no se guardará y aparece como se escribió.",
     "missing_other": "{{count}} textos sin traducción no se guardarán y aparecen como se escribieron."
+  },
+  "hostLogins": {
+    "title": "Personas de su sistema",
+    "hint": "Su sistema ya sabe quién es cada persona. Firma una nota que vale pocos minutos, y la persona entra aquí sin otra contraseña: dentro de la página de su sistema o en el estudio.",
+    "add": "Conectar un sistema",
+    "failed": "No se pudo guardar. Inténtelo de nuevo.",
+    "empty": "Ningún sistema conectado",
+    "emptyHint": "Conecte su sistema para que sus personas vean los paneles sin volver a entrar.",
+    "turn": "{{name}} activo",
+    "edit": "Editar {{name}}",
+    "delete": "Eliminar {{name}}",
+    "deleteHint": "Quien entró por él sale ahora, y nadie más entra por él. Las cuentas de las personas permanecen.",
+    "opensStudio": "Abre el estudio",
+    "opensStudioHint": "La persona también entra en el estudio, con el papel que tiene aquí.",
+    "opensStudioWarning": "Quien tenga el secreto entra como cualquier persona de aquí, también como administrador, sin segundo paso. Solo el propietario queda fuera. Guarde el secreto en el servidor, nunca en la página. Para cambiarlo, conecte el sistema de nuevo y elimine este.",
+    "addsPeople": "Crea a quien aún no tiene cuenta",
+    "addsPeopleHint": "La persona nueva solo lee, y es del cliente que diga la nota. Apagado, solo entra quien ya está aquí.",
+    "can": {
+      "browse": {
+        "title": "Navegar por las carpetas",
+        "hint": "La persona elige entre los paneles que ve aquí. Sin esto, solo se abre el panel que la página pida."
+      },
+      "downloads": {
+        "title": "Descargar archivos",
+        "hint": "Hojas de cálculo y PDF de lo que ve, si ya puede descargar aquí."
+      },
+      "notices": {
+        "title": "Recibir avisos",
+        "hint": "La persona pide el panel por correo y avisos de un número, solo a su propia dirección."
+      }
+    },
+    "used": "Usado por última vez el {{date}}",
+    "neverUsed": "Nadie ha entrado por él todavía",
+    "refused": "Último rechazo el {{date}}: {{reason}}",
+    "refusals": {
+      "unsigned": "la firma no coincide con el secreto",
+      "expired": "la nota ya venció",
+      "too_long": "la nota vale por más de 5 minutos",
+      "clock": "la hora de su servidor está adelantada",
+      "used": "la nota ya se había usado",
+      "incomplete": "falta algo en la nota",
+      "not_allowed": "la nota pide más de lo que este sistema puede",
+      "customer": "el cliente no está en la nota, o no es el de la persona",
+      "unknown": "la persona no está aquí",
+      "elsewhere": "la persona ya tiene una cuenta: invítela a la organización",
+      "refused": "la persona no puede entrar por este sistema"
+    },
+    "editorHint": "Lo que las personas de este sistema pueden hacer. La nota de cada una puede pedir menos, y nunca más.",
+    "name": "Nombre",
+    "nameExample": "Portal del cliente",
+    "mayInside": "Dentro de la página de su sistema",
+    "mayInsideHint": "Allí todos solo leen, también quien es administrador aquí.",
+    "people": "Personas y estudio",
+    "create": "Conectar",
+    "secret": "Guarde el secreto",
+    "secretHint": "Se muestra solo ahora. Guárdelo en el servidor de su sistema, nunca en la página: quien lo tenga entra como las personas de aquí.",
+    "kid": "Código del sistema (kid)",
+    "secretLabel": "Secreto",
+    "copy": "Copiar el secreto",
+    "kept": "Ya lo guardé"
   }
 }

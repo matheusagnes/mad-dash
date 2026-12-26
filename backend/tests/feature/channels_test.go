@@ -529,6 +529,14 @@ func (m *market) fill(uri string) []string {
 	if !strings.Contains(uri, "{") {
 		return []string{uri}
 	}
+	if of, isOfCard := strings.CutSuffix(uri, "/notices/cards/{widget}"); isOfCard {
+		var filled []string
+		for _, card := range slices.Sorted(stdmaps.Values(m.cards)) {
+			filled = append(filled, m.fill(of)[0]+"/notices/cards/"+card)
+		}
+
+		return filled
+	}
 	for before, values := range about {
 		at := strings.Index(uri, before)
 		if at < 0 {
@@ -698,7 +706,9 @@ func unpacked(t *testing.T, answer *webtest.Response) string {
 var writes = strings.Fields(`
 	POST /api/v1/auth/login POST /api/v1/auth/login/code POST /api/v1/auth/logout POST /api/v1/auth/passkey
 	POST /api/v1/auth/passkey/question POST /api/v1/auth/password/forgot POST /api/v1/auth/password/reset
-	POST /api/v1/auth/register POST /api/v1/auth/saml/{connection}/acs POST /api/v1/auth/saml/{connection}/logout POST /api/v1/invitations/{token}/accept
+	POST /api/v1/auth/register POST /api/v1/auth/saml/{connection}/acs POST /api/v1/auth/saml/{connection}/logout
+	POST /api/v1/invitations/{token}/accept
+	POST /api/v1/auth/host POST /api/v1/sso/host-logins PUT /api/v1/sso/host-logins/{ulid}
 	POST /api/v1/demo/reset POST /api/v1/demo/sessions
 	PUT /api/v1/ai/settings PUT /api/v1/ai/conversations/{conversation}/messages/{message}/rating
 	POST /api/v1/ai/org-keys/{provider}/test POST /api/v1/me/llm-keys/{provider}/test
@@ -755,6 +765,7 @@ var writes = strings.Fields(`
 	POST /api/v1/solution-packages/apply POST /api/v1/solution-packages/inspect POST /api/v1/solution-packages/plan
 
 	PATCH /api/v1/widgets/{widget}/alerts/{alert} PATCH /api/v1/dashboards/{dashboard}/subscriptions/{subscription}
+	PUT /api/v1/dashboards/{dashboard}/notices/subscription POST /api/v1/dashboards/{dashboard}/notices/alerts PATCH /api/v1/dashboards/{dashboard}/notices/alerts/{alert}
 	POST /api/v1/widgets/{widget}/alerts POST /api/v1/dashboards/{dashboard}/subscriptions POST /api/v1/widgets/{ulid}/exports POST /api/v1/exports/{ulid}/close
 	POST /api/v1/dashboards/{ulid}/exports POST /api/v1/dashboards/{dashboard}/subscriptions/{subscription}/send
 	POST /api/v1/formulas/check POST /api/v1/formulas/draft
@@ -864,6 +875,7 @@ func (m *market) questions(t *testing.T) {
 		{"POST /api/v1/downloads", "/api/v1/downloads", map[string]any{"dashboard": m.places["dashboard"], "widget": m.cards["closed"], "format": "csv"}},
 		{"POST /api/v1/downloads", "/api/v1/downloads", map[string]any{"widget": m.cards["raw"], "format": "csv"}},
 		{"POST /api/v1/dashboards/{ulid}/integration-preview", board + "/integration-preview", nil},
+		{"POST /api/v1/dashboards/{dashboard}/subscriptions/summary", board + "/subscriptions/summary", map[string]any{"summary": "{{revenue}} {{dashboard}}"}},
 	}
 	through, read := connecting+"/connections/"+m.connection, connecting+"/accounts/"+m.account
 	asked = append(asked,
@@ -1153,11 +1165,13 @@ func (m *market) agents(t *testing.T) {
 		"create_event":            {{"timelineUlid": timeline, "title": "Another", "at": "2026-01-04"}},
 		"update_event":            {{"eventUlid": event, "title": "The store"}},
 
-		"list_notification_channels": {{}},
-		"update_alert":               {{"widgetUlid": m.cards["open"], "alertUlid": alert, "threshold": 2}},
-		"list_subscriptions":         {{"dashboardUlid": board}},
-		"create_subscription":        {{"dashboardUlid": board, "scheduleKind": "daily", "hour": 11, "recipients": []string{"ops@example.com"}}},
-		"update_subscription":        {{"dashboardUlid": board, "subscriptionUlid": subscription, "hour": 12}},
+		"list_notification_channels":   {{}},
+		"list_recipient_groups":        {{}},
+		"update_alert":                 {{"widgetUlid": m.cards["open"], "alertUlid": alert, "threshold": 2}},
+		"list_subscriptions":           {{"dashboardUlid": board}},
+		"preview_subscription_summary": {{"dashboardUlid": board}, {"dashboardUlid": board, "summary": "{{revenue}}"}},
+		"create_subscription":          {{"dashboardUlid": board, "scheduleKind": "daily", "hour": 11, "recipients": []string{"ops@example.com"}}},
+		"update_subscription":          {{"dashboardUlid": board, "subscriptionUlid": subscription, "hour": 12}},
 
 		"create_widget": {{"name": "Agent", "kind": "model", "datasetUlid": m.dataset, "spec": sheet}},
 	}

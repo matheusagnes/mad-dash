@@ -7,6 +7,7 @@ export type SignInMethod =
   | 'oidc'
   | 'saml'
   | 'ldap'
+  | 'host'
   | 'google'
   | 'microsoft'
   | 'github'

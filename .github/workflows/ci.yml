@@ -214,9 +214,14 @@ jobs:
       - name: Verify the command line
         working-directory: packages/mad-dash-cli
         run: npm ci && npm test && npm run typecheck && npm run build && node dist/cli.js --help
+      - name: Verify the connectors of Zapier, Make and n8n
+        run: node --test packages/zapier/test/*.test.js packages/make/test/*.test.js packages/n8n-nodes-mad-dash/test/*.test.js
       - name: Verify customer portal example
         working-directory: examples/customer-portal
         run: npm ci && npm test && npm run build
+      - name: Verify the example of a site with its own login
+        working-directory: examples/own-login
+        run: node --check server.mjs && node --test
 
   # The example for who has a system in Laravel, copied into a new application as its guide says.
   example-laravel:

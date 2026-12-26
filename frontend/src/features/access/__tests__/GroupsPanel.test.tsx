@@ -62,10 +62,7 @@ it('creates a group with selections preserved while searching and clears the dia
   await user.type(within(dialog).getByRole('textbox', { name: /Buscar participantes/ }), 'Bruno');
   await user.click(within(dialog).getByRole('checkbox', { name: /Bruno/ }));
   expect(within(dialog).getByText('Participantes selecionados: 2')).toBeInTheDocument();
-  await user.type(
-    within(dialog).getByLabelText('Perguntas pagas pela organização por mês'),
-    '40',
-  );
+  await user.type(within(dialog).getByLabelText('Perguntas pagas pela organização por mês'), '40');
   await user.click(
     within(dialog).getByRole('switch', { name: 'Escolher o que programas de IA podem fazer' }),
   );

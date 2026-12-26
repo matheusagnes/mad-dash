@@ -4,6 +4,7 @@ package accounts
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -233,9 +234,15 @@ func Me(r *web.Request) *web.Response {
 		// External is for the people of the customers, and Customers are theirs.
 		External  bool             `json:"external,omitzero"`
 		Customers []customers.Open `json:"customers,omitzero"`
+		// Can is what a session in the page of another system was given.
+		Can []string `json:"can,omitzero"`
 	}
 	organizations := make([]organization, len(memberships))
 	for i, m := range memberships {
+		ctx := r.Context()
+		if user.Inside != nil {
+			m.Role, ctx = models.Viewer, tenant.WithCustomer(ctx, user.Inside.Customer)
+		}
 		refusal, err := access.Refusal(r, user, &m)
 		if err != nil {
 			return web.Fail(err)
@@ -244,11 +251,11 @@ func Me(r *web.Request) *web.Response {
 		if missing {
 			refusal = ""
 		}
-		door, mine, err := customers.Door(r, &m)
+		door, mine, err := customers.Door(ctx, &m)
 		if err != nil {
 			return web.Fail(err)
 		}
-		downloads, err := permissions.MayDownload(tenant.WithMembership(r, &m))
+		downloads, err := permissions.MayDownload(tenant.WithMembership(ctx, &m))
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -264,6 +271,10 @@ func Me(r *web.Request) *web.Response {
 		organizations[i] = organization{
 			OrganizationSummary: door, Role: m.Role, Current: current != nil && m.ID == current.ID, Downloads: downloads, Abilities: abilities,
 			SecondFactorMissing: missing, RefusedBy: refusal, External: m.External, Customers: mine,
+		}
+		if user.Inside != nil {
+			organizations[i].Can = append([]string{}, user.Inside.Can...)
+			organizations[i].Downloads = downloads && slices.Contains(user.Inside.Can, models.CanDownload)
 		}
 	}
 

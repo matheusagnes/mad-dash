@@ -63,7 +63,6 @@ import (
 	"app/handlers/webhooks"
 	"app/handlers/widgets"
 	"app/models"
-	"app/tokens"
 )
 
 // API holds the routes of the studio and of the integrations.
@@ -76,7 +75,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		watched.Get("/metrics", health.Metrics).Name("health.metrics")
 		watched.Get("/metrics/processes", health.Processes).Name("health.processes")
 
-		token := auth.Via(tokens.User)
+		token := auth.Via(access.User)
 		route.Get("/demo/config", demo.Config).Name("demo.config")
 		route.Middleware(access.ThrottleDemo{}).Post("/demo/sessions", demo.Start).Name("demo.start")
 		route.Middleware(token, access.ThrottleDemo{}, access.Demo{}).Post("/demo/reset", demo.Reset).Name("demo.reset")
@@ -577,6 +576,7 @@ func notices(route *routing.Router) {
 		route.Middleware(access.ThrottleConnectionTests{}, access.Ability{Of: models.DeliveriesAbility}).
 			Post("/{channel}/test", notifications.TestChannel).Name("test")
 	})
+	route.Middleware(access.Role{Minimum: models.Editor}).Get("/recipient-groups", notifications.IndexGroups).Name("recipient-groups.index")
 	// Its messages say what everybody does, so only administrators have them. A key may be one:
 	// the connectors of other products make a webhook by themselves.
 	route.Prefix("/webhooks").Name("webhooks.").Middleware(access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
@@ -600,12 +600,24 @@ func notices(route *routing.Router) {
 		editor.Patch("/{alert}", notifications.UpdateAlert).Name("update")
 		editor.Delete("/{alert}", notifications.DestroyAlert).Name("destroy")
 	})
+	// What somebody asks for themselves, who may only read.
+	route.Prefix("/dashboards/{dashboard}/notices").Name("dashboards.notices.").Middleware(access.Person{}).Group(func(route *routing.Router) {
+		route.Get("/", notifications.IndexNotices).Name("index")
+		route.Middleware(access.ThrottleRenders{}).Get("/cards/{widget}", notifications.ShowMetrics).Name("metrics")
+		route.Put("/subscription", notifications.Follow).Name("subscription.update")
+		route.Delete("/subscription", notifications.Unfollow).Name("subscription.destroy")
+		route.Middleware(access.ThrottleRenders{}).Post("/alerts", notifications.StoreNotice).Name("alerts.store")
+		route.Middleware(access.ThrottleRenders{}).Patch("/alerts/{alert}", notifications.UpdateNotice).Name("alerts.update")
+		route.Delete("/alerts/{alert}", notifications.DestroyNotice).Name("alerts.destroy")
+	})
 	route.Prefix("/dashboards/{dashboard}/subscriptions").Name("dashboards.subscriptions.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Person{}, access.Role{Minimum: models.Editor})
 		route.Get("/", notifications.IndexSubscriptions).Name("index")
 		editor.Post("/", notifications.StoreSubscription).Name("store")
 		editor.Patch("/{subscription}", notifications.UpdateSubscription).Name("update")
 		editor.Delete("/{subscription}", notifications.DestroySubscription).Name("destroy")
+		route.Middleware(access.ThrottleRenders{}, access.Role{Minimum: models.Editor}).
+			Post("/summary", notifications.PreviewSummary).Name("summary")
 		editor.Middleware(access.ThrottleQueries{}).Post("/{subscription}/send", notifications.SendSubscription).Name("send")
 	})
 }
@@ -636,6 +648,11 @@ func identity(admin *routing.Router) {
 		route.Post("/connection/keypair", sso.RenewKeys).Name("connection.keypair")
 		route.Post("/connection/test", sso.TestConnection).Name("connection.test")
 
+		route.Get("/host-logins", sso.IndexHosts).Name("host-logins.index")
+		route.Post("/host-logins", sso.StoreHost).Name("host-logins.store")
+		route.Put("/host-logins/{ulid}", sso.UpdateHost).Name("host-logins.update")
+		route.Delete("/host-logins/{ulid}", sso.DestroyHost).Name("host-logins.destroy")
+
 		route.Get("/scim/tokens", sso.IndexTokens).Name("scim.tokens.index")
 		route.Post("/scim/tokens", sso.StoreToken).Name("scim.tokens.store")
 		route.Delete("/scim/tokens/{id}", sso.DestroyToken).Name("scim.tokens.destroy")
@@ -651,6 +668,7 @@ func signOn(route *routing.Router) {
 	browser := route.Middleware(middleware.EncryptCookies{}, middleware.StartSession{})
 	browser.Get("/auth/social/{provider}/redirect", signon.RedirectSocial).Name("auth.social.redirect")
 	browser.Get("/auth/social/{provider}/callback", signon.CallbackSocial).Name("auth.social.callback")
+	route.Post("/auth/host", signon.EnterStudio).Name("auth.host")
 	route.Get("/auth/saml/{connection}/login", signon.Login).Name("auth.saml.login")
 	route.Post("/auth/saml/{connection}/acs", signon.Consume).Name("auth.saml.acs")
 	route.Get("/auth/saml/{connection}/logout", signon.Leave).Name("auth.saml.logout")

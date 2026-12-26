@@ -6,6 +6,8 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+
+	"app/engine/schedule"
 )
 
 // NotificationChannel is where the organization wants to be told of things. Config holds
@@ -43,19 +45,28 @@ func (c *NotificationChannel) Creating(ctx context.Context) error {
 type WidgetAlert struct {
 	model.Model
 
-	ID              int64             `json:"-"`
-	ULID            string            `json:"-" db:"ulid"`
-	OrganizationID  int64             `json:"-"`
-	WidgetID        int64             `json:"-"`
-	MetricPath      string            `json:"-"`
-	Operator        string            `json:"-"` // of insight.Operator
-	Threshold       float64           `json:"-"`
-	Aggregation     string            `json:"-"` // of insight.Aggregation
-	Recipients      db.JSON[[]string] `json:"-"` // addresses, beside the channels
-	CooldownMinutes int64             `json:"-"`
-	Enabled         bool              `json:"-"`
-	RunAsUserID     *int64            `json:"-"`
-	ExecutionBound  bool              `json:"-"`
+	ID             int64             `json:"-"`
+	ULID           string            `json:"-" db:"ulid"`
+	OrganizationID int64             `json:"-"`
+	WidgetID       int64             `json:"-"`
+	DashboardID    *int64            `json:"-"` // where a Personal one reads the card, as it was published
+	MetricPath     string            `json:"-"`
+	Operator       string            `json:"-"` // of insight.Operator
+	Threshold      float64           `json:"-"`
+	Aggregation    string            `json:"-"` // of insight.Aggregation
+	Recipients     db.JSON[[]string] `json:"-"` // addresses, beside the channels
+	// Schedule is when somebody looks at the number.
+	Schedule        db.JSON[schedule.Schedule] `json:"-" db:"schedule_json"`
+	CheckedAt       *time.Time                 `json:"-"` // the last time that it could be
+	CooldownMinutes int64                      `json:"-"`
+	Once            bool                       `json:"-" db:"only_once"` // it turns itself off after telling
+	Attachments     db.JSON[[]string]          `json:"-"`                // of sheet.Format
+	Summary         *string                    `json:"-"`                // of the author, for notify.Message.Say
+	Enabled         bool                       `json:"-"`
+	RunAsUserID     *int64                     `json:"-"`
+	ExecutionBound  bool                       `json:"-"`
+	// Personal is of who only reads, and nobody but them receives it: Recipients is empty.
+	Personal bool `json:"-"`
 	// Customers are the ones that it had something of when somebody last saved it.
 	Customers       db.JSON[[]int64] `json:"-" db:"customers_json"`
 	LastTriggeredAt *time.Time       `json:"-"`
@@ -73,10 +84,16 @@ type WidgetAlert struct {
 	DeletedBy      *int64                  `json:"-"`
 }
 
+// EveryFewMinutes is how often an alert is looked at when nobody chose.
+var EveryFewMinutes = schedule.Schedule{Kind: schedule.Minutes, Every: 15, Timezone: "UTC"}
+
 func (a *WidgetAlert) SetOrganization(id int64) { a.OrganizationID = id }
 
 func (a *WidgetAlert) Creating(ctx context.Context) error {
 	a.ULID = newULID(ctx)
+	if a.Schedule.V.Kind == "" {
+		a.Schedule.V = EveryFewMinutes
+	}
 
 	return nil
 }
@@ -100,6 +117,7 @@ type DashboardSubscription struct {
 	OnlyWithRows   bool                        `json:"-"` // nothing is sent when every card is empty
 	Subject        *string                     `json:"-"` // of the email, in place of the name of the dashboard
 	ReplyTo        *string                     `json:"-"`
+	Summary        *string                     `json:"-"` // of the author, for notify.Message.Say
 	ScheduleKind   string                      `json:"-"` // with the next ones, a schedule.Schedule
 	Hour           int64                       `json:"-"`
 	Weekday        *int64                      `json:"-"`
@@ -108,6 +126,7 @@ type DashboardSubscription struct {
 	Enabled        bool                        `json:"-"`
 	RunAsUserID    *int64                      `json:"-"`
 	ExecutionBound bool                        `json:"-"`
+	Personal       bool                        `json:"-"`                     // as in WidgetAlert
 	Customers      db.JSON[[]int64]            `json:"-" db:"customers_json"` // as in WidgetAlert
 	LastSentAt     *time.Time                  `json:"-"`
 	LastDelivery   *db.JSON[DeliveryState]     `json:"-"`
@@ -164,6 +183,7 @@ type DeliveryContents struct {
 	UnavailableWidgets int   `json:"unavailableWidgets"`
 	OmittedWidgets     int   `json:"omittedWidgets"`
 	AttachmentWarnings int   `json:"attachmentWarnings"`
+	Unsaid             int   `json:"unsaid,omitzero"` // names in the summary that nothing had
 	PDFFailed          bool  `json:"pdfFailed"`
 	Version            int64 `json:"version"`
 }

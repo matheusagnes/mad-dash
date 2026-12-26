@@ -237,28 +237,34 @@ func explain(err error) string {
 const together = 5
 
 // deliver sends a message to each address and channel, asking before each one whether it
-// still may. The customer is the one that it is about, or nil.
-func deliver(ctx context.Context, m notify.Message, customer *models.Customer, recipients []string, channels []models.NotificationChannel, still func() error) (models.DeliveryCounts, error) {
+// still may. The customer is the one that it is about, or nil. It also tells whether everything
+// arrived where the message did.
+func deliver(ctx context.Context, m notify.Message, customer *models.Customer, to audience, channels []models.NotificationChannel, still func() error) (models.DeliveryCounts, bool, error) {
 	var err error
 	if m.Brand, err = appearance.Mail(ctx, tenant.Organization(ctx), customer); err != nil {
-		return models.DeliveryCounts{}, err
+		return models.DeliveryCounts{}, false, err
 	}
 	if m.Envelope, err = mailroom.Envelope(ctx); err != nil {
-		return models.DeliveryCounts{}, err
+		return models.DeliveryCounts{}, false, err
 	}
 	type target struct {
 		channel notify.Channel
+		message notify.Message
 		stored  *models.NotificationChannel
 		people  int
 	}
 	var targets []target
-	for group := range slices.Chunk(recipients, groupOf(m.Envelope, recipients)) {
-		targets = append(targets, target{channel: notify.Channel{
-			Type: notify.Email, Enabled: true, Config: notify.Config{Recipients: group},
-		}, people: len(group)})
+	mail := func(m notify.Message, addresses []string) {
+		for group := range slices.Chunk(addresses, groupOf(m.Envelope, addresses)) {
+			targets = append(targets, target{channel: notify.Channel{
+				Type: notify.Email, Enabled: true, Config: notify.Config{Recipients: group},
+			}, message: m, people: len(group)})
+		}
 	}
+	mail(m, to.whole)
+	mail(m.WithoutFiles(), to.bare)
 	for i := range channels {
-		targets = append(targets, target{OpenChannel(ctx, &channels[i]), &channels[i], 1})
+		targets = append(targets, target{OpenChannel(ctx, &channels[i]), m, &channels[i], 1})
 	}
 
 	results, stopped := make([]notify.Result, len(targets)), make([]error, len(targets))
@@ -271,7 +277,7 @@ func deliver(ctx context.Context, m notify.Message, customer *models.Customer, r
 			if stopped[i] = still(); stopped[i] != nil {
 				return
 			}
-			results[i] = services.From(ctx).Sender.Send(ctx, target.channel, m)
+			results[i] = services.From(ctx).Sender.Send(ctx, target.channel, target.message)
 			if target.stored == nil {
 				return
 			}
@@ -283,7 +289,9 @@ func deliver(ctx context.Context, m notify.Message, customer *models.Customer, r
 	all.Wait()
 
 	var counts models.DeliveryCounts
+	isWhole := true
 	for i, result := range results {
+		isWhole = isWhole && (!result.OK || result.Error == nil)
 		switch {
 		case stopped[i] != nil:
 			counts.Failed += targets[i].people
@@ -301,7 +309,7 @@ func deliver(ctx context.Context, m notify.Message, customer *models.Customer, r
 		}
 	}
 
-	return counts, errors.Join(stopped...)
+	return counts, isWhole, errors.Join(stopped...)
 }
 
 // groupOf is how many addresses go in one email.

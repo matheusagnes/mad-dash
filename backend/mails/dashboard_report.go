@@ -17,6 +17,7 @@ type DashboardReport struct {
 	At        string
 	ReplyTo   string
 	Filters   string // the ones in effect
+	Summary   string // what the author wrote, or empty
 	// Insights is nil when nobody asked for them.
 	Insights *Insights
 	Tables   []Table
@@ -45,9 +46,7 @@ type Table struct {
 
 func (m DashboardReport) Build(context.Context) mail.Message {
 	message := mail.Message{Subject: m.Subject, View: "mails.dashboard-report", Data: m}
-	for _, file := range m.Files {
-		message.Attachments = append(message.Attachments, mail.AttachData(file.Content, file.Name).WithMime(file.Type))
-	}
+	message.Attachments = attached(m.Files)
 	for name, picture := range m.Charts {
 		if message.Inline == nil {
 			message.Inline = map[string]mail.Attachment{}

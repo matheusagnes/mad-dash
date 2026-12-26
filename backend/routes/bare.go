@@ -15,6 +15,7 @@ import (
 	"app/handlers/oauth"
 	"app/handlers/outside"
 	"app/handlers/provisioning"
+	"app/handlers/signon"
 	"app/models"
 	"app/studio"
 )
@@ -37,6 +38,7 @@ func visitors(route *routing.Router) {
 	channel := route.Middleware(access.Counted{}, access.Compressed{}, access.Private{}, middleware.SecurityHeaders{})
 	channel.Prefix("/api/embed/v1").Name("embed.").Group(func(route *routing.Router) {
 		route.Options("/{path...}", outside.Preflight).Name("preflight")
+		route.Middleware(access.Channel{Name: models.EmbedChannel}, access.ThrottleSignOn{}).Post("/session", signon.EnterPage).Name("session.store")
 		visitor := route.Middleware(access.Channel{Name: models.EmbedChannel}, access.Embed{}, access.ThrottleVisitors{})
 		visitor.Get("/dashboards/{dashboard}", outside.Dashboard).Name("dashboards.show")
 		visitor.Get("/dashboards/{dashboard}/assistant", outside.Ask).Name("assistant.ask")

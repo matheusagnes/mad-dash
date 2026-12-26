@@ -50,6 +50,7 @@ variable that the server reads is in no document, or the other way around.
 | `MD_EMBED_PREVIOUS_SECRET` | — | dual-key rotation window: old tokens keep verifying against this while they drain |
 | `MD_EMBED_TTL` | `600` | default token lifetime (seconds) |
 | `MD_EMBED_MAX_TTL` | `86400` | hard cap on requested lifetimes |
+| `MD_HOST_SESSION_TTL` | `3600` | how long the [session of a person inside a page](host-login.md) lasts, in seconds. The page asks for another one before it ends |
 | `MD_ALLOWED_SITES` | *(empty)* | comma-separated sites whose pictures may be shown in the [cells of a table](tables.md#links-and-pictures-in-a-cell), such as `cdn.example.com`, or `*.example.com` for all of its own. Only `https`. Without them the cell has a link |
 | `MD_EMBED_ALLOWED_ORIGINS` | *(empty)* | comma-separated [sites that may show](embedding.md#3-allow-your-site) the dashboards without a list of their own; literal `*` allows any |
 
@@ -363,7 +364,7 @@ Dashboard digests, threshold alerts and their destinations. Full reference:
 | `MD_MAIL_ATTACHMENT_ROWS` | `5000` | rows per table inside an attachment (the message body stays at `MD_MAIL_MAX_ROWS`). It slices an **already rendered** table, so the real ceiling is `MD_RENDER_ROWS` — raise that one too if you want deeper files |
 
 Delivery is **outbound HTTP + SMTP from the worker process**. If your egress is
-firewalled, allow `hooks.slack.com` for Slack channels and whatever hosts your webhook
+firewalled, allow `hooks.slack.com` for Slack webhooks, `slack.com` and `files.slack.com` for Slack apps, `api.telegram.org` for Telegram ones, `discord.com` for Discord ones and whatever hosts your webhook
 channels point at. Channel configuration (recipient lists, incoming-webhook URLs,
 signing secrets) is encrypted at rest with `APP_KEY` — the same key that protects data
 source credentials, so the same backup rule applies.

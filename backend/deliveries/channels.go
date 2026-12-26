@@ -52,6 +52,8 @@ func Stamp(ctx context.Context, channel *models.NotificationChannel, result noti
 	case !result.OK:
 		text := []rune(*result.Error)
 		values = db.Values{"last_error": string(text[:min(len(text), maxError)]), "last_error_at": now}
+	case result.Error != nil:
+		values["last_error"], values["last_error_at"] = *result.Error, now
 	}
 	_, err := tenant.Query[models.NotificationChannel](ctx).WhereEq("id", channel.ID).Update(ctx, values)
 

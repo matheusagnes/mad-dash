@@ -1,0 +1,35 @@
+{
+  "baseUrl": "{{connection.url}}/api/v1",
+  "headers": {
+    "authorization": "Bearer {{connection.key}}",
+    "accept": "application/json"
+  },
+  "response": {
+    "error": {
+      "message": "[{{statusCode}}] {{body.error.message}}",
+      "type": "RuntimeError",
+      "400": {
+        "type": "DataError",
+        "message": "{{body.error.message}}"
+      },
+      "401": {
+        "type": "InvalidAccessTokenError",
+        "message": "{{body.error.message}}"
+      },
+      "422": {
+        "type": "DataError",
+        "message": "{{body.error.message}}"
+      },
+      "429": {
+        "type": "RateLimitError",
+        "message": "{{body.error.message}}"
+      }
+    }
+  },
+  "log": {
+    "sanitize": [
+      "request.headers.authorization",
+      "response.body.data.secret"
+    ]
+  }
+}
