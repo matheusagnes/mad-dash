@@ -327,8 +327,8 @@ The response `data` includes numeric `metrics`, table `dateMetrics`, `status` (`
 A ready condition includes `value`, `conditionMet` and, for percentage change,
 `comparison: {from, to, previous, current}`. Date age adds
 `freshness: {latestAt, evaluatedAt, unit: "hours"}`. An unavailable condition includes
-a `reason`: `metric_unavailable`, `percent_change_unavailable`, `numeric_unavailable`,
-`data_age_unavailable`, `data_age_future` or `data_age_truncated`. Access, query and validation errors retain their ordinary
+a `reason`: `metric_unavailable`, `percent_change_unavailable`, `numeric_unavailable`, `result_truncated`,
+`sum_unavailable` (averages and ratios do not add up), `data_age_unavailable`, `data_age_future` or `data_age_truncated`. Access, query and validation errors retain their ordinary
 HTTP error responses. Client-supplied parameters, result blocks, identities and
 recipients cannot change the evaluation scope and are not consumed by this route.
 
@@ -436,7 +436,7 @@ The optional response field `evaluation` is either null or:
 
 `reason`, when present, is a fixed code: `query`, `access`, `transport`,
 `metric_unavailable`, `numeric_unavailable`, `percent_change_unavailable`,
-`data_age_unavailable`, `data_age_future` or `data_age_truncated`. No SQL,
+`result_truncated`, `sum_unavailable`, `data_age_unavailable`, `data_age_future` or `data_age_truncated`. No SQL,
 parameters, exception text, webhook response body, address list, run identifier or
 scope/configuration fingerprint is exposed in this object. Governed organizations
 only expose it to the bound execution person when its current scope still matches;
