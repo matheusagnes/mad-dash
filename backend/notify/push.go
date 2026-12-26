@@ -161,6 +161,9 @@ type Notice struct {
 
 // NoticeOf writes a message in the few words that fit in a phone.
 func NoticeOf(ctx context.Context, m Message) Notice {
+	if m.Kind == Check { // which a person asks for, of no organization
+		return Notice{Title: m.Brand.Title(), Body: lang.Get(ctx, "The notices of this device work."), Path: m.URL}
+	}
 	w := write(ctx)
 	notice := Notice{Title: line(m.Title)}
 	switch m.Kind {
@@ -178,8 +181,6 @@ func NoticeOf(ctx context.Context, m Message) Notice {
 		notice.Body = cmp.Or(strings.Join(numbers, " · "), w.text("dashboard digest"))
 	case Stopped, LinkClosed:
 		notice.Body = w.subject(m)
-	default:
-		notice.Title, notice.Body = m.Brand.Title(), lang.Get(ctx, "The notices of this device work.")
 	}
 	notice.Title, notice.Body = clip(notice.Title, 120), clip(notice.Body, 300)
 	if address, err := url.Parse(m.URL); err == nil {

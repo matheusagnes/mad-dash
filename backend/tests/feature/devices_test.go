@@ -82,9 +82,13 @@ func (p *phones) ask(name string) map[string]any {
 
 func (p *phones) add(token, name string) string {
 	p.t.Helper()
-	added := data[struct{ ID int64 }](p.t, p.client.WithToken(token).PostJSON(myDevices, p.ask(name)).AssertStatus(http.StatusCreated))
+	body := p.client.WithToken(token).PostJSON(myDevices, p.ask(name)).AssertStatus(http.StatusCreated).Body
+	var added struct{ Data struct{ ID int64 } }
+	if err := json.Unmarshal([]byte(body), &added, json.MatchCaseInsensitiveNames(true)); err != nil {
+		p.t.Fatal(err)
+	}
 
-	return myDevices + "/" + strconv.FormatInt(added.ID, 10)
+	return myDevices + "/" + strconv.FormatInt(added.Data.ID, 10)
 }
 
 func (p *phones) carry(r *http.Request) (*http.Response, error) {
@@ -222,7 +226,7 @@ func TestAPhoneShowsWhatItsPersonReceivesByEmail(t *testing.T) {
 
 	w.client.Travel(30 * time.Minute)
 	w.run()
-	if notices := p.expect("eva", 2); len(notices) == 2 && (notices[1].Title != "Sales" || !strings.Contains(notices[1].Body, "35")) {
+	if notices := p.expect("eva", 2); len(notices) == 2 && (notices[1].Title != "Sales" || !strings.Contains(notices[1].Body, "south: 30")) {
 		t.Errorf("a dashboard comes as %+v", notices[1])
 	}
 

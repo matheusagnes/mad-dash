@@ -443,7 +443,7 @@ var loud = strings.Fields(`
 // connection, a model, a card or a dashboard. Any other fails the test until it is here.
 var quiet = strings.Fields(`
 	/api/v1/ai/conversations/{conversation} /api/v1/ai/reviews/{conversation} /api/v1/ai/studies/{ulid} /api/v1/ai/studies/{ulid}/file
-	/api/v1/exports/{ulid} /api/v1/exports/{ulid}/file
+	/api/v1/exports/{ulid} /api/v1/exports/{ulid}/file /api/v1/live
 	/api/v1/widgets/{widget}/closed-reports /api/v1/widgets/{widget}/closed-reports/{report}/file
 
 	/api/v1/auth/saml/{connection}/login /api/v1/auth/saml/{connection}/metadata /api/v1/auth/saml/{connection}/logout
@@ -769,6 +769,7 @@ var writes = strings.Fields(`
 	POST /api/v1/timelines/{ulid}/events POST /api/v1/timelines/{ulid}/import PATCH /api/v1/timelines/events/{ulid}
 	POST /api/v1/notification-channels/whatsapp/templates
 	POST /api/v1/notification-channels PATCH /api/v1/notification-channels/{channel} POST /api/v1/notification-channels/{channel}/test
+	POST /api/v1/me/devices PUT /api/v1/me/devices/{id} POST /api/v1/me/devices/{id}/test POST /api/v1/sheets/calculate
 	POST /api/v1/uploads/csv POST /api/v1/uploads/preview POST /api/v1/uploads/spreadsheet
 
 	PUT /api/v1/connectors/apps/{app} POST /api/v1/connectors/connections POST /api/v1/connectors/logins POST /api/v1/connectors/logins/finish
