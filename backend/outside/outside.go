@@ -43,6 +43,7 @@ type Visit struct {
 	versionID *int64 // nil follows what is published
 	card      string // the only one that it opens, or empty for the whole dashboard
 	allowed   []string
+	writes    []string
 	locked    map[string]any
 	agreed    []int64 // the customers that it had something of
 	told      bool    // somebody knows already that it is closed
@@ -109,7 +110,7 @@ func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 	}
 	// What is published now may not have what the token was made to protect.
 	if v.versionID == nil {
-		loose, err := unheld(document, v.locked)
+		loose, err := unheld(document, v.locked, v.Writable())
 		if err != nil {
 			return nil, err
 		}
@@ -122,8 +123,8 @@ func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 		}
 	}
 
-	// Whoever has no account cannot open another dashboard.
-	return document, boards.CloseLinks(ctx, nil, &document.Layout)
+	// Whoever has no account cannot open another dashboard, and only writes where the token says.
+	return document, boards.CloseLinks(ctx, nil, &document.Layout, v.Writable()...)
 }
 
 // Customer is whose logo and color the visitor sees.
@@ -136,7 +137,7 @@ func (v *Visit) Customer(ctx context.Context) (*models.Customer, error) {
 }
 
 // unheld are the names of the locks that hold nothing in a version.
-func unheld(document *boards.Document, locks map[string]any) ([]string, error) {
+func unheld(document *boards.Document, locks map[string]any, writes []string) ([]string, error) {
 	if len(locks) == 0 {
 		return nil, nil
 	}
@@ -146,7 +147,7 @@ func unheld(document *boards.Document, locks map[string]any) ([]string, error) {
 	}
 	var loose []string
 	for _, name := range slices.Sorted(maps.Keys(locks)) {
-		if !document.Holds(name, reached) {
+		if !document.Holds(name, reached) && !limits(document, name, writes) {
 			loose = append(loose, name)
 		}
 	}

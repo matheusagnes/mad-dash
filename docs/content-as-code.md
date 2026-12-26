@@ -66,7 +66,8 @@ spec:
 ```
 
 **What is not in the files:** connections and their passwords, people, groups, permissions, rules
-about rows, public links, alerts, subscriptions and pictures. `source` is the name of a connection
+about rows, public links, alerts, subscriptions, pictures and the cards that [write](writing.md). The
+[code of a card](own-code.md) is in them, and waits for a person to let it run. `source` is the name of a connection
 that has to exist where the files are applied.
 
 ## Applying files

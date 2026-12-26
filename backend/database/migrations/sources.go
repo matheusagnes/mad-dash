@@ -21,6 +21,9 @@ func sourceTables(ctx context.Context) error {
 			table.String("database").Nullable()
 			table.String("username").Nullable()
 			table.Text("password").Nullable()
+			// Another login, which is the only one that writes.
+			table.String("write_username").Nullable()
+			table.Text("write_password").Nullable()
 			table.String("ssh_host").Nullable()
 			table.Integer("ssh_port").Nullable()
 			table.String("ssh_user").Nullable()

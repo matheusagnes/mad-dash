@@ -4,6 +4,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -305,6 +306,91 @@ func TestAPictureKeepsWhatItShowsWhenItLeadsNowhere(t *testing.T) {
 	layout.WithoutPictures()
 	if len(layout.Items) != 0 {
 		t.Errorf("got %+v", layout.Items)
+	}
+}
+
+func TestACardWritesOnlyWhereItSays(t *testing.T) {
+	parse := func(item string) (dashboard.Layout, error) {
+		return dashboard.ParseLayout(decode(t, `{"tabs":[],"items":[{"kind":"text","id":"w","x":0,"y":0,"w":4,"h":4,`+item+`}]}`))
+	}
+	many := make([]string, 21)
+	for i := range many {
+		many[i] = fmt.Sprintf(`"k%d":"region"`, i)
+	}
+	for name, wrong := range map[string]string{
+		"nowhere":          `"variant":"action"`,
+		"a name":           `"variant":"action","write":"orders"`,
+		"not a column":     `"variant":"records","write":"` + first + `","limits":{"place":"region; DROP TABLE x"}`,
+		"a list":           `"variant":"records","write":"` + first + `","limits":{"place":["region"]}`,
+		"too many filters": `"variant":"records","write":"` + first + `","limits":{` + strings.Join(many, ",") + `}`,
+	} {
+		if _, err := parse(wrong); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	if _, err := parseLayout(t, `{"form":"document","items":[{"kind":"text","id":"w","variant":"action","write":"`+first+`"}]}`); err == nil {
+		t.Error("a document writes")
+	}
+	if layout, err := parse(`"variant":"text","text":"x","write":"` + first + `"`); err != nil || len(layout.Writes()) != 0 {
+		t.Errorf("a text writes in %v: %v", layout.Writes(), err)
+	}
+
+	layout, err := parse(`"variant":"records","title":"Orders","write":"` + first + `","limits":{"place":"region"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if note := layout.Items[0].Note; !slices.Equal(layout.Writes(), []string{first}) || note.Limits["place"] != "region" {
+		t.Fatalf("got %+v", note)
+	}
+	file := layout
+	file.WithoutWrites()
+	if file.PicturesOf(&layout); !slices.Equal(file.Writes(), []string{first}) {
+		t.Error("what writes is lost when the texts come from a file")
+	}
+	seen, copied := layout, layout
+	seen.CloseWrites(func(string) bool { return false })
+	if note := seen.Items[0].Note; !note.Closed || note.Write != "" || note.Limits != nil || note.Heading != "" {
+		t.Errorf("a closed one still says %+v", note)
+	}
+	copied.WithoutWrites()
+	if len(copied.Items) != 0 || len(layout.Writes()) != 1 {
+		t.Errorf("got %+v, from %+v", copied.Items, layout.Items)
+	}
+}
+
+func TestACardOfCodeOnlyNamesCardsOfItsDashboard(t *testing.T) {
+	parse := func(note string) (dashboard.Layout, error) {
+		return dashboard.ParseLayout(decode(t, `{"tabs":[],"items":[{"widget":"`+first+`","x":0,"y":0,"w":4,"h":4},
+			{"kind":"text","id":"w","x":0,"y":4,"w":4,"h":4,`+note+`}]}`))
+	}
+	for name, wrong := range map[string]string{
+		"too long":   `"variant":"html","html":"` + strings.Repeat("x", 100_001) + `"`,
+		"a bad name": `"variant":"html","html":"x","cards":{"a b":"` + first + `"}`,
+		"no card":    `"variant":"html","html":"x","cards":{"a":"sales"}`,
+	} {
+		if _, err := parse(wrong); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	if layout, err := parse(`"variant":"text","text":"x","html":"<b>"`); err != nil || layout.Codes() != nil {
+		t.Errorf("a text has the code %v: %v", layout.Codes(), err)
+	}
+
+	layout, err := parse(`"variant":"html","title":"Mine","html":"<b>","cards":{"a":"` + first + `","b":"` + second + `"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cards := layout.Items[1].Cards; len(cards) != 1 || cards["a"] != first {
+		t.Fatalf("got %v", cards)
+	}
+	copied := layout.Showing(map[string]string{first: second})
+	if copied.Items[1].Cards["a"] != second || layout.Items[1].Cards["a"] != first {
+		t.Errorf("the copy reads %v, and the first one %v", copied.Items[1].Cards, layout.Items[1].Cards)
+	}
+	closed := layout
+	closed.CloseCodes(func(string) bool { return false })
+	if note := closed.Items[1].Note; !note.Closed || note.HTML != "" || note.Cards != nil || layout.Items[1].HTML == "" {
+		t.Errorf("got %+v", note)
 	}
 }
 

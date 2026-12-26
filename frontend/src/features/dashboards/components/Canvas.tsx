@@ -23,6 +23,7 @@ import 'react-grid-layout/css/styles.css';
 import { useTranslation } from 'react-i18next';
 import { CommentMark } from '@/features/comments/components/CommentMark';
 import { cn } from '@/lib/cn';
+import { useReach } from '@/features/organizations/queries';
 import { useCurrentOrganization } from '@/features/settings/queries';
 import { figureParams } from '@/shared/notes/figures';
 import { fillAddress, fillWith, inCard } from '@/shared/filters/filters';
@@ -56,6 +57,9 @@ import type {
 } from '../types';
 import { CardFilterControls } from './CardFilterControls';
 import { EmptyWatch } from './EmptyWatch';
+import { useQueryClient } from '@tanstack/react-query';
+import { StudioOwnCard } from '@/features/owncode/StudioOwnCard';
+import { studioWriter } from '@/features/writes/api';
 import { NumberDialog } from './NumberDialog';
 import { TextCell } from './TextCell';
 import { WidgetCell } from './WidgetCell';
@@ -122,6 +126,9 @@ export function Canvas({
   const { t, i18n } = useTranslation('dash');
   const zone = useCurrentOrganization().data?.timezone;
   const filterValues = useEditorStore((s) => s.filterValues);
+  const { inside } = useReach();
+  const client = useQueryClient();
+  const writer = useMemo(() => studioWriter(client, dashUlid), [client, dashUlid]);
   const figures = useFigures(
     dashUlid,
     savedLayout ?? doc,
@@ -186,7 +193,8 @@ export function Canvas({
   const drawItem = (item: AnyLayoutItem) =>
     isTextItem(item) ? (
       <TextCell
-        item={item}
+        // The page of another system does not write.
+        item={inside !== null && item.write ? { ...item, closed: true } : item}
         editMode={interactive}
         onChange={onTextChange}
         onRemove={onTextRemove}
@@ -196,6 +204,20 @@ export function Canvas({
         url={item.url && fillAddress(item.url, filterDefs, filterValues)}
         filters={<CardFilterControls dashUlid={dashUlid} defs={filterDefs} at={item.id} />}
         filterDefs={filterDefs}
+        filterValues={filterValues}
+        writer={writer}
+        own={
+          item.variant === 'html' && (
+            <StudioOwnCard
+              item={item}
+              title={fill(item.title ?? '')}
+              items={doc.items.filter(isWidgetItem)}
+              filterDefs={filterDefs}
+              dashUlid={dashUlid}
+              editMode={editMode}
+            />
+          )
+        }
         onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
         isPassage={isDocument}
         onNumber={editMode ? (insert) => setNumberFor(() => insert) : undefined}

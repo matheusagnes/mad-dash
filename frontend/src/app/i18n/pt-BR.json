@@ -2510,7 +2510,8 @@
     "tabs": {
       "connection": "Conexão",
       "schema": "Esquema",
-      "diagram": "Diagrama"
+      "diagram": "Diagrama",
+      "writing": "Gravação"
     },
     "form": {
       "createTitle": "Nova conexão",
@@ -4946,7 +4947,10 @@
       "insertFilterHint": "Mostra no texto o valor atual do filtro",
       "image": "Imagem",
       "sheet": "Planilha",
-      "live": "Cotações e clima"
+      "live": "Cotações e clima",
+      "action": "Botão que grava",
+      "records": "Tabela para editar",
+      "html": "Código próprio"
     },
     "tabs": {
       "label": "Abas do dashboard",
@@ -5298,7 +5302,11 @@
         "hooksHint": "A sua página recebe cada clique, abre os links e escolhe o que mostrar em cartões sem dados.",
         "translations": "Mostrar as traduções",
         "translationsHint": "Os textos saem no idioma da página, como escritos em Configurações › Traduções."
-      }
+      },
+      "writes": "Quem abre pode gravar em",
+      "writesHint": "O visitante grava com o banco de verdade, dentro dos valores travados acima.",
+      "writesUnavailable": "Isto não pode ser gravado por este token. Confira a permissão para incorporar e se cada valor travado tem um campo no cartão.",
+      "writesEverywhere": "Nenhum valor está travado: quem abrir pode gravar em qualquer linha da tabela. Trave um valor acima para limitar às linhas da pessoa."
     },
     "drill": {
       "trail": "Trilha de drill-down",
@@ -5835,6 +5843,14 @@
     "live": {
       "off": "Esta instalação não busca cotações nem o clima.",
       "unavailable": "A fonte destes números não respondeu. Tente de novo em alguns minutos."
+    },
+    "write": {
+      "unavailable": "Não dá para gravar nesta conexão.",
+      "refused": "O banco não aceitou a mudança, e nada foi gravado.",
+      "conflict": "A linha mudou ou não existe mais. Carregue de novo.",
+      "repeated": "Esta mudança já tinha sido enviada.",
+      "unknown": "O banco não confirmou se gravou. Veja as linhas antes de tentar de novo.",
+      "failed": "A procedure falhou, e pode ter mudado algo antes disso. Veja as linhas antes de tentar de novo."
     }
   },
   "assistant": {
@@ -8460,7 +8476,12 @@
       "lake_person_erased": "Apagou uma pessoa do lake",
       "lake_plan_proposed": "Propôs um plano de cópia para o lake",
       "lake_plan_approved": "Aprovou um plano de cópia para o lake",
-      "lake_plan_refused": "Recusou um plano de cópia para o lake"
+      "lake_plan_refused": "Recusou um plano de cópia para o lake",
+      "writing_changed": "Mudou o usuário que grava",
+      "write_target_changed": "Mudou o que pode ser gravado",
+      "rows_written": "Gravou linhas no banco",
+      "procedure_called": "Executou um procedimento",
+      "writing_undone": "Desfez uma gravação"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -10994,5 +11015,169 @@
     "relationsOf": "Relações de {{name}}",
     "history": "Histórico",
     "historyOf": "Histórico de {{name}}"
+  },
+  "writing": {
+    "login": {
+      "title": "Usuário que grava",
+      "hint": "Para gravar neste banco, o mad-dash entra com outro usuário, só para isto. Sem ele, ninguém grava nada. Crie no banco um usuário que só mexa nas tabelas que você vai abrir aqui.",
+      "engine": "Este tipo de banco é só para leitura. Dá para gravar em PostgreSQL, MySQL e SQL Server.",
+      "username": "Usuário",
+      "password": "Senha",
+      "kept": "Guardada. Deixe em branco para manter.",
+      "same": "Use um usuário diferente do que lê esta conexão.",
+      "saved": "Usuário de gravação salvo.",
+      "works": "O usuário conseguiu entrar.",
+      "test": "Testar",
+      "turnOff": "Desligar a gravação",
+      "customers": "Cada cliente tem o próprio banco, e cada banco precisa do seu usuário de gravação.",
+      "on": "pode gravar",
+      "off": "ainda não grava"
+    },
+    "targets": {
+      "title": "O que pode ser gravado",
+      "hint": "Só o que está nesta lista muda, e só pelas pessoas que você escolher. Quem não vê uma linha ou uma coluna também não a muda.",
+      "empty": "Nada foi aberto ainda.",
+      "table": "Tabela",
+      "procedure": "Procedimento",
+      "people_zero": "só quem administra",
+      "people_one": "{{count}} pessoa ou grupo",
+      "people_other": "{{count}} pessoas ou grupos",
+      "addTable": "Abrir uma tabela",
+      "addProcedure": "Registrar um procedimento",
+      "remove": "Fechar \"{{name}}\"?",
+      "removeHint": "Os cartões que usam isto param de gravar, e o histórico do que foi gravado por aqui é apagado. A tabela no banco continua como está."
+    },
+    "target": {
+      "edit": "Mudar o que pode ser gravado",
+      "tableHint": "Só tabelas com chave primária aparecem: é ela que diz qual linha muda.",
+      "procedureHint": "As pessoas preenchem os parâmetros e o banco executa o procedimento. O que ele faz por dentro não é desfeito por aqui.",
+      "table": "Tabela",
+      "procedure": "Procedimento no banco",
+      "pickTable": "Escolha uma tabela",
+      "name": "Nome para as pessoas",
+      "description": "Descrição (opcional)",
+      "allows": "As pessoas podem",
+      "canCreate": "Criar linhas",
+      "canUpdate": "Mudar linhas",
+      "canDelete": "Apagar linhas",
+      "mostRows": "Linhas por vez, no máximo",
+      "fields": "Campos",
+      "fieldsHint": "O que aparece e o que pode ser mudado. As outras colunas não aparecem.",
+      "parameters": "Parâmetros",
+      "parametersHint": "Com o mesmo nome e na mesma ordem do banco.",
+      "addField": "Adicionar um campo",
+      "addParameter": "Adicionar um parâmetro",
+      "people": "Quem usa",
+      "peopleHint": "Administradores sempre podem. As outras pessoas precisam também ver esta conexão.",
+      "groups": "Grupos",
+      "noGroups": "Nenhum grupo ainda.",
+      "members": "Pessoas",
+      "embeds": "Pode ser usado em painéis incorporados",
+      "embedsHint": "Só quando o token do site disser o nome disto. Links públicos nunca gravam."
+    },
+    "field": {
+      "column": "Coluna",
+      "parameter": "Parâmetro",
+      "label": "Nome",
+      "change": "Pode ser preenchido",
+      "never": "Só aparece",
+      "create": "Ao criar a linha",
+      "always": "Sempre",
+      "kind": "Tipo",
+      "key": "chave",
+      "remove": "Tirar {{name}}",
+      "limits": "Limites e ajuda",
+      "min": "Menor valor",
+      "max": "Maior valor",
+      "maxLength": "Tamanho do texto",
+      "help": "Ajuda para quem preenche",
+      "options": "Só estas opções, uma por linha",
+      "required": "Obrigatório",
+      "secret": "Secreto: não fica no histórico"
+    },
+    "kind": {
+      "text": "Texto",
+      "integer": "Número inteiro",
+      "number": "Número",
+      "boolean": "Sim ou não",
+      "date": "Data",
+      "datetime": "Data e hora",
+      "moment": "Data e hora com fuso",
+      "time": "Hora",
+      "uuid": "UUID",
+      "json": "JSON"
+    },
+    "card": {
+      "action": "Botão que grava",
+      "records": "Tabela para editar",
+      "hint": "Quem não tem permissão vê o painel sem isto.",
+      "target": "Onde grava",
+      "pick": "Escolha",
+      "none": "Um administrador precisa abrir uma tabela em Conexões, na aba Gravação.",
+      "unknown": "Algo que você não pode usar",
+      "button": "Texto do botão",
+      "title": "Título (opcional)",
+      "text": "Descrição (opcional)",
+      "limits": "Filtros do painel",
+      "limitsHint": "O valor do filtro escolhe as linhas e já vem preenchido. Num painel incorporado, cada valor travado pelo token precisa de um campo aqui.",
+      "noLimit": "Não usa"
+    },
+    "refused": {
+      "taken": "Isto já está aberto nesta conexão.",
+      "name": "Use só letras, números e _ nos nomes, sem repetir.",
+      "table": "Esta tabela não existe nesta conexão.",
+      "key": "A tabela precisa de chave primária, e a chave não pode ser mudada depois que a linha existe.",
+      "column": "Uma das colunas não existe mais na tabela.",
+      "kind": "Uma das colunas é de um tipo que não dá para preencher aqui.",
+      "range": "O menor valor é maior do que o maior.",
+      "max": "São campos ou opções demais.",
+      "nothing": "Escolha o que as pessoas podem fazer.",
+      "engine": "Este tipo de banco é só para leitura."
+    }
+  },
+  "owncode": {
+    "failed": "Não deu certo. Tente de novo.",
+    "panel": {
+      "title": "Código nos cartões",
+      "name": "Deixar os cartões rodarem código próprio",
+      "hint": "Quem edita pode desenhar um cartão com HTML e JavaScript. O código roda fechado: sem rede, sem a sessão de quem lê e só com os dados do cartão. Mesmo assim, ele escreve o que quiser dentro do cartão: ligue só se você confia em quem edita.",
+      "on": "Os cartões agora podem rodar código.",
+      "off": "Nenhum cartão roda mais código."
+    },
+    "sign": {
+      "by": "Código liberado por {{name}} em {{date}}",
+      "waiting": "Este código espera que uma pessoa o libere",
+      "off": "O código próprio está desligado nesta organização"
+    },
+    "dialog": {
+      "hint": "HTML com estilos e scripts, num só texto. Ele não acessa a internet: imagens e bibliotecas vão dentro do próprio texto.",
+      "off": "O código próprio está desligado. Um administrador liga em Configurações, Segurança.",
+      "code": "Código",
+      "file": "Abrir arquivo",
+      "long": "O código passou de 100 mil bytes.",
+      "preview": "Prévia",
+      "try": "Testar",
+      "untried": "Clique em Testar para ver como fica.",
+      "save": "Liberar e usar"
+    },
+    "table": {
+      "title": "Desenho próprio",
+      "hint": "Um código seu desenha as linhas no lugar da tabela. Arquivos e alertas continuam com a tabela.",
+      "write": "Escrever código",
+      "change": "Mudar código",
+      "remove": "Voltar à tabela"
+    },
+    "card": {
+      "title": "Cartão com código próprio",
+      "name": "Nome do cartão",
+      "nameHint": "É lido por quem usa leitor de tela.",
+      "cards": "Cartões que o código pode ler",
+      "cardsHint": "O código recebe as linhas destes cartões, com os filtros de quem está vendo.",
+      "short": "Nome no código",
+      "card": "Cartão",
+      "remove": "Tirar",
+      "add": "Incluir cartão",
+      "wrongName": "Use só letras sem acento, números, - e _, sem repetir."
+    }
   }
 }

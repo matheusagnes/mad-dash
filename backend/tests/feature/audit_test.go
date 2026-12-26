@@ -48,6 +48,7 @@ func lines(t *testing.T, client *laraveltest.Client, as tests.Person, query stri
 // line.
 var elsewhere = append([]models.AuditAction{
 	models.SentAction, models.ConversationRead, models.AgentActed,
+	models.WritingChanged, models.WriteTargetChanged, models.RowsWritten, models.ProcedureCalled, models.WritingUndone, models.OwnCodeChanged, models.CodeAllowed,
 	models.LakeAdded, models.LakeEdited, models.LakeRemoved, models.LakeLetIn, models.LakeTurnedAway, models.LakePersonGone,
 	models.LakePlanned, models.LakePlanLetIn, models.LakePlanDropped,
 	models.TemplateChosen, models.TemplateApplied, models.TranslationsChanged, models.CommentShared,
@@ -520,6 +521,7 @@ var (
 	POST /api/v1/webhooks PATCH /api/v1/webhooks/{ulid} DELETE /api/v1/webhooks/{ulid} POST /api/v1/webhooks/{ulid}/secret
 	POST /api/v1/organizations/current/groups PUT /api/v1/organizations/current/groups/{ulid} DELETE /api/v1/organizations/current/groups/{ulid} PUT /api/v1/organizations/current/groups/{ulid}/members
 	POST /api/v1/organizations/current/invitations DELETE /api/v1/organizations/current/invitations/{ulid}
+	PUT /api/v1/organizations/current/own-code POST /api/v1/organizations/current/own-code/allowed
 	PUT /api/v1/organizations/current/sign-in-rules PUT /api/v1/organizations/current/mail DELETE /api/v1/organizations/current/row-security
 	POST /api/v1/organizations/members PATCH /api/v1/organizations/members/{userUlid} DELETE /api/v1/organizations/members/{userUlid}
 	PUT /api/v1/organizations/members/{userUlid}/attributes PUT /api/v1/organizations/members/{userUlid}/operational-monitoring
@@ -538,6 +540,8 @@ var (
 	PUT /api/v1/customers/overview/indicators PUT /api/v1/organizations/current/translations/{locale}
 	POST /api/v1/customers/{ulid}/people DELETE /api/v1/customers/{ulid}/people/{userUlid}
 	PUT /api/v1/templates/{ulid} POST /api/v1/templates/{ulid}/copies
+	PUT /api/v1/datasources/{ulid}/writing POST /api/v1/writes PUT /api/v1/writes/{ulid} DELETE /api/v1/writes/{ulid}
+	POST /api/v1/writes/{ulid}/changes POST /api/v1/writes/{ulid}/calls POST /api/v1/writes/{ulid}/changes/{change}/undo
 	PUT /api/v1/collections/{ulid}/access PUT /api/v1/datasources/{ulid}/access
 	PUT /api/v1/datasources/{ulid}/row-policy PUT /api/v1/datasources/{ulid}/row-policy/protection
 	POST /api/v1/datasources/{ulid}/query POST /api/v1/datasets/{ulid}/preview POST /api/v1/downloads
@@ -547,7 +551,7 @@ var (
 	unrecorded = []string{
 		"/api/v1/auth/logout", "/api/v1/auth/saml/{connection}/logout", "/api/v1/auth/passkey/question", "/api/v1/auth/password/forgot", "/api/v1/me/", "/api/v1/demo/", "/api/v1/onboarding/",
 		"/api/v1/organizations/switch", "/api/v1/organizations/current/invitations/{ulid}/resend", "/api/v1/ai/chat", "/api/v1/ai/ask", "/api/v1/ai/slack/me", "/api/v1/referrals", "/api/v1/ai/conversations", "/api/v1/ai/studies", "/api/v1/ai/org-keys/{provider}/test",
-		"/api/v1/organizations/current/brand/files", "/api/v1/organizations/current/mail/test", "/api/v1/organizations/current/themes/check", "/api/v1/organizations/current/pictures",
+		"/api/v1/organizations/current/own-code/asked", "/api/v1/organizations/current/brand/files", "/api/v1/organizations/current/mail/test", "/api/v1/organizations/current/themes/check", "/api/v1/organizations/current/pictures",
 		"/api/v1/sso/connection/metadata", "/api/v1/sso/connection/test",
 		"/api/v1/webhooks/{ulid}/test", "/api/v1/webhooks/{ulid}/deliveries/",
 		"/api/v1/datasources/{ulid}/row-policy/review", "/api/v1/datasources/{ulid}/row-policy/preview", "/api/v1/datasources/{ulid}/replacement/plan",

@@ -127,14 +127,39 @@ interface EditorState {
   addTextItem: (
     variant: TextItem['variant'],
     text: string,
-    more?: Pick<TextItem, 'tone' | 'title' | 'dashboard' | 'url' | 'sheet' | 'block' | 'live'>,
+    more?: Pick<
+      TextItem,
+      | 'tone'
+      | 'title'
+      | 'dashboard'
+      | 'url'
+      | 'write'
+      | 'limits'
+      | 'sheet'
+      | 'block'
+      | 'live'
+      | 'html'
+      | 'cards'
+    >,
   ) => void;
   updateTextItem: (
     id: string,
     patch: Partial<
       Pick<
         TextItem,
-        'text' | 'variant' | 'tone' | 'title' | 'dashboard' | 'url' | 'sheet' | 'block' | 'live'
+        | 'text'
+        | 'variant'
+        | 'tone'
+        | 'title'
+        | 'dashboard'
+        | 'url'
+        | 'write'
+        | 'limits'
+        | 'sheet'
+        | 'block'
+        | 'live'
+        | 'html'
+        | 'cards'
       >
     >,
   ) => void;

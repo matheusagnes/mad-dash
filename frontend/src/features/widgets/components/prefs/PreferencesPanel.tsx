@@ -16,6 +16,7 @@ import { modelCompatMapping } from '../../lib/model-fields';
 import { useShownColumns } from '../../lib/shown-columns';
 import type { ComboRole, DisplayStyle, ResultColumn } from '../../types';
 import { ReaderNotesFields } from './ReaderNotesFields';
+import { OwnCodeFields } from '@/features/owncode/OwnCodeFields';
 import { ColorField } from './ColorField';
 import { ConditionsEditor, ScaleRange } from './ConditionsEditor';
 import { NumberField } from './fields';
@@ -952,6 +953,7 @@ export function PreferencesPanel({
 
           {type === 'table' && <TablePrefs columns={columns} />}
           {type === 'table' && <GridFields columns={shown} />}
+          {type === 'table' && <OwnCodeFields block={preview ?? undefined} />}
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="wb-pref-limit">{t('prefs.limit')}</Label>
