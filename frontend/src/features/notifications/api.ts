@@ -10,6 +10,8 @@ import type {
   ChannelWithSecret,
   DashboardSubscription,
   NotificationChannel,
+  RecipientGroup,
+  Said,
   SubscriptionPayload,
   WidgetAlert,
 } from './types';
@@ -38,12 +40,18 @@ export const subscriptionsApi = {
       `/api/v1/dashboards/${dashboardUlid}/subscriptions/${ulid}/send`,
     ),
 
+  /** What the summary would say now, and the names that it may have. Nothing is stored. */
+  summary: (
+    dashboardUlid: string,
+    asked: { summary: string; filters: Record<string, string>; customerUlid?: string },
+  ) => api.post<Said>(`/api/v1/dashboards/${dashboardUlid}/subscriptions/summary`, asked),
+
   remove: (dashboardUlid: string, ulid: string) =>
     api.delete<null>(`/api/v1/dashboards/${dashboardUlid}/subscriptions/${ulid}`),
 };
 
 export const alertsApi = {
-  preview: (widgetUlid: string, condition?: AlertCondition) =>
+  preview: (widgetUlid: string, condition?: AlertCondition & { summary?: string }) =>
     api.post<AlertPreview>(`/api/v1/widgets/${widgetUlid}/alerts/preview`, condition ?? {}),
 
   list: (widgetUlid: string) => api.get<WidgetAlert[]>(`/api/v1/widgets/${widgetUlid}/alerts`),
@@ -64,6 +72,8 @@ export const alertsApi = {
  * test-sending are admin-only server-side.
  */
 export const channelsApi = {
+  groups: () => api.get<RecipientGroup[]>('/api/v1/recipient-groups'),
+
   list: () => api.get<NotificationChannel[]>('/api/v1/notification-channels'),
 
   create: (payload: ChannelPayload) =>

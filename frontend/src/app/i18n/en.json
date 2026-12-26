@@ -374,7 +374,7 @@
         "hint": "A connection is read access to your database. It is stored encrypted and never used to write anything — all mad-dash does here is query."
       },
       "channels": {
-        "hint": "A channel is where alerts and scheduled digests go: an email address, a Slack channel or a webhook of your own. With no channel, notices stay inside mad-dash."
+        "hint": "A channel is where alerts and scheduled digests go: an email address, a Slack, Telegram or Discord chat or a webhook of your own. With no channel, notices stay inside mad-dash."
       },
       "timelines": {
         "hint": "A timeline marks the dates that matter on time charts, so a drop shows up next to the deploy that caused it."
@@ -1234,7 +1234,7 @@
     "subscriptions": {
       "button": "Subscriptions",
       "title": "Subscriptions",
-      "description": "Send this dashboard by email, Slack or webhook on a schedule.",
+      "description": "Send this dashboard by email, to a chat or to a webhook on a schedule.",
       "empty": "No subscriptions yet.",
       "new": "New subscription",
       "editTitle": "Edit subscription",
@@ -1252,7 +1252,7 @@
       "sendNow": "Send now",
       "sendNowNamed": "Send the subscription {{schedule}} now",
       "charts": "Show the charts in the message",
-      "chartsHint": "In emails and on Slack. What is not a chart goes as a table. For Slack, each picture stays for 7 days at a secret address of this server.",
+      "chartsHint": "In emails and chats. What is not a chart goes as a table. For a webhook of Slack, each picture stays for a day at a secret address of this server.",
       "onlyWithRows": "Do not send when it is empty",
       "onlyWithRowsHint": "When no card has rows nothing is sent, and the reason is written here.",
       "subject": "Subject of the email",
@@ -1272,8 +1272,8 @@
     "alerts": {
       "button": "Alerts",
       "title": "Threshold alerts",
-      "description": "Get an email when this analysis crosses a value.",
-      "descriptionFor": "Get an email when “{{widget}}” crosses a value.",
+      "description": "Be told when this analysis crosses a value.",
+      "descriptionFor": "Be told when “{{widget}}” crosses a value.",
       "empty": "No alerts yet.",
       "new": "New alert",
       "editTitle": "Edit alert",
@@ -1294,7 +1294,7 @@
       "operatorLabel": "Condition",
       "thresholdLabel": "Threshold",
       "cooldownLabel": "Cooldown (minutes)",
-      "cooldownHint": "While it lasts, a condition that stays true sends no new email.",
+      "cooldownHint": "While it lasts, a condition that stays true sends no new message.",
       "percentThreshold": "Change threshold (%)",
       "percentHint": "Compares the last two consecutive days or months in the result. Going from 100 to 75 is a 25% drop. Periods may still be in progress; adjust the analysis date filter if you need complete periods.",
       "dropPreset": "Drop greater than 10%",
@@ -1333,7 +1333,10 @@
       "rowsHint": "Tells by how many rows the result has. With “greater than 0” it tells when there is any result.",
       "goalChanges": "When the state of the goal changes",
       "goalHint": "It tells you once for each change: behind the pace, goal reached, a limit that is about to pass or did. In a new period, it only tells bad news.",
-      "goalUnavailable": "Use a gauge with a period goal. The period of today needs a value."
+      "goalUnavailable": "Use a gauge with a period goal. The period of today needs a value.",
+      "once": "tells once",
+      "onceLabel": "Tell only once",
+      "onceHint": "After somebody gets it, the alert turns itself off."
     },
     "schedule": {
       "kindLabel": "Frequency",
@@ -1346,12 +1349,21 @@
       "weeklyAt": "Every {{day}} at {{hour}}",
       "monthlyAt": "Day {{day}} of each month at {{hour}}",
       "kind": {
+        "minutes": "Every few minutes",
         "hourly": "Every hour",
         "daily": "Daily",
         "weekly": "Weekly",
-        "monthly": "Monthly"
+        "monthly": "Monthly",
+        "cron": "Custom (cron)"
       },
-      "everyHour": "Every hour"
+      "everyHour": "Every hour",
+      "everyLabel": "Interval",
+      "minutes_one": "Every minute",
+      "minutes_other": "Every {{count}} minutes",
+      "everyMinutes_one": "Every minute",
+      "everyMinutes_other": "Every {{count}} minutes",
+      "cronLabel": "Cron expression",
+      "cronHint": "Minute, hour, day of the month, month and day of the week. “0 9 * * 1-5” is 9 am on workdays."
     },
     "weekday": {
       "0": "Sunday",
@@ -1391,7 +1403,7 @@
       "loadFailed": "Could not load the list.",
       "saveFailed": "Could not save.",
       "noRecipients": "Add at least one recipient.",
-      "noDestination": "Add at least one recipient or one channel.",
+      "noDestination": "Add at least one recipient, group or channel.",
       "noMetric": "Choose the metric to watch.",
       "badThreshold": "Enter a numeric threshold."
     },
@@ -1468,15 +1480,37 @@
         "empty": "No card had a result. There was nothing to send.",
         "filters": "The dashboard does not have a filter that this subscription uses any more. Nothing is sent, so that no more data than intended leaves: edit the subscription."
       },
-      "pdfFailed": "The PDF could not be made this time. The rest was sent."
+      "pdfFailed": "The PDF could not be made this time. The rest was sent.",
+      "unsaid_one": "The summary has {{count}} name that nothing had.",
+      "unsaid_other": "The summary has {{count}} names that nothing had."
+    },
+    "groups": {
+      "label": "Groups",
+      "hint": "Whoever is in the group when it is sent gets it by email.",
+      "loadFailed": "Could not load the groups.",
+      "people_one": "{{count}} person",
+      "people_other": "{{count}} people",
+      "count_one": "{{count}} group",
+      "count_other": "{{count}} groups"
+    },
+    "summary": {
+      "label": "Summary text",
+      "placeholder": "Today we sold {{Sales}}.",
+      "hint": "It opens the message, the same in every channel. A name between double braces becomes the number when it is sent.",
+      "preview": "See how it looks",
+      "insert": "Insert a number",
+      "failed": "Could not write the summary.",
+      "noNumbers": "There is no number to show now.",
+      "missing": "Nothing has this name, so “—” goes in its place: {{names}}",
+      "needsCondition": "Complete the condition to see the numbers."
     }
   },
   "channels": {
     "title": "Notifications",
-    "subtitle": "Where subscriptions and alerts are delivered: email, Slack or a webhook of your own.",
+    "subtitle": "Where subscriptions and alerts are delivered: email, Slack, Telegram, Discord or a webhook of your own.",
     "empty": {
       "title": "No channels yet",
-      "description": "Create one to push alerts to Slack, to an inbox or to a system of your own."
+      "description": "Create one to push alerts to Slack, to Telegram, to Discord, to an inbox or to a system of your own."
     },
     "loadFailed": "Could not load the channels.",
     "saveFailed": "Could not save the channel.",
@@ -1497,12 +1531,52 @@
     "type": {
       "email": "Email",
       "slack": "Slack",
+      "telegram": "Telegram",
+      "discord": "Discord",
+      "slack_app": "Slack (app)",
       "webhook": "Webhook"
     },
     "typeHint": {
       "email": "A reusable address list. Receives the table summary and the attachments.",
       "slack": "A Slack incoming-webhook URL. The message carries the headline numbers and a link.",
+      "telegram": "A bot of yours writes in the chat. The message takes the numbers, the charts and the files.",
+      "discord": "A webhook of a Discord channel. The message takes the numbers, the charts and the files.",
+      "slack_app": "An app of yours on Slack. Besides the numbers, it sends the charts and the files directly, with no picture at a public address.",
       "webhook": "An endpoint of your own. Receives JSON signed with HMAC-SHA256 in the X-MadDash-Signature header."
+    },
+    "chat": {
+      "keep": "Empty keeps the one that is stored.",
+      "telegram": {
+        "token": {
+          "label": "Token of the bot",
+          "hint": "On Telegram, talk to @BotFather, send /newbot and copy the token.",
+          "wrong": "This does not look like a token of @BotFather, such as 123456789:AAH…"
+        },
+        "chat": {
+          "label": "Chat",
+          "hint": "Put the bot in the group or channel. Use the number of the chat, which begins with - in groups, or the @name of a public channel.",
+          "wrong": "A chat is a number, such as -1001234567890, or the @name of a public channel."
+        }
+      },
+      "discord": {
+        "url": {
+          "label": "URL of the webhook",
+          "hint": "On Discord, open Edit Channel › Integrations › Webhooks, create one and copy its URL.",
+          "wrong": "The URL of a Discord webhook begins with https://discord.com/api/webhooks/."
+        }
+      },
+      "slack_app": {
+        "token": {
+          "label": "Token of the bot",
+          "hint": "At api.slack.com/apps, create an app with the scopes chat:write and files:write, install it in your Slack and copy the Bot User OAuth Token.",
+          "wrong": "The token of the bot begins with xoxb-."
+        },
+        "chat": {
+          "label": "Channel",
+          "hint": "The #name of the channel or its ID, such as C0123456789. Invite the app to the channel first, with /invite.",
+          "wrong": "A channel is a #name or an ID, such as C0123456789."
+        }
+      }
     },
     "urlLabel": "URL",
     "urlHintSlack": "Create it at api.slack.com › Incoming Webhooks. It starts with https://hooks.slack.com/services/.",
@@ -1526,7 +1600,7 @@
       "label": "Channels",
       "none": "No channels configured. Create one under Settings › Delivery channels.",
       "loadFailed": "Could not load the channels.",
-      "delivery": "Slack and webhooks get the headline numbers and a link; attachments go by email only.",
+      "delivery": "Email, Telegram, Discord and the Slack app get the charts and the attachments. Webhooks, the ones of Slack too, get the headline numbers and a link.",
       "count_one": "{{count}} channel",
       "count_other": "{{count}} channels",
       "disabled": "Disabled"
@@ -1536,7 +1610,7 @@
       "pdf": "PDF — the whole dashboard, as on the screen",
       "csv": "CSV — one file per analysis",
       "xlsx": "XLSX — one workbook with a sheet per analysis",
-      "hint": "Generated server-side and attached to the email deliveries only. Anything over the size limit is replaced by a link to the dashboard, and the email says so.",
+      "hint": "Made on the server and sent by email and to chats, except to a webhook of Slack. Anything over the size limit is replaced by a link to the dashboard.",
       "denied": "You may not download results, so the message goes without files."
     },
     "mail": {

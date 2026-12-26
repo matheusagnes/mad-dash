@@ -23,6 +23,10 @@ export const channelKeys = {
   all: ['notification-channels'] as const,
 };
 
+export function useRecipientGroups() {
+  return useQuery({ queryKey: ['recipient-groups'], queryFn: channelsApi.groups });
+}
+
 // ---- subscriptions ---------------------------------------------------------
 
 export function useSubscriptions(dashboardUlid: string, enabled = true) {

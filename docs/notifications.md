@@ -69,6 +69,9 @@ their part of [deliveries](access-groups.md#parts-of-the-administration).
 |---|---|---|
 | `email` | a recipient list (max `MD_MAIL_MAX_RECIPIENTS`) | the same HTML email a plain subscription sends, plus attachments |
 | `slack` | an incoming-webhook URL (`https://hooks.slack.com/services/…`) | a Block Kit message |
+| `slack_app` | the token of the bot of an app (`xoxb-…`) and a channel | the same message, the charts and the attachments |
+| `telegram` | the token of a bot and the chat where it writes | a formatted message, the charts and the attachments |
+| `discord` | the URL of a webhook of the channel (`https://discord.com/api/webhooks/…`) | the same |
 | `webhook` | a target URL + a signing secret | a signed JSON POST |
 
 Three rules worth knowing before you configure one:
@@ -76,8 +79,8 @@ Three rules worth knowing before you configure one:
 1. **The configuration is a credential and is never shown back.** An incoming-webhook
    URL is a bearer token: whoever holds it can post to that Slack channel. mad-dash
    stores the whole config encrypted with `APP_KEY` and the API only ever returns a
-   redacted summary — the mailbox list for `email`, the *host* (never the path) for
-   the other two. If you lose the URL, paste a new one.
+   redacted summary — the mailbox list for `email`, the chat (never the token) for
+   `telegram`, the *host* (never the path) for the other two. If you lose the URL, paste a new one.
 2. **A generated webhook secret is displayed exactly once**, in the response that
    created (or rotated) it. Copy it into your receiver there and then. Rotation is an
    explicit action and issues a new value.
@@ -97,6 +100,43 @@ tomorrow.
 Secrets never reach the logs. Stored errors and log lines pass through a redactor that
 strips URL paths and opaque tokens, so a log file (the file people paste into issues)
 keeps `https://hooks.slack.com/[redacted]`.
+
+### Slack: webhook or app
+
+An incoming webhook is one URL to paste, and takes no files: a chart is a picture that Slack brings
+[from this server](#charts-in-the-message). An app uploads the charts and the attachments itself, so
+the installation may be inside of a company and nothing is at a public address.
+
+1. At `api.slack.com/apps`, create an app, and under **OAuth & Permissions** give the bot the scopes
+   `chat:write` and `files:write`.
+2. Install it in the workspace and copy the **Bot User OAuth Token**.
+3. In the channel, write `/invite @app`. Then create the channel here with the token and the `#name`
+   or the ID.
+
+The charts go right after the text, and the attachments in its thread. What Slack answers when it
+refuses is shown by its name, such as `not_in_channel`. The server has to reach `slack.com` and
+`files.slack.com`.
+
+### Telegram
+
+1. On Telegram, write `/newbot` to `@BotFather`, and copy the token that it gives.
+2. Put the bot in the group, or make it an administrator of the channel.
+3. Create the channel with the token and the chat: its number, which in groups begins with `-`,
+   or the `@name` of a public channel. **Send a test** shows at once whether they are right.
+
+The text goes first, then the charts as an album and then the attachments as files, up to ten in
+each. A message has room for 4096 letters: what does not fit is left out from the end, and the link
+to the dashboard stays. If a picture or a file is refused after the text arrived, the delivery
+counts as partial, says why, and the text is not sent again. When Telegram asks for a pause, the
+next try waits for it, unless it is too long for a delivery.
+
+The server has to reach `api.telegram.org`. Nothing that people write in the chat is read.
+
+### Discord
+
+On Discord, open **Edit Channel → Integrations → Webhooks**, create one and paste its URL. The text,
+the charts and the attachments go as in Telegram. A message never calls anybody: `@everyone` in a
+name or in a summary is only text. The server has to reach `discord.com`.
 
 ---
 
@@ -134,7 +174,7 @@ daily, weekly or monthly at an hour, in an IANA timezone. `hour` is only needed 
 
 - **email recipients** typed inline — unchanged from before channels existed, and still
   the fastest path; and/or
-- **channels** — any mix of email/Slack/webhook.
+- **channels** — any mix of email/Slack/Telegram/Discord/webhook.
 
 At least one destination is required (`notification.no_destination` otherwise). The
 message has one part per widget, up to `MD_MAIL_MAX_WIDGETS`: the [picture of a
@@ -163,6 +203,36 @@ gets the ones of the subscription in `filters`.
 even while it is paused (`POST /api/v1/dashboards/{ulid}/subscriptions/{ulid}/send`, for who may
 edit it, answers `202`). How it went is in the list like any other, and the next one of the
 schedule still goes out.
+
+### Groups of people
+
+A subscription or an alert can go to [groups](access-groups.md), next to addresses and channels: whoever
+is in the group **when it is sent** gets it by email. Nobody has to save it again when somebody comes in
+or goes out. A person who is in two groups, or whose address was typed too, gets one message. Somebody
+who may not download gets it without the files.
+
+`GET /api/v1/recipient-groups` lists the groups, for who may edit. The ones of a
+[customer](customers.md) are not in it. What is sent is still drawn with the access of the person who
+saved it, so choose a group as you would choose the addresses of its people.
+
+### The text of the summary
+
+`summary` is a text of up to 1,500 characters that opens the message, the same in every channel. A name
+between double braces becomes the number of that moment:
+
+```text
+Sales of {{date}}: {{Revenue}}, with {{Orders · Open}} orders still open.
+```
+
+The names are the ones of the cards, with the metric after a dot when there is more than one, and
+`{{dashboard}}`, `{{date}}` and `{{filters}}`. In an alert they are `{{card}}`, `{{date}}`, `{{value}}`
+and `{{condition}}`, and the numbers of the card. **See how it looks** in the form, or
+`POST /api/v1/dashboards/{ulid}/subscriptions/summary`, writes it with the numbers of now and gives all
+the names, as `tokens`. The preview of an alert does the same with its own `summary`.
+
+The numbers are the ones that the person who saved it sees. A name that nothing has, because a card was
+taken out or is hidden, becomes `—`, and the delivery is marked as incomplete. What is written is always
+text: nothing in it becomes HTML or a mention.
 
 ### Charts in the message
 
@@ -353,7 +423,7 @@ the render limit `MD_RENDER_ROWS`) rather than the twenty rows an email body car
 so Excel sums and filters them directly. CSV is UTF-8 with a BOM and CRLF endings, so
 Excel stops mangling accents.
 
-**Attachments travel by email only.** Slack and webhook deliveries get the data inline —
+**Attachments travel by email, Telegram, Discord and the Slack app.** Webhooks, the ones of Slack too, get the data inline —
 posting a spreadsheet into a chat message is not a thing incoming webhooks do, and a
 webhook receiver would rather have JSON.
 
@@ -374,6 +444,36 @@ from shouting every tick.
 Alerts target recipients and/or channels exactly like subscriptions. A Slack alert
 carries the crossed value as a field, the widget name in the header, the **threshold
 that fired** in the context line, and a button back to the widget.
+
+### When the number is looked at
+
+`schedule` says it, and `nextCheckAt` in the answer is the next time:
+
+| `kind` | When | Fields |
+|---|---|---|
+| `minutes` | every 1, 2, 5, 10, 15, 20 or 30 minutes. 15 is the default | `every` |
+| `hourly` | when the clocks show a new hour | |
+| `daily`, `weekly`, `monthly` | at an hour, as a subscription | `hour`, and `weekday` or `monthday` |
+| `cron` | as an expression of five fields says: `0 9 * * 1-5` is 9 am on workdays | `cron` |
+
+A cron expression takes numbers, lists, ranges and steps (`0 8-18/2 * * 1-5`), and 0 and 7 are both
+Sunday. With a day of the month and a day of the week, either of them will do. A day that never comes
+is refused. All but `minutes` follow the clocks of `timezone`.
+
+The time only says when the number is **looked at**. After telling somebody, the alert still rests for
+`cooldownMinutes`. A check that failed waits 15 minutes, however often the alert is looked at, and one
+that nobody received is tried again for up to two hours. Each check asks the database or takes an
+answer that was [kept](governance.md), so an alert of every minute over a card whose answers are kept
+for an hour sees a new number once in an hour.
+
+With `once`, the alert turns itself off after somebody receives it. Turn it on again to wait for the
+next time.
+
+### The rows in the message
+
+`attachments` takes `csv` and `xlsx`, with the rows that the widget showed when the alert was sent.
+The [limits of the attachments](#attachments) are the same, and so is who may send them: when the person
+who saved the alert may not download, the message goes without files.
 
 ### When there are results
 
@@ -626,6 +726,7 @@ administrative process before rolling back. It never silently changes their mean
     "title": "Receita por país",        // dashboard or widget name
     "url": "https://studio.example.com/widgets/01j…",
     "generatedAt": "2026-08-17T09:00:00+00:00",
+    "summary": "Sales of Aug 17: 1,234.50", // the text of the author; absent when there is none
     "metrics": [
       { "label": "revenue", "value": 1234.5, "display": "1,234.50", "aggregate": "sum" }
     ],
