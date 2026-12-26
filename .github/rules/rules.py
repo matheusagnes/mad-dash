@@ -1,7 +1,7 @@
 """Takes out one rule at a time, and says whether a test notices."""
 import re, subprocess, sys
-C = "Customer|Shared|TheProviderIs|TheDirectoryOfTheHouse|ComesToWork|WhatIsNotThere|OfTheTeam|Archived|AnAgentOfTheTeam|TheHouse|Trail|EachRule|WhoseItIs|ACardIsOf|ACardOf|AQuestionCloses|WhatIsMadeFrom|APointOpens"
-ONLY = [5, 13, 29, 47, 49, 50, 53] + list(range(62, 69))
+C = "Customer|Shared|TheProviderIs|TheDirectoryOfTheHouse|ComesToWork|WhatIsNotThere|OfTheTeam|Archived|AnAgentOfTheTeam|TheHouse|Trail|EachRule|WhoseItIs|ACardIsOf|ACardOf|AQuestionCloses|WhatIsMadeFrom|APointOpens|TheNumberOf|AGoalO|WhatWasPublished|ThePagesOf"
+ONLY = [49, 50, 51, 52, 54, 55, 56, 57, 58, 59, 60, 61, 66, 67, 69, 70, 71]
 P, U = "permissions/permissions.go", "customers/customers.go"
 RULES = [
  (P, "(!p.restricted[of] && !p.external || p.granted[of] >= level)", "(!p.restricted[of] || p.granted[of] >= level)"),
@@ -60,7 +60,7 @@ RULES = [
  (U, 'q.WhereNull("customer_id").OrWhereGroup(func(q *model.Builder[models.DataSource]) *model.Builder[models.DataSource] {\n			return q.WhereNotIn("customer_id", archived)', 'q.WhereNull("customer_id").OrWhereGroup(func(q *model.Builder[models.DataSource]) *model.Builder[models.DataSource] {\n			return q.WhereNotNull("customer_id").WhereNotIn("customer_id", archived.WhereNull("id"))'),
  ("boards/parts.go", 'if ulid, isCard := strings.CutPrefix(key, "widget:"); isCard {', 'if ulid, isCard := strings.CutPrefix(key, "widget:"); isCard && false {'),
  ("boards/parts.go", "parts.Models = append(parts.Models, from.Dataset)", "_ = from"),
- ("boards/parts.go", "waiting = append(waiting, source.Widget)", "_ = waiting"),
+ ("boards/parts.go", "others = append(others, source.Widget)", ""),
  ("boards/parts.go", "parts.Models = append(parts.Models, source.Model)", "_ = source"),
  ("boards/feeds.go", "return !may.Includes(permissions.Place{Collection: feed.Widget.CollectionID, Source: &feed.Widget.DataSourceID})", "return false"),
  ("boards/feeds.go", "return feed.Spec == nil && feed.Dataset.ID != 0 && !may.Includes(PlaceOf(feed.Dataset))", "return false"),
@@ -73,6 +73,9 @@ RULES = [
  ("prints/message.go", "dress, err := dressed(ctx, customer, from.ThemeID)", "_ = customer; dress, err := dressed(ctx, nil, from.ThemeID)"),
  ("prints/prints.go", "dressed(ctx, customer, b.Theme,", "dressed(ctx, func() *models.Customer { _ = customer; return nil }(), b.Theme,"),
  ("handlers/oauth/oauth.go", "External: tenant.External(r), ", ""),
+ ("boards/goals.go", "if err != nil || !isStudio && !tenant.External(ctx) {", "if err != nil || !isStudio {"),
+ ("boards/parts.go", "others = append(others, line.Card)", "_ = line"),
+ ("exports/closed.go", "if len(cards) > 1 {", "if false {"),
 ]
 def main(part, of):
     survived = []

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"app/engine/model"
+	"app/engine/places"
 	"app/engine/sqlgen"
 )
 
@@ -122,8 +123,15 @@ func (n node) style() Style {
 	for _, condition := range n.at("conditions").items("must be a list of conditions.") {
 		style.Conditions = append(style.Conditions, condition.condition())
 	}
-	for _, goal := range n.at("goals").items("must be a list of {value, label}, {col, label} or {set, label}.") {
+	borrowed := 0
+	for _, goal := range n.at("goals").items("must be a list of {value, label}, {col, label}, {set, label} or {card, label}.") {
 		style.Goals = append(style.Goals, goal.goalLine())
+		if style.Goals[len(style.Goals)-1].Card != "" {
+			borrowed++
+		}
+	}
+	if borrowed > maxBorrowed {
+		n.at("goals").refuse(fmt.Sprintf("may take the numbers of at most %d other cards.", maxBorrowed))
 	}
 	if style.Axes != nil && style.Axes.Scale != "" && (style.Stacked || style.Percent) {
 		n.at("axes").at("scale").refuse("does not go with a stack: its heights would not add up.")
@@ -132,6 +140,7 @@ func (n node) style() Style {
 	for _, color := range n.at("colors").items("must be a list of colors.") {
 		style.Colors = append(style.Colors, color.color())
 	}
+	style.Region = choice(n.at("region"), "", places.UFs()...)
 	style.Labels = each(n.at("labels"), "must map fields to labels.", node.words)
 	roles := n.at("comboRoles")
 	style.ComboRoles = map[string]Role{}
@@ -279,19 +288,22 @@ func (n node) goalLine() GoalLine {
 	}
 	goal := GoalLine{
 		Value: n.at("value").number(), Col: n.at("col").column(), Label: n.at("label").words(), Of: n.at("of").column(),
-		Set: n.at("set").text("must be a goal."),
+		Set: n.at("set").text("must be a goal."), Card: n.at("card").text("must be a widget."),
 	}
 	ways := 0
-	for _, isThere := range []bool{goal.Value != nil, goal.Col != "", goal.Set != ""} {
+	for _, isThere := range []bool{goal.Value != nil, goal.Col != "", goal.Set != "", goal.Card != ""} {
 		if isThere {
 			ways++
 		}
 	}
 	if ways != 1 {
-		n.refuse("must have one of value, col and set.")
+		n.refuse("must have one of value, col, set and card.")
 	}
 	if goal.Set != "" && !ulid.MatchString(goal.Set) {
 		n.at("set").refuse("must be a goal.")
+	}
+	if goal.Card != "" && !ulid.MatchString(goal.Card) {
+		n.at("card").refuse("must be a widget.")
 	}
 
 	return goal

@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { BlockHead } from './BlockHead';
 import type { BlockFormat, GanttBlock, GanttTask } from './types';
 import { categoryColor } from './category-color';
 import { dataActionLabel } from './accessibility';
@@ -55,9 +56,7 @@ export function Gantt({
   ];
   return (
     <div className="block-gantt block">
-      <div className="block-head">
-        <span className="block-title">{block.title}</span>
-      </div>
+      <BlockHead title={block.title} />
       {groups.length > 0 && (
         <ul className="gantt-groups">
           {groups.map(([group, color]) => (

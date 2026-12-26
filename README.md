@@ -307,9 +307,9 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   ("Dados de 08:00") on the model and on every widget built from it, and an automatic
   fallback to the source when a refresh fails or the copy ages out.
   [Reference →](docs/caching.md)
-- **The lake** (being built, only through the API) — copies of whole tables in your own server,
-  all of them or only what changed, read in small parts so that the database does not notice, with
-  personal data left out by default. Nothing is written to your database.
+- **The lake** — copies of whole tables in your own server, chosen in five questions, all of them
+  or only what changed, read in small parts so that the database does not notice, with personal
+  data left out by default. Nothing is written to your database.
   [Reference →](docs/lake.md)
 - **Pre-aggregations (aggregate-aware routing)** — a model can store one *aggregate* of
   itself ("receita e pedidos, por país e por mês") and the router answers a chart from
@@ -480,6 +480,8 @@ mad-dash/
 | [sign-in providers](docs/sign-in-providers.md) | Google, Microsoft, GitHub and LDAP |
 | [operational-monitoring](docs/operational-monitoring.md) | explicitly authorized partner portfolio, recorded health signals and customer switching per tab |
 | [api-keys](docs/api-keys.md) | keys for the servers of a customer: roles, expiry, what a key may not do |
+| [api](docs/api.md) | the public API: its OpenAPI description, clients, a report ready to send |
+| [webhooks](docs/webhooks.md) | tells other systems what happens: events, signature, attempts |
 | [public links](docs/public-links.md) | dashboards and cards for anyone with the address: password, last day, visits |
 | [customers](docs/customers.md) | clients, branches or projects with their own connections, dashboards, people and logo |
 | [brand and themes](docs/brand-and-themes.md) | name, logo, icon, color, font, saved themes and pictures in dashboards |

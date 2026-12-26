@@ -27,6 +27,10 @@ func Close(ctx context.Context, may *permissions.Permissions, ulid, name string)
 	if export.WidgetULID == nil {
 		return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "Only the file of a table can be closed.")
 	}
+	// Who may read a closed report is asked about the table alone, whose other card may not be there.
+	if len(cards) > 1 {
+		return nil, api.Fail(http.StatusUnprocessableEntity, api.ReportBorrows, "A table with the number of another card as its goal cannot be closed.")
+	}
 	widget, err := content.Find[models.Widget](ctx, may, *export.WidgetULID)
 	if err != nil {
 		return nil, err

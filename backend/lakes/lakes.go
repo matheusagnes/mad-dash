@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"log/slog"
 	"net/http"
 
 	"go.laravel.com/db"
@@ -85,6 +86,40 @@ func Change(ctx context.Context, may *permissions.Permissions, ulid string) (*mo
 	return table, may.MustEdit(models.DataSourceSubject, table.DataSourceID)
 }
 
+// Home is the data source that people read the copies through, or nil before the first table.
+func Home(ctx context.Context) (*models.DataSource, error) {
+	home, err := tenant.Query[models.DataSource](ctx).WhereEq("engine", models.LakeEngine).First(ctx)
+	if db.IsNotFound(err) {
+		return nil, nil
+	}
+
+	return &home, err
+}
+
+// open makes it. Whoever calls has the lock of the organization.
+func open(ctx context.Context) error {
+	home, err := Home(ctx)
+	if err != nil || home != nil {
+		return err
+	}
+
+	return tenant.Create(ctx, &models.DataSource{
+		Name: "Lake", Engine: models.LakeEngine, Mode: "direct", ReadOnly: true, Status: "unknown", CreatedBy: tenant.Author(ctx),
+	})
+}
+
+// tell writes down again what the lake has, for whoever looks for a table or asks the assistant.
+// Queries do not need it.
+func tell(ctx context.Context) {
+	home, err := Home(ctx)
+	if err == nil && home != nil {
+		err = services.From(ctx).Databases.Remember(ctx, home)
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "The list of the tables of the lake is not up to date.", "error", err)
+	}
+}
+
 // Of is how a database may be read. One that nobody changed may be read at any hour.
 func Of(ctx context.Context, source int64) (*models.LakeSource, error) {
 	found, err := tenant.Query[models.LakeSource](ctx).WhereEq("data_source_id", source).First(ctx)
@@ -134,9 +169,12 @@ func Forget(ctx context.Context, source *models.DataSource) error {
 	values := db.Values{"mark": nil}
 	if source.RowSecurityEnabled {
 		// The next tidying deletes the tables that were never published.
-		values["published_at"], values["rows"], values["bytes"] = nil, nil, nil
+		values["published_at"], values["rows"], values["bytes"], values["fields"] = nil, nil, nil, nil
 	}
-	_, err := tenant.Query[models.LakeTable](ctx).WhereEq("data_source_id", source.ID).Update(ctx, values)
+	count, err := tenant.Query[models.LakeTable](ctx).WhereEq("data_source_id", source.ID).Update(ctx, values)
+	if err == nil && count > 0 {
+		tell(ctx)
+	}
 
 	return err
 }

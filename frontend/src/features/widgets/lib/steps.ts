@@ -8,8 +8,8 @@
 import type { ModelQuery, ModelStep, PivotQuery } from '../types';
 
 /** What a query has that the widget editor does not edit. */
-export type WrittenQuery = Pick<ModelQuery, 'columns' | 'measures' | 'steps'>;
-export type WrittenPivot = Pick<PivotQuery, 'from' | 'columns' | 'measures'>;
+export type WrittenQuery = Pick<ModelQuery, 'source' | 'joins' | 'columns' | 'measures' | 'steps'>;
+export type WrittenPivot = Pick<PivotQuery, 'from' | 'source' | 'joins' | 'columns' | 'measures'>;
 
 export interface Ending {
   groups: string[];
@@ -48,8 +48,13 @@ function present<T extends object>(parts: T): T | undefined {
   return filled.length > 0 ? (Object.fromEntries(filled) as T) : undefined;
 }
 
-export const writtenOf = ({ columns, measures, steps }: Partial<ModelQuery>) =>
-  present<WrittenQuery>({ columns, measures, steps });
+export const writtenOf = ({ source, joins, columns, measures, steps }: Partial<ModelQuery>) =>
+  present<WrittenQuery>({ source, joins, columns, measures, steps });
 
-export const writtenInPivot = ({ columns, measures, from }: Partial<PivotQuery>) =>
-  present<WrittenPivot>({ columns, measures, from });
+export const writtenInPivot = ({ from, source, joins, columns, measures }: Partial<PivotQuery>) =>
+  present<WrittenPivot>({ from, source, joins, columns, measures });
+
+/** Whether it is about a saved question. Then it has no model. */
+export const asksQuestion = (written: WrittenQuery | WrittenPivot | undefined): boolean =>
+  written !== undefined &&
+  (written.source !== undefined || ('from' in written && written.from?.source !== undefined));

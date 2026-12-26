@@ -99,6 +99,13 @@ type (
 		Pos
 		Operand Node
 	}
+	// Aggregate puts rows together, inside the expression of a metric of a question.
+	Aggregate struct {
+		Pos
+		Function string // the name of an aggregation, as it is written: sum, count_distinct
+		Operand  Node   // over the fields, or nil for all the rows
+		As       string // the metric to write in its place, after somebody made one
+	}
 	// Call is one of the functions the language allows, in lower case.
 	Call struct {
 		Pos
@@ -154,6 +161,12 @@ func Children(node Node) []Node {
 	case *Cast:
 		return []Node{node.Operand}
 	case *Total:
+		return []Node{node.Operand}
+	case *Aggregate:
+		if node.Operand == nil {
+			return nil
+		}
+
 		return []Node{node.Operand}
 	case *Extract:
 		return []Node{node.Operand}

@@ -21,6 +21,18 @@ func (p *Permissions) SeeContent(at Place) bool {
 		(at.Source == nil || p.See(models.DataSourceSubject, *at.Source))
 }
 
+// Includes tells whether a card may be made of something for the member. The people of a customer
+// see no models, only cards, which whoever made them chose to show, so for them this is about
+// what is of another customer.
+func (p *Permissions) Includes(at Place) bool {
+	if !p.external {
+		return p.SeeContent(at)
+	}
+
+	return (at.Collection == nil || !p.closed[subject{models.CollectionSubject, *at.Collection}]) &&
+		(at.Source == nil || !p.closed[subject{models.DataSourceSubject, *at.Source}])
+}
+
 // EditContent needs no more than to see the data source: changing a model does not change
 // the connection.
 func (p *Permissions) EditContent(at Place) bool {

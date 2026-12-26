@@ -5,6 +5,7 @@
 // Types without an obvious tabular form (callout/badges/confirm/dashboard) → null.
 
 import { formatNumber, isNameFormat } from './format';
+import { placeName } from './brazil-map';
 import { gaps } from './gaps';
 import { named } from './names';
 import { blockTexts } from './texts';
@@ -169,8 +170,8 @@ export function blockToRows(sent: Block): { headers: string[]; rows: Cell[][] } 
       };
     case 'map_br':
       return {
-        headers: ['UF', block.unit ?? ''],
-        rows: block.data.map((d) => [d.uf, d.value]),
+        headers: [block.region ?? 'UF', block.unit ?? ''],
+        rows: block.data.map((d) => [placeName(d), d.value]),
       };
     case 'funnel':
     case 'stages':

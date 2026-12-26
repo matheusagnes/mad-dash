@@ -61,7 +61,7 @@ export function PublicPassword() {
             {problem}
           </p>
         )}
-        <button className="embed-btn" type="submit" disabled={busy}>
+        <button className="pub-password__open" type="submit" disabled={busy}>
           {t(busy ? 'password.opening' : 'password.open')}
         </button>
       </form>

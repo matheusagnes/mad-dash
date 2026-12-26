@@ -65,6 +65,9 @@ func (m *Metadata) Define(table *models.BrowseTable, seen map[string]meaning.Ran
 		if said.DisplayName != nil {
 			field.Label = *said.DisplayName
 		}
+		if said.Description != nil {
+			field.Description = *said.Description
+		}
 		if said.SemanticType != nil {
 			// The type of the column may have changed since somebody said it.
 			for _, fits := range model.Meanings(field.Type) {
@@ -84,7 +87,7 @@ func (m *Metadata) Define(table *models.BrowseTable, seen map[string]meaning.Ran
 		}
 		definition.Fields = append(definition.Fields, field)
 		taken[field.Name] = true
-		if field.Type == model.Number && !guessed.Identifies() {
+		if field.Type == model.Number && !guessed.Identifies() && !said.NotAdditive {
 			numbers[field.Name] = guessed
 		}
 	}

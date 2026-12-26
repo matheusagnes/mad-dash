@@ -20,6 +20,7 @@ import (
 	"app/notify"
 	"app/services"
 	"app/tenant"
+	"app/webhooks"
 )
 
 // DueAlerts are the ones to look at now, of every organization.
@@ -194,6 +195,9 @@ func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.Widget
 		// Nobody knows yet, so it does not rest.
 		return db.Values{"last_triggered_at": alert.LastTriggeredAt, "last_state": alert.LastState}, nil
 	}
+	webhooks.Emit(ctx, webhooks.AlertTriggered, webhooks.Subject{
+		Kind: "widget", ULID: card.Widget.ULID, Name: card.Name, URL: webhooks.Page(ctx, "/widgets/"+card.Widget.ULID),
+	}, map[string]any{"alert": alert.ULID})
 
 	return nil, nil
 }
@@ -215,11 +219,14 @@ func allowAlert(ctx context.Context, alert *models.WidgetAlert) (*permit, *board
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	var sources []string
-	if card.Source != nil {
-		sources = []string{card.Source.ULID}
+	parts, err := boards.PartsOf(ctx, w.ULID)
+	if err != nil {
+		return nil, nil, nil, err
 	}
-	if closed, err := customers.Closed(ctx, w.CollectionID, nil, sources); err != nil {
+	if card.Source != nil {
+		parts.Sources = []string{card.Source.ULID}
+	}
+	if closed, err := customers.Closed(ctx, w.CollectionID, parts); err != nil {
 		return nil, nil, nil, err
 	} else if closed {
 		return nil, nil, nil, errDenied

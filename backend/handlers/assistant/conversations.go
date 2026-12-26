@@ -14,10 +14,13 @@ import (
 type summary struct {
 	ID        string  `json:"id"`
 	Title     string  `json:"title"`
+	Channel   string  `json:"channel,omitzero"`
 	UpdatedAt *string `json:"updatedAt"`
 }
 
-func summaryOf(c *models.Conversation) summary { return summary{c.ID, c.Title, api.Time(&c.UpdatedAt)} }
+func summaryOf(c *models.Conversation) summary {
+	return summary{c.ID, c.Title, c.Channel, api.Time(&c.UpdatedAt)}
+}
 
 func IndexConversations(r *web.Request) *web.Response {
 	found, err := conversations.Mine(r).OrderByDesc("updated_at").OrderByDesc("id").Limit(50).Get(r)

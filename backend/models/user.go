@@ -35,6 +35,9 @@ type User struct {
 	Method    Method  `json:"-" db:"-"`
 	OnlyIn    int64   `json:"-" db:"-"`
 	EndedIn   []int64 `json:"-" db:"-"`
+	// KeyID and Scopes are of a key of the API. Without scopes it may do all that its role does.
+	KeyID  int64    `json:"-" db:"-"`
+	Scopes []string `json:"-" db:"-"`
 }
 
 var _ auth.Authenticatable = User{}

@@ -20,7 +20,7 @@ the screen, and no colors: a file is for working with the numbers.
 | Waterfall | 1 | 1 | what adds, what takes away, and the total at the end |
 | Heat map | 2 | 1 | a color for each pair |
 | Calendar | 1 date | 1 | a square for each day |
-| Map of Brazil | 1 | 1 | the state by its abbreviation, name or code of the IBGE |
+| Map of Brazil | 1 | 1 | the state by its abbreviation, name or code of the IBGE, or the [municipality](#municipalities) |
 | Radar | 1 | 1 or more | |
 | Treemap, Sunburst | 1 to 4 | 1 | from the largest group to the smallest |
 | Flow | 2 | 1 | from the first group to the second |
@@ -32,6 +32,19 @@ not a state, a row without a date, a negative slice of a pie. In a heat map and 
 **without a number is not a zero**: it stays without a color, and the legend says so.
 
 Charts with more than 45 dates get a slider to look closer at a part of them.
+
+### Municipalities
+
+A map of Brazil may show the municipalities of one state: choose it in **What the map shows**. A
+municipality is found by its name, with or without the state after it (`Campinas`, `Campinas - SP`,
+`campinas/sp`), or by its number of the IBGE, with seven digits or without the last one. Rows of
+another state, and names that no municipality has, are counted under the chart. A municipality
+without a row is not zero: it has a dashed line.
+
+The outlines are the public ones of the IBGE. This installation has them (`GET
+/api/public/v1/places/{uf}`), and only who opens such a map loads the ones of its state. In a PDF, where
+nobody can point at a place, the twelve largest are written under the map. There is no map of the
+municipalities of the whole country, where most of them would be smaller than a dot.
 
 ## Colors by rule
 
@@ -56,6 +69,14 @@ A goal is a fixed number, or a metric of the same question, which is then a line
 series. The axis always has room for it. In a scorecard and in a trend it shows under the number;
 in a gauge and in a progress bar it is the end; and **a table gets a column with how much of the
 goal each row reached**.
+
+A goal may also be **the number of another card**, for up to five goals of a chart: a scorecard, of which it is the first number, or a
+gauge. It works in a query in SQL too, so the target may be in another database. Each person gets the
+number that they see in that card, with the filters of the dashboard when it is on the same one, and
+no goal when they may not see it. In a public link and in an embed the other card has to be on the
+published dashboard. So does one that was made only for a dashboard. A card of a
+[customer](customers.md) only takes numbers of cards of the same customer, or of its dashboard. When it is erased, or shows no number, the chart stays without that goal and
+says so. A [solution package](solution-packages.md) leaves these goals out.
 
 A goal may also be one [of the organization](goals.md), which has a value for each month, year or
 day.

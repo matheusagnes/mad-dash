@@ -3,6 +3,7 @@ package feature_test
 import (
 	"database/sql"
 	"encoding/json/v2"
+	stdmaps "maps"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -279,6 +280,29 @@ func TestNobodyHearsOfAnotherCustomer(t *testing.T) {
 }
 
 // TestWhoseItIsIsToldToTheTeamOnly: Carl was given one collection of Zulu, and hears of no customer.
+// What the team sees on a dashboard of a customer may be sent to them.
+func TestAGoalOnTheDashboardOfACustomerIsOfThatCustomer(t *testing.T) {
+	a := openClientele(t, nil)
+	total := func(dataset string, more map[string]any) string {
+		body := map[string]any{"name": "Total", "kind": "model", "datasetUlid": dataset, "spec": map[string]any{
+			"query": map[string]any{"metrics": []string{"revenue"}}, "display": map[string]any{"type": "kpis"},
+		}}
+		stdmaps.Copy(body, more)
+
+		return a.made(widgets, body)
+	}
+	drawn := func(card string) string {
+		spec := tableOf("region", "revenue")
+		spec["display"].(map[string]any)["style"] = map[string]any{"goals": []any{map[string]any{"card": card, "label": "Wanted"}}}
+		a.owner.PatchJSON(widgets+"/"+a.kilo.card, map[string]any{"spec": spec}).AssertOK()
+
+		return a.owner.Get(plain(a.kilo.card) + "?mode=draft&dash=" + strings.TrimPrefix(a.kilo.board, dashboards+"/")).AssertOK().Body
+	}
+	contains(t, drawn(total(a.kilo.dataset, map[string]any{"collectionUlid": a.kilo.collection})), "% Wanted")
+	lacks(t, drawn(total(a.zulu.dataset, map[string]any{"collectionUlid": a.zulu.collection})), "% Wanted")
+	lacks(t, drawn(total(a.zulu.dataset, nil)), "% Wanted")
+}
+
 func TestWhoseItIsIsToldToTheTeamOnly(t *testing.T) {
 	a := openClientele(t, nil)
 	a.owner.PutJSON("/api/v1/collections/"+a.zulu.collection+"/access", map[string]any{"restricted": true, "userIds": []string{a.carl.User.ULID}}).AssertOK()
@@ -674,7 +698,7 @@ func TestEachRuleHoldsByItself(t *testing.T) {
 	}}); !strings.Contains(said, "something of another one") {
 		t.Errorf("a draft with something of two customers was shared: %s", said)
 	}
-	if closed, err := whose.Closed(tenant.WithOrganization(a.client.Context(), &a.ana.Organization), &shelf.ID, []string{loose}, nil); err != nil || !closed {
+	if closed, err := whose.Closed(tenant.WithOrganization(a.client.Context(), &a.ana.Organization), &shelf.ID, whose.Parts{Cards: []string{loose}}); err != nil || !closed {
 		t.Errorf("a card may leave with the connection of another customer: %v", err)
 	}
 

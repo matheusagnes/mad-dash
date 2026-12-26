@@ -58,7 +58,7 @@ func presentAlerts(ctx context.Context, rows ...models.WidgetAlert) ([]alert, er
 	if err != nil {
 		return nil, err
 	}
-	enforced, err := rowaccess.Enforced(ctx)
+	enforced, err := rowaccess.Guarded(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -284,6 +284,13 @@ func PreviewAlert(r *web.Request) *web.Response {
 	card, err := boards.Live(r, w)
 	if err != nil {
 		return web.Fail(err)
+	}
+	may, err := permissions.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !card.Sees(may) {
+		return web.Fail(boards.ErrFeed)
 	}
 	drawing, err := card.Draw(r, &boards.Request{
 		Access: dashboard.Access{Studio: true}, Origin: "render",

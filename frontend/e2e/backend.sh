@@ -35,6 +35,7 @@ DATABASE_URL=sqlite:$state/app.sqlite
 MD_SQLITE_ROOT=$state/files
 CACHE_STORE=database
 QUEUE_CONNECTION=database
+WORKFLOW_STORE=database
 MAIL_MAILER=log
 MD_AUTH_PER_MINUTE=60
 MD_BLOCK_PRIVATE_NETWORKS=false

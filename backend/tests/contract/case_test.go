@@ -143,6 +143,8 @@ func read(t *testing.T, path string, into any) {
 var (
 	ulid      = regexp.MustCompile(`(?i)\b01[0-9a-hjkmnp-tv-z]{24}\b`)
 	generated = regexp.MustCompile(`\b(?:[0-9a-f]{64}|[0-9a-f]{40}|[0-9a-f]{32})\b|\bmd(?:mcp|scim)_[0-9a-f]+|\b\d+\|[A-Za-z0-9]{48}\b|\bey[\w-]+\.[\w-]+\.[\w-]+|\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}`)
+	// What is wrong with a formula, for the page to write it in the language of the person.
+	why = regexp.MustCompile(`("token":(?:null|"[^"]*")),"reason":"\w+"`)
 	// PHP found out why a query failed each time it showed it.
 	reasoned  = regexp.MustCompile(`,"error_code":(null|"[^"]*"),"error_hint":(null|"[^"]*")`)
 	took      = regexp.MustCompile(`"(durationMs|duration_ms|exec_ms|render_ms|elapsedMs|execMs|latencyMs|ms)":\s*[\d.]+`)
@@ -257,6 +259,7 @@ func (c *recorded) comparable(text string) string {
 	text = empty.ReplaceAllString(text, `"$1":{}`)
 	text = strings.NewReplacer(`"params_json":"[]"`, `"params_json":"{}"`, `"settings":"[]"`, `"settings":"{}"`).Replace(text)
 	text = reasoned.ReplaceAllString(text, "")
+	text = why.ReplaceAllString(text, "$1")
 	text = strings.ReplaceAll(text, `"params":[],"subject"`, `"params":{},"subject"`)
 	text = onBoard.ReplaceAllString(text, `$1`)
 	text = unsaid.ReplaceAllString(text, "")
@@ -323,6 +326,11 @@ var newFields = map[string][]string{
 	"PATCH /api/v1/mcp/tokens/{}": {"mine", "scopes"},
 	// An account of a language model may have an address and a smaller model.
 	"PUT /api/v1/me/llm-keys/{}": {"asks", "inUse", "keyless", "listsModels", "place", "ready", "smallModel"},
+	// A widget may live only in one dashboard, out of the list of the library.
+	"GET /api/v1/widgets":      {"dashboard"},
+	"POST /api/v1/widgets":     {"dashboard"},
+	"GET /api/v1/widgets/{}":   {"dashboard"},
+	"PATCH /api/v1/widgets/{}": {"dashboard"},
 
 	"GET /api/v1/dashboards/{}/subscriptions":      ofSubscriptions,
 	"POST /api/v1/dashboards/{}/subscriptions":     ofSubscriptions,

@@ -46,9 +46,19 @@ const REFUSALS: Record<string, string> = {
   row_scope_connection_administration: 'refused.administrators',
   row_scope_connected_accounts: 'refused.connectedAccounts',
   row_scope_acceleration_admin: 'refused.administrators',
+  source_missing: 'question.sourceMissing',
+  source_cycle: 'question.sourceCycle',
+  source_kind: 'question.sourceKind',
+  source_depth: 'question.sourceDepth',
+  source_private: 'question.sourcePrivate',
+  source_hidden: 'question.sourceHidden',
+  join_name: 'question.joinName',
+  join_types: 'question.joinTypes',
+  join_equality: 'question.joinEquality',
+  join_twice: 'question.joinTwice',
 };
 
-/** The text of an error in the `errors` namespace. The rules of data access have their own. */
+/** The text of an error in the `errors` namespace. Some reasons have their own. */
 export function errorKey(error: ApiError): string {
   const reason = error.details?.reason;
   return (typeof reason === 'string' && REFUSALS[reason]) || error.code;

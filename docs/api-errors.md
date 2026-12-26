@@ -8,7 +8,9 @@ Every mad-dash API error uses one envelope:
 
 `code` is a **stable, machine-readable, dot-namespaced identifier** — it doubles as
 the frontend's i18n key (`errors` namespace), so renaming one is a breaking API
-change. `message` is minimal English for logs; localize by `code`, not by `message`.
+change. `message` is minimal English for logs; localize by `code`, not by `message`. A test
+asks for words in the three languages of the studio for every code (`error-text.test.ts`). Who writes a query also gets `details.driverMessage` below
+our words, when the server sends it.
 `details` carries structured extras per code (field maps, `line`/`col`, `hint`, …);
 raw driver errors appear only for owner/admin users in `details.driverMessage`.
 
@@ -39,6 +41,8 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `version.conflict` | 409 | The dashboard changed since it was read — reload the latest state and retry the operation. |
 | `connector.in_use` | 409 | Accounts are still read through the connection. Remove them first. |
 | `connector.duplicate` | 409 | The account is already read into this data source. |
+| `connector.currency` | 409 | The data source already has accounts of this service in another currency, and the amounts would be added. `details.currencies` has them. |
+| `connector.dashboard_hidden` | 409 | The accounts of this service in the data source have a dashboard already, and whoever asked has no access to it. |
 | `connector.table_taken` | 409 | The data source has a table with this name, of another account. |
 | `connector.paused` | 409 | The account is paused. |
 | `connector.running` | 409 | The account is being read already, or nothing of it can be read again. |
@@ -49,7 +53,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `alert.metric_unavailable` | 422 | The widget render exposes no numeric metric under the alert's `metricPath`; `details.available` lists the names it does expose (the columns of a table, and the labels of the series or KPIs of a chart, where the name of the column works too). |
 | `cache.policy_invalid` | 422 | The cache policy payload is unusable: `mode` must be `off`, `ttl` or `scheduled`, a `scheduled` policy needs a complete cadence, and `ttlS` must be a non-negative number of seconds. `details.field` names the offending path. |
 | `dashboard.invalid_draft` | 422 | The dashboard draft has problems that block publishing. All issues are reported at once in `details`, not just the first. |
-| `dataset.invalid_expression` | 422 | A calculated-field expression failed to parse or breaks a grammar rule (unknown function, aggregate outside a metric, over the size caps); `details` carries `line`, `col` and the offending `token`. |
+| `dataset.invalid_expression` | 422 | A calculated-field expression failed to parse or breaks a grammar rule (unknown function, aggregate outside a metric, over the size caps); `details` carries `line`, `col`, the offending `token` and a `reason`, in a word. |
 | `dataset.unknown_field` | 422 | An expression, metric, filter or query references a field or metric the dataset does not define; `details.suggestion` may carry a "did you mean" candidate. |
 | `datasource.invalid` | 422 | The data source configuration is unusable: unsupported engine, blocked network target, SQLite path outside the allowed root, or a broken saved connection. |
 | `invitation.email_mismatch` | 422 | The signed-in account does not own the address the invitation was issued to. Sign in as that address (or accept it while signed out) — invitations are never transferable. |
@@ -95,10 +99,14 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `auth.too_many_attempts` | 429 | Too many wrong passwords for this address from this network, or too many wrong codes of its second factor. `details.retryAfterSeconds` says how long to wait. See [accounts](accounts.md#wrong-passwords). |
 | `mcp.connection_invalid` | 422 | A program asked to be [connected](mcp.md#how-it-works) in a way that is not accepted. `details.reason` has the name of OAuth for it. The addresses that programs call answer with the errors of OAuth instead, as `{"error": "invalid_grant"}`. |
 | `ai.limit_reached` | 429 | The questions that the account of the organization pays for this month are used; `details` has `limit`, `period` and `whose` (`person`, or `origin` for everybody in the studio). It clears when the month ends, when an administrator raises the limit, or when the person adds an account of their own. |
+| `ai.study_too_many` | 429 | The person already has two researches or presentations being made. Wait for one, or stop it. |
+| `ai.study_not_planned` | 409 | The research has no plan that waits for a person: it already started. |
+| `ai.not_verified` | 403 | The assistant of this organization only uses what is verified, and this is not. |
 | `ai.embed_limit_reached` | 429 | The organization has spent its monthly allowance of embedded-assistant questions: the limit that an administrator chose for embedded dashboards or public links, or `MD_AI_EMBED_MONTHLY`; `details.limit` and `details.period` say how many and for which month. Unlike a burst rate limit this does not clear on its own — it resets at the start of the next month, or when the cap is raised. The embedded UI renders it as a dedicated "limite atingido" state. |
 | `download.forbidden` | 403 | Taking results out in a file is turned off: for a [group](access-groups.md#downloads) of the person, or in the [embed token or public link](embedding.md) of the visitor. |
 | `export.outdated` | 403 | What the person may read changed after the file was made. Ask for the file again. |
 | `export.too_many` | 429 | The person already has three files waiting or being made, or the public link or the token of the embed has ten. Wait for one, or delete it. |
+| `report.borrows` | 422 | The table shows the number of another card as its goal, and not everybody who sees the table sees that card. Take the goal out, or type it, to keep the report. |
 | `report.closed_full` | 422 | The organization has no more room for closed reports; `details.maxMegabytes` is how much it has. Delete some, or raise `MD_CLOSED_REPORTS_MAX_MB`. |
 | `export.no_pdf` | 422 | A PDF was asked for, and the server does not have Typst, the program that makes them, or for a dashboard the compiled code of the charts. The image has both. See [configuration](configuration.md#files-with-all-the-rows-of-a-table). |
 | `export.too_large` | - | The `error` of a PDF that would have too many pages or bytes, or take too long. Use filters, or ask for the tables in another format. |
@@ -125,6 +133,8 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `internal.error` | 500 | Unexpected server-side failure — nothing actionable in the request itself. Check the server logs. |
 | `internal.unexpected` | 500 | An exception no endpoint anticipated. Unlike `internal.error` (which a service raised deliberately) this one means a bug: the API answers the standard envelope with no detail, and the real exception is in the server log under the request's `X-Request-Id`. Raw driver text is added as `details.driverMessage` only for an owner/admin caller while `MD_EXPOSE_DRIVER_ERRORS` is on. |
 | `materialization.failed` | 500 | The materialization run could not complete — the source query failed, or the managed store could not be written. The dataset falls back to querying the source; `details.reason` carries the stage that failed. |
+| `ai.unavailable` | 502 | The AI provider did not answer, or refused the key; `details.provider` says which. |
+| `ai.no_formula` | 422 | No formula that the language takes came out of what was asked. Nothing was changed. |
 | `ai.catalog_unavailable` | 502 | The AI provider could not be reached (or rejected the key) while listing its models; `details.reason` carries the upstream status. |
 | `datasource.unreachable` | 502 | mad-dash could not reach the data source: connection refused, DNS failure, or SSH tunnel down. |
 | `ai.embed_unavailable` | 503 | The embedded assistant is enabled but cannot answer: the organization has no LLM key configured (embedded assistants spend the ORGANIZATION's key, never the viewer's), or the provider call failed. Deliberately undifferentiated — the viewer is the host's customer and must not learn anything about the host's AI configuration. |

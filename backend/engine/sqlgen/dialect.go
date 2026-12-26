@@ -20,11 +20,12 @@ const (
 	ClickHouse = "clickhouse"
 	BigQuery   = "bigquery"
 	Snowflake  = "snowflake"
+	Lake       = "lake" // DuckDB, with the copies that the product keeps
 )
 
 // Engines lists the databases a query can be written for.
 func Engines() []string {
-	return []string{MySQL, PostgreSQL, SQLite, SQLServer, ClickHouse, BigQuery, Snowflake}
+	return []string{MySQL, PostgreSQL, SQLite, SQLServer, ClickHouse, BigQuery, Snowflake, Lake}
 }
 
 // dialect is how one database spells what the others spell differently. In the templates
@@ -74,6 +75,9 @@ type dialect struct {
 	// others. Otherwise a "top 10" starts with the groups that have nothing.
 	placeNulls bool
 
+	// noFullJoin: it has none. joinsEquals: it does not join by an inequality alone.
+	noFullJoin, joinsEquals bool
+
 	windowOrder string
 	// windowsByAlias: the values of marks inside over (...) are lost, so what has marks
 	// is named by its alias in the same SELECT.
@@ -102,7 +106,10 @@ var (
 
 var dialects = map[string]*dialect{
 	MySQL: {
-		name:      MySQL,
+		name: MySQL,
+
+		noFullJoin: true,
+
 		wildcards: likeWildcards,
 		quotes:    backticks,
 		escape:    strings.NewReplacer("`", "``"),
@@ -295,7 +302,10 @@ var dialects = map[string]*dialect{
 		windowOrder: " order by (select null)",
 	},
 	ClickHouse: {
-		name:      ClickHouse,
+		name: ClickHouse,
+
+		joinsEquals: true,
+
 		wildcards: likeWildcards,
 		quotes:    backticks,
 		escape:    strings.NewReplacer("`", "``", `\`, `\\`),
@@ -350,7 +360,10 @@ var dialects = map[string]*dialect{
 		float:          "cast({0} as Nullable(Float64))",
 	},
 	BigQuery: {
-		name:      BigQuery,
+		name: BigQuery,
+
+		joinsEquals: true,
+
 		wildcards: likeWildcards,
 		quotes:    backticks,
 		escape:    strings.NewReplacer("`", "\\`", `\`, `\\`),
@@ -409,6 +422,38 @@ var dialects = map[string]*dialect{
 		likeEscape: ` escape '\\'`,
 		quantile:   "percentile_cont({1}) within group (order by {0})",
 		placeNulls: true,
+	},
+	Lake: {
+		name:      Lake,
+		wildcards: likeWildcards,
+		quotes:    doubleQuotes,
+		escape:    strings.NewReplacer(`"`, `""`),
+		buckets: map[string]string{
+			"day":     "cast(date_trunc('day', {0}) as date)",
+			"week":    "cast(date_trunc('week', {0}) as date)",
+			"month":   "cast(date_trunc('month', {0}) as date)",
+			"quarter": "cast(date_trunc('quarter', {0}) as date)",
+			"year":    "cast(date_trunc('year', {0}) as date)",
+			"hour":    "cast(date_trunc('hour', {0}) as timestamp)",
+			DayOfWeek: "isodow({0})",
+		},
+		casts:    map[string]string{"number": "cast({0} as decimal(38, 8))", "text": "cast({0} as varchar)", "date": "cast({0} as date)"},
+		extract:  map[string]string{"weekday": "isodow({0})"},
+		adds:     map[string]string{"": "cast({0} + to_{2}s(cast({1} as integer)) as date)"},
+		diffs:    map[string]string{"": "date_diff('{2}', cast({1} as date), cast({0} as date))"},
+		position: "strpos({0}, {1})",
+		divide:   guardedDivision,
+		modulo:   fmt.Sprintf(guardedModulo, "decimal(38, 8)"),
+		concat:   " || ", // concat() reads null as an empty text
+		functions: map[string]string{
+			"left": "left({0}, cast({1} as integer))", "right": "right({0}, cast({1} as integer))",
+		},
+		like:       "like",
+		ignoreCase: "ilike",
+		likeEscape: ` escape '\'`,
+		placeNulls: true,
+		// The one of a decimal would have no more decimals than it does.
+		quantile: "quantile_cont(cast({0} as double), {1})",
 	},
 }
 
@@ -568,6 +613,9 @@ func (d *dialect) localTime(moment fragment, zone string, now time.Time) (fragme
 		return format("datetime(timestamp({0}), '{1}')", moment, raw(zone)), nil
 	case Snowflake:
 		return format("convert_timezone('UTC', '{1}', to_timestamp_ntz({0}))", moment, raw(zone)), nil
+	case Lake:
+		// Through the epoch it does not matter whether the column has a zone.
+		return format("timezone('{1}', to_timestamp(epoch({0})))", moment, raw(zone)), nil
 	}
 
 	// SQLite has no zone database: its 'localtime' is the zone of the server.
