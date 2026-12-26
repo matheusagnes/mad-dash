@@ -172,7 +172,7 @@ func lakeMarket(t *testing.T) *market {
 	owner.PostJSON(m.board+"/publish", nil).AssertOK()
 	board := strings.TrimPrefix(m.board, dashboards+"/")
 	channel := made(channels, map[string]any{"type": "webhook", "name": "Ops", "config": map[string]any{"url": m.hook.url}})
-	m.places = map[string]string{"dashboard": board, "channel": channel, "copy": copied}
+	m.places = map[string]string{"dashboard": board, "channel": channel, "copy": copied, "shop": shop.ULID, "payroll": payroll.ULID}
 	// Ana reads everything first, so what is kept has it all.
 	for _, one := range m.cards {
 		contains(t, owner.Get(widgets+"/"+one+"/render").AssertOK().Body, `"rows":[{`)
@@ -338,6 +338,28 @@ func TestNoChannelGivesATableOfTheLakeThatIsForOthers(t *testing.T) {
 		m.client.Travel(61 * time.Second)
 		m.check(t, "the public link", &m.leo, m.client.Get(public+shared.Data.Token+"/widgets/"+m.cards["closed"]+"/render").Body)
 	})
+}
+
+// TestACardLeadsToTheTableThatWasCopied goes through the lake to the database of the customer.
+func TestACardLeadsToTheTableThatWasCopied(t *testing.T) {
+	m := lakeMarket(t)
+	above := func(person *tests.Person, card string) string {
+		t.Helper()
+
+		return m.send(person, http.MethodGet, "/api/v1/lineage/graph?node=widget:"+m.cards[card]+"&direction=upstream&depth=6", nil).Body
+	}
+	edge := func(from, to string) string { return `"from":"` + from + `","to":"` + to + `"` }
+	of := func(source, table string) string { return "table:" + m.places[source] + ":" + table }
+	m.places["lake"] = m.source.ULID
+	for _, person := range []*tests.Person{&m.ana, &m.leo} {
+		contains(t, above(person, "open"), edge(of("shop", "sales"), of("lake", "sales")))
+	}
+	contains(t, above(&m.ana, "closed"), edge(of("payroll", "qxsalaries"), of("lake", "qxsalaries")))
+	// What is written in SQL is read too.
+	contains(t, above(&m.ana, "raw"), edge(of("payroll", "qxsalaries"), of("lake", "qxsalaries")))
+	if body := above(&m.leo, "closed"); strings.Contains(body, m.places["payroll"]) {
+		t.Errorf("Leo reaches a data source that is not for them: %s", body)
+	}
 }
 
 // TestTheLakeOfAnotherOrganizationDoesNotExist looks for it by the address of its data source.
