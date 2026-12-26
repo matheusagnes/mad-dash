@@ -58,7 +58,7 @@ func (w *writer) field(name string) (operand, error) {
 		out = operand{raw(w.quote(table, field.Column)), []string{table}}
 	} else {
 		var err error
-		out.fragment, err = w.expression(node, names{w.divide, w.casts["number"], func(reference string) (fragment, error) {
+		out.fragment, err = w.valueOf(node, names{w.divide, w.casts["number"], func(reference string) (fragment, error) {
 			inner, err := w.field(reference)
 			out.reads(inner.tables...)
 
@@ -110,10 +110,28 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 	list := func(nodes []expr.Node) []fragment {
 		parts := make([]fragment, len(nodes))
 		for i, node := range nodes {
-			parts[i] = write(node)
+			parts[i] = value(node)
 		}
 
 		return parts
+	}
+
+	// condition is what an "and" or a case asks. value is anything else.
+	condition := func(node expr.Node) fragment {
+		if w.predicates && !isCondition(node) {
+			return format("({0} = 1)", write(node))
+		}
+
+		return write(node)
+	}
+	value := func(node expr.Node) fragment {
+		if failed != nil {
+			return fragment{}
+		}
+		var out fragment
+		out, failed = w.valueOf(node, names)
+
+		return out
 	}
 
 	// branch is one of the results a case or a coalesce chooses from.
@@ -153,12 +171,17 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 		out, failed = names.value(node.Name)
 	case *expr.Unary:
 		if node.Op == "not" {
-			out = format("(not {0})", write(node.Operand))
+			out = format("(not {0})", condition(node.Operand))
 		} else {
 			out = format("(-{0})", write(node.Operand))
 		}
 	case *expr.Binary:
-		left, right := write(node.Left), write(node.Right)
+		if node.Op == "and" || node.Op == "or" {
+			out = format("({0} {1} {2})", condition(node.Left), raw(node.Op), condition(node.Right))
+
+			break
+		}
+		left, right := value(node.Left), value(node.Right)
 		switch {
 		case node.Op == "/":
 			out = format(names.divide, left, right)
@@ -168,7 +191,7 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 			out = format("({0} {1} {2})", left, raw(node.Op), right)
 		}
 	case *expr.IsNull:
-		out = format("({0} is {1}null)", write(node.Operand), negation(node.Negated))
+		out = format("({0} is {1}null)", value(node.Operand), negation(node.Negated))
 	case *expr.In:
 		operand := write(node.Operand)
 		out = format("({0} {1}in ({2}))", operand, negation(node.Negated), joinAll(list(node.Items), ", "))
@@ -178,17 +201,19 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 		number := w.strictBranches && w.model.isNumber(node)
 		out = raw("(case")
 		for _, when := range node.Whens {
-			out = format("{0} when {1} then {2}", out, write(when.Condition), branch(write(when.Result), number))
+			out = format("{0} when {1} then {2}", out, condition(when.Condition), branch(value(when.Result), number))
 		}
 		if node.Else != nil {
-			out = format("{0} else {1}", out, branch(write(node.Else), number))
+			out = format("{0} else {1}", out, branch(value(node.Else), number))
 		}
 		out = format("{0} end)", out)
 	case *expr.Cast:
 		if node.Type == "date" {
 			out = day(node.Operand)
+		} else if node.Type == "text" && w.dayText != "" && w.model.isDay(node.Operand) {
+			out = format(w.dayText, write(node.Operand))
 		} else {
-			out = format(w.casts[node.Type], write(node.Operand))
+			out = format(w.casts[node.Type], value(node.Operand))
 		}
 	case *expr.Total:
 		out, failed = w.expression(node.Operand, w.figures(w.all))
@@ -227,7 +252,7 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 		case node.Name == "today":
 			var today time.Time
 			today, failed = w.options.Today()
-			out = format(w.casts["date"], value(today.Format(time.DateOnly)))
+			out = format(w.casts["date"], w.literal(today.Format(time.DateOnly)))
 		default:
 			out = w.call(node.Name, args)
 		}
@@ -244,6 +269,52 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 	}
 
 	return out, nil
+}
+
+// valueOf writes an expression that is not asked as a condition. True is 1 where a condition
+// is not a value.
+func (w *writer) valueOf(node expr.Node, names names) (fragment, error) {
+	out, err := w.expression(node, names)
+	if err != nil || !w.predicates || !isCondition(node) {
+		return out, err
+	}
+	if out = format("(case when {0} then 1 when not {0} then 0 end)", out); len(out.sql) > maxFragment {
+		return fragment{}, errTooLarge
+	}
+
+	return out, nil
+}
+
+// isCondition tells whether an expression is true or false by the way it is written.
+func isCondition(node expr.Node) bool {
+	switch node := node.(type) {
+	case *expr.IsNull, *expr.In, *expr.Like:
+		return true
+	case *expr.Unary:
+		return node.Op == "not"
+	case *expr.Binary:
+		return !strings.Contains("+-*/%", node.Op)
+	case *expr.Call:
+		return slices.Contains([]string{"contains", "starts_with", "ends_with"}, node.Name)
+	}
+
+	return false
+}
+
+// isDay tells whether an expression gives a date without a time.
+func (m *Model) isDay(node expr.Node) bool {
+	switch node := node.(type) {
+	case *expr.DateTrunc, *expr.DateAdd:
+		return true
+	case *expr.Cast:
+		return node.Type == "date"
+	case *expr.Field:
+		return m.fields[node.Name] != nil && m.fields[node.Name].Type == model.Date
+	case *expr.Call:
+		return node.Name == "today"
+	}
+
+	return false
 }
 
 // isNumber tells whether an expression gives a number, as far as its text says.

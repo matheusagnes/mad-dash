@@ -93,8 +93,10 @@ func Native(sql, engine string, arguments int) (string, error) {
 		marker = func(n int) string { return "$" + strconv.Itoa(n) }
 	case "sqlsrv":
 		marker = func(n int) string { return "@p" + strconv.Itoa(n) }
-	case "clickhouse":
-		return "", fmt.Errorf("params: ClickHouse markers have a type, use ClickHouse")
+	case "oracle":
+		marker = func(n int) string { return ":" + strconv.Itoa(n) }
+	case "clickhouse", "firebird":
+		return "", fmt.Errorf("params: the markers of %s have a type", engine)
 	}
 
 	count := 0
@@ -111,6 +113,36 @@ func Native(sql, engine string, arguments int) (string, error) {
 	}
 
 	return native, nil
+}
+
+// Firebird gives each ? the type of its value. Otherwise it takes the one of what is next to
+// it: a number with decimals is rounded next to an integer, a text longer than a column is an
+// error, and there is nothing to tell in "case when ... then ? end".
+func Firebird(sql string, args []any) (string, error) {
+	count := 0
+	native, err := rewrite(sql, "firebird", nil, func() string {
+		count++
+		if count > len(args) {
+			return "?"
+		}
+		switch value := args[count-1].(type) {
+		case string:
+			return fmt.Sprintf("cast(? as varchar(%d))", max(1, utf8.RuneCountInString(value)))
+		case bool:
+			return "cast(? as boolean)"
+		case int, int64:
+			return "cast(? as bigint)"
+		case float64:
+			return "cast(? as double precision)"
+		}
+
+		return "cast(? as varchar(1))"
+	})
+	if err == nil && count != len(args) {
+		err = fmt.Errorf("params: the SQL has %d markers for %d values", count, len(args))
+	}
+
+	return native, err
 }
 
 // ClickHouse turns ? and :name into {name:Type} markers. The arguments are a sql.NamedArg

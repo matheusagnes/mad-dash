@@ -143,7 +143,7 @@ func TestADatabaseBehindATunnel(t *testing.T) {
 			var group sync.WaitGroup
 			for range 9 {
 				group.Go(func() {
-					if _, err := pools.Run(t.Context(), source, "SELECT 1"); err != nil {
+					if _, err := pools.Run(t.Context(), source, one(source.Engine)); err != nil {
 						t.Error(err)
 					}
 				})
@@ -155,7 +155,7 @@ func TestADatabaseBehindATunnel(t *testing.T) {
 
 			g.drop()
 			time.Sleep(50 * time.Millisecond)
-			run(t, pools, source, "SELECT 1")
+			run(t, pools, source, one(source.Engine))
 			if g.entries != 2 {
 				t.Errorf("after the tunnel fell there were %d entries", g.entries)
 			}

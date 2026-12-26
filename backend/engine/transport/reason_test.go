@@ -25,11 +25,15 @@ func TestWhyAQueryFailed(t *testing.T) {
 		if source.Engine == SQLServer {
 			insert = "" // it is undone, not refused
 		}
+		missing := Reason("")
+		if source.Engine == Oracle {
+			missing = PermissionDenied // it does not say which of the two it is
+		}
 		for query, want := range map[string]Reason{
 			"SELECT totl FROM " + name:              UnknownColumn,
 			"SELECT id FROM FROM " + name:           SyntaxError,
 			"INSERT INTO " + name + " VALUES (1)":   insert,
-			"SELECT id FROM there_is_no_such_table": "",
+			"SELECT id FROM there_is_no_such_table": missing,
 			"SELECT id FROM " + name:                "",
 		} {
 			_, err := pools.Run(t.Context(), source, query)
@@ -73,7 +77,7 @@ func TestWhyASourceCannotBeEntered(t *testing.T) {
 		for want, change := range changes {
 			changed := source
 			change(&changed)
-			_, err := pools.Run(t.Context(), changed, "SELECT 1")
+			_, err := pools.Run(t.Context(), changed, one(source.Engine))
 			if got := ReasonOf(err); got != want {
 				t.Errorf("%v is %q, want %q", err, got, want)
 			}

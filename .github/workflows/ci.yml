@@ -100,6 +100,42 @@ jobs:
         env:
           MD_TEST_POSTGRES: postgres://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable
 
+  # The databases of old systems, in the oldest version that has an image and in a new one. They
+  # are apart because the ones of Oracle take a minute to start.
+  databases:
+    runs-on: ubuntu-latest
+    services:
+      oracle:
+        image: gvenzl/oracle-xe:11-slim-faststart
+        env: { ORACLE_PASSWORD: secret, APP_USER: test, APP_USER_PASSWORD: secret }
+        ports: ['1521:1521']
+        options: --health-cmd healthcheck.sh --health-interval 5s --health-retries 60
+      oracle23:
+        image: gvenzl/oracle-free:23-slim-faststart
+        env: { ORACLE_PASSWORD: secret, APP_USER: test, APP_USER_PASSWORD: secret }
+        ports: ['1522:1521']
+        options: --health-cmd healthcheck.sh --health-interval 5s --health-retries 60
+      firebird:
+        image: firebirdsql/firebird:3
+        env: { FIREBIRD_ROOT_PASSWORD: secret, FIREBIRD_DATABASE: test.fdb, FIREBIRD_DATABASE_DEFAULT_CHARSET: UTF8 }
+        ports: ['3050:3050']
+      firebird5:
+        image: firebirdsql/firebird:5
+        env: { FIREBIRD_ROOT_PASSWORD: secret, FIREBIRD_DATABASE: test.fdb, FIREBIRD_DATABASE_DEFAULT_CHARSET: UTF8 }
+        ports: ['3051:3050']
+    defaults:
+      run: { working-directory: backend }
+    env:
+      MD_TEST_ORACLE: oracle://test:secret@127.0.0.1:1521/XE
+      MD_TEST_ORACLE23: oracle://test:secret@127.0.0.1:1522/FREEPDB1
+      MD_TEST_FIREBIRD: firebird://SYSDBA:secret@127.0.0.1:3050//var/lib/firebird/data/test.fdb
+      MD_TEST_FIREBIRD5: firebird://SYSDBA:secret@127.0.0.1:3051//var/lib/firebird/data/test.fdb
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
+      - run: go test ./engine/transport ./engine/sqltext ./engine/sqlgen ./engine/calculation ./copies
+
   # Playwright against a real stack: the backend with the demo content on :8000 and the Vite
   # dev server on :7410 (booted by the webServer of playwright.config, which also gives the
   # /api proxy — `vite preview` has none).

@@ -167,35 +167,37 @@ func ask(t *testing.T, d dbtest.Database, prefix string, questions []question) [
 func fill(t *testing.T, d dbtest.Database, pools *transport.Pools, source transport.Source, prefix string) {
 	t.Helper()
 	// ClickHouse leaves null out of a column that does not ask for it.
-	columns := map[string]string{
-		"orders": "id integer null, customer_id integer null, total numeric(10, 2) null, rate integer null, status varchar(20) null, paid " +
-			d.Boolean + " null, day date null, sold_at " + d.Datetime + " null, moment " + d.Moment + " null",
-		"customers": "id integer null, country varchar(20) null",
-		"items":     "id integer null, order_id integer null, product varchar(20) null, qty integer null",
-		"payments":  "order_id integer null, amount integer null",
-		"visits":    "day date null, sold_at " + d.Datetime + " null, moment " + d.Moment + " null",
+	const integer, text = "integer", "varchar(20)"
+	columns := map[string][][2]string{
+		"orders": {
+			{"id", integer}, {"customer_id", integer}, {"total", "numeric(10, 2)"}, {"rate", integer}, {"status", text},
+			{"paid", d.Boolean}, {"day", "date"}, {"sold_at", d.Datetime}, {"moment", d.Moment},
+		},
+		"customers": {{"id", integer}, {"country", text}},
+		"items":     {{"id", integer}, {"order_id", integer}, {"product", text}, {"qty", integer}},
+		"payments":  {{"order_id", integer}, {"amount", integer}},
+		"visits":    {{"day", "date"}, {"sold_at", d.Datetime}, {"moment", d.Moment}},
 	}
 	for name, rows := range stock() {
 		table := prefix + name
 		t.Cleanup(func() {
-			if _, err := pools.Run(context.Background(), source, "DROP TABLE IF EXISTS "+table); err != nil {
+			if _, err := pools.Run(context.Background(), source, d.Drop(table)); err != nil {
 				t.Errorf("the table %s stays behind: %v", table, err)
 			}
 		})
-		if _, err := pools.Run(t.Context(), source, "CREATE TABLE "+table+" ("+columns[name]+")"+d.Storage); err != nil {
+		if _, err := pools.Run(t.Context(), source, d.Create(table, columns[name]...)); err != nil {
 			t.Fatal(err)
 		}
-		marks := "(?" + strings.Repeat(", ?", len(rows[0])-1) + ")"
-		var args []any
 		for _, row := range rows {
-			args = append(args, row...)
-			if last := len(args) - 1; (name == "orders" || name == "visits") && d.Engine == sqlgen.PostgreSQL && args[last] != nil {
-				args[last] = fmt.Sprint(args[last], "+00") // whatever the zone of the session is
+			if last := len(row) - 1; (name == "orders" || name == "visits") && d.Engine == sqlgen.PostgreSQL && row[last] != nil {
+				row[last] = fmt.Sprint(row[last], "+00") // whatever the zone of the session is
 			}
 		}
-		insert, args := d.Native("INSERT INTO "+table+" VALUES "+marks+strings.Repeat(", "+marks, len(rows)-1), args)
-		if _, err := pools.Run(t.Context(), source, insert, args...); err != nil {
-			t.Fatal(err)
+		statements, args := d.Insert(table, rows)
+		for i, statement := range statements {
+			if _, err := pools.Run(t.Context(), source, statement, args[i]...); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 }
@@ -469,9 +471,6 @@ func expressionQuestions(t *testing.T, prefix string) []question {
 			name := fmt.Sprintf("x%d", len(questions))
 			fields = append(fields, sqlgen.WithField(name, kind, expression))
 			q := question{name: expression, divides: divides}
-			if kind == model.Boolean {
-				q.skip = map[string]string{sqlgen.SQLServer: "a condition is not a value there"}
-			}
 			questions = append(questions, q)
 		}
 	}

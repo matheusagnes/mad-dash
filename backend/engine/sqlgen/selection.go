@@ -1,8 +1,11 @@
 package sqlgen
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
+
+	"app/engine/sqltext"
 )
 
 // selection is a SELECT in parts. Only what is set is written.
@@ -19,8 +22,24 @@ type selection struct {
 }
 
 func (d *dialect) selection(s selection) fragment {
+	if d.name == Oracle && s.limit > 0 {
+		from, rows := s.skip, s.limit
+		s.skip, s.limit = 0, 0
+		page := d.selection(s)
+		if from == 0 {
+			page.sql = fmt.Sprintf("select * from (%s) where rownum <= %d", page.sql, rows)
+		} else { // offset only came with version 12
+			page.sql = fmt.Sprintf(`select * from (select "__MD".*, rownum as "%s" from (%s) "__MD" where rownum <= %d) where "%[1]s" > %[4]d`,
+				sqltext.PageRow, page.sql, from+rows, from)
+		}
+
+		return page
+	}
 	parts := []fragment{raw("select")}
 	limit := raw(strconv.Itoa(s.limit))
+	if s.limit > 0 && d.name == Firebird {
+		parts = append(parts, format("first {0} skip {1}", limit, raw(strconv.Itoa(s.skip))))
+	}
 	if s.limit > 0 && s.skip == 0 && d.name == SQLServer {
 		parts = append(parts, format("top {0}", limit))
 	}
@@ -46,6 +65,7 @@ func (d *dialect) selection(s selection) fragment {
 	}
 	skip := raw(strconv.Itoa(s.skip))
 	switch {
+	case d.name == Firebird: // at the start
 	case s.limit > 0 && d.name != SQLServer:
 		parts = append(parts, format("limit {0}", limit))
 		if s.skip > 0 {

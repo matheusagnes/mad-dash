@@ -289,7 +289,7 @@ func (w *writer) total(p plan, query *Query, wheres []fragment) (fragment, error
 		return raw("max(" + w.quote(totalAlias, fmt.Sprintf("t%d", at[measure])) + ")")
 	}
 
-	return format("cross join ({0}) as {1}", w.selection(rows), raw(w.quote(totalAlias))), nil
+	return format("cross join {0}", w.aliased(format("({0})", w.selection(rows)), totalAlias)), nil
 }
 
 // Rows writes the query for the rows behind a model, with one column for each field. A
@@ -384,7 +384,7 @@ func (w *writer) derive(rows selection, dims []fragment, measures []*measure, wi
 	}
 	rows.columns = append(rows.columns, windows...)
 
-	outer := selection{from: format("({0}) as {1}", w.selection(rows), raw(w.quote(derivedAlias)))}
+	outer := selection{from: w.aliased(format("({0})", w.selection(rows)), derivedAlias)}
 
 	return outer, func(measure *measure) fragment { return measure.aggregate(w.one(measure, places[measure])) }
 }
@@ -424,7 +424,7 @@ func (w *writer) spread(rows selection, dims []fragment, measures []*measure) (s
 			}
 		}
 	}
-	outer := selection{from: format("({0}) as {1}", w.selection(rows), raw(w.quote(derivedAlias)))}
+	outer := selection{from: w.aliased(format("({0})", w.selection(rows)), derivedAlias)}
 
 	return outer, func(measure *measure) fragment {
 		column := func(prefix string) fragment {
@@ -487,7 +487,7 @@ func (w *writer) from() (fragment, error) {
 	sql, args, err := Bind(sql, w.name, w.options.Params, w.options)
 
 	// The line break ends a comment on the last line of the SELECT.
-	return format("({0}\n) as {1}", fragment{sql, args}, raw(w.quote(baseAlias))), err
+	return w.aliased(format("({0}\n)", fragment{sql, args}), baseAlias), err
 }
 
 func (w *writer) table(table *model.Table, rows *RowScope) (fragment, error) {
@@ -501,7 +501,7 @@ func (w *writer) table(table *model.Table, rows *RowScope) (fragment, error) {
 		from = format("({0})", w.selection(visible))
 	}
 
-	return format("{0} as {1}", from, raw(w.quote(table.Alias))), nil
+	return w.aliased(from, table.Alias), nil
 }
 
 func (w *writer) join(join *model.Join, table string, rows *RowScope) (fragment, error) {

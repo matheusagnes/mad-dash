@@ -73,6 +73,12 @@ func (d Dialect) Split(sql string) ([]Piece, error) {
 		}
 
 		if kind == Code {
+			if d.delimited && strings.HasPrefix(sql[end:], "'") {
+				switch strings.ToLower(strings.TrimLeft(sql[i:end], "0123456789")) {
+				case "q", "nq":
+					return nil, refuse("ambiguous_literal", "Strings written as q'...' are not allowed. Write a quote twice instead.")
+				}
+			}
 			// Before version 15, 1e'...' is the number 1 and an escape string.
 			opensEscape := d.escapeStrings && strings.EqualFold(strings.TrimLeft(sql[i:end], "0123456789"), "e") && strings.HasPrefix(sql[end:], "'")
 			escapeString = opensEscape || escapeString && isBlank(sql[i])

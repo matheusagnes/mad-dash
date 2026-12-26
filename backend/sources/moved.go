@@ -28,5 +28,5 @@ func port(source transport.Source) int {
 		return 8123
 	}
 
-	return map[string]int{transport.Postgres: 5432, transport.MySQL: 3306, transport.SQLServer: 1433, transport.ClickHouse: 8443}[source.Engine]
+	return transport.Ports[source.Engine]
 }

@@ -1,12 +1,14 @@
 package transport
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"database/sql/driver"
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"time"
 )
@@ -19,6 +21,12 @@ type standard struct {
 	// undo runs every query in a transaction that is rolled back, for a database that
 	// has no other way to refuse to write.
 	undo bool
+	// transaction and opening make the database itself refuse to write in it: the second is a
+	// statement, for a driver that cannot ask.
+	transaction sql.TxOptions
+	opening     string
+	// refuse says what may not even be sent, for a database that would do some of it.
+	refuse func(query string) error
 	// expired recognizes the database's own way to say that a query took too long.
 	expired func(error) bool
 	// reads recognizes a query that changes nothing in its session. The connection of any
@@ -30,6 +38,12 @@ type standard struct {
 	// asks for the version of the server.
 	versionQuery string
 	value        func(kind string, value any) any
+	// argument changes a value into one that the driver can send. Nil changes none.
+	argument func(any) any
+	// kinds are the names of the types that the driver calls by others.
+	kinds map[string]string
+	// counter is a last column that numbers the rows of a page, and is not part of the answer.
+	counter string
 }
 
 // openStandard limits the connections and prepares each one of them.
@@ -73,10 +87,15 @@ func (p *prepared) Connect(ctx context.Context) (driver.Conn, error) {
 }
 
 func (s *standard) run(ctx context.Context, query string, args []any, _ int, to *sink) (*Result, error) {
+	if s.refuse != nil {
+		if err := s.refuse(query); err != nil {
+			return nil, err
+		}
+	}
 	result, err := s.once(ctx, query, args, to)
 	// The database had closed the connection, and the query did not run. Every other
 	// one of the pool may be gone too.
-	for idle := s.db.Stats().MaxOpenConnections; idle > 0 && errors.Is(err, driver.ErrBadConn); idle-- {
+	for idle := s.db.Stats().MaxOpenConnections; idle > 0 && errors.Is(err, driver.ErrBadConn) && !errors.Is(err, ErrTimeout) && ctx.Err() == nil; idle-- {
 		result, err = s.once(ctx, query, args, to)
 	}
 
@@ -119,12 +138,23 @@ func (s *standard) once(ctx context.Context, query string, args []any, to *sink)
 func (s *standard) read(ctx context.Context, cancel func(), connection *sql.Conn, query string, args []any, to *sink) (*Result, error) {
 	send := connection.QueryContext
 	if s.undo {
-		transaction, err := connection.BeginTx(ctx, nil)
+		transaction, err := connection.BeginTx(ctx, &s.transaction)
 		if err != nil {
 			return nil, err
 		}
 		defer transaction.Rollback()
+		if s.opening != "" {
+			if _, err := transaction.ExecContext(ctx, s.opening); err != nil {
+				return nil, err
+			}
+		}
 		send = transaction.QueryContext
+	}
+	if s.argument != nil {
+		args = slices.Clone(args)
+		for i := range args {
+			args[i] = s.argument(args[i])
+		}
 	}
 	rows, err := send(ctx, query, args...)
 	if err != nil {
@@ -138,7 +168,10 @@ func (s *standard) read(ctx context.Context, cancel func(), connection *sql.Conn
 
 	result := &Result{Columns: make([]Column, len(types)), to: to}
 	for i, t := range types {
-		result.Columns[i] = Column{t.Name(), t.DatabaseTypeName()}
+		result.Columns[i] = Column{t.Name(), cmp.Or(s.kinds[t.DatabaseTypeName()], t.DatabaseTypeName())}
+	}
+	if last := len(types) - 1; s.counter != "" && last >= 0 && result.Columns[last].Name == s.counter {
+		result.Columns = result.Columns[:last]
 	}
 	into := make([]any, len(types))
 	for rows.Next() {
@@ -149,6 +182,7 @@ func (s *standard) read(ctx context.Context, cancel func(), connection *sql.Conn
 		if err := rows.Scan(into...); err != nil {
 			return nil, err
 		}
+		row = row[:len(result.Columns)]
 		for i, value := range row {
 			row[i] = s.value(result.Columns[i].Type, value)
 		}

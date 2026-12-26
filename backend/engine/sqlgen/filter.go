@@ -130,7 +130,12 @@ func (w *writer) compare(left fragment, kind model.FieldType, filter model.Filte
 			pattern += "%"
 		}
 
-		return format("({0} {1} {2}{3})", left, raw(w.ignoreCase), value(pattern), raw(w.likeEscape)), nil
+		template := "({0} {1} {2}{3})"
+		if w.lowered {
+			template = "(lower({0}) {1} lower({2}){3})"
+		}
+
+		return format(template, left, raw(w.ignoreCase), value(pattern), raw(w.likeEscape)), nil
 	}
 
 	if filter.Value == nil {

@@ -25,6 +25,8 @@ const (
 	ClickHouse = "clickhouse"
 	BigQuery   = "bigquery"
 	Snowflake  = "snowflake"
+	Oracle     = "oracle"
+	Firebird   = "firebird"
 )
 
 // Source is where a database is and how to enter.
@@ -32,21 +34,22 @@ type Source struct {
 	Engine   string
 	Host     string // the account for Snowflake
 	Port     int
-	Database string // the path of the file for SQLite, the dataset for BigQuery
+	Database string // the path of the file for SQLite and Firebird, the dataset for BigQuery, the service for Oracle
+	SID      bool   // the database of Oracle has the old kind of name
 	Username string
 	Password string // of the private key for Snowflake
 
-	// ReadOnly makes the database itself refuse to write, whatever the query says. Three
+	// ReadOnly makes the database itself refuse to write, whatever the query says. Four
 	// cannot, and need the guard and a login without the right to write: in SQL Server
-	// what a query writes is undone, unless the query commits. BigQuery and Snowflake have
-	// nothing of the kind.
+	// what a query writes is undone, unless the query commits. Oracle refuses to change rows,
+	// and the guard is asked here about the rest. BigQuery and Snowflake have nothing of the kind.
 	ReadOnly bool
 
 	// PlainText and AnyCertificate are for SQL Server, and the first for ClickHouse too.
 	// They are encrypted and checked unless told otherwise.
 	PlainText      bool
 	AnyCertificate bool
-	TLS            TLS // for PostgreSQL and MySQL
+	TLS            TLS // for PostgreSQL, MySQL and Oracle
 
 	SSH *SSH
 
@@ -58,9 +61,9 @@ type Source struct {
 	Location string // of the dataset in BigQuery
 	MaxBytes int64  // what one query may read in BigQuery, which charges for it
 
-	Schema    string // in Snowflake: PUBLIC when empty
+	Schema    string // in Snowflake: PUBLIC when empty. In Oracle: the one of the user
 	Warehouse string // in Snowflake
-	Role      string // in Snowflake
+	Role      string // in Snowflake and Firebird
 }
 
 // SSH is a server to go through. The private key is used when there is one.
@@ -225,7 +228,7 @@ func NewPools(settings Settings) *Pools {
 }
 
 // Run sends one statement. Its placeholders are the ones of the database: $1 in
-// PostgreSQL, @p1 in SQL Server, {name:Type} with a sql.NamedArg in ClickHouse, ? in the
+// PostgreSQL, @p1 in SQL Server, :1 in Oracle, {name:Type} with a sql.NamedArg in ClickHouse, ? in the
 // others.
 func (p *Pools) Run(ctx context.Context, source Source, query string, args ...any) (*Result, error) {
 	return p.run(ctx, source, query, args, p.settings.Rows)
@@ -259,11 +262,12 @@ func (p *Pools) run(ctx context.Context, source Source, query string, args []any
 	return result, err
 }
 
-// Explain returns how the database would run a query, in its own words. SQL Server only
-// answers that outside of a query, so it gets an empty result.
+// Explain returns how the database would run a query, in its own words. SQL Server and
+// Firebird only answer that outside of a query, and Oracle in a table that it writes, so they
+// get an empty result.
 func (p *Pools) Explain(ctx context.Context, source Source, query string, args ...any) (*Result, error) {
 	switch source.Engine {
-	case SQLServer:
+	case SQLServer, Oracle, Firebird:
 		return &Result{}, nil
 	case SQLite:
 		return p.Run(ctx, source, "EXPLAIN QUERY PLAN "+query, args...)
@@ -419,6 +423,10 @@ func (p *Pools) connect(source Source) (*pool, error) {
 		open.engine, err = openBigQuery(source, settings)
 	case Snowflake:
 		open.engine, err = openSnowflake(source, settings)
+	case Oracle:
+		open.engine, err = openOracle(source, settings)
+	case Firebird:
+		open.engine, err = openFirebird(source, settings)
 	default:
 		err = fmt.Errorf("transport: %q is not a known engine", source.Engine)
 	}
@@ -431,6 +439,9 @@ func (s SSH) address() string { return net.JoinHostPort(s.Host, strconv.Itoa(cmp
 func (s Source) address(port int) string {
 	return net.JoinHostPort(s.Host, strconv.Itoa(cmp.Or(s.Port, port)))
 }
+
+// Ports are the ones a server listens on when nobody says another.
+var Ports = map[string]int{Postgres: 5432, MySQL: 3306, SQLServer: 1433, ClickHouse: 8443, Oracle: 1521, Firebird: 3050}
 
 // Address is the host and port a connection goes to first, or empty for a file.
 func (s Source) Address() string {
@@ -447,5 +458,5 @@ func (s Source) Address() string {
 		return s.address(8123)
 	}
 
-	return s.address(map[string]int{Postgres: 5432, MySQL: 3306, SQLServer: 1433, ClickHouse: 8443}[s.Engine])
+	return s.address(Ports[s.Engine])
 }

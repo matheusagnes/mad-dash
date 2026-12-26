@@ -7,10 +7,12 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	"app/engine/params"
 	"app/engine/sqlgen"
 	"app/engine/transport"
 )
@@ -40,6 +42,15 @@ var All = []Database{
 		Boolean: "boolean", Datetime: "DateTime64(6, 'UTC')", Moment: "DateTime64(6, 'UTC')", Tolerance: 1e-9},
 	{Name: "sqlserver", Engine: sqlgen.SQLServer, Variable: "MD_TEST_SQLSERVER",
 		Boolean: "bit", Datetime: "datetime2", Moment: "datetime2", Tolerance: 1e-5},
+	// The oldest and the newest of each, because an ERP stays for many years in the one it has.
+	{Name: "oracle", Engine: sqlgen.Oracle, Variable: "MD_TEST_ORACLE",
+		Boolean: "number(1)", Datetime: "timestamp", Moment: "timestamp with time zone", Tolerance: 1e-9},
+	{Name: "oracle23", Engine: sqlgen.Oracle, Variable: "MD_TEST_ORACLE23",
+		Boolean: "number(1)", Datetime: "date", Moment: "timestamp with time zone", Tolerance: 1e-9},
+	{Name: "firebird", Engine: sqlgen.Firebird, Variable: "MD_TEST_FIREBIRD",
+		Boolean: "boolean", Datetime: "timestamp", Moment: "timestamp", Tolerance: 1e-9},
+	{Name: "firebird5", Engine: sqlgen.Firebird, Variable: "MD_TEST_FIREBIRD5",
+		Boolean: "boolean", Datetime: "timestamp", Moment: "timestamp with time zone", Tolerance: 1e-9},
 }
 
 // Source is how to reach it. The one of SQLite is an empty file.
@@ -65,14 +76,74 @@ func (d Database) Source(t *testing.T) transport.Source {
 	password, _ := address.User.Password()
 
 	return transport.Source{
-		Engine: d.Engine, Host: address.Hostname(), Port: port, Database: strings.Trim(address.Path, "/"),
+		Engine: d.Engine, Host: address.Hostname(), Port: port, Database: strings.TrimPrefix(address.Path, "/"),
 		Username: address.User.Username(), Password: password,
 		PlainText: address.Scheme == "http", AnyCertificate: d.Engine == sqlgen.SQLServer,
 	}
 }
 
+// Create is the statement that makes a table. Where names are kept in upper case, these are
+// in quotes to stay as the models have them.
+func (d Database) Create(table string, columns ...[2]string) string {
+	upper := d.Engine == sqlgen.Oracle || d.Engine == sqlgen.Firebird
+	written := make([]string, len(columns))
+	for i, column := range columns {
+		name, kind := column[0], column[1]
+		if upper {
+			name = `"` + name + `"`
+		} else {
+			kind += " null"
+		}
+		written[i] = name + " " + kind
+	}
+
+	return "CREATE TABLE " + d.Table(table) + " (" + strings.Join(written, ", ") + ")" + d.Storage
+}
+
+// Table is its name in a statement.
+func (d Database) Table(name string) string {
+	if d.Engine == sqlgen.Oracle || d.Engine == sqlgen.Firebird {
+		return `"` + name + `"`
+	}
+
+	return name
+}
+
+// Insert has a statement for each row where one cannot have many.
+func (d Database) Insert(table string, rows [][]any) (statements []string, args [][]any) {
+	if d.Engine == sqlgen.Oracle || d.Engine == sqlgen.Firebird {
+		for _, row := range rows {
+			statement, values := d.Native("INSERT INTO "+d.Table(table)+" VALUES (?"+strings.Repeat(", ?", len(row)-1)+")", row)
+			statements, args = append(statements, statement), append(args, values)
+		}
+
+		return statements, args
+	}
+	marks := "(?" + strings.Repeat(", ?", len(rows[0])-1) + ")"
+	statement, values := d.Native("INSERT INTO "+table+" VALUES "+marks+strings.Repeat(", "+marks, len(rows)-1), slices.Concat(rows...))
+
+	return []string{statement}, [][]any{values}
+}
+
+// Drop is the statement that deletes a table. Only some can say that it may not be there.
+func (d Database) Drop(table string) string {
+	if d.Engine == sqlgen.Oracle || d.Engine == sqlgen.Firebird {
+		return "DROP TABLE " + d.Table(table)
+	}
+
+	return "DROP TABLE IF EXISTS " + table
+}
+
 // Native writes the ? marks and their values the way the transport wants them.
 func (d Database) Native(query string, args []any) (string, []any) {
+	if d.Engine == sqlgen.Firebird {
+		native, err := params.Firebird(query, args)
+		if err != nil {
+			panic(err)
+		}
+
+		return native, args
+	}
 	parts := strings.Split(query, "?")
 	named := make([]any, len(args))
 	for i, arg := range args {
@@ -83,6 +154,8 @@ func (d Database) Native(query string, args []any) (string, []any) {
 			mark = fmt.Sprintf("$%d", i+1)
 		case sqlgen.SQLServer:
 			mark = fmt.Sprintf("@p%d", i+1)
+		case sqlgen.Oracle:
+			mark = fmt.Sprintf(":%d", i+1)
 		case sqlgen.ClickHouse:
 			kind, text := "Nullable(String)", fmt.Sprint(arg)
 			switch arg := arg.(type) {

@@ -30,6 +30,8 @@ func servers(t *testing.T) map[string]Source {
 		"postgres": {Postgres, "MD_TEST_POSTGRES"}, "mysql": {MySQL, "MD_TEST_MYSQL"},
 		"mariadb": {MySQL, "MD_TEST_MARIADB"}, "sqlserver": {SQLServer, "MD_TEST_SQLSERVER"},
 		"clickhouse": {ClickHouse, "MD_TEST_CLICKHOUSE"},
+		"oracle":     {Oracle, "MD_TEST_ORACLE"}, "oracle23": {Oracle, "MD_TEST_ORACLE23"},
+		"firebird": {Firebird, "MD_TEST_FIREBIRD"}, "firebird5": {Firebird, "MD_TEST_FIREBIRD5"},
 	} {
 		text := os.Getenv(server.variable)
 		if text == "" {
@@ -96,12 +98,24 @@ func table(t *testing.T, pools *Pools, source Source, columns string) string {
 
 // numbered writes the parameters the way the engine names them.
 func numbered(engine, query string) string {
-	prefix := map[string]string{Postgres: "$", SQLServer: "@p"}[engine]
+	prefix := map[string]string{Postgres: "$", SQLServer: "@p", Oracle: ":"}[engine]
 	for i := 1; prefix != "" && strings.Contains(query, "?"); i++ {
 		query = strings.Replace(query, "?", prefix+strconv.Itoa(i), 1)
 	}
 
 	return query
+}
+
+// one is the smallest statement of an engine.
+func one(engine string) string {
+	switch engine {
+	case Oracle:
+		return "SELECT 1 FROM dual"
+	case Firebird:
+		return "SELECT 1 FROM rdb$database"
+	}
+
+	return "SELECT 1"
 }
 
 func each(t *testing.T, test func(t *testing.T, source Source)) {
@@ -170,6 +184,31 @@ func TestCellsKeepWhatTheDatabaseWrote(t *testing.T) {
 			{"[1, 2]", "Array(UInt8)", "[1,2]"},
 			{"map('a', [1.5])", "Map(String, Array(Float64))", `{"a":[1.5]}`},
 		},
+		"oracle": {
+			{"9007199254740993", "NUMBER", int64(9007199254740993)},
+			{"12345678901234567890.1", "NUMBER", "12345678901234567890.1"},
+			{"CAST(0.1 AS BINARY_DOUBLE)", "BINARY_DOUBLE", 0.1},
+			{"CAST('ção' AS VARCHAR2(10))", "VARCHAR2", "ção"},
+			{"TO_CLOB('ção')", "CLOB", "ção"},
+			{"DATE '2026-12-25'", "DATE", "2026-12-25"},
+			{"TO_DATE('2026-12-25 10:20:30', 'YYYY-MM-DD HH24:MI:SS')", "DATE", "2026-12-25 10:20:30"},
+			{"TIMESTAMP '2026-12-25 10:20:30.5'", "TIMESTAMP", "2026-12-25 10:20:30.5"},
+			{"TIMESTAMP '2026-12-25 10:20:30 -03:00'", "TIMESTAMP WITH TIME ZONE", "2026-12-25 10:20:30 -03:00"},
+			{"CAST(NULL AS NUMBER)", "NUMBER", nil},
+		},
+		"firebird": {
+			{"CAST(9007199254740993 AS BIGINT)", "BIGINT", int64(9007199254740993)},
+			{"CAST('1234567890123456.10' AS NUMERIC(18,2))", "BIGINT", "1234567890123456.10"},
+			{"CAST(0.1 AS DOUBLE PRECISION)", "DOUBLE PRECISION", 0.1},
+			{"CAST(1 AS INTEGER)", "INTEGER", int64(1)},
+			{"TRUE", "BOOLEAN", true},
+			{"CAST('ção' AS VARCHAR(5))", "VARCHAR", "ção"},
+			{"CAST('ção' AS BLOB SUB_TYPE TEXT CHARACTER SET UTF8)", "BLOB", "ção"},
+			{"DATE '2026-12-25'", "DATE", "2026-12-25"},
+			{"TIME '10:20:30'", "TIME", "10:20:30"},
+			{"TIMESTAMP '2026-12-25 10:20:30.5'", "TIMESTAMP", "2026-12-25 10:20:30.5"},
+			{"CAST(NULL AS DATE)", "DATE", nil},
+		},
 		"sqlite": {
 			{"9007199254740993", "", int64(9007199254740993)},
 			{"0.1", "", 0.1},
@@ -178,13 +217,13 @@ func TestCellsKeepWhatTheDatabaseWrote(t *testing.T) {
 			{"NULL", "", nil},
 		},
 	}
-	cells["mariadb"] = cells["mysql"]
+	cells["mariadb"], cells["oracle23"], cells["firebird5"] = cells["mysql"], cells["oracle"], cells["firebird"]
 
 	for name, source := range servers(t) {
 		t.Run(name, func(t *testing.T) {
 			pools := open(t, quick)
 			for _, c := range cells[name] {
-				result := run(t, pools, source, "SELECT "+c.expression+" AS v")
+				result := run(t, pools, source, strings.Replace(one(source.Engine), "1", c.expression+` AS "v"`, 1))
 				if got := result.Rows[0][0]; !reflect.DeepEqual(got, c.want) {
 					t.Errorf("%s gave %#v, want %#v", c.expression, got, c.want)
 				}
@@ -239,6 +278,12 @@ func texts(engine string, rows int) string {
 	text := cmp.Or(of[engine], "repeat('x', 10000)")
 	if engine == ClickHouse {
 		return fmt.Sprintf("SELECT %s FROM numbers(%d)", text, rows)
+	}
+	switch engine {
+	case Oracle:
+		return fmt.Sprintf("SELECT rpad('x', 4000, 'x'), rpad('x', 4000, 'x'), rpad('x', 2000, 'x') FROM dual CONNECT BY LEVEL <= %d", rows)
+	case Firebird:
+		return fmt.Sprintf("SELECT FIRST %d rpad('x', 10000, 'x') FROM rdb$types a, rdb$types b", rows)
 	}
 	recursive, end := "RECURSIVE ", ""
 	if engine == SQLServer {
@@ -299,6 +344,10 @@ func TestAnAnswerCannotTakeAllTheMemory(t *testing.T) {
 			one = "SELECT repeat(repeat('x', 1000000), 5)" // no more than a million at a time
 		case SQLServer:
 			one = "SELECT REPLICATE(CAST('x' AS VARCHAR(MAX)), 5000000)"
+		case Oracle:
+			one = "SELECT XMLSERIALIZE(CONTENT XMLAGG(XMLELEMENT(x, rpad('x', 4000, 'x'))) AS CLOB) FROM dual CONNECT BY LEVEL <= 1200"
+		case Firebird:
+			one = "SELECT LIST(rpad('x', 4000, 'x')) FROM (SELECT FIRST 1200 1 AS n FROM rdb$types a, rdb$types b) z"
 		}
 		for name, large := range map[string]string{"rows": texts(source.Engine, many), "one value": one} {
 			started := time.Now()
@@ -504,6 +553,8 @@ var slow = map[string]string{
 	SQLServer:  "WAITFOR DELAY '00:00:30'",
 	ClickHouse: "SELECT sum(cityHash64(number)) FROM numbers(1000000000000)",
 	SQLite:     "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n",
+	Oracle:     "SELECT count(*) FROM (SELECT LEVEL n FROM dual CONNECT BY LEVEL <= 9000) a, (SELECT LEVEL n FROM dual CONNECT BY LEVEL <= 9000) b, (SELECT LEVEL n FROM dual CONNECT BY LEVEL <= 9000) c WHERE mod(a.n + b.n * c.n, 7) = 3",
+	Firebird:   "SELECT count(*) FROM rdb$types a, rdb$types b, rdb$types c, rdb$types d WHERE mod(a.rdb$type + b.rdb$type, 7) = 3",
 }
 
 func TestASlowQueryIsStopped(t *testing.T) {
@@ -519,7 +570,7 @@ func TestASlowQueryIsStopped(t *testing.T) {
 		if took := time.Since(started); took > 3*time.Second {
 			t.Errorf("it took %v", took)
 		}
-		run(t, pools, source, "SELECT 1")
+		run(t, pools, source, one(source.Engine))
 	})
 }
 
@@ -582,7 +633,7 @@ func TestAConnectionTheDatabaseClosedIsReplaced(t *testing.T) {
 			t.Skip("it has no session to lose")
 		}
 		time.Sleep(50 * time.Millisecond)
-		run(t, pools, source, "SELECT 1")
+		run(t, pools, source, one(source.Engine))
 	})
 }
 
@@ -590,7 +641,7 @@ func TestADatabaseThatCannotBeEntered(t *testing.T) {
 	each(t, func(t *testing.T, source Source) {
 		if source.Engine == SQLite {
 			source.Database += ".missing"
-			_, err := open(t, quick).Run(t.Context(), source, "SELECT 1")
+			_, err := open(t, quick).Run(t.Context(), source, one(source.Engine))
 			if err == nil {
 				t.Error("a file that does not exist was opened")
 			}
@@ -656,8 +707,9 @@ func TestVersionAndPlan(t *testing.T) {
 		if err != nil || !strings.Contains(status.Version, ".") {
 			t.Errorf("%+v, %v", status, err)
 		}
-		plan, err := pools.Explain(t.Context(), source, "SELECT 1")
-		if err != nil || (len(plan.Rows) == 0 && source.Engine != SQLServer) {
+		plan, err := pools.Explain(t.Context(), source, one(source.Engine))
+		silent := source.Engine == SQLServer || source.Engine == Oracle || source.Engine == Firebird
+		if err != nil || len(plan.Rows) == 0 && !silent {
 			t.Errorf("%+v, %v", plan, err)
 		}
 	})

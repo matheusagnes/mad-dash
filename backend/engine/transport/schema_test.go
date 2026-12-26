@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -50,6 +51,9 @@ func TestTheSchemaOfClickHouse(t *testing.T) {
 	}
 }
 
+// lowerNames are the names in a table, and not the types.
+var lowerNames = regexp.MustCompile(`"(name|column|table)":"[^"]*"|"columns":\["[^]]*\]`)
+
 func TestTheSchemaOfASource(t *testing.T) {
 	each(t, func(t *testing.T, source Source) {
 		pools := open(t, quick)
@@ -64,7 +68,7 @@ func TestTheSchemaOfASource(t *testing.T) {
 			"CREATE TABLE " + child + " (id INTEGER PRIMARY KEY, x INTEGER, y INTEGER, price NUMERIC(10,2) NOT NULL, FOREIGN KEY (x, y) REFERENCES " + quote(parent) + " (a, b))",
 			"CREATE UNIQUE INDEX i_" + suffix + " ON " + child + " (price, id)",
 			"CREATE VIEW " + view + " AS SELECT id, price FROM " + child,
-			"INSERT INTO " + quote(parent) + " VALUES (1, 1, 'one'), (1, 2, 'two')",
+			"INSERT INTO " + quote(parent) + " VALUES (1, 1, 'one')", "INSERT INTO " + quote(parent) + " VALUES (1, 2, 'two')",
 		}
 		for _, statement := range statements {
 			run(t, pools, source, statement)
@@ -86,12 +90,17 @@ func TestTheSchemaOfASource(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			found[strings.TrimSuffix(table.Name, suffix)] = strings.ReplaceAll(string(text), suffix, "")
+			written := strings.ReplaceAll(strings.ReplaceAll(string(text), suffix, ""), strings.ToUpper(suffix), "")
+			if source.Engine == Oracle || source.Engine == Firebird { // they write names in upper case
+				written = lowerNames.ReplaceAllStringFunc(written, strings.ToLower)
+			}
+			found[strings.TrimSuffix(strings.ToLower(table.Name), suffix)] = written
 		}
 
 		types := map[string][3]string{
 			Postgres: {"INTEGER", "CHARACTER VARYING", "NUMERIC"}, MySQL: {"INT", "VARCHAR(20)", "DECIMAL(10,2)"},
 			SQLite: {"INTEGER", "VARCHAR(20)", "NUMERIC(10,2)"}, SQLServer: {"INT", "VARCHAR", "NUMERIC"},
+			Oracle: {"NUMBER", "VARCHAR2", "NUMBER"}, Firebird: {"INTEGER", "VARCHAR", "NUMERIC"},
 		}[source.Engine]
 		if strings.Contains(fmt.Sprint(found), "INT(11)") {
 			types[0] = "INT(11)" // MariaDB

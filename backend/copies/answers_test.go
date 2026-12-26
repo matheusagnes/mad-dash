@@ -41,26 +41,33 @@ func newWorld(t *testing.T, d dbtest.Database) *world {
 		file:  copies.File{Path: filepath.Join(t.TempDir(), "uploads", "org.sqlite")},
 	}
 	t.Cleanup(w.pools.Close)
-	w.table(t, "customers", "id integer null, country varchar(20) null", [][]any{{1, "BR"}, {2, "PT"}, {3, nil}, {4, "Ásia"}})
-	w.table(t, "items", "id integer null, order_id integer null, product varchar(20) null, qty integer null", items())
-	w.table(t, "orders", "id integer null, customer_id integer null, total numeric(10, 2) null, rate integer null, "+
-		"status varchar(20) null, paid "+d.Boolean+" null, day date null, sold_at "+d.Datetime+" null", orders())
+	const integer, text = "integer", "varchar(20)"
+	w.table(t, "customers", [][2]string{{"id", integer}, {"country", text}}, [][]any{{1, "BR"}, {2, "PT"}, {3, nil}, {4, "Ásia"}})
+	w.table(t, "items", [][2]string{{"id", integer}, {"order_id", integer}, {"product", text}, {"qty", integer}}, items())
+	w.table(t, "orders", [][2]string{
+		{"id", integer}, {"customer_id", integer}, {"total", "numeric(10, 2)"}, {"rate", integer},
+		{"status", text}, {"paid", d.Boolean}, {"day", "date"}, {"sold_at", d.Datetime},
+	}, orders())
 
 	return w
 }
 
-func (w *world) table(t *testing.T, name, columns string, rows [][]any) {
+func (w *world) table(t *testing.T, name string, columns [][2]string, rows [][]any) {
 	t.Helper()
 	name = w.prefix + name
 	t.Cleanup(func() {
-		if _, err := w.pools.Run(context.Background(), w.source, "DROP TABLE IF EXISTS "+name); err != nil {
+		if _, err := w.pools.Run(context.Background(), w.source, w.database.Drop(name)); err != nil {
 			t.Errorf("the table %s stays behind: %v", name, err)
 		}
 	})
-	w.run(t, "CREATE TABLE "+name+" ("+columns+")"+w.database.Storage)
-	marks := "(?" + strings.Repeat(", ?", len(rows[0])-1) + ")"
+	w.run(t, w.database.Create(name, columns...))
 	for part := range slices.Chunk(rows, 50) {
-		w.run(t, "INSERT INTO "+name+" VALUES "+marks+strings.Repeat(", "+marks, len(part)-1), slices.Concat(part...)...)
+		statements, args := w.database.Insert(name, part)
+		for i, statement := range statements {
+			if _, err := w.pools.Run(t.Context(), w.source, statement, args[i]...); err != nil {
+				t.Fatalf("%v\n%s\n%v", err, statement, args[i])
+			}
+		}
 	}
 }
 

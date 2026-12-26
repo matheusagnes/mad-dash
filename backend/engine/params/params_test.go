@@ -152,6 +152,7 @@ func TestNativeMarkers(t *testing.T) {
 		{"pgsql", "a ?? ? AND a ??| ? AND a ??& ?", 3, "a ? $1 AND a ?| $2 AND a ?& $3"},
 		{"pgsql", "LIMIT?OFFSET?", 2, "LIMIT $1 OFFSET $2"},
 		{"pgsql", "$?1", 1, "$ $1 1"},
+		{"oracle", `"?" = ? AND b = ?`, 2, `"?" = :1 AND b = :2`},
 		{"sqlsrv", "[?] = ? AND @? = ?", 3, "[?] = @p1 AND @ @p2 = @p3"},
 		{"mysql", "a = ? AND b = '?' # ?\n AND c = ?", 2, "a = ? AND b = '?' # ?\n AND c = ?"},
 		{"sqlite", "a = ?5", 1, "a = ? 5"},
@@ -171,7 +172,7 @@ func TestNativeMarkers(t *testing.T) {
 	}
 }
 
-var engines = []string{"mysql", "pgsql", "sqlite", "sqlsrv", "bigquery", "snowflake"}
+var engines = []string{"mysql", "pgsql", "sqlite", "sqlsrv", "bigquery", "snowflake", "oracle"}
 
 func FuzzEveryNameBecomesOneMarker(f *testing.F) {
 	for _, seed := range []string{
