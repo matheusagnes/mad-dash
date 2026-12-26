@@ -209,7 +209,9 @@ func (w *writer) table(of *connector.Table, name string) *table {
 // filter, so that it has one also outside of the dashboard.
 func (w *writer) card(t *table, of *card) (string, *widget.Spec) {
 	question := &sqlgen.Question{
-		Dimensions: []sqlgen.Dimension{}, OrderBy: []sqlgen.Order{}, Filters: []model.Filter{{Field: of.day(), Op: "=", Param: periodFilter}},
+		Dimensions: []sqlgen.Dimension{}, OrderBy: []sqlgen.Order{}, Filters: []model.Filter{
+			{Field: of.day(), Op: ">=", Param: periodFilter + "_from"}, {Field: of.day(), Op: "<=", Param: periodFilter + "_to"},
+		},
 	}
 	if of.only != "" {
 		question.Filters = append(question.Filters, model.Filter{Field: of.only, Op: "=", Value: true})

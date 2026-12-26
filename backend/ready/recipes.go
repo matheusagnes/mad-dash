@@ -114,6 +114,7 @@ func mail(more ...card) []card {
 		summary("mailings", "recipients", "open_rate", "people_click_rate", "unsubscribe_rate"),
 		daily("mailings", 6, "recipients"), top("mailings", "mailing", 6, "unique_opens"),
 		list("mailings", []string{day, "mailing"}, "recipients", "delivered", "open_rate", "people_click_rate", "bounces", "unsubscribes"),
+		top("mailings", "mailing", 6, "unique_clicks"), daily("mailings", 6, "unsubscribes"),
 	}, more...)
 }
 
