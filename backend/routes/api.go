@@ -273,7 +273,7 @@ func networks(route *routing.Router) {
 	editor.Delete("/snippets/{snippet}", posts.DestroySnippet).Name("snippets.destroy")
 
 	editor.Get("/files", posts.IndexFiles).Name("files.index")
-	route.Middleware(access.ThrottleFiles{}, access.Role{Minimum: models.Editor}, access.PostFiles{}).Post("/files", posts.StoreFile).Name("files.store")
+	route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}, access.PostFiles{}).Post("/files", posts.StoreFile).Name("files.store")
 	editor.Get("/files/{file}/content", posts.File).Name("files.content")
 	editor.Delete("/files/{file}", posts.DestroyFile).Name("files.destroy")
 

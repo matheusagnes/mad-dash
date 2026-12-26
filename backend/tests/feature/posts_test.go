@@ -758,7 +758,7 @@ func TestAProgramWritesDrafts(t *testing.T) {
 		t.Error("a key may confirm:", made.Body)
 	}
 	key.Get(posts).AssertOK().AssertSee("By a key")
-	ulid := connected(t, n.client, n.eva, everything()...).makes("post", map[string]any{"text": "By a program", "places": body["places"]})
+	ulid := connected(t, n.client, n.ana, everything()...).makes("post", map[string]any{"text": "By a program", "places": body["places"]})
 	shown := n.is(ulid, "draft draft")
 
 	// A program that changes what a person confirmed takes the confirmation back.
