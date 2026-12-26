@@ -11038,6 +11038,7 @@
       "empty": "Rien n’est encore ouvert.",
       "table": "Table",
       "procedure": "Procédure",
+      "people_zero": "seulement les administrateurs",
       "people_one": "{{count}} personne ou groupe",
       "people_other": "{{count}} personnes ou groupes",
       "addTable": "Ouvrir une table",
