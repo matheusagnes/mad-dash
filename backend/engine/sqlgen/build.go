@@ -33,6 +33,8 @@ type Options struct {
 	Now      time.Time
 	// Params are the values of the :names in the SQL of a model, checked by ResolveParams.
 	Params map[string]any
+	// Whole: somebody reads the SQL, so it has no other limit than the one of the question.
+	Whole bool
 	// Listing, when not nil, reads the answer as a table with more rows than a page.
 	Listing *Listing
 }
@@ -92,6 +94,9 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 		query.Limit = min(query.Limit, question.Limit)
 	}
 	rows.limit = query.Limit + 1
+	if options.Whole {
+		rows.limit = question.Limit
+	}
 	sql := w.selection(rows)
 	query.SQL, query.Args = sql.sql, sql.args
 

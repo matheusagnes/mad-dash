@@ -86,7 +86,7 @@ var connections = []Tool{{
 	run: func(c *call) (any, error) {
 		found, err := c.send(c, request{
 			handler: datasources.Query, limits: []web.Middleware{access.ThrottleQueries{}},
-			path: at(c.text("dataSourceUlid")), body: c.only("sql", "params"),
+			path: at(c.text("dataSourceUlid")), body: c.only("sql", "params", "reads"),
 		})
 
 		return found.Data, err

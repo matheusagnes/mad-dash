@@ -3,6 +3,7 @@ package boards
 import (
 	"context"
 	"encoding/json/jsontext"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -12,6 +13,8 @@ import (
 
 	"app/api"
 	"app/engine/failure"
+	"app/engine/meaning"
+	enginemodel "app/engine/model"
 	"app/engine/sqlgen"
 	"app/engine/widget"
 	"app/models"
@@ -96,6 +99,20 @@ func (f *feeds) open(engine string, today time.Time, view func(*sqlgen.Model) *s
 	for _, source := range f.order {
 		feed := f.of[source]
 		m := feed.model
+		if feed.Spec != nil && feed.Spec.Kind == widget.SQL {
+			if engine == sqlgen.SQLServer && len(feed.Spec.Reads) > 0 {
+				return nil, failure.New(failure.InvalidWidget, "SQL Server cannot read '"+feed.Name+"' in another question, because it reads others by a name.",
+					failure.Details("reason", "source_kind"))
+			}
+			values, err := feed.Spec.Values(nil, today)
+			if err != nil {
+				return nil, err
+			}
+			cite(values, feed.Spec, opened)
+			opened[source] = view(m).Filled(values)
+
+			continue
+		}
 		if m != nil {
 			params, err := sqlgen.ResolveParams(m, nil, today)
 			if err != nil {
@@ -121,6 +138,13 @@ func (f *feeds) open(engine string, today time.Time, view func(*sqlgen.Model) *s
 	return opened, nil
 }
 
+// cite adds what a SELECT reads by a name to the values of its parameters.
+func cite(values map[string]any, spec *widget.Spec, opened map[sqlgen.Source]*sqlgen.Model) {
+	for _, read := range spec.Reads {
+		values[read.Name] = sqlgen.Cited{Model: opened[read.Source]}
+	}
+}
+
 // fed finds what the question of the card reads.
 func (c *Card) fed(find finder) error {
 	if len(c.Spec.Sources()) == 0 {
@@ -141,6 +165,9 @@ func (c *Card) view(today time.Time, view func(*sqlgen.Model) *sqlgen.Model) (*s
 	opened, err := c.feeds.open(c.Source.Engine, today, view)
 	if err != nil {
 		return nil, err
+	}
+	if c.Kind == widget.SQL {
+		return nil, nil
 	}
 	if first := c.Spec.Questions()[0].Source; first != nil {
 		return opened[*first].Among(opened), nil
@@ -291,6 +318,9 @@ func answerOf(name string, dataset *models.Dataset, kind, stored string) (*Feed,
 	if err != nil {
 		return nil, err
 	}
+	if spec.Kind == widget.SQL {
+		return selected(name, spec)
+	}
 	if spec.Query == nil || spec.Goal != nil || slices.ContainsFunc(spec.Questions(), func(q sqlgen.Question) bool {
 		return len(q.Calculations) > 0 || slices.ContainsFunc(q.Dimensions, sqlgen.Dimension.NeedsStep)
 	}) {
@@ -312,8 +342,43 @@ func answerOf(name string, dataset *models.Dataset, kind, stored string) (*Feed,
 	return feed, nil
 }
 
+// selected is a model over a SELECT, with a field for each column that it gave when somebody
+// saved it.
+func selected(name string, spec *widget.Spec) (*Feed, error) {
+	if len(spec.Columns) == 0 {
+		return nil, failure.New(failure.InvalidWidget, "Nobody ran '"+name+"' before saving it, so its columns are not known. Run it and save it again.",
+			failure.Details("reason", "source_columns"))
+	}
+	native := map[enginemodel.FieldType]string{
+		enginemodel.Number: "NUMERIC", enginemodel.String: "TEXT", enginemodel.Date: "DATE", enginemodel.Datetime: "TIMESTAMP", enginemodel.Boolean: "BOOLEAN",
+	}
+	var columns []meaning.Column
+	var given []widget.Answered
+	taken := map[string]bool{}
+	for i, column := range spec.Columns {
+		called := column.Name
+		if !enginemodel.IsIdentifier(called) || taken[strings.ToLower(called)] {
+			called = fmt.Sprintf("column_%d", i+1) // as the one of "count(*)"
+		}
+		taken[strings.ToLower(called)] = true
+		columns, given = append(columns, meaning.Column{Name: called, Native: native[column.Type]}), append(given, column)
+	}
+	definition := meaning.Explore(name, columns)
+	definition.Base, definition.SQL, definition.Primary, definition.Tables = "sql", spec.SQL, "", nil
+	for i := range definition.Fields {
+		field := &definition.Fields[i]
+		field.Table, field.Column, field.Type = "", given[i].Name, given[i].Type
+		if field.Name != given[i].Name {
+			field.Label = given[i].Name
+		}
+	}
+	m, err := sqlgen.Prepare(definition)
+
+	return &Feed{Name: name, Spec: spec, model: m}, err
+}
+
 func notASource(name string) error {
-	return failure.New(failure.InvalidWidget, "The answer to '"+name+"' cannot be read by another question: it is a SELECT, a pivot table, or has calculations.",
+	return failure.New(failure.InvalidWidget, "The answer to '"+name+"' cannot be read by another question: it is a pivot table, or has calculations.",
 		failure.Details("reason", "source_kind"))
 }
 
@@ -354,6 +419,9 @@ func (c *Card) feed(ctx context.Context, may *permissions.Permissions) error {
 			return err
 		}
 	}
+	if c.Kind == widget.SQL {
+		return nil
+	}
 	today, err := tenant.Today(ctx)
 	if err != nil {
 		return err
@@ -361,6 +429,37 @@ func (c *Card) feed(ctx context.Context, may *permissions.Permissions) error {
 	c.Model, err = c.view(today, func(m *sqlgen.Model) *sqlgen.Model { return m.For(rows) })
 
 	return err
+}
+
+// Cite gives the values of the names by which a SELECT that is in no widget reads others.
+func Cite(ctx context.Context, may *permissions.Permissions, source *models.DataSource, reads []widget.Read) (map[string]any, error) {
+	values := map[string]any{}
+	if len(reads) == 0 {
+		return values, nil
+	}
+	card := &Card{Widget: &models.Widget{}, Kind: widget.SQL, Source: source, Spec: &widget.Spec{Kind: widget.SQL, Reads: reads}}
+	if err := card.feed(ctx, may); err != nil {
+		return nil, err
+	}
+	today, err := tenant.Today(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return values, card.cite(values, today)
+}
+
+func (c *Card) cite(values map[string]any, today time.Time) error {
+	if c.feeds == nil {
+		return nil
+	}
+	opened, err := c.feeds.open(c.Source.Engine, today, func(m *sqlgen.Model) *sqlgen.Model { return m })
+	if err != nil {
+		return err
+	}
+	cite(values, c.Spec, opened)
+
+	return nil
 }
 
 // Describe gives something that a question can read, as the member sees it: its name, and a

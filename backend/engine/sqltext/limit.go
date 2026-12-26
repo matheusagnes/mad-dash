@@ -72,6 +72,25 @@ func Limited(sql, engine string, limit int) (string, error) {
 	return fmt.Sprintf("SELECT * FROM (%s\n) AS __md LIMIT %d", sql, rows), nil
 }
 
+// WithNamed puts named SELECTs, written as "name as (…)", before the ones that the statement
+// has.
+func WithNamed(sql, engine, named string) (string, error) {
+	tokens, err := Dialects(engine)[0].Tokens(sql)
+	if err != nil {
+		return "", err
+	}
+	if !startsWith(tokens, "with") {
+		return "WITH " + named + "\n" + sql, nil
+	}
+	last := tokens[0]
+	if len(tokens) > 2 && tokens[1].Is("recursive") && !tokens[2].Is("as") && !tokens[2].Is("(") { // or it is a name
+		last = tokens[1]
+	}
+	at := last.Offset + len(last.Text)
+
+	return sql[:at] + " " + named + "," + sql[at:], nil
+}
+
 // outermost leaves out what is in parentheses.
 func outermost(tokens []Token) []Token {
 	var outer []Token

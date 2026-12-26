@@ -371,7 +371,7 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 		d.options.Timezone = *chosen
 	}
 	if c.Kind == widget.SQL {
-		return d, nil
+		return d, c.cite(d.values, d.today)
 	}
 	if err = d.veil(ctx); err != nil {
 		return nil, err

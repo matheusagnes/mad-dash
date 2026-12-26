@@ -26,33 +26,7 @@ import (
 // Preview draws a widget that was not saved, over a model or over a table. Whoever only
 // reads has the models: the rest takes SQL, or knowing the tables.
 func Preview(r *web.Request) *web.Response {
-	data, may, err := read(r,
-		input.F("dataSourceUlid", "required_without:datasetUlid|string|max:26"),
-		input.F("datasetUlid", "sometimes|nullable|string|max:26"),
-		input.F("table", "sometimes|nullable|string|max:128"),
-		input.F("kind", "required|string", kinds),
-		input.F("spec", "required|array"),
-		input.F("params", "sometimes|array"),
-		input.F("reading", "sometimes|nullable"),
-	)
-	if err != nil {
-		return web.Fail(err)
-	}
-	spec, _ := data.Get("spec")
-	reads := data.String("datasetUlid") != "" || data.String("table") == "" && widget.AsksQuestion(spec)
-	if !tenant.Role(r).Includes(models.Editor) && (!reads || data.String("kind") == string(widget.SQL)) {
-		return web.Fail(api.Fail(http.StatusForbidden, api.AuthForbidden, "Insufficient role.", map[string]models.Role{"requiredRole": models.Editor}))
-	}
-	dataset, source, err := readBy(r, may, data)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if table := data.String("table"); dataset == nil && table != "" {
-		if dataset, err = boards.OfTable(r, source, table); err != nil {
-			return web.Fail(err)
-		}
-	}
-	card, err := boards.Try(r, data.String("kind"), spec, dataset, source)
+	card, data, err := unsaved(r, true)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -71,6 +45,58 @@ func Preview(r *web.Request) *web.Response {
 		Block   block.Block `json:"block"`
 		Columns any         `json:"columns"`
 	}{drawing.Block, drawing.Columns}, drawing.Meta)
+}
+
+// Written gives the SQL of a question that was not saved. It asks for the same as writing it
+// by hand: an editor, who sees the data source and every row of it.
+func Written(r *web.Request) *web.Response {
+	card, _, err := unsaved(r, false)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if card.Kind == widget.SQL {
+		return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "This is SQL already.", map[string]string{"field": "kind"}))
+	}
+	written, err := card.Write(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(written)
+}
+
+// unsaved reads a widget that somebody is still writing. Readers is for a route that is also
+// for who only reads.
+func unsaved(r *web.Request, readers bool) (*boards.Card, input.Data, error) {
+	data, may, err := read(r,
+		input.F("dataSourceUlid", "required_without:datasetUlid|string|max:26"),
+		input.F("datasetUlid", "sometimes|nullable|string|max:26"),
+		input.F("table", "sometimes|nullable|string|max:128"),
+		input.F("kind", "required|string", kinds),
+		input.F("spec", "required|array"),
+		input.F("params", "sometimes|array"),
+		input.F("reading", "sometimes|nullable"),
+	)
+	if err != nil {
+		return nil, data, err
+	}
+	spec, _ := data.Get("spec")
+	reads := readers && (data.String("datasetUlid") != "" || data.String("table") == "" && widget.AsksQuestion(spec))
+	if !tenant.Role(r).Includes(models.Editor) && (!reads || data.String("kind") == string(widget.SQL)) {
+		return nil, data, api.Fail(http.StatusForbidden, api.AuthForbidden, "Insufficient role.", map[string]models.Role{"requiredRole": models.Editor})
+	}
+	dataset, source, err := readBy(r, may, data)
+	if err != nil {
+		return nil, data, err
+	}
+	if table := data.String("table"); dataset == nil && table != "" {
+		if dataset, err = boards.OfTable(r, source, table); err != nil {
+			return nil, data, err
+		}
+	}
+	card, err := boards.Try(r, data.String("kind"), spec, dataset, source)
+
+	return card, data, err
 }
 
 // Asked finds the widget of a request where the member sees it: by itself, or as it is on a
