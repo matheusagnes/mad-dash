@@ -121,7 +121,11 @@ func Check(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	answer := checked{Text: expr.Format(text, a.kind)}
-	if kind := expr.TypeOf(node, a.typeOf); kind != "" {
+	of := a.typeOf
+	if _, whole := node.(*expr.Aggregate); whole {
+		of = a.typeOfField
+	}
+	if kind := expr.TypeOf(node, of); kind != "" {
 		answer.Type = &kind
 	}
 
@@ -138,8 +142,13 @@ func (a *asked) find(called string, metric bool) *name {
 	return nil
 }
 
-func (a *asked) typeOf(called string) string {
-	if found := a.find(called, a.kind != expr.OfField); found != nil {
+// typeOf is the type of a name that is not inside a summary.
+func (a *asked) typeOf(called string) string { return a.typeAs(called, a.kind != expr.OfField) }
+
+func (a *asked) typeOfField(called string) string { return a.typeAs(called, false) }
+
+func (a *asked) typeAs(called string, metric bool) string {
+	if found := a.find(called, metric); found != nil {
 		return found.Type
 	}
 
@@ -152,7 +161,11 @@ func (a *asked) parse(text string) (expr.Node, error) {
 		return nil, err
 	}
 
-	return node, a.known(node, a.kind != expr.OfField)
+	if err := a.known(node, a.kind != expr.OfField); err != nil {
+		return nil, err
+	}
+
+	return node, expr.CheckSummaries(node, a.typeOfField)
 }
 
 // known refuses a name that is not there. Inside a summary the names are of fields.
@@ -167,7 +180,7 @@ func (a *asked) known(node expr.Node, metrics bool) error {
 				candidates = append(candidates, one.Name)
 			}
 		}
-		if !metrics && a.find(field.Name, true) != nil {
+		if !metrics && a.kind == expr.OfSummary && a.find(field.Name, true) != nil {
 			return expr.Refuse(node, "metric_inside", fmt.Sprintf("'%s' is a metric already. Summaries are of fields.", field.Name))
 		}
 		if metrics && a.kind == expr.OfSummary && a.find(field.Name, false) != nil {

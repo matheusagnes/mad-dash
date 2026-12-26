@@ -287,7 +287,7 @@ func boards(route *routing.Router) {
 	})
 	route.Prefix("/formulas").Name("formulas.").Group(func(route *routing.Router) {
 		route.Get("/functions", formulas.Index).Name("functions")
-		route.Post("/check", formulas.Check).Name("check")
+		route.Middleware(access.ThrottleFormulas{}).Post("/check", formulas.Check).Name("check")
 		route.Middleware(access.ThrottleAssistant{}, access.Role{Minimum: models.Editor}).Post("/draft", formulas.Draft).Name("draft")
 	})
 	route.Prefix("/questions").Name("questions.").Group(func(route *routing.Router) {

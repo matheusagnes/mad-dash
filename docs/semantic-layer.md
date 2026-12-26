@@ -480,7 +480,8 @@ metric for each of them first:
 [expression](#calculated-field-expressions) over the fields, as in
 `sum(case when status = 'paid' then total end) / revenue`. `count(*)` is of the rows. Each one follows
 the rules of any metric: it does not add up an average, nor count twice what a join repeats. The
-metrics of a model do not take them, so that each summary that others use has a name.
+metrics of a model do not take them, so that each summary that others use has a name. `min` and `max` also take a date, as in the day of the last
+purchase, `max(created_at)`, when they are the whole formula.
 
 ### Writing a formula
 

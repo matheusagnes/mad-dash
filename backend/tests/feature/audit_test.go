@@ -528,7 +528,7 @@ var (
 		"/api/v1/datasources/{ulid}/row-policy/review", "/api/v1/datasources/{ulid}/row-policy/preview",
 		// The content.
 		"/api/v1/browse/", "/api/v1/cache/", "/api/v1/collections", "/api/v1/dashboards", "/api/v1/datasets", "/api/v1/datasources",
-		"/api/v1/exports/", "/api/v1/glossary", "/api/v1/governance/", "/api/v1/metadata/", "/api/v1/notification-channels", "/api/v1/semantic-code/",
+		"/api/v1/exports/", "/api/v1/formulas/", "/api/v1/glossary", "/api/v1/governance/", "/api/v1/metadata/", "/api/v1/notification-channels", "/api/v1/semantic-code/",
 		"/api/v1/snippets", "/api/v1/solution-packages/", "/api/v1/timelines", "/api/v1/trash/", "/api/v1/uploads/", "/api/v1/widgets",
 	}
 )

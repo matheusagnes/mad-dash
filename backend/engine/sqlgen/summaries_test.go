@@ -11,7 +11,10 @@ func TestWhatASummaryInAFormulaRefuses(t *testing.T) {
 	for text, want := range map[string]struct{ code, detail, value string }{
 		`{"measures":[{"name":"x","expression":"sum(totl)"}],"metrics":["x"]}`:   {failure.UnknownField, "suggestion", "total"},
 		`{"measures":[{"name":"x","expression":"sum(status)"}],"metrics":["x"]}`: {failure.InvalidExpression, "reason", "needs_number"},
-		`{"measures":[{"name":"x","expression":"sum(total"}],"metrics":["x"]}`:   {failure.InvalidExpression, "metric", "x"},
+		`{"measures":[{"name":"x","expression":"max(day)"},{"name":"y","expression":"coalesce(max(day), 0)"}],"metrics":["x","y"]}`: {
+			failure.InvalidExpression, "reason", "date_alone"},
+		`{"measures":[{"name":"x","expression":"sum(day)"}],"metrics":["x"]}`:  {failure.InvalidExpression, "reason", "needs_number"},
+		`{"measures":[{"name":"x","expression":"sum(total"}],"metrics":["x"]}`: {failure.InvalidExpression, "metric", "x"},
 		`{"measures":[{"name":"__md_m0","agg":"max","field":"total"},{"name":"x","expression":"sum(total)"}],"metrics":["x"]}`: {
 			failure.Invalid, "", ""},
 		`{"dimensions":["status"],"measures":[{"name":"mean","agg":"avg","field":"total"}],"metrics":["mean"],` +

@@ -81,16 +81,16 @@ it('adds what a header offers, and only for the columns that a formula can read'
             type: 'table',
             title: 'Orders',
             columns: [
-              { key: 'd0', label: 'Email' },
-              { key: 'd1', label: 'Country' },
-              { key: 'm0', label: 'Orders' },
+              { key: 'email', label: 'Email' },
+              { key: 'country', label: 'Country' },
+              { key: 'orders', label: 'Orders' },
             ],
-            rows: [{ d0: 'ana@shop.com', d1: 'BR', m0: 2 }],
+            rows: [{ email: 'ana@shop.com', country: 'BR', orders: 2 }],
           },
           columns: [
-            { name: 'd0', ref: 'email', label: 'Email', type: 'string' },
-            { name: 'd1', ref: 'country', label: 'Country', type: 'string' },
-            { name: 'm0', ref: 'orders', label: 'Orders', type: 'number' },
+            { name: '', key: 'd0', ref: 'email', label: 'Email', type: 'string' },
+            { name: '', key: 'd1', ref: 'country', label: 'Country', type: 'string' },
+            { name: '', key: 'm0', ref: 'orders', label: 'Orders', type: 'number' },
           ],
         },
       }}

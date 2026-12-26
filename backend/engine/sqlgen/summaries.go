@@ -40,6 +40,9 @@ func (m *Model) spread(columns []model.Field, measures []model.Metric) ([]model.
 			return nil, nil, about(err, measure)
 		}
 		summaries := expr.Aggregates(node)
+		if err := expr.CheckSummaries(node, kind); err != nil {
+			return nil, nil, about(err, measure)
+		}
 		for _, summary := range summaries {
 			for _, name := range expr.Fields(summary) {
 				if kind(name) == "" && !slices.Contains(m.veiled, name) {
@@ -62,14 +65,15 @@ func (m *Model) spread(columns []model.Field, measures []model.Metric) ([]model.
 				columns = append(columns, column)
 				one.Field = column.Name
 			}
-			if given := kind(one.Field); given != "" && given != string(model.Number) && one.Agg != model.Count && one.Agg != model.CountDistinct {
-				return nil, nil, about(expr.Refuse(summary.Operand, "needs_number",
-					fmt.Sprintf("%s(…) needs numbers here.", summary.Function)), measure)
+			if expr.Node(summary) == node { // the metric is that summary
+				measure.Agg, measure.Field, measure.Expression = one.Agg, one.Field, ""
+
+				break
 			}
 			all = append(all, one)
 			summary.As, made[text] = one.Name, one.Name
 		}
-		if len(summaries) > 0 {
+		if len(summaries) > 0 && measure.Expression != "" {
 			measure.Expression = expr.Write(node)
 		}
 		all = append(all, measure)

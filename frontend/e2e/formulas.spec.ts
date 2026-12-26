@@ -25,9 +25,8 @@ test('a metric is written as a formula, and a column comes from the header of an
   const formula = page.getByRole('textbox', { name: 'Fórmula' });
   await formula.pressSequentially('sum(tot');
   await page.keyboard.press('Enter');
-  await expect(formula).toHaveValue('sum(total)');
-  await formula.press('End');
-  await formula.pressSequentially('/count_distinct(selle)');
+  await expect(formula).toHaveValue('sum(total');
+  await formula.pressSequentially(')/count_distinct(selle)');
   await expect(formula).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByText(/“selle” não existe aqui/)).toBeVisible();
   await page.screenshot({ animations: 'disabled', path: testInfo.outputPath('formula-wrong.png') });
@@ -51,7 +50,7 @@ test('a metric is written as a formula, and a column comes from the header of an
   const rows = await result.getByRole('row').count();
   await page.getByRole('button', { name: 'Opções de Order date' }).click();
   await page.screenshot({ animations: 'disabled', path: testInfo.outputPath('header-menu.png') });
-  await page.getByRole('menuitem', { name: 'Mês' }).click();
+  await page.getByRole('menuitem', { name: 'Mês', exact: true }).click();
   await expect(result.getByRole('columnheader', { name: /^Mês de Order date/ })).toBeVisible();
   await expect(result.getByRole('row')).toHaveCount(rows);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -64,6 +63,7 @@ test('a metric is written as a formula, and a column comes from the header of an
   });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.keyboard.press('Escape');
+  await expect(formula).toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
   await page.getByRole('button', { name: 'Resumir', exact: true }).click();

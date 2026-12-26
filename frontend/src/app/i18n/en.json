@@ -6378,7 +6378,8 @@
       "needs_condition": "A condition is needed here, such as revenue > 100.",
       "name": "“{{token}}” does not exist here.",
       "metric_inside": "“{{token}}” is already a metric. Only fields go inside a summary.",
-      "field_outside": "“{{token}}” is a field: say how to put its rows together, as in sum({{token}})."
+      "field_outside": "“{{token}}” is a field: say how to put its rows together, as in sum({{token}}).",
+      "date_alone": "The first or the last date has to be the whole formula, as in max(date)."
     },
     "names": "Fields and metrics"
   }

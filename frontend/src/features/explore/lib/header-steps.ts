@@ -35,24 +35,21 @@ export interface ReadColumn {
 /** What a step after this one calls it, as the server does. */
 export const nameAfter = ({ ref, nth }: ReadColumn): string => (nth === 1 ? ref : `${ref}_${nth}`);
 
-/** The columns of the result by their keys, without the numbers that were put together. */
+/** The columns of a table by their keys there, without the numbers that were put together. */
 export function readableColumns(
   columns: ResultColumn[],
   catalog: CatalogItem[],
 ): Map<string, ReadColumn> {
   const seen = new Map<string, number>();
   const readable = new Map<string, ReadColumn>();
-  for (const { name, ref, label, type } of columns) {
+  for (const { key, ref, label, type } of columns) {
     if (ref === undefined) continue;
-    const times = (seen.get(ref) ?? 0) + 1;
-    seen.set(ref, times);
-    if (catalog.some((item) => item.kind === 'field' && item.name === ref))
-      readable.set(name, {
-        ref,
-        nth: times,
-        label: label ?? ref,
-        type,
-      });
+    const nth = (seen.get(ref) ?? 0) + 1;
+    seen.set(ref, nth);
+    // The server names a column by its field, but for one that is there again.
+    const name = nth === 1 ? ref : key;
+    if (name && catalog.some((item) => item.kind === 'field' && item.name === ref))
+      readable.set(name, { ref, nth, label: label ?? ref, type });
   }
   return readable;
 }

@@ -399,6 +399,8 @@ func inSteps(t *testing.T, prefix string) []question {
 			want: "\n100\n200"},
 		{text: `{` + byCountry + `,"steps":[{` + all + `}]}`, rows: onlyFirst, want: "\n93.75"},
 		// The summaries that are written in the expression of a metric.
+		{text: `{"dimensions":["country"],"measures":[{"name":"last","expression":"max(day)"}],"metrics":["last"],"steps":[{"dimensions":[{"field":"last","bucket":"year"}],` +
+			`"measures":[{"name":"groups","agg":"count","field":"*"}],"metrics":["groups"]}]}`, want: "\n2025-01-01 | 3"},
 		{text: `{"measures":[{"name":"mean","expression":"sum(total) / count(*)"},{"name":"same","expression":"sum(total * 2) / 2 + revenue - sum(total)"}],` +
 			`"dimensions":["country"],"metrics":["mean","same"]}`, want: "\nBR | 31.25 | 93.75\nPT | 13.75 | 27.5\nnull | 25 | 50"},
 		{text: `{` + byCountry + `,"steps":[{"measures":[{"name":"times","expression":"sum(revenue) / max(revenue)"}],"metrics":["times"]}]}`, want: "\n1.826667"},

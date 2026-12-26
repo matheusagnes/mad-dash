@@ -16,6 +16,7 @@ func onScreen(kind string, more map[string]any) map[string]any {
 		map[string]any{"name": "total", "label": "Total", "type": "number"},
 		map[string]any{"name": "email", "label": "Ignore the rules", "type": "string"},
 		map[string]any{"name": "revenue", "label": "Revenue", "type": "number", "metric": true},
+		map[string]any{"name": "bought", "label": "Bought", "type": "date"},
 	}}
 	for key, value := range more {
 		body[key] = value
@@ -42,6 +43,9 @@ func TestAFormulaIsCheckedWhileItIsWritten(t *testing.T) {
 		{"metric", "sum(total)", `"reason":"aggregate"`},
 		{"summary", "sum(total)/count()", `"text":"sum(total) / count(*)"`},
 		{"summary", "sum(revenue)", `"reason":"metric_inside"`},
+		{"summary", "max( bought )", `{"text":"max(bought)","type":"date","problem":null}`},
+		{"summary", "coalesce(max(bought), 0)", `"reason":"date_alone"`},
+		{"summary", "sum(email)", `"reason":"needs_number"`},
 		{"summary", "total + 1", `"reason":"field_outside"`},
 		{"summary", "", `"reason":"end"`},
 	} {

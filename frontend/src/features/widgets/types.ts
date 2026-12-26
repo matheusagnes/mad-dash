@@ -599,6 +599,8 @@ export type ColumnType = (typeof COLUMN_TYPES)[number];
 export interface ResultColumn {
   name: string;
   type: ColumnType;
+  /** Model kind: d0, m0… */
+  key?: string;
   /** Model kind: the dataset ref behind the d0/m0 column key. */
   ref?: string;
   /** Model kind: the display label the server resolved for the column. */

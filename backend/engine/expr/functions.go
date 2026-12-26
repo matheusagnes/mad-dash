@@ -62,8 +62,8 @@ var Functions = []Function{
 	{Name: "avg", Group: "summary", Arguments: []string{"number"}, Gives: "number"},
 	{Name: "count", Group: "summary", Arguments: []string{"value?"}, Gives: "number"},
 	{Name: "count_distinct", Group: "summary", Arguments: []string{"value"}, Gives: "number"},
-	{Name: "min", Group: "summary", Arguments: []string{"number"}, Gives: "number"},
-	{Name: "max", Group: "summary", Arguments: []string{"number"}, Gives: "number"},
+	{Name: "min", Group: "summary", Arguments: []string{"value"}},
+	{Name: "max", Group: "summary", Arguments: []string{"value"}},
 	{Name: "median", Group: "summary", Arguments: []string{"number"}, Gives: "number"},
 	{Name: "stddev", Group: "summary", Arguments: []string{"number"}, Gives: "number"},
 	{Name: "variance", Group: "summary", Arguments: []string{"number"}, Gives: "number"},
@@ -116,7 +116,13 @@ func TypeOf(node Node, of func(name string) string) string {
 		return ""
 	}
 	switch node := node.(type) {
-	case *Number, *Extract, *DateDiff, *Total, *Aggregate:
+	case *Number, *Extract, *DateDiff, *Total:
+		return "number"
+	case *Aggregate:
+		if node.Function == "min" || node.Function == "max" {
+			return TypeOf(node.Operand, of)
+		}
+
 		return "number"
 	case *Text:
 		return "string"

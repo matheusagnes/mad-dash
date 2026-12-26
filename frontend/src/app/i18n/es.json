@@ -6378,7 +6378,8 @@
       "needs_condition": "Aquí tiene que ir una condición, como ingresos > 100.",
       "name": "“{{token}}” no existe aquí.",
       "metric_inside": "“{{token}}” ya es una métrica. Dentro de un resumen solo van campos.",
-      "field_outside": "“{{token}}” es un campo: indica cómo unir las filas, como en sum({{token}})."
+      "field_outside": "“{{token}}” es un campo: indica cómo unir las filas, como en sum({{token}}).",
+      "date_alone": "La primera o la última fecha tiene que ser toda la fórmula, como en max(fecha)."
     },
     "names": "Campos y métricas"
   }

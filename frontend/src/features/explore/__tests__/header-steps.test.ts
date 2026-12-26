@@ -69,12 +69,12 @@ describe('a column from a header', () => {
 
 it('reads the fields of the answer, and not its numbers', () => {
   const columns: ResultColumn[] = [
-    { name: 'd0', ref: 'day', label: 'Day', type: 'date' },
-    { name: 'd1', ref: 'day', label: 'Month', type: 'date' },
-    { name: 'm0', ref: 'n', label: 'N', type: 'number' },
+    { name: '', key: 'd0', ref: 'day', label: 'Day', type: 'date' },
+    { name: '', key: 'd1', ref: 'day', label: 'Month', type: 'date' },
+    { name: '', key: 'm0', ref: 'n', label: 'N', type: 'number' },
   ];
   const readable = readableColumns(columns, catalog);
-  expect([...readable.keys()]).toEqual(['d0', 'd1']);
+  expect([...readable.keys()]).toEqual(['day', 'd1']);
   expect(readable.get('d1')?.nth).toBe(2);
 });
 

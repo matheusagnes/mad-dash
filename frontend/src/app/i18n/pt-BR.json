@@ -6378,7 +6378,8 @@
       "needs_condition": "Aqui precisa ser uma condição, como receita > 100.",
       "name": "“{{token}}” não existe aqui.",
       "metric_inside": "“{{token}}” já é uma métrica. Dentro de um resumo vão só campos.",
-      "field_outside": "“{{token}}” é um campo: diga como juntar as linhas, como em sum({{token}})."
+      "field_outside": "“{{token}}” é um campo: diga como juntar as linhas, como em sum({{token}}).",
+      "date_alone": "A menor ou a maior data tem que ser a fórmula inteira, como em max(data)."
     },
     "names": "Campos e métricas"
   }

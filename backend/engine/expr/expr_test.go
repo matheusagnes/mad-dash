@@ -211,10 +211,17 @@ func FuzzParse(f *testing.F) {
 	for _, source := range []string{
 		"round(total / nullif(items, 0), 2)", "case when a in (1, 'x''y') then b else null end",
 		"not a not like '%' or b is not null", "date_diff(day, a, cast(b as date))", "((((((((((((1))))))))))))", "'é\x00\xff",
+		"sum(cast(a as number)) / count(*)", "max(date_trunc(month, a))", "99999999999999999999999 * 1e3 - 0.0000001",
+		"total(sum(case when a in (-1, 9223372036854775808) then 1 end)) / nullif(count_distinct(b), 0)",
 	} {
 		f.Add(source)
 	}
 	f.Fuzz(func(t *testing.T, source string) {
+		for _, kind := range []Kind{OfMetric, OfSummary} {
+			if _, err := ParseAs(source, kind); err == nil {
+				sameWhenWritten(t, source, kind)
+			}
+		}
 		node, err := Parse(source)
 		if err != nil {
 			var refused *failure.Error
@@ -339,6 +346,15 @@ func TestTheTypeOfAnExpression(t *testing.T) {
 		"s in ('a')": "boolean", "s like 'a'": "boolean", "s is null": "boolean", "extract(month, d)": "number", "null": "",
 	} {
 		node, err := Parse(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := TypeOf(node, func(name string) string { return types[name] }); got != want {
+			t.Errorf("%s: %q, want %q", source, got, want)
+		}
+	}
+	for source, want := range map[string]string{"max(d)": "date", "min(n)": "number", "avg(n)": "number", "count(d)": "number", "max(date_trunc(month, d))": "date"} {
+		node, err := ParseSummary(source)
 		if err != nil {
 			t.Fatal(err)
 		}

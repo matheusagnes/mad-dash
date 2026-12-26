@@ -48,6 +48,32 @@ func Aggregates(node Node) []*Aggregate {
 	return all
 }
 
+// CheckSummaries refuses a summary of what does not add up, from the types of the fields. The
+// first and the last day are the whole of an expression, as no number is made of them.
+func CheckSummaries(node Node, of func(name string) string) error {
+	for _, summary := range Aggregates(node) {
+		if summary.Operand == nil || summary.Function == "count" || summary.Function == "count_distinct" {
+			continue
+		}
+		switch TypeOf(summary.Operand, of) {
+		case "", "number":
+			continue
+		case "date", "datetime":
+			if summary.Function == "min" || summary.Function == "max" {
+				if summary == node {
+					continue
+				}
+
+				return Refuse(summary, "date_alone", fmt.Sprintf("%s(…) of a date gives a date, so it has to be the whole formula.", summary.Function))
+			}
+		}
+
+		return Refuse(summary.Operand, "needs_number", fmt.Sprintf("%s(…) needs numbers here.", summary.Function))
+	}
+
+	return nil
+}
+
 func checkNumber(node Node) error {
 	switch node := node.(type) {
 	case *Number, *Null, *Field, *Aggregate:
