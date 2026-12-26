@@ -76,6 +76,10 @@ Under **Settings → Assistant** (`GET` and `PUT /api/v1/ai/settings`):
   (studio, embedded dashboards, public links, digests). Empty is no limit, and 0 is none.
   A [group](access-groups.md) may have a limit for each of its people. It takes the place of
   the general one, and the largest holds for who is in several.
+- **Only verified models.** The assistant then uses the models and dashboards that an
+  administrator [verified](governance.md), and the widgets made of them. It neither finds nor
+  opens others, and does not write SQL. It holds for the studio, researches, presentations and
+  the [MCP Gateway](mcp.md). The assistant of visitors already reads only the dashboard they see.
 - **Whether administrators may read the conversations.** It starts turned off.
 
 Limits protect the account of the organization. A question asked with an account of the
@@ -148,6 +152,41 @@ link, issuing an embed token, and creating or renaming a connection.
 Nothing that comes from a query, a name or a description can approve, or allow more than
 the person may do.
 
+## A conversation about a channel
+
+A new conversation may be about paid traffic, social media or email (`channel` is `traffic`,
+`social` or `email`). The assistant then knows the metrics of that subject, how they are
+calculated and what to compare. It is only a text: the tools and the access are the same.
+
+## Research
+
+Under **Research** the assistant works by itself on a question (`/api/v1/ai/studies`):
+
+1. It looks at which models have the subject and proposes a plan of up to eight questions.
+   Nothing is asked to the databases yet.
+2. The person changes the plan and starts it.
+3. For each question it draws charts, keeps the ones that answer and gives each a score.
+4. It writes a report. Each paragraph points to the charts it comes from, and each chart to
+   its model or widget, with the time of the query and whether it is verified.
+
+The person can close the page, and can stop it at any time. A limit of queries, tokens or
+time ends it too, and what was found until then stays. A person may have two at a time.
+
+**A number never comes from the model.** It writes the name of a figure, such as
+`{{s1.total}}`, and the server puts in the value that the query gave, in the format of the
+chart. A text with digits typed by the model is refused, and it has to write another. A number
+written as a word is not noticed, and neither is a wrong conclusion about a right number.
+
+A research is only of who asked for it, and runs with their access. When what they may read
+changes, the charts from before are no longer shown, nor the report. In the monthly limits, the
+plan, each of its questions and the report count as one question each.
+
+## Presentations
+
+**Create a presentation with AI**, in the menu of a published dashboard, makes slides out of its
+widgets, with the filters as they are. It looks at the first 16 that have rows. The rules about numbers, access and limits are the same.
+Slides fill the screen or go to a PDF.
+
 ## Limits
 
 A turn has 16 answers of the model, one million tokens and ten minutes at most. The last
@@ -159,10 +198,9 @@ or may not have been done.
 ## Capability limits and MVP acceptance
 
 The assistant cannot fulfill arbitrary requests. Its tools cover
-connectors, semantic models, widgets and dashboard documents. Features elsewhere
-in the product do not automatically become agent capabilities: the Studio tool
-registry has no dedicated operations for spreadsheet uploads, alert scheduling,
-access-group administration or solution-package installation.
+connectors, semantic models, widgets, dashboards, folders, the glossary, timelines, alerts and
+subscriptions. Features elsewhere in the product do not automatically become agent
+capabilities: there are no tools for spreadsheet uploads, access groups or solution packages.
 
 Results depend on the configured model and the available schema and data. Large
 requests may need several turns. Schema discovery and previews are prompt instructions;
