@@ -77,6 +77,9 @@ const SIGNS: Record<Tone, string> = { pos: '✓', warn: '!', neg: '✗', neutral
 const paint = (color: string | undefined, other: string) =>
   toHex(resolveColor(color, other)) ?? other;
 
+/** Of what is said beside the numbers. The one of the charts is too light for paper. */
+const faded = () => resolveTheme().tones.neutral;
+
 const toneColor = (tone: Tone | undefined) => (tone ? resolveTheme().tones[tone] : undefined);
 const lookColor = (look: Look) => toneColor(look.tone) ?? paint('var(--c-1)', '#3565e8');
 
@@ -103,7 +106,7 @@ function chip(look: Look | undefined): Words[] {
   ];
 }
 
-const muted = (text: string): Words => ({ text, color: resolveTheme().muted });
+const muted = (text: string): Words => ({ text, color: faded() });
 const words = (text: string | undefined, more: Partial<Words> = {}): Piece[] =>
   text ? [{ kind: 'words', words: { text, ...more } }] : [];
 
@@ -229,7 +232,44 @@ function widthsOf(header: Cell[][], rows: Cell[][], count: number): number[] {
   return longest.map((length) => length + 2);
 }
 
-function table(block: TableBlock): Piece[] {
+/** What a table on a page may have. */
+export interface Room {
+  cells: number;
+  /** Rows that the table has and that did not come: -1 when nobody counted them. */
+  rest: number;
+}
+
+const MOST_ROWS = 250;
+const MOST_COLUMNS = 30;
+
+/** A page is not a screen: what does not fit is said. The last rows, of the totals, stay. */
+function fitted(
+  header: Cell[][],
+  rows: Cell[][],
+  columns: number,
+  ends: number,
+  { cells, rest }: Room,
+): Piece[] {
+  const color = faded();
+  if (columns > MOST_COLUMNS) return words(blockTexts().tooWide(columns), { color });
+  const body = rows.length - ends;
+  const most = Math.max(1, Math.min(MOST_ROWS, Math.floor(cells / columns)));
+  const kept = rows
+    .slice(0, Math.min(body, most))
+    .map((row, i) =>
+      row.map((cell) => (cell.tall ? { ...cell, tall: Math.min(cell.tall, most - i) } : cell)),
+    );
+  const cut = Math.max(0, body - most);
+  const shown = [...kept, ...rows.slice(body)];
+  return [
+    { kind: 'table', widths: widthsOf(header, shown, columns), header, rows: shown },
+    ...(cut > 0 || rest !== 0
+      ? words(blockTexts().moreRows(rest < 0 ? null : cut + rest), { color })
+      : []),
+  ];
+}
+
+function table(block: TableBlock, room: Room): Piece[] {
   const { cols, totals, groups, showGrand } = tableModel(block, block.sums !== undefined);
   const looks = new Map(block.looks?.map((l) => [l.col, l.cells]));
   const row = (values: Row, index: number): Cell[] =>
@@ -286,12 +326,12 @@ function table(block: TableBlock): Piece[] {
     : block.rows.map(row);
   if (showGrand) rows.push(total('Total', block.rows, block.totalRow, block.sums));
   return [
-    { kind: 'table', widths: widthsOf(header, rows, cols.length), header, rows },
-    ...words(block.note, { color: resolveTheme().muted }),
+    ...fitted(header, rows, cols.length, showGrand ? 1 : 0, room),
+    ...words(block.note, { color: faded() }),
   ];
 }
 
-function pivot(block: PivotBlock): Piece[] {
+function pivot(block: PivotBlock, room: Room): Piece[] {
   const model = buildPivotModel(block);
   const formats = new Map(block.measures.map((m) => [m.key, m.format]));
   const isValue = ({ kind }: PivotModelCell) => kind.endsWith('value');
@@ -312,7 +352,7 @@ function pivot(block: PivotBlock): Piece[] {
   const rows = [...model.bodyRows.map((row) => row.cells), ...model.footerRows].map((row) =>
     row.map(cell),
   );
-  return [{ kind: 'table', widths: widthsOf(header, rows, model.colCount), header, rows }];
+  return fitted(header, rows, model.colCount, model.footerRows.length, room);
 }
 
 /** Rows of a label and a value, for the lists. */
@@ -441,7 +481,7 @@ function map(block: MapBrBlock): Piece[] {
       width,
       height,
     },
-    ...words(small.join(' · '), { color: resolveTheme().muted }),
+    ...words(small.join(' · '), { color: faded() }),
     ...scale({ cells: block.data, hasGaps: block.data.length < 27 }, block.format),
   ];
 }
@@ -472,16 +512,16 @@ function gantt(block: GanttBlock): Piece[] {
 }
 
 /** What the screen does not draw with a chart. */
-function drawn(block: Block): Piece[] {
+function drawn(block: Block, room: Room): Piece[] {
   switch (block.type) {
     case 'kpis':
       return kpis(block);
     case 'trend':
       return trend(block);
     case 'table':
-      return table(block);
+      return table(block, room);
     case 'pivot':
-      return pivot(block);
+      return pivot(block, room);
     case 'stages':
       return stages(block);
     case 'map_br':
@@ -513,14 +553,14 @@ function drawn(block: Block): Piece[] {
     case 'timeline':
       return pairs(
         block.items.map((it): Cell[] => [
-          { text: it.time ?? '', color: resolveTheme().muted },
+          { text: it.time ?? '', color: faded() },
           { text: it.sub ? `${it.title}\n${it.sub}` : it.title, color: toneColor(it.tone) },
         ]),
       );
     case 'detail':
       return pairs(
         block.items.map((it): Cell[] => [
-          { text: it.label, color: resolveTheme().muted },
+          { text: it.label, color: faded() },
           { text: it.value, color: toneColor(it.tone), bold: true },
         ]),
       );
@@ -557,11 +597,11 @@ export function chartPieces(block: EChartableBlock, image: Piece): Piece[] {
   ];
 }
 
-export const describe = (block: Block): Piece[] => drawn(labeled(block));
+export const describe = (block: Block, room: Room): Piece[] => drawn(labeled(block), room);
 
 export const notices = (block: Block): Piece[] =>
   'notices' in block
     ? (block.notices ?? []).flatMap((notice) =>
-        words(noticeText(notice) ?? undefined, { color: resolveTheme().muted }),
+        words(noticeText(notice) ?? undefined, { color: faded() }),
       )
     : [];

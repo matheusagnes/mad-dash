@@ -1,13 +1,17 @@
-// Package chart draws the charts of the studio without a browser: the same code
-// (frontend/src/server/charts.ts), in a JavaScript engine that is written in Go. What it
-// draws is SVG with the letters of package font.
+// Package chart draws the cards of the studio without a browser: the same code
+// (frontend/src/server/charts.ts), in a JavaScript engine that is written in Go. A chart is
+// SVG with the letters of package font, and the other cards are the simple pieces that
+// package paper puts on a page.
 package chart
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"os"
+	"sync"
 	"time"
 
 	"github.com/dop251/goja"
@@ -17,8 +21,8 @@ import (
 )
 
 var (
-	// ErrNotAChart is for a block that is not drawn, as a table.
-	ErrNotAChart = errors.New("chart: the block is not a chart")
+	// ErrMissing says that the code of the frontend is not here.
+	ErrMissing = errors.New("chart: the code that draws the cards is not installed")
 	// ErrTooLarge is for a chart with too many points, or that takes too long.
 	ErrTooLarge = errors.New("chart: there is too much to draw")
 )
@@ -30,55 +34,102 @@ type Limits struct {
 	AtOnce int // charts that are drawn at the same time
 }
 
-// Painter draws charts. It may be used by many at once: the ones over the limit wait.
+// Painter draws cards. It may be used by many at once: the ones over the limit wait.
 type Painter struct {
-	program *goja.Program
+	program func() (*goja.Program, error)
 	limits  Limits
 	places  chan struct{}
 	idle    chan *engine
 }
 
-// Look is how a chart is drawn.
+// Look is how a card is drawn.
 type Look struct {
 	Width  int
-	Height int // 0 is what the studio gives to the chart
+	Height int // 0 is what the studio gives to a chart
 	Locale string
 	// Palette are the colors of the organization, and may be empty.
 	Palette []string
+	// Style is the one of its place in a dashboard, as the studio reads it.
+	Style any
+	// Cells are the most that its table may have, and Rest how many rows its table has that are
+	// not in the block, or -1 when nobody counted them.
+	Cells, Rest int
 }
 
-// Image is a chart that was drawn.
-type Image struct {
-	SVG           string
-	Width, Height int
+// Drawn is a card.
+type Drawn struct {
+	Pieces jsontext.Value `json:"pieces"`
+	Title  string         `json:"title"` // its own, which may not be the name of the widget
+	Unit   string         `json:"unit"`
+	Cells  int            `json:"cells"` // of its table
+}
+
+// Asking are the words of a dashboard: its filters and its texts.
+type Asking struct {
+	Locale  string         `json:"locale"`
+	Today   string         `json:"today"` // 2026-12-26, where the days of the organization begin
+	Filters any            `json:"filters"`
+	Values  map[string]any `json:"values"` // by the key of the filter
+	Texts   []Text         `json:"texts"`
+}
+
+type Text struct {
+	Title string `json:"title"`
+	Text  string `json:"text"`
+	Tone  string `json:"tone,omitzero"`
+}
+
+// Words are what the reader sees of them.
+type Words struct {
+	// Filters are the ones in effect.
+	Filters []Said       `json:"filters"`
+	Texts   []Paragraphs `json:"texts"`
+}
+
+type Said struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+type Paragraphs struct {
+	Title      string         `json:"title"`
+	Paragraphs jsontext.Value `json:"paragraphs"`
+	Color      string         `json:"color"`
+	Fill       string         `json:"fill"`
 }
 
 type engine struct {
-	vm   *goja.Runtime
-	draw goja.Callable
+	vm          *goja.Runtime
+	card, words goja.Callable
 }
 
-// New takes the file that the frontend makes for the server.
-func New(script string, limits Limits) (*Painter, error) {
-	program, err := goja.Compile("charts.js", script, false)
-	if err != nil {
-		return nil, fmt.Errorf("chart: %w", err)
+// Find looks for the file that the frontend makes for the server. It is only read when
+// somebody asks for the first card.
+func Find(path string, limits Limits) (*Painter, error) {
+	if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
+		return nil, ErrMissing
 	}
-	p := &Painter{program: program, limits: limits, places: make(chan struct{}, limits.AtOnce), idle: make(chan *engine, limits.AtOnce)}
-	e, err := p.start()
-	if err != nil {
-		return nil, err
-	}
-	p.idle <- e
+	program := sync.OnceValues(func() (*goja.Program, error) {
+		script, err := os.ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
 
-	return p, nil
+		return goja.Compile("charts.js", string(script), false)
+	})
+
+	return &Painter{program: program, limits: limits, places: make(chan struct{}, limits.AtOnce), idle: make(chan *engine, limits.AtOnce)}, nil
 }
 
 func (p *Painter) start() (*engine, error) {
+	program, err := p.program()
+	if err != nil {
+		return nil, fmt.Errorf("chart: %w", err)
+	}
 	vm := goja.New()
 	// The drawing ends when it returns: nothing waits for a clock.
 	noop := func(goja.FunctionCall) goja.Value { return vm.ToValue(0) }
-	err := errors.Join(
+	err = errors.Join(
 		vm.Set("textWidth", font.WidthCSS), vm.Set("utf8", func(text string) goja.Value { return vm.ToValue(vm.NewArrayBuffer([]byte(text))) }),
 		vm.Set("setTimeout", noop), vm.Set("clearTimeout", noop),
 	)
@@ -88,75 +139,87 @@ func (p *Painter) start() (*engine, error) {
 	if _, err := vm.RunString(`function TextEncoder() {} TextEncoder.prototype.encode = (text) => new Uint8Array(utf8(text))`); err != nil {
 		return nil, fmt.Errorf("chart: %w", err)
 	}
-	if _, err := vm.RunProgram(p.program); err != nil {
+	if _, err := vm.RunProgram(program); err != nil {
 		return nil, fmt.Errorf("chart: %w", err)
 	}
-	draw, ok := goja.AssertFunction(vm.Get("drawChart"))
-	if !ok {
-		return nil, errors.New("chart: the script has no drawChart")
+	card, isCard := goja.AssertFunction(vm.Get("drawCard"))
+	words, isWords := goja.AssertFunction(vm.Get("boardWords"))
+	if !isCard || !isWords {
+		return nil, errors.New("chart: the script is of another version")
 	}
 
-	return &engine{vm, draw}, nil
+	return &engine{vm, card, words}, nil
 }
 
-// Draw waits for its turn. A chart that is too large is ErrTooLarge, and does not disturb
+// Card waits for its turn. A chart that is too large is ErrTooLarge, and does not disturb
 // the others.
-func (p *Painter) Draw(ctx context.Context, b block.Block, look Look) (*Image, error) {
+func (p *Painter) Card(ctx context.Context, b block.Block, look Look) (*Drawn, error) {
 	theme := map[string]string{"--font-sans": font.Family}
 	for i, color := range look.Palette {
 		theme[fmt.Sprintf("--c-%d", i+1)] = color
 	}
-	asked, err := json.Marshal(map[string]any{
-		"block": b, "width": look.Width, "height": look.Height, "locale": look.Locale, "theme": theme, "maxPoints": p.limits.Points,
-	})
+	var drawn struct {
+		Drawn
+		Refused string `json:"refused"`
+	}
+	err := p.ask(ctx, func(e *engine) goja.Callable { return e.card }, map[string]any{
+		"block": b, "style": look.Style, "width": look.Width, "height": look.Height, "locale": look.Locale, "theme": theme,
+		"maxPoints": p.limits.Points, "room": map[string]int{"cells": look.Cells, "rest": look.Rest},
+	}, &drawn)
+	if err == nil && drawn.Refused != "" {
+		err = ErrTooLarge
+	}
 	if err != nil {
-		return nil, fmt.Errorf("chart: %w", err)
+		return nil, err
 	}
 
+	return &drawn.Drawn, nil
+}
+
+// Words says what a dashboard shows besides its cards.
+func (p *Painter) Words(ctx context.Context, asking Asking) (*Words, error) {
+	words := &Words{}
+
+	return words, p.ask(ctx, func(e *engine) goja.Callable { return e.words }, asking, words)
+}
+
+func (p *Painter) ask(ctx context.Context, which func(*engine) goja.Callable, question, answer any) error {
+	asked, err := json.Marshal(question)
+	if err != nil {
+		return fmt.Errorf("chart: %w", err)
+	}
 	select {
 	case p.places <- struct{}{}:
 		defer func() { <-p.places }()
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return ctx.Err()
 	}
 	var e *engine
 	select {
 	case e = <-p.idle:
 	default:
 		if e, err = p.start(); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	answer, err := e.run(ctx, string(asked), p.limits.Time)
+	said, err := e.run(ctx, which(e), string(asked), p.limits.Time)
 	if err != nil {
-		return nil, err // the engine stopped halfway, and nobody uses it again
+		return err // the engine stopped halfway, and nobody uses it again
 	}
 	p.idle <- e
+	if err := json.Unmarshal([]byte(said), answer); err != nil {
+		return fmt.Errorf("chart: %w", err)
+	}
 
-	var drawn struct {
-		SVG     string `json:"svg"`
-		Height  int    `json:"height"`
-		Refused string `json:"refused"`
-	}
-	if err := json.Unmarshal([]byte(answer), &drawn); err != nil {
-		return nil, fmt.Errorf("chart: %w", err)
-	}
-	switch drawn.Refused {
-	case "":
-		return &Image{SVG: drawn.SVG, Width: look.Width, Height: drawn.Height}, nil
-	case "not_a_chart":
-		return nil, ErrNotAChart
-	default:
-		return nil, ErrTooLarge
-	}
+	return nil
 }
 
-func (e *engine) run(ctx context.Context, asked string, most time.Duration) (string, error) {
+func (e *engine) run(ctx context.Context, call goja.Callable, asked string, most time.Duration) (string, error) {
 	limited, cancel := context.WithTimeoutCause(ctx, most, ErrTooLarge)
 	defer cancel()
 	stop := context.AfterFunc(limited, func() { e.vm.Interrupt(context.Cause(limited)) })
 	defer stop()
-	value, err := e.draw(goja.Undefined(), e.vm.ToValue(asked))
+	value, err := call(goja.Undefined(), e.vm.ToValue(asked))
 	if err != nil {
 		if limited.Err() != nil {
 			return "", context.Cause(limited)

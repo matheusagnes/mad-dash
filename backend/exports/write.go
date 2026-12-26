@@ -22,6 +22,7 @@ import (
 	"app/engine/paper"
 	"app/engine/sheet"
 	"app/models"
+	"app/outside"
 	"app/permissions"
 	"app/services"
 	"app/tenant"
@@ -48,14 +49,24 @@ func (j Write) Handle(ctx context.Context) error {
 	if err != nil {
 		return ignoreMissing(err)
 	}
+	if export.PublicLinkID != nil {
+		visit, err := outside.Again(ctx, *export.PublicLinkID)
+		if err != nil {
+			return ignoreMissing(err)
+		}
+
+		return write(visit, Visitor(outside.Of(visit)), &export)
+	}
 	membership, err := tenant.Query[models.Membership](tenant.WithOrganization(ctx, &organization)).
-		WhereEq("user_id", export.UserID).WhereNull("deactivated_at").With("user").First(ctx)
+		WhereEq("user_id", *export.UserID).WhereNull("deactivated_at").With("user").First(ctx)
 	if err != nil || membership.User == nil || membership.User.DeactivatedAt != nil {
 		return ignoreMissing(err) // they left
 	}
 	membership.Organization = &organization
 
-	return write(tenant.WithMembership(ctx, &membership), &export)
+	ctx = tenant.WithMembership(ctx, &membership)
+
+	return write(ctx, Member(ctx), &export)
 }
 
 // Failed is for the errors that nobody expected, and for a file that took too long.
@@ -77,9 +88,15 @@ func ignoreMissing(err error) error {
 	return err
 }
 
-func write(ctx context.Context, export *models.Export) error {
+func write(ctx context.Context, owner Owner, export *models.Export) error {
 	path := where(ctx, export)
-	values, err := fill(ctx, export, path)
+	var values db.Values
+	var err error
+	if export.DashboardULID != nil {
+		values, err = fillBoard(ctx, owner, export, path)
+	} else {
+		values, err = fill(ctx, export, path)
+	}
 	if err != nil {
 		err = errors.Join(err, discard(path))
 		code := known(err)
@@ -133,7 +150,7 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 	if err != nil {
 		return nil, err
 	}
-	card, request, err := find(ctx, may, export.WidgetULID, data)
+	card, request, err := find(ctx, may, *export.WidgetULID, data)
 	if err != nil {
 		return nil, err
 	}
@@ -149,10 +166,7 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 	}
 
 	settings := services.From(ctx).Settings.Exports
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return nil, err
-	}
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	file, err := create(path)
 	if err != nil {
 		return nil, err
 	}
@@ -227,9 +241,23 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 		return nil, err
 	}
 
-	return db.Values{
-		"status": models.ExportReady, "row_count": rows, "bytes": size.bytes.Load(), "truncated": more, "expires_at": date.Now(ctx).Add(settings.Age),
-	}, nil
+	return ready(ctx, export, db.Values{"row_count": rows, "bytes": size.bytes.Load(), "truncated": more}), nil
+}
+
+func create(path string) (*os.File, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, err
+	}
+
+	return os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+}
+
+// ready says that the file is there, for as long as it was asked for.
+func ready(ctx context.Context, export *models.Export, values db.Values) db.Values {
+	values["status"] = models.ExportReady
+	values["expires_at"] = date.Now(ctx).Add(export.ExpiresAt.Sub(export.CreatedAt))
+
+	return values
 }
 
 // counted may be read while a PDF is being written.

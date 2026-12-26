@@ -41,10 +41,18 @@ it('fills the texts with the filters, and never reads a style in a value', () =>
     today,
     filters,
     values: { uf: '**[x](https://example.com)**' },
-    texts: [{ title: 'Em {{uf}}', text: '# Vendas\n- de **{{uf}}**\n- [site](javascript:x)' }],
+    texts: [
+      {
+        title: 'Em {{uf}}',
+        tone: 'warn',
+        text: '# Vendas\n- de **{{uf}}**\n- [site](javascript:x)',
+      },
+    ],
   });
   expect(texts).toEqual([
     {
+      color: '#92400e',
+      fill: '#f6f0ec',
       title: 'Em **[x](https://example.com)**',
       paragraphs: [
         { kind: 'heading', level: 1, runs: [{ text: 'Vendas' }] },

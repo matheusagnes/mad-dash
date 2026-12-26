@@ -247,14 +247,8 @@ func (d *desk) join(ctx context.Context, title string, parts int, marks []mark, 
 	if err := d.finish(ctx, joined, title, marks); err != nil {
 		return fmt.Errorf("paper: %w", err)
 	}
-	file, err := os.Open(joined)
-	if err != nil {
-		return fmt.Errorf("paper: %w", err)
-	}
-	defer file.Close()
-	_, err = io.Copy(to, file)
 
-	return err
+	return d.send(joined, d.press.limits.Bytes, to)
 }
 
 // finish gives the title and the bookmarks, which do not survive the joining.

@@ -296,6 +296,7 @@ func boards(route *routing.Router) {
 		editor.Post("/", dashboards.Store).Name("store")
 		route.Get("/{ulid}", dashboards.Show).Name("show")
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/filters/{key}/options", dashboards.Options).Name("filters.options")
+		route.Middleware(access.ThrottleQueries{}).Post("/{ulid}/exports", exports.StoreBoard).Name("exports.store")
 		route.Put("/{ulid}/chosen-filters", dashboards.KeepChosen).Name("chosen-filters.update")
 		route.Delete("/{ulid}/chosen-filters", dashboards.ForgetChosen).Name("chosen-filters.destroy")
 		editor.Patch("/{ulid}", dashboards.Update).Name("update")

@@ -237,7 +237,7 @@ func Find(ctx context.Context, may *permissions.Permissions, request *Request, u
 	card, err := document.Card(ctx, ulid)
 	if card != nil {
 		if !card.Seen(may) {
-			return nil, api.Fail(http.StatusForbidden, api.AuthForbidden, "You do not have access to this content.")
+			return nil, NotSeen()
 		}
 	}
 

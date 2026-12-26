@@ -1,5 +1,8 @@
 /** What a dashboard on a page says besides its cards: the filters in effect and the texts. */
 import type { i18n as I18n } from 'i18next';
+import { mix } from '@/shared/blocks/color';
+import { resolveTheme } from '@/shared/blocks/echarts/theme';
+import type { Tone } from '@/shared/blocks/types';
 import { defaultValueOf, type FilterLike, fillWith, sayFilter } from '@/shared/filters/filters';
 import { addFilterTexts } from '@/shared/filters/texts';
 import { type Paragraph, readMarkdown } from '@/shared/notes/read';
@@ -12,12 +15,13 @@ export interface AskedWords {
   filters: FilterLike[];
   /** The values that somebody chose, by the key of the filter. */
   values: Record<string, unknown>;
-  texts: Array<{ title?: string; text: string }>;
+  texts: Array<{ title?: string; text: string; tone?: Tone | 'info' }>;
 }
 
 export interface BoardWords {
   filters: Array<{ label: string; value: string }>;
-  texts: Array<{ title: string; paragraphs: Paragraph[] }>;
+  /** The color and the ground are the ones of its tone. */
+  texts: Array<{ title: string; paragraphs: Paragraph[]; color: string; fill: string }>;
 }
 
 /** The little of i18next that these words need. */
@@ -57,9 +61,15 @@ export function boardWords({ locale, today, filters, values, texts }: AskedWords
       if (value === '' || value === '..') return [];
       return [{ label: def.label, value: sayFilter(def, value, i18n, today, { withDates: true }) }];
     }),
-    texts: texts.map(({ title = '', text }) => ({
-      title: fill(title),
-      paragraphs: readMarkdown(text, fill),
-    })),
+    texts: texts.map(({ title = '', text, tone }) => {
+      const theme = resolveTheme();
+      const color = !tone || tone === 'info' ? theme.palette[0] : theme.tones[tone];
+      return {
+        title: fill(title),
+        paragraphs: readMarkdown(text, fill),
+        color,
+        fill: mix(color, '#ffffff', 0.08),
+      };
+    }),
   };
 }

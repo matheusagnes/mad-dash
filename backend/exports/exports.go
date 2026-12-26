@@ -1,5 +1,6 @@
-// Package exports makes the files with all the rows of a table, away from the request. Each
-// file is of the person who asked, is made with what they may read, and is there for a while.
+// Package exports makes the files with all the rows of a table, or with a whole dashboard, away
+// from the request. Each file is of who asked, is made with what they may read, and is there for
+// a while.
 package exports
 
 import (
@@ -12,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -25,7 +27,9 @@ import (
 	"app/engine/sheet"
 	"app/input"
 	"app/models"
+	"app/outside"
 	"app/permissions"
+	"app/prints"
 	"app/services"
 	"app/tenant"
 )
@@ -33,15 +37,48 @@ import (
 // Formats are the kinds of file.
 var Formats = []string{string(sheet.CSV), string(sheet.XLSX), string(sheet.JSON), string(sheet.PDF)}
 
-// unfinished is how many a person may have at the same time: the queue is for everybody.
-const unfinished = 3
+const (
+	// unfinished is how many an owner may have at the same time: the queue is for everybody.
+	unfinished = 3
+	// visitorAge is for how long the file of a visitor is there. Nobody comes back for it.
+	visitorAge = time.Hour
+)
 
-// fields say which table it is. They are the ones of the request that draws it.
+// fields say what is in the file. They are the ones of the request that draws it.
 var fields = []string{"dash", "mode", "params", "filters", "reading"}
 
-// Ask leaves an export for the queue. The locale is for numbers written for a reader, and
-// nil for numbers written for a machine. Asking again for one that is not ready yet gives the
-// same one.
+// Owner is who asked for a file and may see it: a member, or everybody who has a public link.
+type Owner struct{ user, link *int64 }
+
+// Member is the one of the request.
+func Member(ctx context.Context) Owner { return Owner{user: new(tenant.UserID(ctx))} }
+
+// Visitor is who opened a public link.
+func Visitor(visit *outside.Visit) Owner { return Owner{link: new(visit.LinkID)} }
+
+// Files are the ones of the owner that are still there.
+func (o Owner) Files(ctx context.Context) *model.Builder[models.Export] {
+	files := tenant.Query[models.Export](ctx).Where("expires_at", ">", date.Now(ctx))
+	if o.link != nil {
+		return files.WhereEq("public_link_id", *o.link)
+	}
+
+	return files.WhereEq("user_id", *o.user)
+}
+
+// Find gives a file to its owner, and to nobody else.
+func (o Owner) Find(ctx context.Context, ulid string) (*models.Export, error) {
+	export, err := o.Files(ctx).WhereEq("ulid", ulid).First(ctx)
+	if db.IsNotFound(err) {
+		return nil, api.Fail(http.StatusNotFound, api.ResourceNotFound, "The export was not found.")
+	}
+
+	return &export, err
+}
+
+// Ask leaves a file with all the rows of a table for the queue. The locale is for numbers
+// written for a reader, and nil for numbers written for a machine. Asking again for one that
+// is not ready yet gives the same one.
 func Ask(ctx context.Context, may *permissions.Permissions, widget string, data input.Data, format string, locale *string) (*models.Export, error) {
 	if format == string(sheet.PDF) && services.From(ctx).Paper == nil {
 		return nil, noPDF()
@@ -50,6 +87,25 @@ func Ask(ctx context.Context, may *permissions.Permissions, widget string, data 
 	if err != nil {
 		return nil, err
 	}
+
+	return Member(ctx).keep(ctx, &models.Export{WidgetULID: &widget, Title: card.Name, Format: format, Locale: locale}, data)
+}
+
+// AskBoard leaves a dashboard in PDF for the queue, with the values that the reader gave to
+// its filters.
+func AskBoard(ctx context.Context, owner Owner, ulid string, data input.Data, locale string) (*models.Export, error) {
+	if prints.Missing(ctx) {
+		return nil, prints.NoPDF()
+	}
+	board, err := owner.open(ctx, ulid, data)
+	if err != nil {
+		return nil, err
+	}
+
+	return owner.keep(ctx, &models.Export{DashboardULID: &ulid, Title: board.Name, Format: string(sheet.PDF), Locale: &locale}, data)
+}
+
+func (o Owner) keep(ctx context.Context, export *models.Export, data input.Data) (*models.Export, error) {
 	asked := &ordered.Map{}
 	for _, field := range fields {
 		if value, sent := data.Get(field); sent {
@@ -60,21 +116,25 @@ func Ask(ctx context.Context, may *permissions.Permissions, widget string, data 
 	if err != nil {
 		return nil, err
 	}
-	whole, err := json.Marshal([]any{widget, format, locale, string(written)})
+	whole, err := json.Marshal([]any{export.WidgetULID, export.DashboardULID, export.Format, export.Locale, string(written)})
 	if err != nil {
 		return nil, err
 	}
-	name := []rune(card.Name)
-	export := &models.Export{
-		UserID: tenant.UserID(ctx), WidgetULID: widget, Title: string(name[:min(len(name), 200)]), Format: format, Locale: locale,
-		Asked: string(written), AskedHash: fmt.Sprintf("%x", sha256.Sum256(whole)), Status: models.ExportWaiting, ExpiresAt: date.Now(ctx).Add(services.From(ctx).Settings.Exports.Age),
+	age := services.From(ctx).Settings.Exports.Age
+	if o.link != nil {
+		age = min(age, visitorAge)
 	}
+	name := []rune(export.Title)
+	export.UserID, export.PublicLinkID, export.Title = o.user, o.link, string(name[:min(len(name), 200)])
+	export.Asked, export.AskedHash = string(written), fmt.Sprintf("%x", sha256.Sum256(whole))
+	export.Status, export.ExpiresAt = models.ExportWaiting, date.Now(ctx).Add(age)
+
 	isNew := false
 	err = db.Transaction(ctx, func(ctx context.Context) error {
 		if err := tenant.Lock(ctx); err != nil {
 			return err
 		}
-		waiting, err := Of(ctx).WhereIn("status", []string{models.ExportWaiting, models.ExportRunning}).Get(ctx)
+		waiting, err := o.Files(ctx).WhereIn("status", []string{models.ExportWaiting, models.ExportRunning}).Get(ctx)
 		if err != nil {
 			return err
 		}
@@ -100,7 +160,7 @@ func Ask(ctx context.Context, may *permissions.Permissions, widget string, data 
 		return nil, err
 	}
 
-	return Find(ctx, export.ULID)
+	return o.Find(ctx, export.ULID)
 }
 
 func noPDF() error {
@@ -121,25 +181,10 @@ func find(ctx context.Context, may *permissions.Permissions, widget string, data
 	return card, request, card.MustBeTable()
 }
 
-// Of are the exports of the person that are still there.
-func Of(ctx context.Context) *model.Builder[models.Export] {
-	return tenant.Query[models.Export](ctx).WhereEq("user_id", tenant.UserID(ctx)).Where("expires_at", ">", date.Now(ctx))
-}
-
-// Find gives an export to who asked for it, and to nobody else.
-func Find(ctx context.Context, ulid string) (*models.Export, error) {
-	export, err := Of(ctx).WhereEq("ulid", ulid).First(ctx)
-	if db.IsNotFound(err) {
-		return nil, api.Fail(http.StatusNotFound, api.ResourceNotFound, "The export was not found.")
-	}
-
-	return &export, err
-}
-
-// File is where the file of a ready export is. Who lost the access to the table since then
-// does not get it.
-func File(ctx context.Context, may *permissions.Permissions, ulid string) (path, name string, err error) {
-	export, err := Find(ctx, ulid)
+// File is where the file of a ready export is. Who lost the access to what is in it since
+// then does not get it.
+func (o Owner) File(ctx context.Context, ulid string) (path, name string, err error) {
+	export, err := o.Find(ctx, ulid)
 	if err != nil {
 		return "", "", err
 	}
@@ -151,11 +196,25 @@ func File(ctx context.Context, may *permissions.Permissions, ulid string) (path,
 	if err != nil {
 		return "", "", err
 	}
-	if _, _, err := find(ctx, may, export.WidgetULID, data); err != nil {
+	if export.DashboardULID != nil {
+		_, err = o.open(ctx, *export.DashboardULID, data)
+	} else {
+		err = stillSees(ctx, *export.WidgetULID, data)
+	}
+	if err != nil {
 		return "", "", err
 	}
 
 	return path, sheet.FileName(export.Title, sheet.Format(export.Format)), nil
+}
+
+func stillSees(ctx context.Context, widget string, data input.Data) error {
+	may, err := permissions.Of(ctx)
+	if err == nil {
+		_, _, err = find(ctx, may, widget, data)
+	}
+
+	return err
 }
 
 func asked(export *models.Export) (input.Data, error) {

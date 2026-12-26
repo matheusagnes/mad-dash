@@ -9,7 +9,7 @@ import { blockToOption, heightFor, isEChartable } from '@/shared/blocks/echarts/
 import { setThemeVariables } from '@/shared/blocks/echarts/theme';
 import { setBlockLocale } from '@/shared/blocks/format';
 import { applyCardStyle, type CardStyle } from '@/shared/blocks/card-style';
-import { chartPieces, describe, notices, type Piece } from './card';
+import { chartPieces, describe, notices, type Piece, type Room } from './card';
 import type { Block } from '@/shared/blocks/types';
 import { createIntl } from './intl';
 import type { LocaleData } from './intl-data';
@@ -29,9 +29,26 @@ interface Asked {
   /** The variables of the theme, as `--c-1`. */
   theme: Record<string, string>;
   maxPoints: number;
+  room: Room;
 }
 
-type Drawn = { pieces: Piece[] } | { refused: 'too_many_points' };
+type Drawn =
+  { pieces: Piece[]; title: string; unit: string; cells: number } | { refused: 'too_many_points' };
+
+const sizeOf = (piece: Piece) =>
+  piece.kind === 'table' ? piece.rows.length * piece.widths.length : 0;
+
+/** With what the screen has over the card when nobody gives it a name. */
+function whole(block: Block, pieces: Piece[]): Drawn {
+  const all = [...pieces, ...notices(block)];
+  const isNamed = block.type === 'trend' && block.variant === 'kpi';
+  return {
+    pieces: all,
+    title: 'title' in block && !isNamed ? (block.title ?? '') : '',
+    unit: 'unit' in block && block.type !== 'trend' ? (block.unit ?? '') : '',
+    cells: all.reduce((sum, piece) => sum + sizeOf(piece), 0),
+  };
+}
 
 interface Host {
   Intl: unknown;
@@ -49,11 +66,12 @@ echarts.setPlatformAPI({
   })) as never,
 });
 
-function draw({ block: plain, style, width, height, locale, theme, maxPoints }: Asked): Drawn {
+function draw(asked: Asked): Drawn {
+  const { width, height, locale, theme, maxPoints } = asked;
   setBlockLocale(locale);
   setThemeVariables(theme);
-  const block = applyCardStyle(plain, style);
-  if (!isEChartable(block)) return { pieces: [...describe(block), ...notices(block)] };
+  const block = applyCardStyle(asked.block, asked.style);
+  if (!isEChartable(block)) return whole(block, describe(block, asked.room));
   const markers = collapseEventMarkers(block.events ?? [], markerBudget(width));
   const option = blockToOption(block, markers);
   const series = (option.series ?? []) as Array<{ data?: unknown[] }>;
@@ -65,7 +83,7 @@ function draw({ block: plain, style, width, height, locale, theme, maxPoints }: 
   try {
     chart.setOption({ ...option, animation: false });
     const image: Piece = { kind: 'image', svg: chart.renderToSVGString(), ...size };
-    return { pieces: [...chartPieces(block, image), ...notices(block)] };
+    return whole(block, chartPieces(block, image));
   } finally {
     chart.dispose();
   }

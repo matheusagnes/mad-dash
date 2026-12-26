@@ -47,6 +47,9 @@ func visitors(route *routing.Router) {
 			route.Get("/dashboards/{token}/filters/{key}/options", outside.Options).Name("filters.options")
 			route.Get("/dashboards/{token}/widgets/{ulid}/render", outside.Render).Name("widgets.render")
 			route.Get("/dashboards/{token}/widgets/{ulid}/summary", outside.Summary).Name("widgets.summary")
+			route.Middleware(access.ThrottleFiles{}).Post("/dashboards/{token}/exports", outside.StoreFile).Name("exports.store")
+			route.Get("/dashboards/{token}/exports/{ulid}", outside.ShowFile).Name("exports.show")
+			route.Get("/dashboards/{token}/exports/{ulid}/file", outside.File).Name("exports.file")
 		})
 }
 

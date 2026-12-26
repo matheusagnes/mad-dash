@@ -78,7 +78,15 @@ func EnterWithLink(ctx context.Context, token string) (context.Context, error) {
 	if !linkToken.MatchString(token) {
 		return nil, api.NotFound()
 	}
-	link, err := working(tenant.Unscoped[models.PublicLink]("the token says which organization it is of")).WhereEq("token", token).First(ctx)
+
+	return enter(ctx, "token", token)
+}
+
+// Again enters with a link that somebody used before, if it still works.
+func Again(ctx context.Context, id int64) (context.Context, error) { return enter(ctx, "id", id) }
+
+func enter(ctx context.Context, column string, value any) (context.Context, error) {
+	link, err := working(tenant.Unscoped[models.PublicLink]("the link says which organization it is of")).WhereEq(column, value).First(ctx)
 	if err != nil {
 		return nil, err
 	}

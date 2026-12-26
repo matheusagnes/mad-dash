@@ -5,7 +5,7 @@
 #set document(title: board.title)
 #set text(font: "Inter", size: 8pt, lang: board.lang, number-width: "tabular", hyphenate: false)
 #set par(leading: 0.5em, spacing: 0.7em)
-#set page(
+#set page(..if board.picture { (width: 480pt, height: auto, margin: 8pt) } else { (
   paper: "a4",
   flipped: true,
   margin: (x: 1.2cm, top: 1.2cm, bottom: 1.4cm),
@@ -18,7 +18,7 @@
       board.page.replace("{page}", str(here().page())).replace("{pages}", str(counter(page).final().first())),
     ),
   ),
-)
+) })
 
 #let faded = luma(110)
 #let hairline = 0.5pt + luma(220)
@@ -156,15 +156,15 @@
 #let place-of(it) = {
   if it.kind == "card" { card(it) } else if it.kind == "text" { note(it) } else if it.kind == "rows" {
     for one in it.parts { block(width: 100%, spacing: 8pt, place-of(one)) }
-  } else {
+  } else if it.kind == "columns" {
     grid(columns: it.widths.map(one => one * 1fr), gutter: 8pt, ..it.parts.map(place-of))
   }
 }
 
-#block(below: 10pt, {
+#if not board.picture { block(below: 10pt, {
   text(size: 15pt, weight: "bold", board.title)
   for it in board.about { parbreak(); text(fill: faded, it) }
-})
+}) }
 
 #for (i, section) in board.sections.enumerate() {
   if i > 0 { pagebreak() }

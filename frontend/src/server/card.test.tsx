@@ -4,7 +4,9 @@ import { afterEach, describe as group, expect, it } from 'vitest';
 import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
 import { setBlockLocale } from '@/shared/blocks/format';
 import type { Block } from '@/shared/blocks/types';
-import { type Cell, describe, notices, type Piece } from './card';
+import { type Cell, describe as describeIn, notices, type Piece } from './card';
+
+const describe = (block: Block, room = { cells: 5000, rest: 0 }) => describeIn(block, room);
 
 afterEach(() => {
   cleanup();
@@ -201,4 +203,30 @@ it('takes as a color nothing that is not one', () => {
   expect(JSON.stringify(pieces)).not.toContain('script');
   const step = { label: 'a', value: 1, color: bad };
   expect(JSON.stringify(describe({ type: 'stages', steps: [step] }))).not.toContain('script');
+});
+
+it('says how many rows are not on the page, and keeps the total', () => {
+  const rows = Array.from({ length: 300 }, (_, i) => ({ n: i, x: 'a' }));
+  const columns = [
+    { key: 'x', label: 'x' },
+    { key: 'n', label: 'n' },
+  ];
+  const big: Block = { type: 'table', columns, rows, totals: ['n'] };
+  const cut = (room: { cells: number; rest: number }) => {
+    const [table, words] = describe(big, room);
+    if (table.kind !== 'table') throw new Error(table.kind);
+    expect(table.rows.at(-1)![1].text).toBe('44.850');
+    return [table.rows.length - 1, words?.kind === 'words' && words.words.text];
+  };
+  setBlockLocale('pt-BR');
+  expect(cut({ cells: 5000, rest: 0 })).toEqual([250, 'Há mais 50 linhas, que não couberam aqui']);
+  expect(cut({ cells: 20, rest: 1000 })).toEqual([
+    10,
+    'Há mais 1.290 linhas, que não couberam aqui',
+  ]);
+  expect(cut({ cells: 0, rest: -1 })).toEqual([1, 'Há mais linhas, que não couberam aqui']);
+  const wide = { ...big, columns: Array.from({ length: 31 }, () => columns[0]) };
+  expect(describe(wide)).toEqual([
+    { kind: 'words', words: { text: expect.stringContaining('31 colunas'), color: '#526176' } },
+  ]);
 });
