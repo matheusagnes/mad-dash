@@ -81,3 +81,14 @@ func TestTheLogOfAnInstallationHasNoSecrets(t *testing.T) {
 		t.Error(out.String())
 	}
 }
+
+func TestFilesAreCheckedWithoutAnInstallation(t *testing.T) {
+	arguments := os.Args
+	t.Cleanup(func() { os.Args = arguments })
+	for command, free := range map[string]bool{"mad-dash:validate": true, "key:generate": true, "mad-dash:import": false} {
+		os.Args = []string{"app", command, "models"}
+		if got := Options().Register == nil; got != free {
+			t.Errorf("%s runs without a key: %v", command, got)
+		}
+	}
+}

@@ -35,8 +35,9 @@ import (
 
 func Options() laravel.Options {
 	options := OptionsFrom(config.ReadEnv(config.Root()))
-	if slices.Contains(os.Args, "key:generate") {
-		options.Register = nil // there is no key yet
+	// One makes the key, and the other only reads files, where there is no installation.
+	if slices.Contains(os.Args, "key:generate") || slices.Contains(os.Args, (&commands.ValidateModels{}).Name()) {
+		options.Register = nil
 	}
 
 	return options
