@@ -260,7 +260,8 @@ export interface AlertPreview {
 
 // ---- notification channels -------------------------------------------------
 
-export type ChannelType = 'email' | 'slack' | 'slack_app' | 'telegram' | 'discord' | 'webhook';
+export type ChannelType =
+  'email' | 'slack' | 'slack_app' | 'telegram' | 'discord' | 'webhook' | 'whatsapp';
 
 /**
  * A reusable delivery destination, org-scoped.
@@ -292,7 +293,7 @@ export interface NotificationChannel {
 }
 
 /** Per-type config object. Only the keys of the channel's own type are read. */
-export interface ChannelConfig {
+export interface ChannelConfig extends Partial<Omit<WhatsAppForm, 'token' | 'secret'>> {
   recipients?: string[];
   url?: string;
   secret?: string;
@@ -350,8 +351,58 @@ export const CHANNEL_TYPES: ChannelType[] = [
   'slack_app',
   'telegram',
   'discord',
+  'whatsapp',
   'webhook',
 ];
+
+export interface WhatsAppPerson {
+  /** With the country, as +5511987654321. */
+  phone: string;
+  name: string;
+  /** How the person agreed to get the messages. */
+  how: string;
+  /** Asked to stop on WhatsApp, and only they can undo it. */
+  stopped?: boolean;
+}
+
+export interface WhatsAppForm {
+  number: string;
+  business: string;
+  token: string;
+  secret: string;
+  template: string;
+  language: string;
+  /** What goes in each variable of the template, in their order. */
+  values: string[];
+  people: WhatsAppPerson[];
+}
+
+export interface WhatsAppDetails extends Omit<WhatsAppForm, 'token' | 'secret'> {
+  callbackUrl: string;
+  verifyToken: string;
+  /** The service has reached this server. Nothing is sent before it. */
+  heard: boolean;
+  sentToday: number;
+  dailyLimit: number;
+}
+
+export interface WhatsAppTemplate {
+  name: string;
+  language: string;
+  category: string;
+  body: string;
+  footer: string;
+  variables: string[];
+  named: boolean;
+  /** Why it cannot be chosen, or empty. */
+  problem: '' | 'not_approved' | 'has_media' | 'no_way_out' | 'other_use';
+}
+
+export interface WhatsAppTemplates {
+  templates: WhatsAppTemplate[];
+  fills: string[];
+  dailyLimit: number;
+}
 
 /** What a chat asks for, besides an address. A secret is never shown again. */
 export interface ChatField {

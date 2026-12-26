@@ -1533,6 +1533,7 @@
       "slack": "Slack",
       "telegram": "Telegram",
       "discord": "Discord",
+      "whatsapp": "WhatsApp",
       "slack_app": "Slack (app)",
       "webhook": "Webhook"
     },
@@ -1541,6 +1542,7 @@
       "slack": "A Slack incoming-webhook URL. The message carries the headline numbers and a link.",
       "telegram": "A bot of yours writes in the chat. The message takes the numbers, the charts and the files.",
       "discord": "A webhook of a Discord channel. The message takes the numbers, the charts and the files.",
+      "whatsapp": "The official API of WhatsApp. It only sends an approved template, to people who agreed.",
       "slack_app": "An app of yours on Slack. Besides the numbers, it sends the charts and the files directly, with no picture at a public address.",
       "webhook": "An endpoint of your own. Receives JSON signed with HMAC-SHA256 in the X-MadDash-Signature header."
     },
@@ -1577,6 +1579,85 @@
           "wrong": "A channel is a #name or an ID, such as C0123456789."
         }
       }
+    },
+    "whatsapp": {
+      "cost": "Meta charges for each message, straight to your WhatsApp Business account. The price depends on the country and on the category of the template.",
+      "limit_one": "This organization sends at most {{count}} message a day.",
+      "limit_other": "This organization sends at most {{count}} messages a day.",
+      "number": {
+        "label": "Phone number ID",
+        "hint": "Under WhatsApp › API Setup, in the dashboard of the app. It is not the number itself."
+      },
+      "business": {
+        "label": "WhatsApp Business account ID",
+        "hint": "On the same screen, right below."
+      },
+      "token": {
+        "label": "Token of a system user",
+        "hint": "Under Business settings › System users, with whatsapp_business_messaging and whatsapp_business_management. The temporary token lasts one day."
+      },
+      "secret": {
+        "label": "App secret",
+        "hint": "Under App settings › Basic. It proves that each notice came from Meta."
+      },
+      "template": {
+        "label": "Message template",
+        "hint": "The text has to say how to stop, as “Reply STOP to get no more”. Make the template in WhatsApp Manager and wait for the approval.",
+        "choose": "Choose a template",
+        "read": "Get templates",
+        "none": "This account has no template.",
+        "failed": "Could not get the templates."
+      },
+      "problem": {
+        "not_approved": "not approved",
+        "has_media": "has an image, a file or a button that cannot be filled in here",
+        "no_way_out": "does not say how to stop",
+        "other_use": "only for sign-in codes"
+      },
+      "fill": {
+        "title": "Name of the dashboard or analysis",
+        "numbers": "Main numbers, or the condition of the alert",
+        "date": "Date and time",
+        "organization": "Name of the organization",
+        "link": "Link to open in the studio"
+      },
+      "people": {
+        "label": "Who gets it",
+        "hint": "Only people who agreed. Write how each one agreed: it is kept with the date and who wrote it. Whoever replies STOP gets nothing more at once, and only they can come back, by replying START.",
+        "phone": "Number with the country",
+        "phoneExample": "+1 650 555 1234",
+        "name": "Name",
+        "nameExample": "Name",
+        "how": "How they agreed",
+        "howExample": "e.g. signed the form on Dec 10",
+        "add": "Add a person",
+        "remove": "Remove {{who}}",
+        "stopped": "Asked to stop"
+      },
+      "wrong": {
+        "number": "The ID of the number has only digits, and is not the phone number.",
+        "business": "The ID of the account has only digits.",
+        "token": "That does not look like the token of a system user.",
+        "secret": "The app secret has 32 characters, from 0 to 9 and from a to f.",
+        "template": "Choose an approved template that says how to stop.",
+        "values": "Choose what goes in each variable of the template.",
+        "people": "Write each number with + and the code of the country, only once, and how the person agreed."
+      },
+      "setup": {
+        "title": "WhatsApp is not connected to this server yet. Nothing is sent before it is, because nobody could ask to stop.",
+        "open": "In the dashboard of the app at Meta, open WhatsApp › Configuration.",
+        "paste": "Under Webhook, paste the callback URL and the verify token below.",
+        "subscribe": "Subscribe to the fields messages and user_preferences.",
+        "test": "Come back here and send a test: it goes to the first person of the list.",
+        "url": "Callback URL",
+        "token": "Verify token",
+        "copy": "Copy {{what}}",
+        "again": "Check again",
+        "failed": "Could not load the data of this channel."
+      },
+      "today": "Today: {{sent}} of {{limit}} messages of the organization.",
+      "stopped_one": "{{count}} person asked to stop",
+      "stopped_other": "{{count}} people asked to stop"
     },
     "urlLabel": "URL",
     "urlHintSlack": "Create it at api.slack.com › Incoming Webhooks. It starts with https://hooks.slack.com/services/.",

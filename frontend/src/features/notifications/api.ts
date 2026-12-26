@@ -14,6 +14,8 @@ import type {
   Said,
   SubscriptionPayload,
   WidgetAlert,
+  WhatsAppDetails,
+  WhatsAppTemplates,
 } from './types';
 
 /**
@@ -83,6 +85,12 @@ export const channelsApi = {
     api.patch<ChannelWithSecret>(`/api/v1/notification-channels/${ulid}`, payload),
 
   remove: (ulid: string) => api.delete<null>(`/api/v1/notification-channels/${ulid}`),
+
+  whatsapp: (ulid: string) =>
+    api.get<WhatsAppDetails>(`/api/v1/notification-channels/${ulid}/whatsapp`),
+
+  whatsappTemplates: (of: { channel?: string; business: string; token: string }) =>
+    api.post<WhatsAppTemplates>('/api/v1/notification-channels/whatsapp/templates', of),
 
   /** Real delivery. Resolves with `{ok:false}` on a failed send — not a throw. */
   test: (ulid: string) => api.post<ChannelTestResult>(`/api/v1/notification-channels/${ulid}/test`),

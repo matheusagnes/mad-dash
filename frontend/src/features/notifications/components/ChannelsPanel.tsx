@@ -53,6 +53,7 @@ import { Switch } from '@/shared/ui/switch';
 import { toast } from '@/shared/ui/sonner';
 import { CHANNEL_ICONS } from './ChannelPicker';
 import { ChannelForm } from './ChannelForm';
+import { WhatsAppSetup } from './WhatsAppSetup';
 import { useChannels, useDeleteChannel, useTestChannel, useUpdateChannel } from '../queries';
 import type { NotificationChannel } from '../types';
 
@@ -261,6 +262,10 @@ export function ChannelsPanel() {
                   )}
                   {outcome.ok ? t('testOk') : t('testFailed', { error: outcome.error ?? '' })}
                 </p>
+              )}
+
+              {allowed && channel.type === 'whatsapp' && editing !== channel.ulid && (
+                <WhatsAppSetup ulid={channel.ulid} />
               )}
 
               {editing === channel.ulid && (

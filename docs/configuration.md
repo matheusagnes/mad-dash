@@ -356,6 +356,7 @@ Dashboard digests, threshold alerts and their destinations. Full reference:
 | `MD_MAIL_MAX_WIDGETS` | `12` | widgets per digest |
 | `MD_MAIL_MAX_RECIPIENTS` | `20` | email addresses per subscription/alert (and per email channel) |
 | `MD_NOTIFY_MAX_CHANNELS` | `10` | channels one subscription/alert may fan out to |
+| `MD_WHATSAPP_DAILY` | `200` | [WhatsApp](notifications.md#whatsapp) messages that one organization sends in a day, in its time zone; Meta charges for each one |
 | `MD_NOTIFY_ATTEMPTS` | `3` | delivery attempts per channel; only transient failures (connection reset, HTTP 429, HTTP 5xx) are retried — a 4xx fails at once |
 | `MD_NOTIFY_BACKOFF_MS` | `500` | exponential backoff base between attempts (500ms, 1s, 2s …) |
 | `MD_NOTIFY_TIMEOUT` | `10` | outbound HTTP timeout, seconds |
@@ -363,7 +364,7 @@ Dashboard digests, threshold alerts and their destinations. Full reference:
 | `MD_MAIL_ATTACHMENT_ROWS` | `5000` | rows per table inside an attachment (the message body stays at `MD_MAIL_MAX_ROWS`). It slices an **already rendered** table, so the real ceiling is `MD_RENDER_ROWS` — raise that one too if you want deeper files |
 
 Delivery is **outbound HTTP + SMTP from the worker process**. If your egress is
-firewalled, allow `hooks.slack.com` for Slack webhooks, `slack.com` and `files.slack.com` for Slack apps, `api.telegram.org` for Telegram ones, `discord.com` for Discord ones and whatever hosts your webhook
+firewalled, allow `hooks.slack.com` for Slack webhooks, `slack.com` and `files.slack.com` for Slack apps, `api.telegram.org` for Telegram ones, `discord.com` for Discord ones, `graph.facebook.com` for WhatsApp ones and whatever hosts your webhook
 channels point at. Channel configuration (recipient lists, incoming-webhook URLs,
 signing secrets) is encrypted at rest with `APP_KEY` — the same key that protects data
 source credentials, so the same backup rule applies.

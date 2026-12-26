@@ -72,6 +72,7 @@ their part of [deliveries](access-groups.md#parts-of-the-administration).
 | `slack_app` | the token of the bot of an app (`xoxb-…`) and a channel | the same message, the charts and the attachments |
 | `telegram` | the token of a bot and the chat where it writes | a formatted message, the charts and the attachments |
 | `discord` | the URL of a webhook of the channel (`https://discord.com/api/webhooks/…`) | the same |
+| `whatsapp` | the IDs of a number and of its account, a token, the secret of the app, an approved template and who agreed | the template, with its variables filled in |
 | `webhook` | a target URL + a signing secret | a signed JSON POST |
 
 Three rules worth knowing before you configure one:
@@ -80,7 +81,7 @@ Three rules worth knowing before you configure one:
    URL is a bearer token: whoever holds it can post to that Slack channel. mad-dash
    stores the whole config encrypted with `APP_KEY` and the API only ever returns a
    redacted summary — the mailbox list for `email`, the chat (never the token) for
-   `telegram`, the *host* (never the path) for the other two. If you lose the URL, paste a new one.
+   `telegram`, the name of the template for `whatsapp`, the *host* (never the path) for the others. If you lose the URL, paste a new one.
 2. **A generated webhook secret is displayed exactly once**, in the response that
    created (or rotated) it. Copy it into your receiver there and then. Rotation is an
    explicit action and issues a new value.
@@ -137,6 +138,42 @@ The server has to reach `api.telegram.org`. Nothing that people write in the cha
 On Discord, open **Edit Channel → Integrations → Webhooks**, create one and paste its URL. The text,
 the charts and the attachments go as in Telegram. A message never calls anybody: `@everyone` in a
 name or in a summary is only text. The server has to reach `discord.com`.
+
+### WhatsApp
+
+Messages leave through the official API (Cloud API, `v27.0`), from a number of your own WhatsApp Business
+account. **Meta charges that account for each message**; mad-dash charges nothing and sends at most
+`MD_WHATSAPP_DAILY` (200) in a day for each organization.
+
+1. At Meta, make a business app with the WhatsApp product, and a number for it. Under **WhatsApp ›
+   API Setup** are the ID of the number and the ID of the account.
+2. Make a system user with a token that has `whatsapp_business_messaging` and
+   `whatsapp_business_management`. The secret of the app is under **App settings › Basic**.
+3. In WhatsApp Manager, make a message template in the category *utility* and wait for the approval. Its body
+   or its footer **has to tell people how to stop**, as “Reply STOP to get no more”. It may have variables,
+   and no picture, file or button with a variable.
+4. Create the channel. **Get templates** reads the ones of the account, and each variable gets one of these:
+   the name of the dashboard, the main numbers (or the condition of the alert, or the text that opens the
+   message), the date, the organization or the link.
+5. The channel then shows a callback URL and a verify token. Paste both under **WhatsApp › Configuration ›
+   Webhook**, and subscribe to the fields `messages` and `user_preferences`.
+6. **Send a test**, which goes to the first person of the list. Until WhatsApp tells this server something,
+   signed with the secret of the app, no report and no alert leaves: nobody could ask to stop.
+
+**Who gets it.** Only the people of the list, each one with a sentence that says how they agreed. The date
+and who wrote it are kept with it. The numbers are encrypted, and only who looks after the channels sees them.
+
+**Stopping.** Whoever writes SAIR, STOP, BAJA or another of the usual words, or stops the messages in
+WhatsApp itself, gets nothing more at once, from any channel of the organization. Taking the number out and
+putting it back changes nothing: only that person can come back, by writing VOLTAR, START or VOLVER. For
+this, a digest of the number stays after the person leaves the list. A channel in the trash still hears.
+
+An app has one callback URL for each account. Several channels of the same number hear through the one that
+was pasted, so change it before you erase that channel for good.
+
+A message that WhatsApp took and could not deliver shows on the channel, with the number of the error. A
+request that got no answer is not made again, because the message may have arrived and each one is paid.
+How each message went is forgotten with the events of webhooks, after `MD_WEBHOOK_RETENTION_DAYS`.
 
 ---
 
