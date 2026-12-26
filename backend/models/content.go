@@ -14,6 +14,7 @@ const (
 	WidgetKind     Kind = "widget"
 	DatasetKind    Kind = "dataset"
 	CollectionKind Kind = "collection"
+	SnippetKind    Kind = "snippet" // it only has a folder
 	// MetricKind has a badge of its own, and nobody stars or pins one.
 	MetricKind Kind = "metric"
 )

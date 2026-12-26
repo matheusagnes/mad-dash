@@ -13,7 +13,7 @@ import (
 
 // ResolveParams gives each parameter of the SQL of a model the value somebody sent, or its
 // default. Nil stands for no filter, as in "where (:country is null or country = :country)".
-func ResolveParams(m *Model, sent map[string]any, today time.Time) (map[string]any, error) {
+func ResolveParams(m *Model, sent map[string]any, today period.Day) (map[string]any, error) {
 	values := map[string]any{}
 	for _, param := range m.definition.Params {
 		v, ok := sent[param.Name]
@@ -36,7 +36,7 @@ func ResolveParams(m *Model, sent map[string]any, today time.Time) (map[string]a
 // FillParam puts what v means for a parameter in values, by its :names. It tells whether
 // that is a filter, which for a range takes both ends, and what is wrong with it, if
 // anything.
-func FillParam(values map[string]any, param model.Param, v any, today time.Time) (given bool, problem string) {
+func FillParam(values map[string]any, param model.Param, v any, today period.Day) (given bool, problem string) {
 	switch {
 	case param.Column != "":
 		condition, problem := conditionOn(param, v, today)
@@ -77,7 +77,7 @@ func FillParam(values map[string]any, param model.Param, v any, today time.Time)
 
 // Defaults reads how the parameters of some SQL are declared, and gives them the values that
 // they have when nobody sends one.
-func Defaults(declared any, today time.Time) (map[string]any, error) {
+func Defaults(declared any, today period.Day) (map[string]any, error) {
 	values := map[string]any{}
 	for _, entry := range ordered.Entries(declared) {
 		object, _ := entry.(*ordered.Map)
@@ -98,12 +98,12 @@ func Defaults(declared any, today time.Time) (map[string]any, error) {
 
 // CheckParam says what is wrong with a value for a parameter, if anything.
 func CheckParam(param model.Param, v any) (problem string) {
-	_, problem = FillParam(map[string]any{}, param, v, time.Unix(0, 0).UTC())
+	_, problem = FillParam(map[string]any{}, param, v, period.Day{Time: time.Unix(0, 0).UTC()})
 
 	return problem
 }
 
-func paramRange(v any, today time.Time) (from, to any, problem string) {
+func paramRange(v any, today period.Day) (from, to any, problem string) {
 	const expected = "must be a period, or two dates as in 2026-01-01..2026-01-31"
 	text, ok := v.(string)
 	if !ok && v != nil {
@@ -125,7 +125,7 @@ func paramRange(v any, today time.Time) (from, to any, problem string) {
 }
 
 // paramList is nil when there is no value in it. A text is one value, whatever it has inside.
-func paramList(kind model.FieldType, v any, today time.Time) (list []any, problem string) {
+func paramList(kind model.FieldType, v any, today period.Day) (list []any, problem string) {
 	written, isList := v.([]any)
 	if !isList {
 		written = []any{v}
@@ -146,7 +146,7 @@ func paramList(kind model.FieldType, v any, today time.Time) (list []any, proble
 	return list, ""
 }
 
-func paramValue(kind model.FieldType, v any, today time.Time) (value any, problem string) {
+func paramValue(kind model.FieldType, v any, today period.Day) (value any, problem string) {
 	if v == nil || v == "" {
 		return nil, ""
 	}

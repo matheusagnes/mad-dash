@@ -14,7 +14,15 @@ var recorded []byte
 // The studio reads the same cases, so that it shows the days that the server asks for.
 func TestCasesSharedWithTheStudio(t *testing.T) {
 	var cases struct {
-		Days        [][4]string  `json:"days"`
+		Days [][4]string `json:"days"`
+		// The first is the day that weeks begin on, from 0 for Sunday.
+		Weeks []struct {
+			From  int    `json:"from"`
+			Text  string `json:"text"`
+			Today string `json:"today"`
+			First string `json:"first"`
+			Last  string `json:"last"`
+		} `json:"weeks"`
 		Refused     []string     `json:"refused"`
 		Ranges      [][3]*string `json:"ranges"`
 		RangesToday string       `json:"rangesToday"`
@@ -26,6 +34,13 @@ func TestCasesSharedWithTheStudio(t *testing.T) {
 		today := day(t, c[1])
 		if first, last := First(c[0], today), Last(c[0], today); first != c[2] || last != c[3] {
 			t.Errorf("%s on %s: got %s to %s, want %s to %s", c[0], c[1], first, last, c[2], c[3])
+		}
+	}
+	for _, c := range cases.Weeks {
+		today := day(t, c.Today)
+		today.Week = Week((c.From + 6) % 7)
+		if first, last := First(c.Text, today), Last(c.Text, today); first != c.First || last != c.Last {
+			t.Errorf("%s on %s, with weeks from %d: got %s to %s, want %s to %s", c.Text, c.Today, c.From, first, last, c.First, c.Last)
 		}
 	}
 	for _, text := range cases.Refused {
@@ -71,21 +86,22 @@ func TestTodayIsTheOneOfTheZone(t *testing.T) {
 
 // Periods of one kind follow each other: nothing is left out or counted twice.
 func TestPeriodsMeet(t *testing.T) {
-	for today := day(t, "2023-12-01"); today.Year() < 2025; today = today.AddDate(0, 0, 1) {
+	for today := day(t, "2023-12-01"); today.Year() < 2025; today.Time = today.AddDate(0, 0, 1) {
+		today.Week = (today.Week + 3) % 7 // each day with weeks of its own
 		for _, unit := range []string{"week", "month", "quarter", "year"} {
 			_, before := days(t, "last-1-"+unit, today)
 			first, last := days(t, "this-"+unit, today)
 			after, _ := days(t, "next-1-"+unit, today)
 			from, until := days(t, unit+"-to-date", today)
 			if !before.AddDate(0, 0, 1).Equal(first) || !last.AddDate(0, 0, 1).Equal(after) || today.Before(first) || today.After(last) ||
-				!from.Equal(first) || !until.Equal(today) {
+				!from.Equal(first) || !until.Equal(today.Time) {
 				t.Fatalf("%s on %s: %s, %s to %s, %s", unit, today, before, first, last, after)
 			}
 		}
 	}
 }
 
-func days(t *testing.T, text string, today time.Time) (time.Time, time.Time) {
+func days(t *testing.T, text string, today Day) (time.Time, time.Time) {
 	t.Helper()
 	p, ok := Parse(text)
 	if !ok {
@@ -95,12 +111,12 @@ func days(t *testing.T, text string, today time.Time) (time.Time, time.Time) {
 	return p.Days(today)
 }
 
-func day(t *testing.T, text string) time.Time {
+func day(t *testing.T, text string) Day {
 	t.Helper()
 	day, err := time.Parse(time.DateOnly, text)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	return day
+	return Day{Time: day}
 }

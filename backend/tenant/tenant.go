@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 	"reflect"
-	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -14,6 +13,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/engine/locale"
 	"app/engine/period"
 	"app/input"
 	"app/models"
@@ -52,17 +52,25 @@ func Organization(ctx context.Context) *models.Organization {
 }
 
 // Today is the day it is for the organization, which periods like "last-30-days" count from.
-func Today(ctx context.Context) (time.Time, error) {
+func Today(ctx context.Context) (period.Day, error) {
 	zone, err := Organization(ctx).Clock()
 	if err != nil {
-		return time.Time{}, err
+		return period.Day{}, err
 	}
 
-	return period.Today(date.Now(ctx), zone), nil
+	return period.Day{Time: period.Today(date.Now(ctx), zone), Week: Organization(ctx).Formats().Week()}, nil
+}
+
+// Reader writes numbers and dates for people of the organization who read a language.
+func Reader(ctx context.Context, language string) locale.Locale {
+	return locale.Of(language).With(Organization(ctx).Formats())
 }
 
 // Role is what the member may do in the current organization.
 func Role(ctx context.Context) models.Role { return membership(ctx).Role }
+
+// Can tells whether the member may do a part of the work of an administrator.
+func Can(ctx context.Context, ability models.Ability) bool { return membership(ctx).Can(ability) }
 
 // External tells whether the member is of a customer, and not of the organization.
 func External(ctx context.Context) bool { return membership(ctx).External }

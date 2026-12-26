@@ -171,8 +171,9 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if data.Has("library") && !tenant.Role(r).Includes(models.Admin) {
-		return web.Fail(api.Fail(http.StatusForbidden, api.AuthForbidden, "Insufficient role.", map[string]models.Role{"requiredRole": models.Admin}))
+	if data.Has("library") && !tenant.Can(r, models.DataAbility) {
+		return web.Fail(api.Fail(http.StatusForbidden, api.AuthForbidden, "Insufficient role.",
+			map[string]string{"requiredRole": string(models.Admin), "requiredAbility": string(models.DataAbility)}))
 	}
 	// What was chosen before may have names that are hidden from them.
 	source, err := tenant.Query[models.DataSource](r).WhereEq("id", m.dataset.DataSourceID).First(r)

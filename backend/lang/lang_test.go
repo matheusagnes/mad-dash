@@ -38,7 +38,7 @@ func TestEveryTextIsTranslated(t *testing.T) {
 		t.Errorf("only %d texts were found", len(texts))
 	}
 
-	for _, language := range []string{"pt_BR", "es"} {
+	for _, language := range []string{"pt_BR", "es", "fr"} {
 		content, err := Files.ReadFile(language + ".json")
 		if err != nil {
 			t.Fatal(err)

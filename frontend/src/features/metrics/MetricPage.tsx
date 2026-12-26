@@ -54,7 +54,8 @@ function Calculated({ metric: { metric, fields } }: { metric: OpenMetric }) {
 function Opened({ metric }: { metric: OpenMetric }) {
   const { t, i18n } = useTranslation('metrics');
   const { t: tGovernance } = useTranslation('governance');
-  const { isAdmin } = useCurrentRole();
+  const { can } = useCurrentRole();
+  const isAnalyst = can('data');
   const change = useChangeMetric(refOf(metric));
   const [isSetting, setIsSetting] = useState(false);
   const said = {
@@ -119,7 +120,7 @@ function Opened({ metric }: { metric: OpenMetric }) {
               />
             </>
           )}
-          {isAdmin && verification?.state !== 'verified' && (
+          {isAnalyst && verification?.state !== 'verified' && (
             <Button
               variant="outline"
               size="sm"
@@ -130,7 +131,7 @@ function Opened({ metric }: { metric: OpenMetric }) {
               {tGovernance(verification ? 'verified.renew' : 'verified.add')}
             </Button>
           )}
-          {isAdmin && verification && (
+          {isAnalyst && verification && (
             <Button
               variant="ghost"
               size="sm"

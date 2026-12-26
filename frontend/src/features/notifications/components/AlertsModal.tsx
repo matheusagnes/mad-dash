@@ -1,4 +1,5 @@
 // Threshold alert authoring uses the saved widget and the scheduler's metric names.
+import { refusedRecipients } from '../mail';
 import { BellRing, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -210,7 +211,7 @@ export function AlertsModal({
         setEditing(null);
       },
       onError: (error: unknown) => {
-        toast.error(errorText(error, t('errors.saveFailed')));
+        toast.error(refusedRecipients(error, t) ?? errorText(error, t('errors.saveFailed')));
       },
     };
 

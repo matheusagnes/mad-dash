@@ -69,6 +69,14 @@ func TestAMetricHasAPage(t *testing.T) {
 	contains(t, reader.Get(allMetrics+"?verified=1").AssertOK().Body, `"total":0`)
 	contains(t, owner.PutJSON(page+"/verification", nil).AssertOK().Body, `"state":"verified"`)
 	contains(t, owner.Delete(page+"/verification").AssertOK().Body, `"verification":null`)
+
+	// The group of analysts verifies too, and does not let in who only reads.
+	owner.PostJSON(groupsURL, map[string]any{
+		"name": "Analysts", "userIds": []string{eva.User.ULID, leo.User.ULID}, "abilities": []string{"data"},
+	}).AssertStatus(http.StatusCreated)
+	contains(t, editor.PutJSON(page+"/verification", nil).AssertOK().Body, `"state":"verified"`)
+	editor.PatchJSON(page, map[string]any{"library": false}).AssertOK()
+	refused(t, reader.Delete(page+"/verification"), http.StatusForbidden, "auth.forbidden")
 }
 
 func TestTheSearchFindsRecordsOfTheModelsThatWereMarked(t *testing.T) {

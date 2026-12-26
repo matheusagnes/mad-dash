@@ -79,9 +79,7 @@ export function Trend({ block }: { block: TrendBlock }) {
     deltaPct === undefined || deltaPct === 0 ? 'neutral' : deltaPct > 0 === !invert ? 'pos' : 'neg';
   const arrow = deltaPct === undefined || deltaPct === 0 ? '' : deltaPct > 0 ? '↑' : '↓';
   const deltaText =
-    deltaPct === undefined
-      ? '—'
-      : `${deltaPct > 0 ? '+' : ''}${formatPlain(deltaPct)}%`;
+    deltaPct === undefined ? '—' : `${deltaPct > 0 ? '+' : ''}${formatPlain(deltaPct)}%`;
 
   const kpi = variant === 'kpi';
   const xy = points.length > 1 && spark !== 'none' ? sparkXY(gaps(points, block.missing)) : null;

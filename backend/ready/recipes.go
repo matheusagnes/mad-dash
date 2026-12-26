@@ -333,39 +333,39 @@ type ratio struct {
 	is          string // the meaning of the number, as in a model
 	suffix      string
 	lower       bool // going down is good
-	titles      [3]string
+	titles      [4]string
 }
 
 // ratios go in every table that has both of their columns.
 var ratios = []ratio{
-	{name: "click_through", part: "clicks", whole: "impressions", is: "percent", titles: [3]string{"Click rate", "Taxa de cliques", "Tasa de clics"}},
-	{name: "cost_per_click", part: "spend", whole: "clicks", is: "currency", lower: true, titles: [3]string{"Cost per click", "Custo por clique", "Costo por clic"}},
-	{name: "cost_per_mille", part: "spend", whole: "impressions", times: 1000, is: "currency", lower: true, titles: [3]string{"Cost per thousand impressions", "Custo por mil impressões", "Costo por mil impresiones"}},
-	{name: "cost_per_lead", part: "spend", whole: "leads", is: "currency", lower: true, titles: [3]string{"Cost per lead", "Custo por lead", "Costo por lead"}},
-	{name: "cost_per_purchase", part: "spend", whole: "purchases", is: "currency", lower: true, titles: [3]string{"Cost per purchase", "Custo por compra", "Costo por compra"}},
-	{name: "cost_per_conversion", part: "spend", whole: "conversions", is: "currency", lower: true, titles: [3]string{"Cost per conversion", "Custo por conversão", "Costo por conversión"}},
-	{name: "purchase_return", part: "purchase_value", whole: "spend", is: "quantity", suffix: "x", titles: [3]string{"Return on ad spend", "Retorno do investimento", "Retorno de la inversión"}},
-	{name: "conversion_return", part: "conversion_value", whole: "spend", is: "quantity", suffix: "x", titles: [3]string{"Return on ad spend", "Retorno do investimento", "Retorno de la inversión"}},
-	{name: "conversion_rate", part: "conversions", whole: "sessions", is: "percent", titles: [3]string{"Conversions per session", "Conversões por sessão", "Conversiones por sesión"}},
-	{name: "engagement_rate", part: "engaged_sessions", whole: "sessions", is: "percent", titles: [3]string{"Engaged sessions", "Sessões com interação", "Sesiones con interacción"}},
-	{name: "session_length", part: "session_seconds", whole: "sessions", weigh: true, is: "duration", titles: [3]string{"Average session", "Duração média da sessão", "Duración media de la sesión"}},
-	{name: "average_order", part: "total", whole: count, needs: "order_number", is: "currency", titles: [3]string{"Average order", "Ticket médio", "Valor medio del pedido"}},
-	{name: "open_rate", part: "unique_opens", whole: "delivered", is: "percent", titles: [3]string{"Open rate", "Taxa de abertura", "Tasa de apertura"}},
-	{name: "people_click_rate", part: "unique_clicks", whole: "delivered", is: "percent", titles: [3]string{"Click rate", "Taxa de cliques", "Tasa de clics"}},
-	{name: "unsubscribe_rate", part: "unsubscribes", whole: "delivered", is: "percent", lower: true, titles: [3]string{"Unsubscribe rate", "Taxa de descadastro", "Tasa de bajas"}},
-	{name: "visit_conversion", part: "conversions", whole: "visits", is: "percent", titles: [3]string{"Conversion rate", "Taxa de conversão", "Tasa de conversión"}},
-	{name: "revenue_per_order", part: "revenue", whole: "orders", is: "currency", titles: [3]string{"Average order", "Ticket médio", "Valor medio del pedido"}},
-	{name: "average_rank", part: "rank", whole: "ranked", weigh: true, is: "quantity", lower: true, titles: [3]string{"Average position", "Posição média", "Posición media"}},
-	{name: "average_position", part: "position", whole: "impressions", weigh: true, is: "quantity", lower: true, titles: [3]string{"Average position", "Posição média", "Posición media"}},
+	{name: "click_through", part: "clicks", whole: "impressions", is: "percent", titles: [4]string{"Click rate", "Taxa de cliques", "Tasa de clics", "Taux de clics"}},
+	{name: "cost_per_click", part: "spend", whole: "clicks", is: "currency", lower: true, titles: [4]string{"Cost per click", "Custo por clique", "Costo por clic", "Coût par clic"}},
+	{name: "cost_per_mille", part: "spend", whole: "impressions", times: 1000, is: "currency", lower: true, titles: [4]string{"Cost per thousand impressions", "Custo por mil impressões", "Costo por mil impresiones", "Coût pour mille impressions"}},
+	{name: "cost_per_lead", part: "spend", whole: "leads", is: "currency", lower: true, titles: [4]string{"Cost per lead", "Custo por lead", "Costo por lead", "Coût par prospect"}},
+	{name: "cost_per_purchase", part: "spend", whole: "purchases", is: "currency", lower: true, titles: [4]string{"Cost per purchase", "Custo por compra", "Costo por compra", "Coût par achat"}},
+	{name: "cost_per_conversion", part: "spend", whole: "conversions", is: "currency", lower: true, titles: [4]string{"Cost per conversion", "Custo por conversão", "Costo por conversión", "Coût par conversion"}},
+	{name: "purchase_return", part: "purchase_value", whole: "spend", is: "quantity", suffix: "x", titles: [4]string{"Return on ad spend", "Retorno do investimento", "Retorno de la inversión", "Retour sur les dépenses publicitaires"}},
+	{name: "conversion_return", part: "conversion_value", whole: "spend", is: "quantity", suffix: "x", titles: [4]string{"Return on ad spend", "Retorno do investimento", "Retorno de la inversión", "Retour sur les dépenses publicitaires"}},
+	{name: "conversion_rate", part: "conversions", whole: "sessions", is: "percent", titles: [4]string{"Conversions per session", "Conversões por sessão", "Conversiones por sesión", "Conversions par session"}},
+	{name: "engagement_rate", part: "engaged_sessions", whole: "sessions", is: "percent", titles: [4]string{"Engaged sessions", "Sessões com interação", "Sesiones con interacción", "Sessions avec engagement"}},
+	{name: "session_length", part: "session_seconds", whole: "sessions", weigh: true, is: "duration", titles: [4]string{"Average session", "Duração média da sessão", "Duración media de la sesión", "Durée moyenne de la session"}},
+	{name: "average_order", part: "total", whole: count, needs: "order_number", is: "currency", titles: [4]string{"Average order", "Ticket médio", "Valor medio del pedido", "Panier moyen"}},
+	{name: "open_rate", part: "unique_opens", whole: "delivered", is: "percent", titles: [4]string{"Open rate", "Taxa de abertura", "Tasa de apertura", "Taux d’ouverture"}},
+	{name: "people_click_rate", part: "unique_clicks", whole: "delivered", is: "percent", titles: [4]string{"Click rate", "Taxa de cliques", "Tasa de clics", "Taux de clics"}},
+	{name: "unsubscribe_rate", part: "unsubscribes", whole: "delivered", is: "percent", lower: true, titles: [4]string{"Unsubscribe rate", "Taxa de descadastro", "Tasa de bajas", "Taux de désabonnement"}},
+	{name: "visit_conversion", part: "conversions", whole: "visits", is: "percent", titles: [4]string{"Conversion rate", "Taxa de conversão", "Tasa de conversión", "Taux de conversion"}},
+	{name: "revenue_per_order", part: "revenue", whole: "orders", is: "currency", titles: [4]string{"Average order", "Ticket médio", "Valor medio del pedido", "Panier moyen"}},
+	{name: "average_rank", part: "rank", whole: "ranked", weigh: true, is: "quantity", lower: true, titles: [4]string{"Average position", "Posição média", "Posición media", "Position moyenne"}},
+	{name: "average_position", part: "position", whole: "impressions", weigh: true, is: "quantity", lower: true, titles: [4]string{"Average position", "Posição média", "Posición media", "Position moyenne"}},
 }
 
 var (
-	summaryWord  = [3]string{"Summary", "Resumo", "Resumen"}
-	beforeWord   = [3]string{"than the period before", "que no período anterior", "que en el período anterior"}
-	periodWord   = [3]string{"Period", "Período", "Período"}
-	accountWord  = [3]string{"Account", "Conta", "Cuenta"}
-	dayWord      = [3]string{"day", "dia", "día"}
-	byWord       = [3]string{"by", "por", "por"}
-	perWeight    = [3]string{"%s weighed by %s", "%s ponderado por %s", "%s ponderado por %s"}
-	highestWords = [3]string{"%s (highest day)", "%s (maior dia)", "%s (día más alto)"}
+	summaryWord  = [4]string{"Summary", "Resumo", "Resumen", "Résumé"}
+	beforeWord   = [4]string{"than the period before", "que no período anterior", "que en el período anterior", "par rapport à la période précédente"}
+	periodWord   = [4]string{"Period", "Período", "Período", "Période"}
+	accountWord  = [4]string{"Account", "Conta", "Cuenta", "Compte"}
+	dayWord      = [4]string{"day", "dia", "día", "jour"}
+	byWord       = [4]string{"by", "por", "por", "par"}
+	perWeight    = [4]string{"%s weighed by %s", "%s ponderado por %s", "%s ponderado por %s", "%s pondéré par %s"}
+	highestWords = [4]string{"%s (highest day)", "%s (maior dia)", "%s (día más alto)", "%s (jour le plus haut)"}
 )

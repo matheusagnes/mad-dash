@@ -16,6 +16,7 @@ import (
 	"app/appearance"
 	"app/deliveries"
 	"app/input"
+	"app/mailroom"
 	"app/models"
 	"app/notify"
 	"app/services"
@@ -150,6 +151,11 @@ func configure(r *web.Request, stored *models.NotificationChannel, data input.Da
 	if err != nil {
 		return "", err
 	}
+	if changes.Recipients != nil {
+		if err := mailroom.MustApprove(r, config.Recipients); err != nil {
+			return "", err
+		}
+	}
 	stored.Config, err = deliveries.SealConfig(r, config)
 
 	return made, err
@@ -193,8 +199,12 @@ func TestChannel(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	envelope, err := mailroom.Envelope(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	result := in.Sender.Check(deliveries.Speaking(r, organization), deliveries.OpenChannel(r, stored), notify.Message{
-		Kind: notify.Check, Brand: from, Title: organization.Name, URL: in.Settings.StudioURL + "/settings", At: date.Now(r).In(zone),
+		Kind: notify.Check, Brand: from, Envelope: envelope, Title: organization.Name, URL: in.Settings.StudioURL + "/settings", At: date.Now(r).In(zone),
 		About: notify.About{Organization: &notify.Thing{ULID: organization.ULID, Name: organization.Name}},
 	})
 	if err := deliveries.Stamp(r, stored, result); err != nil {

@@ -24,6 +24,19 @@ export function useSaveGroup() {
   });
 }
 
+/** For whoever takes care of a group: they only choose who is in it. */
+export function useSaveGroupMembers() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ulid, userIds }: { ulid: string; userIds: string[] }) =>
+      api.put<AccessGroup>(`${path}/${ulid}/members`, { userIds }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: groupKeys });
+      void client.invalidateQueries({ queryKey: accessKeys.all });
+    },
+  });
+}
+
 export function useDeleteGroup() {
   const client = useQueryClient();
   return useMutation({

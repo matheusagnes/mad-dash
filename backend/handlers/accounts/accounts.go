@@ -14,6 +14,7 @@ import (
 	"app/access"
 	"app/api"
 	"app/customers"
+	"app/directory"
 	"app/input"
 	"app/models"
 	"app/passwords"
@@ -194,8 +195,12 @@ func enter(r *web.Request, guard signins.Guard, user *models.User, method models
 }
 
 func Logout(r *web.Request) *web.Response {
-	if err := tokens.Revoke(r); err != nil {
+	session, err := tokens.Revoke(r)
+	if err != nil {
 		return web.Fail(err)
+	}
+	if to := directory.Farewell(r, session); to != "" {
+		return api.OK(map[string]string{"providerUrl": to})
 	}
 
 	return web.NoContent()
@@ -219,6 +224,8 @@ func Me(r *web.Request) *web.Response {
 		Current bool        `json:"current"`
 		// Downloads is false when a group of theirs keeps results from leaving in a file.
 		Downloads bool `json:"downloads"`
+		// Abilities are the parts of administration that their groups lend them.
+		Abilities []models.Ability `json:"abilities"`
 		// The person has to turn on a second factor before entering.
 		SecondFactorMissing bool `json:"secondFactorMissing,omitzero"`
 		// Another rule of the organization keeps the person out now, by its code.
@@ -245,8 +252,17 @@ func Me(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
+		if err := access.Lend(r, &m); err != nil {
+			return web.Fail(err)
+		}
+		abilities := []models.Ability{}
+		for _, ability := range models.LentAbilities {
+			if m.Can(ability) {
+				abilities = append(abilities, ability)
+			}
+		}
 		organizations[i] = organization{
-			OrganizationSummary: door, Role: m.Role, Current: current != nil && m.ID == current.ID, Downloads: downloads,
+			OrganizationSummary: door, Role: m.Role, Current: current != nil && m.ID == current.ID, Downloads: downloads, Abilities: abilities,
 			SecondFactorMissing: missing, RefusedBy: refusal, External: m.External, Customers: mine,
 		}
 	}

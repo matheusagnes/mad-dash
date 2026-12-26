@@ -186,8 +186,8 @@ two bulk `UPDATE`s per table — never a query per column.
 
 ## 7. The admin UI
 
-**Settings › Metadata**, admin only (the panel renders itself away
-for anyone below admin, and the API enforces the same rule).
+**Settings › Metadata**, for administrators, for [analysts](access-groups.md#parts-of-the-administration)
+and for who manages the connection. The API has the same rule.
 
 Pick a connection → find a table (search + `Todas / Visíveis / Ocultas`) → edit
 its columns:
@@ -215,12 +215,12 @@ changed is sent.
 | Method | Path | Role |
 |---|---|---|
 | `GET` | `/api/v1/metadata/datasources/{ulid}` | any member who can see the connection |
-| `GET` | `/api/v1/metadata/datasources/{ulid}/tables?q=&hidden=&page=` | admin |
-| `GET` | `/api/v1/metadata/datasources/{ulid}/columns?table=` | admin |
-| `GET` | `/api/v1/metadata/datasources/{ulid}/orphans` | admin |
-| `PUT` | `/api/v1/metadata/datasources/{ulid}` | admin |
-| `DELETE` | `/api/v1/metadata/datasources/{ulid}?table=&column=` | admin |
-| `DELETE` | `/api/v1/metadata/datasources/{ulid}/orphans` | admin |
+| `GET` | `/api/v1/metadata/datasources/{ulid}/tables?q=&hidden=&page=` | admin, `data` or who manages the connection |
+| `GET` | `/api/v1/metadata/datasources/{ulid}/columns?table=` | admin, `data` or who manages the connection |
+| `GET` | `/api/v1/metadata/datasources/{ulid}/orphans` | admin, `data` or who manages the connection |
+| `PUT` | `/api/v1/metadata/datasources/{ulid}` | admin, `data` or who manages the connection |
+| `DELETE` | `/api/v1/metadata/datasources/{ulid}?table=&column=` | admin, `data` or who manages the connection |
+| `DELETE` | `/api/v1/metadata/datasources/{ulid}/orphans` | admin, `data` or who manages the connection |
 
 The **map** is readable by any member because it is what the data browser, the
 model builder and the schema tree render names from — gating it would un-apply

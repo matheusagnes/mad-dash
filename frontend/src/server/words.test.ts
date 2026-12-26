@@ -13,7 +13,7 @@ const filters = [
   { key: 'vazio', label: 'Vazio', type: 'text' },
 ];
 
-it.each(['pt-BR', 'en', 'es'])(
+it.each(['pt-BR', 'en', 'es', 'fr'])(
   'says the filters in effect as the screen does, in %s',
   async (locale) => {
     const i18n = createInstance();

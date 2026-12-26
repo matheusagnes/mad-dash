@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"time"
 
 	"go.laravel.com/db"
 
@@ -15,6 +14,7 @@ import (
 	"app/engine/failure"
 	"app/engine/meaning"
 	enginemodel "app/engine/model"
+	"app/engine/period"
 	"app/engine/sqlgen"
 	"app/engine/widget"
 	"app/models"
@@ -94,7 +94,7 @@ func feedsOf(spec *widget.Spec, self sqlgen.Source, name string, find finder) (*
 }
 
 // open gives each one as view makes the models, for the question of a card to read.
-func (f *feeds) open(engine string, today time.Time, view func(*sqlgen.Model) *sqlgen.Model) (map[sqlgen.Source]*sqlgen.Model, error) {
+func (f *feeds) open(engine string, today period.Day, view func(*sqlgen.Model) *sqlgen.Model) (map[sqlgen.Source]*sqlgen.Model, error) {
 	opened := map[sqlgen.Source]*sqlgen.Model{}
 	for _, source := range f.order {
 		feed := f.of[source]
@@ -169,7 +169,7 @@ func (c *Card) fed(find finder) error {
 
 // view gives the model that the question of the card is about, with everything else that it
 // reads, each as view makes it.
-func (c *Card) view(today time.Time, view func(*sqlgen.Model) *sqlgen.Model) (*sqlgen.Model, error) {
+func (c *Card) view(today period.Day, view func(*sqlgen.Model) *sqlgen.Model) (*sqlgen.Model, error) {
 	if c.feeds == nil {
 		return view(c.Model), nil
 	}
@@ -505,7 +505,7 @@ func Cite(ctx context.Context, may *permissions.Permissions, source *models.Data
 	return values, card.cite(values, today)
 }
 
-func (c *Card) cite(values map[string]any, today time.Time) error {
+func (c *Card) cite(values map[string]any, today period.Day) error {
 	if c.feeds == nil {
 		return nil
 	}

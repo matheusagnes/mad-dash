@@ -20,6 +20,12 @@ import (
 // timeout covers a whole delivery, attachments included.
 const timeout = time.Minute
 
+// ErrNotEncrypted is of a server that offers no encryption to who requires it.
+var ErrNotEncrypted = errors.New("the server offers no encryption")
+
+// ErrNoSignIn is of one that does not take a password, or only in ways that are not known here.
+var ErrNoSignIn = errors.New("the server offers no way to sign in that is known here")
+
 // Transport is the server of the MAIL_* variables.
 type Transport struct {
 	Host     string
@@ -30,6 +36,11 @@ type Transport struct {
 	Domain string
 	// Implicit starts the connection encrypted, instead of asking for it later.
 	Implicit bool
+	// Encrypted refuses a server that does not encrypt. Without it, one that offers nothing is
+	// spoken to in the clear, as the relay of the installation may be.
+	Encrypted bool
+	// Dial is for a server that a person typed. Nil connects anywhere.
+	Dial func(ctx context.Context, network, address string) (net.Conn, error)
 	// TLS is for tests. Nil checks the server's certificate against its host.
 	TLS *tls.Config
 }
@@ -81,7 +92,11 @@ func (t Transport) Send(ctx context.Context, email *mail.Email) error {
 }
 
 func (t Transport) deliver(ctx context.Context, email *mail.Email, message []byte) error {
-	connection, err := (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort(t.Host, strconv.Itoa(t.Port)))
+	dial := t.Dial
+	if dial == nil {
+		dial = (&net.Dialer{}).DialContext
+	}
+	connection, err := dial(ctx, "tcp", net.JoinHostPort(t.Host, strconv.Itoa(t.Port)))
 	if err != nil {
 		return err
 	}
@@ -104,9 +119,13 @@ func (t Transport) deliver(ctx context.Context, email *mail.Email, message []byt
 	if err := client.Hello(t.Domain); err != nil {
 		return err
 	}
-	if offered, _ := client.Extension("STARTTLS"); offered && !t.Implicit {
-		if err := client.StartTLS(encryption); err != nil {
-			return err
+	if !t.Implicit {
+		if offered, _ := client.Extension("STARTTLS"); offered {
+			if err := client.StartTLS(encryption); err != nil {
+				return err
+			}
+		} else if t.Encrypted {
+			return ErrNotEncrypted
 		}
 	}
 	if t.Username != "" {
@@ -155,7 +174,7 @@ func (t Transport) authenticate(client *smtp.Client) error {
 		return client.Auth(&credentials{method: method, username: t.Username, password: t.Password})
 	}
 
-	return errors.New("the server offers no way to sign in that is known here")
+	return ErrNoSignIn
 }
 
 // credentials signs in with LOGIN, which the standard library lacks, or with PLAIN,

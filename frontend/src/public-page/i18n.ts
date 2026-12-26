@@ -285,6 +285,90 @@ const resources = {
       marker: { more: '+{{count}} eventos' },
     },
   },
+  fr: {
+    pub: {
+      loading: 'Chargement du tableau de bord…',
+      error: 'Impossible de charger le tableau de bord.',
+      retry: 'Réessayer',
+      canvas: { empty: 'Ce tableau de bord n’a pas encore d’analyses.' },
+      widget: {
+        error: 'Impossible de dessiner l’analyse.',
+        refresh: 'Actualiser',
+        expand: 'Agrandir',
+        truncated: 'partiel',
+      },
+      filter: {
+        all: 'Tous',
+        yes: 'Oui',
+        no: 'Non',
+        from: 'de',
+        to: 'à',
+        apply: 'Appliquer',
+        clear: 'Effacer les filtres',
+        title: 'Filtres',
+        active_one: '{{count}} filtre actif',
+        active_other: '{{count}} filtres actifs',
+      },
+      fs: {
+        viz: 'Visualisation',
+        data: 'Données',
+        close: 'Fermer',
+        downloads: 'Téléchargements',
+        refreshing: 'Actualisation du résultat…',
+        dataFor: 'Données de {{name}}',
+        column: 'Colonne {{index}}',
+      },
+      state: {
+        goneTitle: 'Lien indisponible',
+        goneDesc:
+          'Ce lien public n’existe plus ou a été révoqué. Demandez-en un nouveau à la personne qui a partagé le tableau de bord.',
+      },
+      password: {
+        title: 'Ce lien a un mot de passe',
+        desc: 'Saisissez le mot de passe reçu de la personne qui l’a partagé.',
+        label: 'Mot de passe',
+        open: 'Ouvrir',
+        opening: 'Ouverture…',
+        wrong: 'Ce n’est pas le bon mot de passe. Vérifiez et réessayez.',
+        tooMany: 'Trop de tentatives. Patientez un peu et réessayez.',
+        failed: 'Impossible d’ouvrir. Réessayez.',
+      },
+      assistant: {
+        title: 'Assistant',
+        launch: 'Ouvrir l’assistant du tableau de bord',
+        close: 'Fermer l’assistant',
+        transcript: 'Questions et réponses de l’assistant',
+        placeholder: 'Posez une question sur ces données…',
+        send: 'Demander',
+        thinking: 'Réflexion…',
+        retry: 'Réessayer',
+        emptyTitle: 'Posez toute question sur les chiffres de ce tableau de bord.',
+        suggestionsLabel: 'Suggestions de questions',
+        suggestion1: 'Quel a été le fait marquant de la période ?',
+        suggestion2: 'Qu’est-ce qui attire le plus l’attention dans ces chiffres ?',
+        suggestion3: 'Comment cela évolue-t-il par rapport à la période précédente ?',
+        scope:
+          'L’assistant ne lit que ce tableau de bord, avec les filtres que vous avez appliqués.',
+        usageLeft_one: 'Il reste {{count}} question ce mois-ci.',
+        usageLeft_other: 'Il reste {{count}} questions ce mois-ci.',
+        errorGeneric: 'Impossible de répondre pour le moment.',
+        errorUnavailable: 'L’assistant est indisponible pour le moment.',
+        errorRate: 'Trop de questions à la suite. Réessayez dans un instant.',
+        errorRateIn: 'Trop de questions à la suite. Réessayez dans {{seconds}} secondes.',
+        limitTitle: 'Limite de questions atteinte',
+        limitBody:
+          'Les questions de cette période sont épuisées. Le quota se renouvelle automatiquement à la période suivante.',
+        limitBodyCount:
+          'Vous avez utilisé les {{limit}} questions de ce {{period}}. Le quota se renouvelle automatiquement à la période suivante.',
+        period: { month: 'mois', day: 'jour', hour: 'créneau horaire' },
+      },
+      foot: {
+        version: 'version publiée {{version}}',
+        readonly: 'Consultation publique en lecture seule',
+      },
+      marker: { more: '+{{count}} événements' },
+    },
+  },
 } as const;
 
 /** The `?lang=` override, or null when the URL asks for nothing. */
@@ -324,6 +408,7 @@ export function detectLocale(
   const requested = preferredTag(search, navigatorLanguage, orgLocale).toLowerCase();
   if (requested.startsWith('pt')) return 'pt-BR';
   if (requested.startsWith('es')) return 'es';
+  if (requested.startsWith('fr')) return 'fr';
   return 'en';
 }
 
@@ -344,16 +429,19 @@ export function formattingLocale(
 
 export const publicI18n = createInstance();
 
-void publicI18n.use(textNumbers).use(initReactI18next).init({
-  resources,
-  lng:
-    typeof window === 'undefined'
-      ? 'pt-BR'
-      : detectLocale(window.location.search, navigator.language ?? ''),
-  fallbackLng: 'pt-BR',
-  defaultNS: 'pub',
-  interpolation,
-});
+void publicI18n
+  .use(textNumbers)
+  .use(initReactI18next)
+  .init({
+    resources,
+    lng:
+      typeof window === 'undefined'
+        ? 'pt-BR'
+        : detectLocale(window.location.search, navigator.language ?? ''),
+    fallbackLng: 'pt-BR',
+    defaultNS: 'pub',
+    interpolation,
+  });
 addPeriodTexts(publicI18n);
 addTableTexts(publicI18n);
 addPointTexts(publicI18n);

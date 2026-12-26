@@ -63,7 +63,8 @@
     "connection": {
       "label": "Conexión",
       "empty": "Todavía no hay ninguna conexión.",
-      "emptyAction": "Conectar una base"
+      "emptyAction": "Conectar una base",
+      "none": "No hay ninguna conexión que puedas describir."
     },
     "orphans": {
       "description_one": "{{count}} metadato apunta a una tabla o columna que ya no existe. No se borró nada: la etiqueta vuelve sola si el nombre vuelve.",
@@ -1568,6 +1569,54 @@
       "xlsx": "XLSX — un libro con una hoja por análisis",
       "hint": "Se generan en el servidor y se adjuntan solo a los envíos por correo. Si superan el límite de tamaño, el correo llega con el enlace del dashboard en lugar del archivo.",
       "denied": "No puedes descargar resultados, así que el mensaje va sin archivos."
+    },
+    "mail": {
+      "title": "Correo",
+      "hint": "De quién y por dónde salen los informes y alertas por correo. Los correos de cuenta, como invitaciones y cambios de contraseña, salen siempre por el servidor de la instalación: un error aquí no deja a nadie fuera.",
+      "loadFailed": "No se pudo cargar.",
+      "saved": "Correo configurado",
+      "senderName": "Nombre de quien envía",
+      "senderNameHint": "Vacío, va el nombre de la instalación.",
+      "replyTo": "Responder a",
+      "replyToHint": "Una suscripción con su propia dirección de respuesta usa la suya.",
+      "style": "Cuando va a varias personas",
+      "styles": {
+        "separate": "Un correo para cada una",
+        "cc": "Un solo correo, con copia",
+        "bcc": "Un solo correo, con copia oculta"
+      },
+      "styleHints": {
+        "separate": "Nadie sabe quién más lo recibió.",
+        "cc": "Todos ven las direcciones de todos.",
+        "bcc": "Nadie sabe quién más lo recibió, y sale un solo correo."
+      },
+      "domains": "Dominios aprobados",
+      "domainsHint": "Sepáralos con comas. Solo ellos y los miembros de la organización reciben. Vacío, recibe cualquier dirección.",
+      "own": "Usar nuestro servidor de correo",
+      "ownHint": "Apagado, sale por el servidor de la instalación.",
+      "host": "Servidor SMTP",
+      "port": "Puerto",
+      "encryption": "Protección",
+      "encryptions": {
+        "starttls": "STARTTLS",
+        "tls": "TLS",
+        "none": "Ninguna"
+      },
+      "username": "Usuario",
+      "password": "Contraseña",
+      "passwordKept": "Ya hay una contraseña guardada. Vacío, se conserva.",
+      "address": "Dirección de quien envía",
+      "addressHint": "El servidor tiene que aceptar enviar en su nombre.",
+      "test": "Enviarme una prueba",
+      "testOk": "Prueba enviada a {{to}}.",
+      "invalid": "Revisa los campos: alguna dirección, dominio o puerto no es correcto.",
+      "reasons": {
+        "password_again": "Escribe la contraseña otra vez: solo va al servidor para el que se guardó.",
+        "open_password": "Sin protección, la contraseña cruzaría la red abierta. Elige STARTTLS o TLS.",
+        "private": "Esta instalación no llega a direcciones de una red interna.",
+        "domain": "Un dominio es como example.com, sin @ ni asterisco."
+      },
+      "refused": "No puede recibir: {{refused}}. La organización solo envía a miembros y a {{domains}}."
     }
   },
   "common": {
@@ -1597,7 +1646,8 @@
       "label": "Idioma",
       "ptBR": "Português (Brasil)",
       "en": "English",
-      "es": "Español"
+      "es": "Español",
+      "fr": "Français"
     },
     "nav": {
       "dashboards": "Dashboards",
@@ -1791,7 +1841,39 @@
         "tools": "Elegir qué pueden hacer los programas de IA",
         "toolsHint": "Para los programas que las personas de este grupo conectan por MCP. Apagado, valen su rol y lo que permitan. Quien está en más de un grupo tiene las herramientas de todos. No se aplica a administradores ni al asistente del estudio.",
         "toolsAllowed_one": "{{count}} herramienta para programas de IA",
-        "toolsAllowed_other": "{{count}} herramientas para programas de IA"
+        "toolsAllowed_other": "{{count}} herramientas para programas de IA",
+        "managerHint": "Elige quién participa en los grupos que cuidas.",
+        "managesNamed": "{{name}} cuida del grupo",
+        "manages": "Cuida del grupo",
+        "editMembers": "Editar participantes",
+        "membersHint": "Quien entra recibe los accesos del grupo. Solo un administrador saca a quien cuida del grupo.",
+        "restricts": "Este grupo impide algo a quienes están en él, por eso solo un administrador saca a personas de aquí.",
+        "gives": "Ayuda a administrar: {{list}}",
+        "abilitiesTitle": "Ayuda a administrar",
+        "abilitiesHint": "Partes del trabajo de administrador que los editores de este grupo también hacen. Los lectores siguen solo leyendo, y nadie de aquí cambia personas, roles ni reglas de acceso.",
+        "abilities": {
+          "settings": {
+            "name": "Ajustes de la organización",
+            "hint": "Nombre, zona horaria, marca, temas y tiempo de caché."
+          },
+          "monitoring": {
+            "name": "Uso y funcionamiento",
+            "hint": "Uso, rendimiento, trabajo en segundo plano y contenido con problemas. Solo con el nombre de lo que la persona ya puede ver."
+          },
+          "deliveries": {
+            "name": "Canales de entrega",
+            "hint": "Crea, prueba y borra los canales de alertas e informes."
+          },
+          "data": {
+            "name": "Datos bien descritos",
+            "hint": "Da nombre a tablas y columnas de las conexiones que la persona ve y marca lo que es confiable."
+          }
+        },
+        "analysts": {
+          "start": "Empezar con un grupo de analistas de datos",
+          "name": "Analistas de datos",
+          "description": "Describen las tablas y marcan lo que es confiable."
+        }
       },
       "levels": {
         "view": "Visualizar",
@@ -2134,6 +2216,7 @@
       "role": "Role",
       "privateKey": "Clave privada RSA",
       "keyPassphrase": "Contraseña de la clave privada",
+      "identity": "Cómo entra",
       "sslMode": "SSL",
       "sslCa": "Certificado de la autoridad (CA)",
       "sslCert": "Certificado del cliente (opcional)",
@@ -2221,6 +2304,8 @@
       "notFound": "Conexión no encontrada.",
       "viewerDescription": "Consulta las tablas y dónde se usan estos datos. Los editores y administradores gestionan la configuración de la conexión.",
       "sslFile": "Subir archivo",
+      "identityHint": "El servidor donde corre mad-dash entra con su propia identidad en la nube. No hay contraseña que guardar, y se comprueba el certificado de la base de datos.",
+      "identityHosts": "Esta instalación entra en: {{hosts}}.",
       "sslCaHint": "En blanco, valen las autoridades que conoce el servidor de mad-dash. Los proveedores de nube suelen tener un archivo propio para descargar.",
       "sslCertHint": "Solo si la base exige que el cliente se identifique con un certificado.",
       "sslKeyHint": "Sin contraseña. Se guarda cifrada y nunca se vuelve a mostrar.",
@@ -2246,6 +2331,11 @@
       "secretAgain": "Cambió el servidor o la protección de la conexión. Escríbala de nuevo.",
       "accountRequired": "Ingresa el identificador de la cuenta",
       "maxBytesBilledInvalid": "Ingresa el límite en bytes (solo números)",
+      "projectRequired": "Indica qué proyecto paga las consultas.",
+      "identity_closed": "Esta instalación no entra en este servidor con su propia identidad. Quien la cuida elige en cuáles.",
+      "identity_engine": "Esta base de datos no acepta la identidad de esa nube.",
+      "identity_tunnel": "La identidad de este servidor no pasa por un túnel SSH.",
+      "identity_tls": "Hay que comprobar el certificado de la base de datos: elige un SSL que lo compruebe o indica la autoridad.",
       "ssl_mode": "Elija una de las opciones.",
       "ssl_ca": "Esto no es un certificado en formato PEM.",
       "ssl_key_misplaced": "Hay una clave privada en el campo de un certificado. Tiene un campo propio, donde nunca se vuelve a mostrar.",
@@ -2283,6 +2373,13 @@
       "rows_one": "{{count}} fila",
       "rows_other": "{{count}} filas",
       "nullable": "null"
+    },
+    "identities": {
+      "password": "Con contraseña",
+      "key": "Con la clave de la cuenta de servicio",
+      "aws": "Con la identidad de este servidor en AWS",
+      "google": "Con la identidad de este servidor en Google Cloud",
+      "azure": "Con la identidad de este servidor en Azure"
     },
     "sslModes": {
       "disable": "Apagado",
@@ -2416,6 +2513,7 @@
         "entityId": "Entity ID (Audience)",
         "acsUrl": "URL del ACS (Reply URL)",
         "loginUrl": "URL de entrada",
+        "logoutUrl": "URL de salida",
         "download": "Descargar metadata del SP",
         "downloadHint": "Todos los proveedores grandes pueden importar este archivo."
       },
@@ -2432,6 +2530,9 @@
         "metadataApplied_other": "Metadata leído — {{count}} certificados encontrados. Revisa y guarda.",
         "idpEntityId": "Entity ID del proveedor de identidad",
         "idpSsoUrl": "URL de sign-on",
+        "idpSloUrl": "URL de salida (cierre de sesión único)",
+        "idpSloUrlHelp": "Opcional. Con ella, quien sale de aquí sale también del proveedor, y quien sale del proveedor sale de aquí.",
+        "idpSloUrlNeedsKey": "Para salir también del proveedor, genera el par de claves de abajo: la solicitud de salida va firmada.",
         "nameIdFormat": "Formato del NameID",
         "requestBinding": "Binding de la solicitud",
         "bindingRedirect": "HTTP-Redirect",
@@ -2580,7 +2681,7 @@
         "adminOnly": "Solo los administradores pueden cambiar el idioma de publicación.",
         "notStudio": "No cambia el estudio: cada miembro sigue leyendo en el idioma que eligió.",
         "unsetMeaning": "Sin definirlo, un enlace público aparece en el idioma del navegador del visitante — que puede no ser el del dashboard.",
-        "override": "Quien comparte el enlace puede forzar otro idioma añadiendo ?lang=en (o pt, es) al final de la URL.",
+        "override": "Quien comparte el enlace puede forzar otro idioma añadiendo ?lang=en (o pt, es, fr) al final de la URL.",
         "names": {
           "pt-BR": "Portugués (Brasil)",
           "en": "Inglés",
@@ -2609,6 +2710,17 @@
         "none": "La página de inicio de siempre",
         "saved": "Página de inicio guardada.",
         "failed": "No se pudieron cargar los dashboards."
+      },
+      "formats": {
+        "label": "Fechas, números y semana",
+        "help": "Valen para todos, en tarjetas, tablas, archivos, correos y enlaces, sea cual sea el idioma de quien lee. Las fechas con el nombre del mes siguen en el idioma de la persona.",
+        "firstWeekday": "La semana empieza el",
+        "dates": "Fechas",
+        "numbers": "Números",
+        "ofLanguage": "Como en el idioma de quien lee",
+        "saved": "Formatos guardados.",
+        "weekHint": "Cambiar el primer día cambia los gráficos por semana y filtros como “esta semana”. Las tablas preparadas vuelven a valer tras su próxima actualización.",
+        "adminOnly": "Solo quien administra la organización puede cambiar los formatos."
       }
     },
     "usage": {
@@ -2771,6 +2883,7 @@
       "appearance": "Apariencia",
       "assistant": "Asistente",
       "delivery": "Canales de entrega",
+      "email": "Correo electrónico",
       "team": "Equipo",
       "groups": "Grupos de acceso",
       "security": "Seguridad",
@@ -5901,13 +6014,15 @@
       "dialog": {
         "createTitle": "Guardar snippet",
         "editTitle": "Editar snippet",
-        "description": "Los snippets están disponibles para toda la organización.",
+        "description": "Reutiliza este fragmento en otras consultas.",
         "name": "Nombre",
         "namePlaceholder": "Ej.: Últimos 30 días",
         "descriptionLabel": "Descripción (opcional)",
         "descriptionPlaceholder": "¿Para qué sirve este fragmento?",
         "sql": "SQL",
-        "nameRequired": "Dale un nombre al snippet."
+        "nameRequired": "Dale un nombre al snippet.",
+        "folder": "Colección",
+        "folderHint": "Quien ve la colección ve el snippet, y quien edita la colección puede cambiarlo. Sin colección, lo ve toda la organización."
       },
       "deleteConfirm": {
         "title": "¿Eliminar snippet?",
@@ -7595,7 +7710,8 @@
       "customer_databases_changed": "Cambió las bases de los clientes",
       "template_chosen": "Eligió un dashboard como modelo, o dejó de usarlo",
       "template_applied": "Aplicó un modelo a un cliente",
-      "customer_overview_changed": "Cambió los indicadores del panorama de clientes"
+      "customer_overview_changed": "Cambió los indicadores del panorama de clientes",
+      "mail_changed": "Cambió el correo de la organización"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -7605,6 +7721,7 @@
       "collection": "colección",
       "audit": "registro de auditoría",
       "theme": "tema",
+      "snippet": "snippet",
       "lake_table": "tabla del lake",
       "webhook": "webhook",
       "customer": "cliente",
@@ -7654,7 +7771,11 @@
       "shared": "abiertos a clientes sin regla",
       "groups": "grupos",
       "moved": "cambió de lugar",
-      "everybody": "abierto a todos"
+      "everybody": "abierto a todos",
+      "server": "servidor",
+      "domains": "dominios",
+      "abilities": "ayuda a administrar",
+      "managers": "quién cuida"
     },
     "values": {
       "viewer": "lector",
@@ -9600,7 +9721,7 @@
       "nav": "Biblioteca",
       "description": "Las métricas y tablas que recomienda la organización.",
       "empty": "La biblioteca está vacía",
-      "emptyHint": "Un administrador pone aquí una métrica, en Configurar, o una tabla, en los metadatos de la conexión.",
+      "emptyHint": "Un administrador o un analista pone aquí una métrica, en Configurar, o una tabla, en los metadatos de la conexión.",
       "tables": "Tablas"
     }
   },

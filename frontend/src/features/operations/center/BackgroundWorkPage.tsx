@@ -12,9 +12,10 @@ import { Listed, Pages, selectClass, SubjectLink } from './parts';
 /** What the organization has done with nobody waiting, and what comes next. */
 export function BackgroundWorkPage() {
   const { t } = useTranslation('operations');
-  const { isAdmin, isPending } = useCurrentRole();
+  const { can, isPending } = useCurrentRole();
+  const allowed = can('monitoring');
   if (isPending) return <Skeleton className="h-60 w-full" />;
-  if (!isAdmin) return <EmptyState title={t('center.adminOnly')} />;
+  if (!allowed) return <EmptyState title={t('center.adminOnly')} />;
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-8">
       <div>

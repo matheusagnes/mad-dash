@@ -21,7 +21,8 @@ const isDate = (type: string) => type === 'date' || type === 'datetime';
 
 function SettingsForm({ metric, onDone }: { metric: OpenMetric; onDone: () => void }) {
   const { t } = useTranslation('metrics');
-  const { isAdmin } = useCurrentRole();
+  const { can } = useCurrentRole();
+  const isAnalyst = can('data');
   const change = useChangeMetric(refOf(metric));
   const [dateField, setDateField] = useState(metric.chosen.dateField ? metric.dateField : null);
   const [dimensions, setDimensions] = useState(
@@ -35,7 +36,7 @@ function SettingsForm({ metric, onDone }: { metric: OpenMetric; onDone: () => vo
       onSubmit={(event) => {
         event.preventDefault();
         change.mutate(
-          { changes: { dateField, dimensions, ...(isAdmin ? { library } : {}) } },
+          { changes: { dateField, dimensions, ...(isAnalyst ? { library } : {}) } },
           {
             onSuccess: () => {
               toast.success(t('settings.saved'));
@@ -82,7 +83,7 @@ function SettingsForm({ metric, onDone }: { metric: OpenMetric; onDone: () => vo
             ))}
         </div>
       </fieldset>
-      {isAdmin && (
+      {isAnalyst && (
         <label className="flex items-start justify-between gap-3 text-sm">
           <span>
             <span className="block font-medium">{t('settings.library')}</span>

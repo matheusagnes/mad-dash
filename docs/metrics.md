@@ -18,8 +18,8 @@ of the library first, then the verified ones. Each has a page of its own, with:
 | Owner | who edits the model | the owner of the model |
 | Date | who edits the model | the first date of the model |
 | Fields to see it by | who edits the model | the texts and the yes-or-no fields of the model |
-| In the library | administrators | not in it |
-| Verified | administrators | the badge of the model does not count as one of its own |
+| In the library | administrators and [analysts](access-groups.md#parts-of-the-administration) | not in it |
+| Verified | administrators and analysts | the badge of the model does not count as one of its own |
 
 The badge of a metric expires like [the one of its model](governance.md#verified-content--and-why-it-expires):
 when the definition of the model changes, whatever the change was.
@@ -44,7 +44,7 @@ were of that period. To calculate with several metrics, write
 ## The library
 
 **Data → Library** (`/library`) has what the organization recommends: metrics, which an
-administrator puts there in **Set up**, on the page of the metric, and tables, in **Settings →
+administrator or an analyst puts there in **Set up**, on the page of the metric, and tables, in **Settings →
 Metadata**. It opens nothing to anybody: each person finds in it only what they may see.
 
 ## The dictionary of a table
@@ -80,8 +80,8 @@ field that have them, and opens the model with that filter.
 |---|---|---|
 | `GET` | `/api/v1/datasets/metrics` | member: `search`, `dataset`, `library`, `verified` |
 | `GET` | `/api/v1/datasets/{ulid}/metrics/{metric}` | member |
-| `PATCH` | `/api/v1/datasets/{ulid}/metrics/{metric}` | who edits the model: `ownerUlid`, `dateField`, `dimensions`; `library` is for administrators |
-| `PUT`, `DELETE` | `/api/v1/datasets/{ulid}/metrics/{metric}/verification` | admin |
+| `PATCH` | `/api/v1/datasets/{ulid}/metrics/{metric}` | who edits the model: `ownerUlid`, `dateField`, `dimensions`; `library` is for an admin or `data` |
+| `PUT`, `DELETE` | `/api/v1/datasets/{ulid}/metrics/{metric}/verification` | admin or `data` |
 | `GET` | `/api/v1/browse/tables/dictionary` | member: `datasource`, `table` |
 | `GET` | `/api/v1/search/records` | member: `q` |
 

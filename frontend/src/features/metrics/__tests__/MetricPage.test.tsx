@@ -80,7 +80,12 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   asked.mockClear();
-  vi.mocked(useCurrentRole).mockReturnValue({ role: 'admin', isAdmin: true, isPending: false });
+  vi.mocked(useCurrentRole).mockReturnValue({
+    role: 'admin',
+    isAdmin: true,
+    can: () => true,
+    isPending: false,
+  });
 });
 
 it('says what the number is, and a name is never HTML', async () => {
@@ -110,7 +115,12 @@ it('saves the date, the fields and the library', async () => {
 });
 
 it('has nothing to change for a reader', async () => {
-  vi.mocked(useCurrentRole).mockReturnValue({ role: 'viewer', isAdmin: false, isPending: false });
+  vi.mocked(useCurrentRole).mockReturnValue({
+    role: 'viewer',
+    isAdmin: false,
+    can: () => false,
+    isPending: false,
+  });
   open({ permissions: { edit: false } });
   expect(await screen.findByText(/Responsável: Ana/)).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Configurar' })).not.toBeInTheDocument();

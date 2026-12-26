@@ -59,6 +59,11 @@ type card struct {
 	dashboard                 string // the only one that it is for, and then its collection is the one of it
 }
 
+type snippet struct {
+	models.SQLSnippet
+	collection string
+}
+
 // folder is a collection, which may be inside of another one.
 type folder struct {
 	models.Collection
@@ -104,7 +109,7 @@ type Content struct {
 	models      *semantic.Code
 	collections *shelf[folder]
 	themes      *shelf[models.Theme]
-	snippets    *shelf[models.SQLSnippet]
+	snippets    *shelf[snippet]
 	terms       *shelf[models.GlossaryTerm]
 	timelines   *shelf[events]
 	cards       *shelf[card]
@@ -155,7 +160,9 @@ func Read(ctx context.Context, may *permissions.Permissions) (*Content, error) {
 	if err != nil {
 		return nil, err
 	}
-	err = each(ctx, tenant.WithTrash[models.SQLSnippet](ctx), func(one *models.SQLSnippet) { c.snippets.put(one.Name, one, one.DeletedAt) })
+	err = each(ctx, tenant.WithTrash[models.SQLSnippet](ctx), func(one *models.SQLSnippet) {
+		c.snippets.put(one.Name, &snippet{*one, c.folderOf(one.CollectionID)}, one.DeletedAt)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -410,8 +417,8 @@ func writeTheme(one *models.Theme) (*ordered.Map, error) {
 	return document("name", one.Name, "look", look), err
 }
 
-func writeSnippet(one *models.SQLSnippet) (*ordered.Map, error) {
-	return document("name", one.Name, "description", one.Description, "sql", one.SQL), nil
+func writeSnippet(one *snippet) (*ordered.Map, error) {
+	return document("name", one.Name, "description", one.Description, "collection", one.collection, "sql", one.SQL), nil
 }
 
 func writeTerm(one *models.GlossaryTerm) (*ordered.Map, error) {

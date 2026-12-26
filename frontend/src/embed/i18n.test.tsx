@@ -19,6 +19,7 @@ describe('embed i18n — resolveLocale', () => {
     expect(resolveLocale('es')).toBe('es');
     expect(resolveLocale('es-MX')).toBe('es');
     expect(resolveLocale('ES-419')).toBe('es');
+    expect(resolveLocale('fr-CA')).toBe('fr');
     expect(resolveLocale('en-GB')).toBe('en');
   });
 
@@ -44,6 +45,7 @@ describe('embed i18n — bundles', () => {
       Object.keys(embedI18n.getResourceBundle(locale, 'embed') as object).sort();
 
     expect(keys('es')).toEqual(keys('pt-BR'));
+    expect(keys('fr')).toEqual(keys('pt-BR'));
     expect(keys('en')).toEqual(keys('pt-BR'));
   });
 });
