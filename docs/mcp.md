@@ -31,7 +31,7 @@ allow it only when you were connecting it.
 | It may | Tools |
 |---|---|
 | Read | Always there |
-| Create and change | Dashboards, cards, models, collections, timelines and the glossary |
+| Create and change | Dashboards, cards, models, collections, timelines and the glossary. Also reading a connected account again |
 | Publish and send | Publishing, links, embeds, what each collection holds, alerts and subscriptions |
 | Delete | To the trash |
 
