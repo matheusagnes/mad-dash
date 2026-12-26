@@ -10,6 +10,7 @@ import {
   Maximize2,
   MoreHorizontal,
   Pencil,
+  Presentation,
   RefreshCw,
   Share2,
 } from 'lucide-react';
@@ -38,6 +39,8 @@ interface Props {
   onExportXlsx: () => void;
   onExportPdf: () => void;
   onPresent: () => void;
+  /** Asks the assistant for a presentation. Absent where there is no assistant. */
+  onTell?: () => void;
   onRefresh: () => void;
   refreshing: boolean;
   pdfProgress: PdfProgress | null;
@@ -56,6 +59,7 @@ export function ViewActions({
   onExportXlsx,
   onExportPdf,
   onPresent,
+  onTell,
   onRefresh,
   refreshing,
   pdfProgress,
@@ -124,6 +128,12 @@ export function ViewActions({
               </DropdownMenuItem>
               <DropdownMenuSeparator />
             </>
+          )}
+          {onTell && (
+            <DropdownMenuItem onSelect={onTell}>
+              <Presentation className="h-4 w-4" />
+              {t('studies:presenting.button')}
+            </DropdownMenuItem>
           )}
           <DropdownMenuItem asChild>
             <Link to={`/dashboards/${dashboardUlid}/versions`}>

@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { PresentDialog } from '@/features/studies/PresentDialog';
 import { SubscriptionsModal } from '@/features/notifications/components/SubscriptionsModal';
 import { useSessionStore } from '@/features/auth/session-store';
 import { useDashboardPdf } from '@/features/exports/useDashboardPdf';
@@ -67,6 +68,7 @@ export function DashboardViewPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [telling, setTelling] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [embedOpen, setEmbedOpen] = useState(false);
   const [subscriptionsOpen, setSubscriptionsOpen] = useState(false);
@@ -314,6 +316,7 @@ export function DashboardViewPage() {
               onExportXlsx={() => void exportXlsx().catch(() => toast.error(t('exportFailed')))}
               onExportPdf={() => void pdf.start(filterValues)}
               onPresent={start}
+              onTell={canEdit && published && !demo ? () => setTelling(true) : undefined}
               onRefresh={() => void refresh()}
               refreshing={refreshing}
               pdfProgress={pdf.progress}
@@ -374,6 +377,10 @@ export function DashboardViewPage() {
           filterDefs={defs}
           onClose={closeExpand}
         />
+      )}
+
+      {telling && (
+        <PresentDialog dashboard={ulid} filters={filterValues} onClose={() => setTelling(false)} />
       )}
 
       {/* Modals mount only while open — their queries fire on demand. */}
