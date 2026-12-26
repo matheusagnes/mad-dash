@@ -209,6 +209,7 @@ type article struct {
 		URL         *string `json:"url"`
 		ConfirmedBy *string `json:"confirmedBy"`
 		Asking      bool    `json:"asking"`
+		Held        bool    `json:"held"`
 		Problems    []struct {
 			Field string `json:"field"`
 			Code  string `json:"code"`

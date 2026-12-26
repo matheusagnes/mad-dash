@@ -272,7 +272,7 @@ func (w *Whole) undo(ctx context.Context) error {
 
 func unconfirm(ctx context.Context, target *models.PostTarget) error {
 	return model.Update(ctx, target, db.Values{
-		"status": models.PostDraft, "digest": nil, "confirmed_by": nil, "confirmed_at": nil, "stage": "", "next_at": nil, "due_at": nil, "error": nil, "error_reason": nil,
+		"status": models.PostDraft, "digest": nil, "confirmed_by": nil, "confirmed_at": nil, "held": false, "stage": "", "next_at": nil, "due_at": nil, "error": nil, "error_reason": nil,
 	})
 }
 

@@ -22,7 +22,7 @@ import {
   useLookAgain,
   useResolve,
 } from './api';
-import { NetworkMark, StatusDot, TITLES } from './Mark';
+import { NetworkMark, shownStatus, StatusDot, TITLES } from './Mark';
 import { Preview } from './Preview';
 import { area, choose } from './styles';
 import { lengthOf, sayProblem, sayReason } from './text';
@@ -81,7 +81,7 @@ export function PlaceCard({
         <h3 id={`${id}-name`} className="min-w-0 flex-1 truncate text-sm font-medium">
           {profile.name}
         </h3>
-        {stored && <StatusDot status={stored.status} />}
+        {stored && <StatusDot status={shownStatus(stored)} />}
       </header>
       {post && stored && <Outcome post={post} place={stored} />}
       <div className="grid gap-4 p-3 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">

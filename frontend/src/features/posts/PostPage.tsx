@@ -12,6 +12,7 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Skeleton } from '@/shared/ui/skeleton';
 import {
+  canBeConfirmed,
   type MediaFile,
   type Network,
   type Post,
@@ -27,7 +28,7 @@ import {
   useSnippets,
 } from './api';
 import { CaptionDialog } from './CaptionDialog';
-import { StatusDot } from './Mark';
+import { shownStatus, shownStatusOf, StatusDot } from './Mark';
 import { MediaField } from './MediaField';
 import { LinksDialog } from './LinksDialog';
 import { Notes } from './Notes';
@@ -159,8 +160,8 @@ function Editor({
   const isClosed = statuses.some((status) => status === 'publishing' || status === 'unknown');
   const isOut = statuses.includes('published');
   const isWaiting = statuses.includes('scheduled');
-  const canGo =
-    post?.places.some((place) => place.status === 'draft' || place.status === 'failed') ?? false;
+  const isHeld = post?.places.some((place) => place.held) ?? false;
+  const canGo = post?.places.some(canBeConfirmed) ?? false;
   const offered = profiles.filter((one) => (one.customer?.ulid ?? '') === draft.customer);
   const media = draft.files
     .map((one) => files.find((file) => file.ulid === one.file))
@@ -209,7 +210,7 @@ function Editor({
         <h1 className="min-w-0 flex-1 basis-56 break-words text-xl font-semibold">
           {post ? post.title || t('untitled') : t('new')}
         </h1>
-        {post && <StatusDot status={post.status} />}
+        {post && <StatusDot status={shownStatusOf(post)} />}
         {post && !isOut && !isClosed && (
           <Button
             variant="ghost"
@@ -258,7 +259,7 @@ function Editor({
       )}
       {isWaiting && post?.publishAt && (
         <p className="rounded-lg border p-3 text-sm">
-          {t(isDirty ? 'confirmedAndChanging' : 'confirmedFor', {
+          {t(isDirty ? 'confirmedAndChanging' : isHeld ? 'held' : 'confirmedFor', {
             at: sayMoment(post.publishAt, i18n.language, zone),
           })}
         </p>
@@ -399,7 +400,8 @@ function Editor({
             .filter((place) => place.profileUlid === null)
             .map((place) => (
               <p key={place.ulid} className="rounded-lg border p-3 text-sm">
-                {t('goneProfile', { name: place.profileName })} <StatusDot status={place.status} />
+                {t('goneProfile', { name: place.profileName })}{' '}
+                <StatusDot status={shownStatus(place)} />
               </p>
             ))}
         </section>

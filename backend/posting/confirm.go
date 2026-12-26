@@ -78,7 +78,7 @@ func Confirm(ctx context.Context, post *models.Post, seen map[string]string) (*W
 				at = *post.PublishAt
 			}
 			err := model.Update(ctx, target.PostTarget, db.Values{
-				"status": models.PostScheduled, "digest": target.Digest, "confirmed_by": tenant.UserID(ctx), "confirmed_at": now, "due_at": at, "next_at": at,
+				"status": models.PostScheduled, "digest": target.Digest, "confirmed_by": tenant.UserID(ctx), "confirmed_at": now, "held": false, "due_at": at, "next_at": at,
 				"stage": "", "attempts": 0, "looks": 0, "reference": nil, "sent_at": nil, "error": nil, "error_reason": nil,
 			})
 			if err != nil {
@@ -119,7 +119,8 @@ func Confirm(ctx context.Context, post *models.Post, seen map[string]string) (*W
 // mayGo refuses what is not what the person saw, or cannot be published.
 func (t *Target) mayGo(ctx context.Context, seen string) error {
 	where := map[string]any{"target": t.ULID, "profile": t.ProfileName}
-	if t.Status != models.PostDraft && t.Status != models.PostFailed {
+	isHeld := t.Status == models.PostScheduled && t.Held
+	if t.Status != models.PostDraft && t.Status != models.PostFailed && !isHeld {
 		return api.Fail(http.StatusConflict, api.PostIsOut, "This place was confirmed before.", where)
 	}
 	if seen != t.Digest {

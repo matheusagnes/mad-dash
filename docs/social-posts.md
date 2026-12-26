@@ -35,8 +35,12 @@ organization and with its brand or the one of the customer.
 
 - **An answer never publishes, schedules or cancels.** It is a note in the post, with the name that the
   person typed and the mark *through the link*. Who made the link is told by email, with the answers of a
-  few minutes together. A scheduled post goes out at its time although a customer asked for a change,
-  so whoever reads the email decides.
+  few minutes together.
+- **A change that is asked for keeps the post in.** When it comes after a person confirmed the post, the
+  post does not go out at its time, and who confirmed it is told at once. They change the post, or confirm
+  it again as it is. If nobody does, it fails with *asked to change*. The same happens when somebody of
+  the team asks, and an approval that comes later does not let the post go: only a person who confirms it
+  does. What the network already has cannot be kept in.
 - An approval is of the content that was on the screen. If it changed meanwhile the page shows it again,
   and a change after the approval ends it.
 - The page does not have the title of the post, what the team says to each other, who confirmed it, nor
@@ -61,6 +65,7 @@ Each page of a post has its own state, so one that failed does not touch the oth
 |---|---|
 | draft, in review, approved | nobody confirmed it. It does not go out |
 | scheduled | a person confirmed it, and it goes out at its time |
+| on hold | it is scheduled, and somebody asked for a change after that. It waits for a person to confirm it again |
 | publishing | the network is taking it |
 | published | it is out, with its address |
 | failed | it is not out, and the studio says why. A person may confirm it again |

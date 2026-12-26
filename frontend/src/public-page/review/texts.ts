@@ -8,7 +8,8 @@ const texts = {
     count_one: '{{count}} publicação para ver',
     count_other: '{{count}} publicações para ver',
     empty: 'Não há mais publicações neste link.',
-    promise: 'Aprovar avisa a equipe que está bom. Nada é publicado por esta página.',
+    promise:
+      'Aprovar avisa a equipe que está bom. Se você pedir um ajuste, a equipe vai olhar de novo antes de publicar. Nada é publicado por esta página.',
     undated: 'Ainda sem data',
     states: {
       waiting: 'Aguardando você',
@@ -39,7 +40,7 @@ const texts = {
     needsText: 'Escreva o que deve mudar ou o seu comentário.',
     sent: {
       approved: 'Aprovação enviada.',
-      changes: 'Pedido de ajuste enviado.',
+      changes: 'Pedido enviado. A equipe vai olhar antes de publicar.',
       comment: 'Comentário enviado.',
     },
     changed: 'A publicação mudou enquanto você olhava. Veja de novo antes de aprovar.',
@@ -54,7 +55,8 @@ const texts = {
     count_one: '{{count}} post to look at',
     count_other: '{{count}} posts to look at',
     empty: 'There are no posts in this link any more.',
-    promise: 'Approving tells the team that it is good. Nothing is published by this page.',
+    promise:
+      'Approving tells the team that it is good. If you ask for a change, the team looks at it again before it is published. Nothing is published by this page.',
     undated: 'No date yet',
     states: {
       waiting: 'Waiting for you',
@@ -85,7 +87,7 @@ const texts = {
     needsText: 'Write what should change, or your comment.',
     sent: {
       approved: 'Approval sent.',
-      changes: 'Request sent.',
+      changes: 'Request sent. The team will look at it before it is published.',
       comment: 'Comment sent.',
     },
     changed: 'The post changed while you looked at it. Look again before you approve.',
@@ -100,7 +102,8 @@ const texts = {
     count_one: '{{count}} publicación para ver',
     count_other: '{{count}} publicaciones para ver',
     empty: 'Ya no hay publicaciones en este enlace.',
-    promise: 'Aprobar avisa al equipo de que está bien. Esta página no publica nada.',
+    promise:
+      'Aprobar avisa al equipo de que está bien. Si pides un cambio, el equipo la mira de nuevo antes de publicarla. Esta página no publica nada.',
     undated: 'Aún sin fecha',
     states: {
       waiting: 'Esperando tu respuesta',
@@ -131,7 +134,7 @@ const texts = {
     needsText: 'Escribe qué debe cambiar o tu comentario.',
     sent: {
       approved: 'Aprobación enviada.',
-      changes: 'Pedido de cambio enviado.',
+      changes: 'Pedido enviado. El equipo la mirará antes de publicarla.',
       comment: 'Comentario enviado.',
     },
     changed: 'La publicación cambió mientras la mirabas. Mírala de nuevo antes de aprobar.',
@@ -146,7 +149,8 @@ const texts = {
     count_one: '{{count}} publication à voir',
     count_other: '{{count}} publications à voir',
     empty: 'Il n’y a plus de publications dans ce lien.',
-    promise: 'Approuver indique à l’équipe que c’est bon. Cette page ne publie rien.',
+    promise:
+      'Approuver indique à l’équipe que c’est bon. Si vous demandez un changement, l’équipe la regarde à nouveau avant de la publier. Cette page ne publie rien.',
     undated: 'Pas encore de date',
     states: {
       waiting: 'En attente de votre avis',
@@ -177,7 +181,7 @@ const texts = {
     needsText: 'Écrivez ce qui doit changer, ou votre commentaire.',
     sent: {
       approved: 'Approbation envoyée.',
-      changes: 'Demande envoyée.',
+      changes: 'Demande envoyée. L’équipe la regardera avant de publier.',
       comment: 'Commentaire envoyé.',
     },
     changed:

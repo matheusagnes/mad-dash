@@ -238,6 +238,7 @@ type PostTarget struct {
 	Digest         *string                    `json:"-"`
 	ConfirmedBy    *int64                     `json:"-"`
 	ConfirmedAt    *time.Time                 `json:"-"`
+	Held           bool                       `json:"-"` // somebody asked for a change after it was confirmed
 	Stage          string                     `json:"-"`
 	NextAt         *time.Time                 `json:"-"` // when a server may take it
 	DueAt          *time.Time                 `json:"-"` // when it has to go out

@@ -11546,6 +11546,7 @@
       "in_review": "In review",
       "approved": "Approved",
       "scheduled": "Scheduled",
+      "held": "On hold",
       "publishing": "Publishing",
       "published": "Published",
       "failed": "Not out",
@@ -11568,6 +11569,7 @@
     "cancel": "Cancel publishing",
     "cancelled": "Cancelled. The post is a draft again.",
     "confirmedFor": "Confirmed for {{at}}. If you change the content or the time, somebody has to confirm it again.",
+    "held": "Somebody asked for a change after this was confirmed, so it does not go out at {{at}}. Read what was asked. Then change the post, or confirm it again as it is.",
     "confirmedAndChanging": "Confirmed for {{at}}. Saving these changes ends the confirmation.",
     "inEach": "In each network",
     "chooseFirst": "Choose where to publish to see how it looks.",
@@ -11676,6 +11678,7 @@
     "reasons": {
       "late": "The server was out at its time, and a late post does not go out by itself. Choose another date and confirm it.",
       "changed": "The content changed after it was confirmed. Look at it and confirm it again.",
+      "asked_to_change": "Somebody asked for a change after it was confirmed. Read what was asked, and confirm it again if you still want it as it is.",
       "archived": "The customer was archived.",
       "off": "The page was turned off or removed.",
       "reconnect": "The account has to be connected again.",
