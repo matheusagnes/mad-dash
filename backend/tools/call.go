@@ -12,6 +12,11 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/content"
+	"app/engine/widget"
+	"app/models"
+	"app/permissions"
+	"app/tenant"
 )
 
 // call is one use of a tool.
@@ -129,9 +134,53 @@ var paged = []Argument{
 	{Name: "page", Type: integer, Description: "The first is 1. `meta` says how many there are."},
 }
 
+// trusted narrows a list to what the organization lets the assistant use.
+func (c *call) trusted(asked arguments) arguments {
+	if tenant.Organization(c).Assistant().OnlyVerified {
+		asked["verified"] = jsontext.Value("true")
+	}
+
+	return asked
+}
+
+// mustBeTrusted looks at the model that the numbers come from. SQL that somebody typed has none.
+func (c *call) mustBeTrusted() error {
+	if !tenant.Organization(c).Assistant().OnlyVerified {
+		return nil
+	}
+	may, err := permissions.Of(c)
+	if err != nil {
+		return err
+	}
+	var badge models.Verification
+	if ulid := c.text("widgetUlid"); ulid != "" {
+		found, err := content.Find[models.Widget](c, may, ulid)
+		if err != nil {
+			return err
+		}
+		if found.DatasetID != nil {
+			dataset, err := content.Query[models.Dataset](c, may).WhereEq("id", *found.DatasetID).Get(c)
+			if err != nil {
+				return err
+			}
+			for i := range dataset {
+				badge = dataset[i].Verification
+			}
+		}
+	} else if ulid := c.text("datasetUlid"); ulid != "" && c.text("kind") != string(widget.SQL) {
+		found, err := content.Find[models.Dataset](c, may, ulid)
+		if err != nil {
+			return err
+		}
+		badge = found.Verification
+	}
+
+	return content.MustBeTrusted(c, badge)
+}
+
 // index is a list with only what helps to choose from it.
 func (c *call) index(name string, handler web.Handler, query url.Values, shown func(jsontext.Value) (jsontext.Value, error)) (any, error) {
-	found, err := c.send(c, request{handler: handler, query: c.page(query)})
+	found, err := c.send(c, request{handler: handler, query: c.page(query), body: c.trusted(arguments{})})
 	if err != nil {
 		return nil, err
 	}

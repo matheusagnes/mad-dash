@@ -55,6 +55,7 @@ var drawings = []Tool{{
 	Minimum:   models.Viewer,
 	Draws:     true,
 	Arguments: append([]Argument{kind, spec, values}, about...),
+	Counts:    true,
 	run: func(c *call) (any, error) {
 		return c.drawn(request{
 			handler: widgets.Preview, limits: []web.Middleware{access.ThrottleQueries{}},
@@ -91,6 +92,7 @@ var drawings = []Tool{{
 	Draws:       true,
 	Arguments: []Argument{drawing, values, {Name: "reading", Type: object, Description: "How to read a table, over all its rows: " +
 		`{"page": 1, "size": 100, "sort": {"column": "revenue", "dir": "desc"}, "where": [{"column": "state", "op": "=", "value": "SP"}]}.`}},
+	Counts: true,
 	run: func(c *call) (any, error) {
 		return c.drawn(request{
 			handler: widgets.Render, limits: []web.Middleware{access.ThrottleRenders{}},
