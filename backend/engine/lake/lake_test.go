@@ -206,7 +206,7 @@ func TestTreatments(t *testing.T) {
 			t.Errorf("%q with %q is for others than %v and %v", c.personal, c.treatment, c.editor, c.admin)
 		}
 	}
-	one, two := &Hider{[]byte("one")}, &Hider{[]byte("two")}
+	one, two := &Hider{Key: []byte("one")}, &Hider{Key: []byte("two")}
 	if one.Code(" Ana@example.com") != one.Code("ana@example.com") || one.Code("ana") == two.Code("ana") || len(one.Code("ana")) != 32 {
 		t.Error("a code has to be the same for the same value, and other for another organization")
 	}
@@ -240,7 +240,7 @@ func TestFilesHaveNothingPersonal(t *testing.T) {
 	file, err := Create(path, []Column{
 		{Name: "id", Type: Bigint}, {Name: `na"me`, Type: Text}, {Name: "price", Type: "DECIMAL(38,2)"}, {Name: "day", Type: Date}, {Name: "ok", Type: Boolean}, {Name: "rate", Type: Double},
 		{Name: "cpf", Type: Text, Treatment: LeaveOut}, {Name: "email", Type: Text, Treatment: Mask}, {Name: "customer", Type: Bigint, Treatment: Code},
-	}, &Hider{[]byte("key")})
+	}, &Hider{Key: []byte("key")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +262,7 @@ func TestFilesHaveNothingPersonal(t *testing.T) {
 	file.Discard()
 	lines := readLines(t, path)
 	want := []string{
-		`{"id":9007199254740993,"na\"me":"a\n\"b\"\\ é \u0000�","price":"123456789012345678901234567890123456.78","day":"2026-01-02","ok":true,"rate":0.1,"email":"j***@example.com","customer":"` + (&Hider{[]byte("key")}).Code("77") + `"}`,
+		`{"id":9007199254740993,"na\"me":"a\n\"b\"\\ é \u0000�","price":"123456789012345678901234567890123456.78","day":"2026-01-02","ok":true,"rate":0.1,"email":"j***@example.com","customer":"` + (&Hider{Key: []byte("key")}).Code("77") + `"}`,
 		`{"id":2,"ok":false}`,
 		`{"id":3,"na\"me":"","rate":1e+300,"email":"","customer":""}`,
 	}

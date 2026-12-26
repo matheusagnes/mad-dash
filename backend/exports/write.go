@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -268,6 +269,13 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 	if isReport {
 		fill = making.report
 	}
+	template, err := templateOf(ctx, card, data, export.Format)
+	if err != nil {
+		return nil, err
+	}
+	if template != nil {
+		fill = func(ctx context.Context) (bool, error) { return false, making.document(ctx, template) }
+	}
 	more, err := fill(ctx)
 	if err := errors.Join(err, file.Close()); err != nil {
 		return nil, err
@@ -284,8 +292,23 @@ type making struct {
 	filters []string       // the ones in effect, in words
 	reader  *locale.Locale // nil for a machine
 	size    *counted
+	to      sheet.Writer // nil for pages
 	rows    int
 	told    time.Time
+}
+
+func (m *making) begin(reader *locale.Locale) sheet.Writer {
+	m.to = sheet.NewWriter(m.size, sheet.Format(m.export.Format), m.export.Title, reader)
+
+	return m.to
+}
+
+func (m *making) fits(headers []string) error {
+	if most, isLimited := columns[sheet.Format(m.export.Format)]; isLimited && len(headers) > most {
+		return api.Fail(http.StatusUnprocessableEntity, api.ExportTooWide, "This kind of file cannot have so many columns.")
+	}
+
+	return nil
 }
 
 // about says that not all of the rows are in the file.
@@ -310,7 +333,11 @@ func (m *making) tell(ctx context.Context) error {
 // wrote counts the rows, and stops when the file is as big as it may be.
 func (m *making) wrote(ctx context.Context, rows int) error {
 	m.rows += rows
-	if m.size.bytes.Load() > services.From(ctx).Settings.Exports.Bytes {
+	size := m.size.bytes.Load()
+	if to, waits := m.to.(interface{ Waiting() int64 }); waits {
+		size += to.Waiting()
+	}
+	if size > services.From(ctx).Settings.Exports.Bytes {
 		return errFull
 	}
 
@@ -337,7 +364,7 @@ func (m *making) table(ctx context.Context) (more bool, err error) {
 		defer page.stop()
 		to = page
 	} else {
-		to = sheet.NewWriter(m.size, sheet.Format(m.export.Format), m.export.Title, m.reader)
+		to = m.begin(m.reader)
 	}
 	if book, about := bookOf(to), m.about(said[language(ctx, m.export)]); book != nil && m.reader != nil && about != "" {
 		if err := book.Text(about); err != nil {
@@ -350,7 +377,7 @@ func (m *making) table(ctx context.Context) (more bool, err error) {
 		table, _ := sheet.Tabulate(some, m.reader)
 		if !hasHeader {
 			hasHeader = true
-			if err := to.Header(table.Headers); err != nil {
+			if err := errors.Join(m.fits(table.Headers), to.Header(table.Headers)); err != nil {
 				return err
 			}
 		}

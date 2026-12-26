@@ -13,11 +13,16 @@ export function RhythmFields({
   value,
   shortest,
   timezone,
+  title,
+  manualHint,
   onChange,
 }: {
   value: Rhythm | null;
   shortest: number;
   timezone: string;
+  /** The words of what is not a table of the lake. */
+  title?: string;
+  manualHint?: string;
   onChange: (rhythm: Rhythm | null) => void;
 }) {
   const { t } = useTranslation('lake');
@@ -38,7 +43,7 @@ export function RhythmFields({
 
   return (
     <fieldset className="flex flex-col gap-3 rounded-lg border border-border p-4">
-      <legend className="px-1 text-sm font-medium">{t('rhythm.title')}</legend>
+      <legend className="px-1 text-sm font-medium">{title ?? t('rhythm.title')}</legend>
       <div className="flex flex-wrap gap-3">
         <div className="flex min-w-48 flex-col gap-1.5">
           <Label htmlFor="lake-kind">{t('rhythm.kind')}</Label>
@@ -126,7 +131,7 @@ export function RhythmFields({
       </div>
       <p className="text-xs text-muted-foreground">
         {value === null
-          ? t('rhythm.manualHint')
+          ? (manualHint ?? t('rhythm.manualHint'))
           : kind !== 'interval' && t('rhythm.zone', { zone })}
       </p>
     </fieldset>

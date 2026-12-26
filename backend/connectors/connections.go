@@ -65,7 +65,7 @@ func invalid(field string) error {
 }
 
 // Connect makes a connection with a key, after the service accepted it.
-func Connect(ctx context.Context, service connector.Connector, name string, fields map[string]string) (*models.ConnectorConnection, error) {
+func Connect(ctx context.Context, link *models.ConnectorLink, service connector.Connector, name string, fields map[string]string) (*models.ConnectorConnection, error) {
 	if err := rowaccess.MustManageSources(ctx); err != nil {
 		return nil, err
 	}
@@ -91,6 +91,10 @@ func Connect(ctx context.Context, service connector.Connector, name string, fiel
 	connection := &models.ConnectorConnection{
 		Connector: spec.Name, Name: titled(name, identity, spec), Identity: nullable(short(identity.Name, 255)), IdentityRef: nullable(short(identity.ID, 255)),
 		Fields: db.NewJSON(shown), Secret: sealed, Status: models.ConnectionActive, AccessUntil: known(tokens.Until), CreatedBy: tenant.Author(ctx),
+	}
+
+	if link != nil {
+		connection.ConnectorLinkID = &link.ID
 	}
 
 	return connection, tenant.Create(ctx, connection)
@@ -235,8 +239,9 @@ func withdraw(ctx context.Context, connection *models.ConnectorConnection) {
 // coming is how long a person has to come back from the service.
 const coming = 15 * time.Minute
 
-// Begin gives the address where the person signs in. With a connection, it is connected again.
-func Begin(ctx context.Context, service connector.Connector, connection *models.ConnectorConnection, name string, fields map[string]string) (string, error) {
+// Begin gives the address where the person signs in. With a connection, it is connected again. The
+// link is the one that they came with, or nil for a member.
+func Begin(ctx context.Context, link *models.ConnectorLink, service connector.Connector, connection *models.ConnectorConnection, name string, fields map[string]string) (string, error) {
 	if err := rowaccess.MustManageSources(ctx); err != nil {
 		return "", err
 	}
@@ -270,6 +275,9 @@ func Begin(ctx context.Context, service connector.Connector, connection *models.
 	if connection != nil {
 		handshake.ConnectorConnectionID = &connection.ID
 	}
+	if link != nil {
+		handshake.ConnectorLinkID = &link.ID
+	}
 	if err := tenant.Create(ctx, handshake); err != nil {
 		return "", err
 	}
@@ -285,11 +293,16 @@ func hashed(text string) string {
 
 // Finish makes the connection of who came back from the service. The state works once, and
 // only for the person and the organization that began: otherwise somebody could send the
-// address to another person, and read their account.
-func Finish(ctx context.Context, state, code string) (*models.ConnectorConnection, error) {
+// address to another person, and read their account. The same goes for a link.
+func Finish(ctx context.Context, link *models.ConnectorLink, state, code string) (*models.ConnectorConnection, error) {
 	strange := api.Fail(http.StatusUnprocessableEntity, api.ConnectorLoginExpired, "Begin again: this sign-in is over, or was begun by somebody else.")
 	mine := func() *model.Builder[models.ConnectorHandshake] {
-		return tenant.Query[models.ConnectorHandshake](ctx).WhereEq("state_hash", hashed(state)).WhereEq("user_id", tenant.UserID(ctx))
+		query := tenant.Query[models.ConnectorHandshake](ctx).WhereEq("state_hash", hashed(state)).WhereEq("user_id", tenant.UserID(ctx))
+		if link == nil {
+			return query.WhereNull("connector_link_id")
+		}
+
+		return query.WhereEq("connector_link_id", link.ID)
 	}
 	handshake, err := mine().Where("expires_at", ">", date.Now(ctx)).First(ctx)
 	if db.IsNotFound(err) {
@@ -348,7 +361,7 @@ func Finish(ctx context.Context, state, code string) (*models.ConnectorConnectio
 		connection := &models.ConnectorConnection{
 			Connector: handshake.Connector, Name: titled(begun.Name, identity, service.Spec()), Identity: nullable(short(identity.Name, 255)), IdentityRef: nullable(short(identity.ID, 255)),
 			Fields: db.NewJSON(begun.Fields), Secret: sealed, OwnApp: own, ClientID: &app.ClientID, Status: models.ConnectionActive,
-			AccessUntil: known(tokens.Until), RenewUntil: lasting(tokens), RenewedAt: &now, CreatedBy: tenant.Author(ctx),
+			AccessUntil: known(tokens.Until), RenewUntil: lasting(tokens), RenewedAt: &now, CreatedBy: tenant.Author(ctx), ConnectorLinkID: handshake.ConnectorLinkID,
 		}
 
 		return connection, tenant.Create(ctx, connection)

@@ -303,7 +303,7 @@ export function CsvUploadDialog({ open, onOpenChange, onUploaded }: Props) {
             <input
               ref={inputRef}
               type="file"
-              accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              accept=".csv,.txt,.xlsx,.xls,.ods"
               className="sr-only"
               aria-label={t('upload.fileLabel')}
               disabled={uploadMutation.isPending}

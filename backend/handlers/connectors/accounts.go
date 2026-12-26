@@ -61,6 +61,9 @@ func IndexAccounts(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if external := r.URL.Query().Get("externalId"); external != "" {
+		accounts = accounts.WhereEq("external_id", external)
+	}
 	found, err := accounts.OrderBy("name").OrderBy("id").Get(r)
 	if err != nil {
 		return web.Fail(err)

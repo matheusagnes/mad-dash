@@ -6,6 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import type { TableAddress } from '@/features/browse/api';
 import { useBrowseTables } from '@/features/browse/queries';
 import { useCurrentRole } from '@/features/organizations/queries';
+import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
@@ -13,6 +14,11 @@ import { businessKitsApi, KIT_IDS, type KitId, type KitPayload } from './api';
 
 const selectClass =
   'h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
+/** Their value is a time, and not money. */
+const TIMED: readonly KitId[] = ['operations', 'tickets'];
+/** Their summary is by month. */
+const MONTHLY: readonly KitId[] = ['invoicing', 'cash', 'people'];
 
 export function BusinessKitsPage() {
   const { t } = useTranslation('kits');
@@ -47,24 +53,27 @@ function KitBuilder() {
     enabled: address !== null,
   });
   const preview = useMutation({ mutationFn: businessKitsApi.preview });
-  const create = useMutation({
-    mutationFn: businessKitsApi.create,
-    onSuccess: (dashboard) => {
-      for (const key of ['dashboards', 'widgets', 'datasets', 'onboarding']) {
-        void queryClient.invalidateQueries({ queryKey: [key] });
-      }
-      void navigate(`/dashboards/${dashboard.ulid}/edit`);
-    },
-  });
-  const labels = Object.fromEntries(
-    ['count', 'sum', 'avg', 'kpis', 'trend', 'breakdown', 'detail'].map((key) => [
-      key,
-      t(`${kit}.labels.${key}`),
-    ]),
-  );
+  const onSuccess = (dashboard: { ulid: string }) => {
+    for (const key of [
+      'dashboards',
+      'widgets',
+      'datasets',
+      'datasources',
+      'browse',
+      'onboarding',
+    ]) {
+      void queryClient.invalidateQueries({ queryKey: [key] });
+    }
+    void navigate(`/dashboards/${dashboard.ulid}/edit`);
+  };
+  const create = useMutation({ mutationFn: businessKitsApi.create, onSuccess });
+  const example = useMutation({ mutationFn: businessKitsApi.example, onSuccess });
+  const labels = t(`${kit}.labels`, { returnObjects: true }) as Record<string, string>;
+  const locale = i18n.resolvedLanguage ?? 'en';
+  const hasMoney = !TIMED.includes(kit);
   const description = [
     t(`${kit}.definition`),
-    t('limits'),
+    t(MONTHLY.includes(kit) ? 'limitsMonthly' : 'limits'),
     t('sourceSummary', { table: address?.table ?? '' }),
     ...(['date', 'value', 'group'] as const)
       .filter((slot) => mapping[slot])
@@ -72,7 +81,7 @@ function KitBuilder() {
     mapping.status
       ? t('filterSummary', { column: mapping.status, value: statusValue })
       : t('allStatuses'),
-    kit !== 'operations' ? t('currencySummary', { currency: currency || t('noCurrency') }) : '',
+    hasMoney ? t('currencySummary', { currency: currency || t('noCurrency') }) : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -82,7 +91,7 @@ function KitBuilder() {
     name: name.trim() || t(`${kit}.title`),
     description,
     labels,
-    locale: i18n.resolvedLanguage ?? 'en',
+    locale,
     readerSource: readerSource.trim(),
     mapping: {
       date: mapping.date,
@@ -91,7 +100,7 @@ function KitBuilder() {
       ...(mapping.status ? { status: mapping.status } : {}),
     },
     ...(mapping.status ? { statusValue } : {}),
-    ...(currency && kit !== 'operations' ? { currency } : {}),
+    ...(currency && hasMoney ? { currency } : {}),
   };
   const reviewed =
     preview.isSuccess && JSON.stringify(preview.variables) === JSON.stringify(payload);
@@ -100,7 +109,7 @@ function KitBuilder() {
     !!mapping.date &&
     !!mapping.value &&
     (!mapping.status || !!statusValue.trim());
-  const busy = preview.isPending || create.isPending;
+  const busy = preview.isPending || create.isPending || example.isPending;
   const selectedKey = address ? JSON.stringify(address) : '';
   const choices = (tables.data?.tables ?? []).flatMap((table) =>
     table.dataSource.ulid
@@ -119,7 +128,7 @@ function KitBuilder() {
         <h1 className="text-2xl font-bold tracking-tight">{t('title')}</h1>
         <p className="mt-2 text-sm text-muted-foreground">{t('subtitle')}</p>
       </header>
-      <fieldset disabled={busy} className="grid gap-3 md:grid-cols-3">
+      <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <legend className="mb-3 font-semibold">{t('chooseKit')}</legend>
         {KIT_IDS.map((id) => (
           <label
@@ -135,6 +144,7 @@ function KitBuilder() {
                 onChange={() => {
                   setKit(id);
                   setName('');
+                  example.reset();
                 }}
               />
               {t(`${id}.title`)}
@@ -143,6 +153,37 @@ function KitBuilder() {
           </label>
         ))}
       </fieldset>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          variant="outline"
+          className="max-sm:min-h-11"
+          disabled={busy}
+          aria-describedby="kit-example-hint"
+          onClick={() =>
+            example.mutate({
+              kit,
+              name: t('exampleName', { kit: t(`${kit}.title`) }),
+              description: t(`${kit}.definition`),
+              labels,
+              locale,
+              readerSource: t('exampleSource'),
+            })
+          }
+        >
+          {example.isPending && (
+            <Loader2 aria-hidden className="h-4 w-4 animate-spin motion-reduce:animate-none" />
+          )}
+          {t('example')}
+        </Button>
+        <p id="kit-example-hint" className="min-w-0 flex-1 text-sm text-muted-foreground">
+          {t('exampleHint')}
+        </p>
+        {example.isError && (
+          <p role="alert" className="w-full text-sm text-destructive">
+            {errorText(example.error, t('createError'))}
+          </p>
+        )}
+      </div>
       <section className="rounded-xl border border-border bg-card p-5">
         <h2 className="font-semibold">{t('chooseData')}</h2>
         <p className="my-2 text-sm text-muted-foreground">{t(`${kit}.grain`)}</p>
@@ -287,7 +328,7 @@ function KitBuilder() {
                   <p className="text-xs text-muted-foreground">{t('statusHelp')}</p>
                 </div>
               )}
-              {kit !== 'operations' && (
+              {hasMoney && (
                 <div className="space-y-2">
                   <Label htmlFor="kit-currency">{t('currency')}</Label>
                   <select

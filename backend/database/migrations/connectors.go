@@ -21,6 +21,24 @@ func connectorTables(ctx context.Context) error {
 
 			table.Unique("organization_id", "app")
 		}},
+		table{"connector_links", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.Char("token_hash").Length(64).Unique()
+			table.String("name").Length(120)
+			table.String("external_id").Length(120)
+			table.JSON("connectors")
+			// Without references: a link stays until its connections are released, whoever is gone.
+			table.BigInteger("customer_id").Nullable()
+			table.Integer("every_hours").Default(24)
+			table.Text("return_url").Nullable()
+			table.BigInteger("created_by")
+			table.Timestamp("expires_at").Index()
+			table.Timestamps()
+
+			table.Index("organization_id", "external_id")
+		}},
 		table{"connector_connections", func(table *schema.Blueprint) {
 			table.ID()
 			table.ULID("ulid").Unique()
@@ -41,6 +59,7 @@ func connectorTables(ctx context.Context) error {
 			table.Timestamp("renew_until").Nullable()
 			table.Timestamp("renewed_at").Nullable()
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.ForeignID("connector_link_id").Nullable().Constrained().NullOnDelete()
 			table.Timestamps()
 
 			table.Index("organization_id", "name")
@@ -53,6 +72,7 @@ func connectorTables(ctx context.Context) error {
 			table.Char("state_hash").Length(64).Unique()
 			table.String("connector").Length(40)
 			table.ForeignID("connector_connection_id").Nullable().Constrained().CascadeOnDelete()
+			table.ForeignID("connector_link_id").Nullable().Constrained().CascadeOnDelete()
 			table.Text("secret")
 			table.Timestamp("expires_at").Index()
 			table.Timestamps()
@@ -73,12 +93,14 @@ func connectorTables(ctx context.Context) error {
 			table.Integer("every_hours").Default(24)
 			table.Boolean("enabled").Default(true)
 			table.Timestamp("next_at").Nullable().Index()
+			table.String("external_id").Length(120).Nullable()
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.Timestamps()
 
 			table.Unique("data_source_id", "connector", "reference")
 			table.Index("connector_connection_id")
 			table.Index("organization_id", "name")
+			table.Index("organization_id", "external_id")
 		}},
 		table{"connector_tables", func(table *schema.Blueprint) {
 			table.ID()

@@ -17,7 +17,7 @@ type file struct{}
 
 func (file) Spec() *Spec {
 	return &Spec{
-		Name: "file", Title: "CSV, XLSX", Category: Files, Docs: "https://www.rfc-editor.org/rfc/rfc4180",
+		Name: "file", Title: "CSV, XLSX, ODS, XLS", Category: Files, Docs: "https://www.rfc-editor.org/rfc/rfc4180",
 		Auth: Auth{Fields: atAnAddress()}, Hours: 1,
 	}
 }
@@ -79,6 +79,12 @@ func (s *Session) book(ctx context.Context, file *fetched) (*intake.Book, error)
 	switch {
 	case bytes.HasPrefix(start, []byte("PK\x03\x04")):
 		format = intake.XLSX
+		// The first thing inside of an ODS is its type, and it is not compressed.
+		if bytes.Contains(start, []byte("application/vnd.oasis.opendocument.spreadsheet")) {
+			format = intake.ODS
+		}
+	case bytes.HasPrefix(start, []byte("\xd0\xcf\x11\xe0")):
+		format = intake.XLS
 	case isPage(start):
 		return nil, fail(Unexpected, "page") // most likely the one that asks for a password
 	}

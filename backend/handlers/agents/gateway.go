@@ -92,7 +92,7 @@ func (m *may) refuses(tool *tools.Tool) string {
 	switch {
 	case m.token.Scopes != nil && !slices.Contains(m.token.Scopes.V, string(tool.Scope())):
 		return "insufficient_scope"
-	case m.token.Scopes == nil && m.token.AllowedTools == nil && tool.Destructive,
+	case m.token.Scopes == nil && m.token.AllowedTools == nil && tool.MustBeChosen(),
 		m.token.AllowedTools != nil && !slices.Contains(m.token.AllowedTools.V, tool.Name):
 		return "tool_not_allowed"
 	case m.group != nil && !slices.Contains(m.group, tool.Name):

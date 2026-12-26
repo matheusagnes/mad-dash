@@ -403,7 +403,7 @@ func TestOnlyTheSitesOfADashboardShowIt(t *testing.T) {
 
 func TestThePagesOnlyRunWhatIsOurs(t *testing.T) {
 	home := t.TempDir()
-	for _, name := range []string{"index.html", "embed.html", "public.html", "embed-demo.html"} {
+	for _, name := range []string{"index.html", "embed.html", "inside.html", "public.html", "embed-demo.html"} {
 		if err := os.MkdirAll(filepath.Join(home, "frontend"), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -431,7 +431,7 @@ func TestThePagesOnlyRunWhatIsOurs(t *testing.T) {
 	}
 	const captcha = " https://challenges.cloudflare.com"
 	for path, scripts := range map[string]string{
-		"/": "'self'" + captcha, "/dashboards/1": "'self'" + captcha, "/embed.html": "'self'", "/p/" + strings.Repeat("0", 64): "'self'", "/embed-demo.html": "'self'",
+		"/": "'self'" + captcha, "/dashboards/1": "'self'" + captcha, "/embed.html": "'self'", "/p/" + strings.Repeat("0", 64): "'self'", "/embed-demo.html": "'self'", "/inside.html": "'self'",
 	} {
 		if got := policy(path, "")["script-src"]; got != scripts {
 			t.Errorf("%s runs scripts of %q, want %q", path, got, scripts)
@@ -444,6 +444,8 @@ func TestThePagesOnlyRunWhatIsOurs(t *testing.T) {
 		{"/embed.html", ""}:                                           "'self' https://shop.example",
 		{"/embed.html", "https://erp.example/a?b"}:                    "'self' https://shop.example https://erp.example",
 		{"/embed.html?host=https://erp.example", ""}:                  "'self' https://shop.example https://erp.example",
+		{"/inside.html?host=https://erp.example", ""}:                 "'self' https://shop.example https://erp.example",
+		{"/inside.html?host=https://evil.example", ""}:                "'self' https://shop.example",
 		{"/embed.html?host=https://evil.example", ""}:                 "'self' https://shop.example",
 		{"/embed.html?host=https://erp.example%3Bscript-src%20*", ""}: "'self' https://shop.example",
 	} {

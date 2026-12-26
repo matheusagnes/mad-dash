@@ -102,6 +102,21 @@ var drawings = []Tool{{
 		})
 	},
 }, {
+	Name: "list_figures",
+	Description: "The numbers of a saved widget that a text of a dashboard or of a document can tell, with the name of each one: the total, the largest, " +
+		"the change. A text names them, and never has the number typed in it. See mad-dash://reference/dashboard-layout.",
+	Minimum:   models.Viewer,
+	Arguments: []Argument{drawing, values},
+	Counts:    true,
+	run: func(c *call) (any, error) {
+		found, err := c.send(c, request{
+			handler: widgets.Figures, limits: []web.Middleware{access.ThrottleRenders{}},
+			path: at(c.text("widgetUlid")), body: c.only("params"),
+		})
+
+		return map[string]any{"series": found.Data}, err
+	},
+}, {
 	Name: "delete_widget",
 	Description: "Move a widget to the trash and take it off the drafts that use it. A person can bring it back for some weeks, " +
 		"but not to its places.",

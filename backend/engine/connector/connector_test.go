@@ -1,6 +1,8 @@
 package connector
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -8,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -423,6 +426,43 @@ func TestASheetAtAnAddress(t *testing.T) {
 	s.FileBytes, body = 10, "Cidade,Valor,Data\n"
 	if _, _, err := read(t, file{}, s, options, nil); !Is(err, TooLarge) {
 		t.Error(err)
+	}
+}
+
+func TestTheKindsOfASheetAtAnAddress(t *testing.T) {
+	old, err := os.ReadFile("../intake/testdata/old.xls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document bytes.Buffer
+	archive := zip.NewWriter(&document)
+	for _, part := range [][2]string{
+		{"mimetype", "application/vnd.oasis.opendocument.spreadsheet"},
+		{"META-INF/manifest.xml", `<m:manifest xmlns:m="urn:m"/>`},
+		{"content.xml", `<o:d xmlns:o="urn:o" xmlns:t="urn:t" xmlns:x="urn:x"><t:table t:name="One">` +
+			`<t:table-row><t:table-cell o:value-type="string"><x:p>Cidade</x:p></t:table-cell></t:table-row>` +
+			`<t:table-row><t:table-cell o:value-type="string"><x:p>Recife</x:p></t:table-cell></t:table-row></t:table></o:d>`},
+	} {
+		file, err := archive.CreateHeader(&zip.FileHeader{Name: part[0], Method: zip.Store})
+		if err != nil {
+			t.Fatal(err)
+		}
+		file.Write([]byte(part[1]))
+	}
+	archive.Close()
+
+	var body []byte
+	f := serve(t, func(w http.ResponseWriter, r *http.Request) { w.Write(body) })
+	s := f.session(map[string]string{"url": f.URL + "/sales"}) // its name says nothing
+	for _, one := range []struct {
+		file          []byte
+		column, first string
+	}{{old, "Produto", "Café"}, {document.Bytes(), "Cidade", "Recife"}} {
+		body = one.file
+		options := map[string]any{"table": "sales", "columns": []any{map[string]any{"name": "a", "from": one.column, "type": "text"}}}
+		if rows, _, err := read(t, file{}, s, options, nil); err != nil || len(rows) == 0 || rows[0] != one.first {
+			t.Errorf("%s: %q %v", one.column, rows, err)
+		}
 	}
 }
 

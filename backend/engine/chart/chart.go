@@ -56,7 +56,7 @@ type Dress struct {
 
 func (d *Dress) letters() *font.Font {
 	if d.Font == nil {
-		return font.Inter()
+		return font.Ours()
 	}
 
 	return d.Font
@@ -102,6 +102,8 @@ type Asking struct {
 	Filters any            `json:"filters"`
 	Values  map[string]any `json:"values"` // by the key of the filter
 	Texts   []Text         `json:"texts"`
+	// Figures are the numbers in the texts, by name. One that is not here has none for the reader.
+	Figures map[string]string `json:"figures,omitzero"`
 	// Conditions are the ones that somebody chose in a table: a list of label, type, op and value.
 	Conditions any `json:"conditions,omitzero"`
 	// Dress has the color of a callout.
@@ -165,7 +167,7 @@ func (p *Painter) start() (*engine, error) {
 		return nil, fmt.Errorf("chart: %w", err)
 	}
 	vm := goja.New()
-	e := &engine{vm: vm, font: font.Inter()}
+	e := &engine{vm: vm, font: font.Ours()}
 	// The drawing ends when it returns: nothing waits for a clock.
 	noop := func(goja.FunctionCall) goja.Value { return vm.ToValue(0) }
 	err = errors.Join(
@@ -199,10 +201,11 @@ func (p *Painter) Card(ctx context.Context, b block.Block, look Look) (*Drawn, e
 		Refused string `json:"refused"`
 	}
 	var outlines jsontext.Value
-	if drawing, ok := b.(*block.BrazilMap); ok {
-		if region := places.Of(drawing.Region); region != nil {
-			outlines = region.File
-		}
+	switch b := b.(type) {
+	case *block.BrazilMap:
+		outlines = outlinesOf(b.Region)
+	case *block.PointsMap:
+		outlines = outlinesOf(b.Region)
 	}
 	err := p.ask(ctx, look.letters(), func(e *engine) goja.Callable { return e.card }, map[string]any{
 		"block": b, "style": look.Style, "width": look.Width, "height": look.Height, "locale": look.Locale, "theme": look.theme(), "formats": look.Formats,
@@ -217,6 +220,16 @@ func (p *Painter) Card(ctx context.Context, b block.Block, look Look) (*Drawn, e
 	}
 
 	return &drawn.Drawn, nil
+}
+
+// outlinesOf is nil for the states of Brazil, which the script has, and for a map of an
+// organization, which is in its block.
+func outlinesOf(region string) jsontext.Value {
+	if known := places.Of(region); known != nil {
+		return known.File
+	}
+
+	return nil
 }
 
 // Words says what a dashboard shows besides its cards.

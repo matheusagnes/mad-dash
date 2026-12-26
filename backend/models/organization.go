@@ -24,6 +24,8 @@ type Organization struct {
 	PlanCode    string  `json:"-" db:",default"`
 	Settings    *string `json:"-"`
 	CachePolicy *string `json:"-"` // JSON
+	// ReferralCode is in the link that it shares, once it wants to.
+	ReferralCode *string `json:"-"`
 	// CacheClearedAt is when somebody asked for numbers of now: older answers are not given again.
 	CacheClearedAt *time.Time `json:"-"`
 	Timezone       *string    `json:"-"`

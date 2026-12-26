@@ -211,7 +211,8 @@ func toPeople(ctx context.Context, by *int64, send func(mails.Brand, *models.Use
 	return errors.Join(failed...)
 }
 
-// Prune forgets the runs that are too old to matter, and the sign-ins that nobody finished.
+// Prune forgets the runs that are too old to matter, the sign-ins that nobody finished, and the
+// credentials that came with a link and that nothing uses.
 func Prune(ctx context.Context) error {
 	now := date.Now(ctx)
 	old := now.Add(-services.From(ctx).Settings.HistoryAge)
@@ -220,6 +221,9 @@ func Prune(ctx context.Context) error {
 		return err
 	}
 	_, err = tenant.Unscoped[models.ConnectorHandshake]("only the ones that are over").Where("expires_at", "<", now).Delete(ctx)
+	if err != nil {
+		return err
+	}
 
-	return err
+	return releaseIdle(ctx, now)
 }

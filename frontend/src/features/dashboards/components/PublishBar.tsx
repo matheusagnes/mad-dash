@@ -13,6 +13,7 @@
 import { Check, ChevronDown, Loader2, Rocket } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useReach } from '@/features/organizations/queries';
 import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { Button } from '@/shared/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
@@ -42,6 +43,7 @@ function namesFrom(
 
 export function PublishBar({ dashboard, beforePublish }: Props) {
   const { t } = useTranslation('dash');
+  const { inside } = useReach();
   const [expanded, setExpanded] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
 
@@ -147,6 +149,7 @@ export function PublishBar({ dashboard, beforePublish }: Props) {
         changes={changes}
         changesState={state}
         names={names}
+        template={dashboard.template && inside === null}
       />
     </div>
   );

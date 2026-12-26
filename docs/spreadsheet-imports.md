@@ -1,7 +1,7 @@
 # Spreadsheet imports and recurring updates
 
 Open **Connections → Upload spreadsheet**, or use the first-run spreadsheet
-action. The same dialog accepts UTF-8 CSV and XLSX files. For a workbook, select
+action. The same dialog accepts UTF-8 CSV, XLSX, ODS and the XLS of Excel 97 to 2003. For a workbook, select
 the worksheet containing your table; its first non-empty row supplies headers.
 
 A file that stays at an address (a site, FTP, FTPS or SFTP) can be read by itself from time to time: see

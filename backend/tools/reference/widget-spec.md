@@ -197,6 +197,7 @@ country. With SQL that is `splitCol`, the column whose values are the series.
 | heatmap | `{xCol, yCol, valueCol}` |
 | calendar | `{xCol, valueCol}`, where xCol is a day |
 | map_br | `{labelCol, valueCol}`, where labelCol is a state of Brazil: SP, São Paulo or 35. With `style.region: "SP"` it is a municipality of that state: Campinas, Campinas - SP or 3509502 |
+| map_points | `{latCol, lngCol, labelCol?, valueCol?}`, in degrees, or `{postalCol, labelCol?, valueCol?}` with a CEP, when the installation has a table of them |
 | treemap, sunburst | `{levels: [col, …], valueCol}`, from the largest group to the smallest |
 | sankey | `{labelCol, toCol, valueCol}`: from, to and how much |
 | boxplot | `{labelCol, valueCol}`. Each row is one number: group by something else too, such as the order |
@@ -230,6 +231,9 @@ is for one column each.
 - **kpis, trend, gauge, progress, table**: `goals` too. `of` says which number of kpis or which
   column of a table it is for, and a table gets a column with how much of the goal each row is.
   A goal without a `label` is called "Goal": readers never see the name of its column.
+- **kpis**: `mix: {formula: "revenue / spend", cards: {spend: ulid}, label, format}` in `style` makes
+  one number with the ones of up to 10 other widgets, by the names given in `cards` and the metrics
+  of this one. It has no `goals`.
 - In a widget of a model without `steps`, `{set: ulid, label}` is a goal of the organization, from `list_goals`:
   each year, month or day of the query gets its own number. It is for the metric that the goal is
   of, and is left out when the query is not by one of those periods.
@@ -244,12 +248,16 @@ is for one column each.
 - **bars, area**: `percent: true` makes 100% of each category.
 - **waterfall**: `order: [label, …]`, `totalLabel`, `invert` (going up is bad). `order` works in every
   chart with labels.
-- **map_br**: `region`, the abbreviation of a state, shows its municipalities in place of the states.
-- **heatmap, calendar, map_br**: `scale: intensity|good_bad`, `middle`, `min`, `max`, `invert`.
+- **map_br, map_points**: `region` is the abbreviation of a state for its municipalities, `SP-micro` for
+  its microregions, `BR-micro` for the ones of the country, `world` for the countries, or the ULID of a map of the organization. Without it the map has the states of
+  Brazil, and one of points shows the world when some point is out of Brazil.
+- **map_points**: `cells`, from 10 to 100, puts the points together in that many squares across the
+  map, with the sum of their numbers or how many they are.
+- **heatmap, calendar, map_br, map_points**: `scale: intensity|good_bad`, `middle`, `min`, `max`, `invert`.
 - `legend: auto|bottom|right|off` and `showValues`.
 
 - **trend**: `variant: "kpi"` (a card with the last value, how much it moved and a small
-  chart), `spark: line|area|none`, `accent` (a color of CSS; `var(--c-1)` to `var(--c-6)`
+  chart), `spark: line|area|none`, `accent` (the color of the small chart, of CSS; `var(--c-1)` to `var(--c-6)`
   follow the dark mode), `caption`, `info`, `invert` (going up is bad).
 - **kpis**: `variant: "boxed"`, `columns` 1 to 6, `emptyText`, `invert` (going up is bad).
 - **stages**: steps in order, with what changes between them. `annotate` is

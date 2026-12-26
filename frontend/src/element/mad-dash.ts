@@ -5,10 +5,19 @@
  *   <script src="https://dash.example.com/embed.js" async></script>
  *   <mad-dash dashboard="01J…" token-url="/analytics/token"></mad-dash>
  *
- * The page's own server answers token-url, as docs/embedding.md tells.
+ * `<mad-dash-pages>` is all that one person sees, with folders:
+ *
+ *   <mad-dash-pages sign-in-url="/analytics/sign-in"></mad-dash-pages>
+ *
+ * The page's own server answers both addresses, as docs/embedding.md tells.
  */
 import { EmbedHost, embedUrl, type HostOptions } from '../../../packages/mad-dash-react/src/host';
-import type { MadDashFilters, MadDashTheme } from '../../../packages/mad-dash-react/src/protocol';
+import { PagesHost, pagesUrl, type PagesOptions } from '../../../packages/mad-dash-react/src/pages';
+import type {
+  MadDashFilters,
+  MadDashHooks,
+  MadDashTheme,
+} from '../../../packages/mad-dash-react/src/protocol';
 import type {
   MadDashTokenProvider,
   MadDashTokenResult,
@@ -25,7 +34,7 @@ function csrf(address: URL): Record<string, string> {
   return token && address.origin === window.location.origin ? { 'X-CSRF-TOKEN': token } : {};
 }
 
-async function ask(url: string, about: object): Promise<string | MadDashTokenResult> {
+async function ask<T>(url: string, about: object): Promise<T> {
   const address = new URL(url, window.location.href);
   const response = await fetch(address, {
     method: 'POST',
@@ -38,10 +47,24 @@ async function ask(url: string, about: object): Promise<string | MadDashTokenRes
     body: JSON.stringify(about),
   });
   if (!response.ok) throw new Error(`${address.pathname} answered ${response.status}`);
-  const answer = (await response.json()) as MadDashTokenResult & { data?: MadDashTokenResult };
+  const answer = (await response.json()) as T & { data?: T };
   // The answer of mad-dash as it came, or only what is inside of it.
   return answer.data ?? answer;
 }
+
+function sandboxed(): HTMLIFrameElement {
+  const iframe = document.createElement('iframe');
+  // allow-same-origin is about the iframe and its own server, never this page.
+  iframe.setAttribute(
+    'sandbox',
+    'allow-scripts allow-same-origin allow-popups allow-forms allow-downloads',
+  );
+  Object.assign(iframe.style, { display: 'block', width: '100%', border: '0' });
+  return iframe;
+}
+
+const baseOf = (element: HTMLElement): string =>
+  element.getAttribute('base-url') ?? here.replace(/\/[^/]*$/, '');
 
 export class MadDashElement extends HTMLElement {
   static observedAttributes = [
@@ -54,34 +77,43 @@ export class MadDashElement extends HTMLElement {
     'accent',
     'locale',
     'filters',
+    'hooks',
     'min-height',
     'title',
   ];
 
-  private readonly iframe = document.createElement('iframe');
+  private readonly iframe = sandboxed();
   private host: EmbedHost | null = null;
   private isWaiting = false;
   private height = 0;
-  private given: { filters?: MadDashFilters; token?: string | MadDashTokenProvider } = {};
+  private given: {
+    filters?: MadDashFilters;
+    hooks?: MadDashHooks;
+    token?: string | MadDashTokenProvider;
+  } = {};
 
   constructor() {
     super();
-    // allow-same-origin is about the iframe and its own server, never this page.
-    this.iframe.setAttribute(
-      'sandbox',
-      'allow-scripts allow-same-origin allow-popups allow-forms allow-downloads',
-    );
-    Object.assign(this.iframe.style, { display: 'block', width: '100%', border: '0' });
     this.attachShadow({ mode: 'open' }).append(this.iframe);
   }
 
   /** Values for the filters, as an object. The attribute takes the same as JSON. */
   get filters(): MadDashFilters | undefined {
-    return this.given.filters ?? this.written();
+    return this.given.filters ?? this.written<MadDashFilters>('filters');
   }
 
   set filters(filters: MadDashFilters | undefined) {
     this.given.filters = filters;
+    this.change();
+  }
+
+  /** What the page does in place of the iframe, as an object. The attribute takes JSON. */
+  get hooks(): MadDashHooks | undefined {
+    return this.given.hooks ?? this.written<MadDashHooks>('hooks');
+  }
+
+  set hooks(hooks: MadDashHooks | undefined) {
+    this.given.hooks = hooks;
     this.change();
   }
 
@@ -97,7 +129,7 @@ export class MadDashElement extends HTMLElement {
 
   connectedCallback(): void {
     // What a framework wrote before this file arrived is on the element, over the accessors.
-    for (const name of ['filters', 'token'] as const) {
+    for (const name of ['filters', 'hooks', 'token'] as const) {
       if (!Object.hasOwn(this, name)) continue;
       const value = this[name];
       delete (this as Partial<Record<typeof name, unknown>>)[name];
@@ -131,7 +163,7 @@ export class MadDashElement extends HTMLElement {
   }
 
   private get base(): string {
-    return this.getAttribute('base-url') ?? here.replace(/\/[^/]*$/, '');
+    return baseOf(this);
   }
 
   private draw(): void {
@@ -150,11 +182,11 @@ export class MadDashElement extends HTMLElement {
     this.iframe.style.height = `${Math.max(this.height, least)}px`;
   }
 
-  private written(): MadDashFilters | undefined {
-    const text = this.getAttribute('filters');
+  private written<T>(name: string): T | undefined {
+    const text = this.getAttribute(name);
     if (!text) return undefined;
     try {
-      return JSON.parse(text) as MadDashFilters;
+      return JSON.parse(text) as T;
     } catch {
       return undefined;
     }
@@ -165,7 +197,8 @@ export class MadDashElement extends HTMLElement {
     const accent = this.getAttribute('accent') ?? undefined;
     const url = this.getAttribute('token-url');
     const widget = this.getAttribute('widget') ?? undefined;
-    const provider: MadDashTokenProvider = ({ dashboard }) => ask(url ?? '', { dashboard, widget });
+    const provider: MadDashTokenProvider = ({ dashboard }) =>
+      ask<string | MadDashTokenResult>(url ?? '', { dashboard, widget });
     const theme: MadDashTheme = {};
     if (mode === 'light' || mode === 'dark') theme.mode = mode;
     if (accent) theme.accent = accent;
@@ -178,11 +211,13 @@ export class MadDashElement extends HTMLElement {
       theme: Object.keys(theme).length > 0 ? theme : undefined,
       locale: this.getAttribute('locale') ?? undefined,
       filters: this.filters,
+      hooks: this.hooks,
       onReady: () => this.tell('ready'),
       onLoad: (loaded) => this.tell('load', loaded),
       onError: (error) => this.tell('error', error),
       onFilterChange: (filters) => this.tell('filterchange', filters),
       onNavigate: (target) => this.tell('navigate', target),
+      onClick: (point) => this.tell('pointclick', point),
       onHeight: (height) => {
         this.height = height;
         this.draw();
@@ -195,4 +230,63 @@ export class MadDashElement extends HTMLElement {
   }
 }
 
+/** The pages of the product, for the person that the server of the page says who is. */
+export class MadDashPagesElement extends HTMLElement {
+  static observedAttributes = ['sign-in-url', 'dashboard', 'base-url', 'mode', 'locale', 'height'];
+
+  private readonly iframe = sandboxed();
+  private host: PagesHost | null = null;
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open' }).append(this.iframe);
+  }
+
+  connectedCallback(): void {
+    if (this.style.display === '') this.style.display = 'block';
+    this.host = new PagesHost(() => this.iframe, this.options());
+    this.host.connect();
+    this.draw();
+  }
+
+  disconnectedCallback(): void {
+    this.host?.disconnect();
+    this.host = null;
+  }
+
+  attributeChangedCallback(): void {
+    if (!this.host) return;
+    this.host.update(this.options());
+    this.draw();
+  }
+
+  private options(): PagesOptions {
+    const mode = this.getAttribute('mode');
+    return {
+      baseUrl: baseOf(this),
+      signIn: () => ask<string | { jwt: string }>(this.getAttribute('sign-in-url') ?? '', {}),
+      dashboard: this.getAttribute('dashboard') ?? undefined,
+      theme: mode === 'light' || mode === 'dark' ? { mode } : undefined,
+      locale: this.getAttribute('locale') ?? undefined,
+      onLoad: () => this.dispatchEvent(new CustomEvent('load')),
+      onError: (detail) => this.dispatchEvent(new CustomEvent('error', { detail })),
+    };
+  }
+
+  private draw(): void {
+    let address: string;
+    try {
+      address = new URL(pagesUrl(baseOf(this))).href;
+    } catch {
+      return; // PagesHost says that it is not an address
+    }
+    if (this.iframe.src !== address) this.iframe.src = address;
+    this.iframe.title = this.getAttribute('title') ?? 'mad-dash';
+    this.iframe.style.height = `${Number(this.getAttribute('height')) || 720}px`;
+  }
+}
+
 if (!customElements.get('mad-dash')) customElements.define('mad-dash', MadDashElement);
+if (!customElements.get('mad-dash-pages')) {
+  customElements.define('mad-dash-pages', MadDashPagesElement);
+}

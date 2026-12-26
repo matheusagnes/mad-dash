@@ -120,6 +120,8 @@ export function chartHit(
     case 'pie':
     case 'map_br':
       return toHit(block.data[dataIndex]?.k);
+    case 'map_points':
+      return toHit(block.pins[dataIndex]?.k);
     case 'funnel':
     case 'waterfall':
       return toHit(block.steps[dataIndex]?.k);

@@ -8,7 +8,7 @@ use those tables like any others. This is about services; for databases, see
 | Service | How it connects | What a person chooses |
 |---|---|---|
 | API (JSON) | an address, with or without a key | where the list is, the columns, the pages |
-| CSV and XLSX at an address | [an address](#a-spreadsheet-at-an-address) of `https`, `http`, `sftp`, `ftps` or `ftp`, with or without a key | the sheet and the columns |
+| CSV, XLSX, ODS and XLS at an address | [an address](#a-spreadsheet-at-an-address) of `https`, `http`, `sftp`, `ftps` or `ftp`, with or without a key | the sheet and the columns |
 | Meta Ads | signing in to Facebook, only to read | the ad accounts, and how purchases and leads are counted |
 | Instagram | signing in to Facebook, only to read | the professional profiles of the pages of the person |
 | Facebook | signing in to Facebook, only to read | the pages |
@@ -62,7 +62,8 @@ testing only takes the people that it lists, and its access ends after seven day
 
 ## Who may do what
 
-- Only a person connects. A key of the API or a token of an agent cannot.
+- Only a person connects. A key of the API or a token of an agent cannot. A key may ask somebody
+  outside to do it, with a [link](accounts-api.md).
 - A connection is seen by who made it and by administrators. Nobody else chooses what is read
   through it: an editor of the tables renames an account, changes how often it is read, pauses
   it, stops reading personal columns and removes it, and cannot point it at another
@@ -105,7 +106,7 @@ An account that is removed takes its rows with it.
 
 ## A spreadsheet at an address
 
-The connector **CSV, XLSX** reads a file from time to time, as the [spreadsheets that people send](spreadsheet-imports.md)
+The connector **CSV, XLSX, ODS, XLS** reads a file from time to time, as the [spreadsheets that people send](spreadsheet-imports.md)
 are read, with the same limits of size, rows and columns. A file has two minutes to come.
 
 | Address | How to sign in | The path |

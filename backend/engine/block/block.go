@@ -308,6 +308,9 @@ type TableRows struct {
 	keys  []string
 }
 
+// RowsOf are the ones of a table that is not the answer of a query. The keys are the ones of its columns.
+func RowsOf(keys []string, cells [][]any) TableRows { return TableRows{cells, keys} }
+
 func (r TableRows) MarshalJSONTo(encoder *jsontext.Encoder) error {
 	names := make([]jsontext.Token, len(r.keys))
 	seen := map[string]bool{}

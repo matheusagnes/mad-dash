@@ -148,6 +148,7 @@ const SERVER_TYPES = new Set<BlockType>([
   'heatmap',
   'calendar',
   'map_br',
+  'map_points',
   'radar',
   'treemap',
   'sunburst',

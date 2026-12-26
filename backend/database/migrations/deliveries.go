@@ -35,6 +35,7 @@ func deliveryTables(ctx context.Context) error {
 			table.Timestamp("last_delivery_at").Nullable()
 			table.Text("last_error").Nullable()
 			table.Timestamp("last_error_at").Nullable()
+			table.Timestamp("heard_at").Nullable()
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.Timestamps()
 			table.SoftDeletes()
@@ -44,17 +45,45 @@ func deliveryTables(ctx context.Context) error {
 			table.Index("organization_id", "type")
 			table.Index("organization_id", "deleted_at")
 		}},
+		table{"whatsapp_people", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.Char("phone").Length(64).Nullable()
+			table.Char("account").Length(64).Nullable()
+			table.Boolean("stopped").Default(false)
+			table.Timestamp("asked_at").Nullable()
+
+			table.Unique("organization_id", "phone")
+			table.Index("organization_id", "account")
+		}},
+		table{"whatsapp_messages", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("notification_channel_id").Index().Constrained().CascadeOnDelete()
+			table.String("message").Nullable().Index()
+			table.String("status").Length(16)
+			table.Integer("code").Nullable()
+			table.Timestamps()
+
+			table.Index("organization_id", "created_at")
+		}},
 		table{"widget_alerts", func(table *schema.Blueprint) {
 			table.ID()
 			table.ULID("ulid").Unique()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
 			table.ForeignID("widget_id").Constrained().CascadeOnDelete()
+			table.ForeignID("dashboard_id").Nullable().Index().Constrained().CascadeOnDelete()
 			table.String("metric_path")
 			table.String("operator").Length(3)
 			table.Decimal("threshold", 20, 6)
 			table.String("aggregation").Length(20).Default("first")
 			table.JSON("recipients")
+			table.Text("schedule_json").Default(`{"kind":"minutes","hour":0,"weekday":null,"monthday":null,"timezone":"UTC","every":15}`)
+			table.Timestamp("checked_at").Nullable()
 			table.SmallInteger("cooldown_minutes").Default(60)
+			table.Boolean("only_once").Default(false)
+			table.Text("attachments").Default("[]")
+			table.Text("summary").Nullable()
 			table.Boolean("enabled").Default(true).Index()
 			table.Timestamp("last_triggered_at").Nullable()
 			table.Decimal("last_value", 20, 6).Nullable()
@@ -62,6 +91,7 @@ func deliveryTables(ctx context.Context) error {
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.ForeignID("run_as_user_id").Nullable().References("users").NullOnDelete()
 			table.Boolean("execution_bound").Default(false)
+			table.Boolean("personal").Default(false)
 			table.Text("customers_json").Default("[]")
 			table.Char("last_value_scope_hash").Length(64).Nullable()
 			table.String("last_state").Length(40).Nullable()
@@ -79,6 +109,13 @@ func deliveryTables(ctx context.Context) error {
 			table.ForeignID("notification_channel_id").Index().Constrained().CascadeOnDelete()
 
 			table.Unique("widget_alert_id", "notification_channel_id")
+		}},
+		table{"widget_alert_groups", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("widget_alert_id").Constrained().CascadeOnDelete()
+			table.ForeignID("access_group_id").Index().Constrained().CascadeOnDelete()
+
+			table.Unique("widget_alert_id", "access_group_id")
 		}},
 		table{"dashboard_subscriptions", func(table *schema.Blueprint) {
 			table.ID()
@@ -100,11 +137,13 @@ func deliveryTables(ctx context.Context) error {
 			table.Boolean("only_with_rows").Default(false)
 			table.String("subject").Length(200).Nullable()
 			table.String("reply_to").Nullable()
+			table.Text("summary").Nullable()
 			table.String("mode").Length(16).Default("digest")
 			table.JSON("insight_json").Nullable()
 			table.ForeignID("customer_id").Nullable().Index().Constrained().CascadeOnDelete()
 			table.ForeignID("run_as_user_id").Nullable().References("users").NullOnDelete()
 			table.Boolean("execution_bound").Default(false)
+			table.Boolean("personal").Default(false)
 			table.Text("customers_json").Default("[]")
 			table.JSON("last_delivery").Nullable()
 			table.Timestamps()
@@ -121,6 +160,13 @@ func deliveryTables(ctx context.Context) error {
 			table.ForeignID("notification_channel_id").Index().Constrained().CascadeOnDelete()
 
 			table.Unique("dashboard_subscription_id", "notification_channel_id")
+		}},
+		table{"dashboard_subscription_groups", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("dashboard_subscription_id").Constrained().CascadeOnDelete()
+			table.ForeignID("access_group_id").Index().Constrained().CascadeOnDelete()
+
+			table.Unique("dashboard_subscription_id", "access_group_id")
 		}},
 	)
 }
