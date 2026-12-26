@@ -53,11 +53,16 @@ export interface TextItem extends LayoutGeometry {
   id: string;
   /** Markdown source, capped at 4000 chars by the server. */
   text: string;
-  variant: 'text' | 'heading' | 'callout';
+  variant: 'text' | 'heading' | 'callout' | 'link';
   /** callout only — defaulted to 'info' server-side, absent on other variants. */
   tone?: TextTone;
-  /** callout only — optional bold lead line, capped at 120 chars. */
+  /** callout: an optional bold lead line. link: its name. Capped at 120 chars. */
   title?: string;
+  /** link only: the dashboard that it opens, or an https address. */
+  dashboard?: string;
+  url?: string;
+  /** link only: the reader may not see where it goes. Never in the draft. */
+  closed?: boolean;
 }
 
 export type AnyLayoutItem = LayoutItem | TextItem;
@@ -76,6 +81,8 @@ export interface DashboardTab {
 export interface LayoutDoc {
   tabs: DashboardTab[];
   items: AnyLayoutItem[];
+  /** The reader applies the filters with a button. */
+  manualFilters?: boolean;
 }
 
 /**
@@ -87,7 +94,15 @@ export type LayoutSource = LayoutDoc | AnyLayoutItem[];
 
 // ---- filters (filters_json) ----
 
-export type DashboardFilterType = 'text' | 'number' | 'date' | 'date_range' | 'select' | 'boolean';
+export type DashboardFilterType =
+  | 'text'
+  | 'number'
+  | 'date'
+  | 'date_range'
+  | 'select'
+  | 'boolean'
+  /** By day, week or month: it changes how the charts group their dates. */
+  | 'period';
 
 export interface DashboardFilterOption {
   value: string;
@@ -98,6 +113,8 @@ export interface DashboardFilterOptionsSource {
   dataset: string;
   field: string;
   limit: number;
+  /** Filters that leave fewer options, by key, and the field that each one is about. */
+  by?: Record<string, string>;
 }
 
 export interface DashboardFilterDef {
@@ -147,6 +164,8 @@ export interface Dashboard {
   filters: DashboardFilterDef[];
   /** Viewer auto-refresh cadence in seconds; null = off. */
   refreshIntervalS?: number | null;
+  /** What the person left in the filters the last time. Not in the draft. */
+  chosenFilters?: Record<string, string>;
   /** Timeline ulids annotating this dashboard's charts; null = all applicable. */
   timelines?: string[] | null;
   publishedAt: string | null;

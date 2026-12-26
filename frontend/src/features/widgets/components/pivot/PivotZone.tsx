@@ -17,7 +17,7 @@ import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CalendarRange, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { Dataset } from '@/features/datasets/types';
+import type { Dataset, FieldType } from '@/features/datasets/types';
 import { cn } from '@/lib/cn';
 import { Button } from '@/shared/ui/button';
 import {
@@ -28,31 +28,31 @@ import {
   CommandItem,
   CommandList,
 } from '@/shared/ui/command';
-import { Label } from '@/shared/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { useBuilderStore, type PivotAxisId, type PivotZoneId } from '../../builder-store';
 import { pivotZoneAccepts, type WellAccept } from '../../lib/field-compat';
-import { bucketSampleLabel, isTemporal, type CatalogItem } from '../../lib/model-fields';
-import { DATE_BUCKETS, type DateBucket } from '../../types';
+import { bucketsFor, type Grouping } from '../../lib/grouping';
+import { type CatalogItem } from '../../lib/model-fields';
+import { GroupingField } from '../GroupingField';
 import { FieldTypeIcon } from '../model/DataRail';
 import { PivotRowShell, PivotValueRow } from './PivotValueRow';
 import { PivotEntryActions, pivotAddId } from './PivotEntryActions';
 import { catalogFromDefinition } from '../../lib/model-fields';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 
-/** Date grouping with an explicit raw-date choice and standard Select keyboard behavior. */
 function PivotBucketPopover({
   axis,
   entryId,
   fieldLabel,
-  bucket,
+  type,
+  grouping,
 }: {
   axis: PivotAxisId;
   entryId: string;
   fieldLabel: string;
-  bucket: DateBucket | undefined;
+  type: FieldType;
+  grouping: Grouping;
 }) {
-  const { t, i18n } = useTranslation('builder');
+  const { t } = useTranslation('builder');
   const store = useBuilderStore();
 
   return (
@@ -67,32 +67,17 @@ function PivotBucketPopover({
         </button>
       </PopoverTrigger>
       <PopoverContent className="flex w-72 flex-col gap-1.5" align="end">
-        <Label>{t('dimension.bucket')}</Label>
-        <Select
-          value={bucket ?? 'raw'}
-          onValueChange={(value) =>
+        <GroupingField
+          type={type}
+          value={grouping}
+          onChange={(next) =>
             store.updatePivotAxisField(axis, entryId, {
-              bucket: value === 'raw' ? undefined : (value as DateBucket),
+              bucket: undefined,
+              step: undefined,
+              ...next,
             })
           }
-        >
-          <SelectTrigger aria-label={t('dimension.bucket')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="raw">{t('pivot.rawDates')}</SelectItem>
-            {DATE_BUCKETS.map((candidate) => (
-              <SelectItem key={candidate} value={candidate}>
-                {t(`dimension.buckets.${candidate}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {bucket !== undefined && (
-          <p data-bucket-sample className="text-xs text-muted-foreground">
-            {t('dimension.sample', { sample: bucketSampleLabel(bucket, i18n.language) })}
-          </p>
-        )}
+        />
       </PopoverContent>
     </Popover>
   );
@@ -114,7 +99,6 @@ function PivotAxisRow({
   const field = dataset?.definition.fields.find((f) => f.name === entry.field) ?? null;
   const label = field?.label ?? entry.field;
   const missing = dataset !== null && field === null;
-  const temporal = field !== null && isTemporal(field.type);
 
   return (
     <PivotRowShell sortableId={`prow:${axis}:${id}`} missing={missing} label={label}>
@@ -122,13 +106,19 @@ function PivotAxisRow({
       <span className="min-w-0 flex-1 break-words" title={`${label} (${entry.field})`}>
         {label}
       </span>
-      {entry.bucket !== undefined && temporal && (
+      {entry.bucket !== undefined && (
         <span className="rounded bg-muted px-1 text-[10px] text-muted-foreground">
           {t(`dimension.buckets.${entry.bucket}`)}
         </span>
       )}
-      {temporal && (
-        <PivotBucketPopover axis={axis} entryId={id} fieldLabel={label} bucket={entry.bucket} />
+      {field !== null && bucketsFor(field.type).length > 0 && (
+        <PivotBucketPopover
+          axis={axis}
+          entryId={id}
+          fieldLabel={label}
+          type={field.type}
+          grouping={entry}
+        />
       )}
       <PivotEntryActions
         zone={axis}

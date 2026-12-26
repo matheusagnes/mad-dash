@@ -15,7 +15,8 @@
  */
 import type { FieldType } from '@/features/datasets/types';
 import type { Calculation } from '@/features/widgets/lib/calculations';
-import type { DateBucket, ModelFilterOp } from '@/features/widgets/types';
+import type { Grouping } from '@/features/widgets/lib/grouping';
+import type { ModelFilterOp } from '@/features/widgets/types';
 
 /** Where the question reads from. */
 export type ExploreSourceKind = 'dataset' | 'table';
@@ -70,11 +71,10 @@ export interface ExploreFilterStep {
   value2: string;
 }
 
-export interface ExploreGroupStep {
+export interface ExploreGroupStep extends Grouping {
   id: string;
   kind: 'group';
   field: string;
-  bucket?: DateBucket;
 }
 
 /** One named metric of the source model (the semantic layer only aggregates

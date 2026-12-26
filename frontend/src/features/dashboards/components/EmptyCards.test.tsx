@@ -1,0 +1,76 @@
+import { act, screen, waitFor } from '@testing-library/react';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import i18n from '@/app/i18n';
+import { renderWithProviders } from '../__tests__/test-utils';
+import { useEditorStore } from '../editor-store';
+import type { DashboardFilterDef, LayoutDoc } from '../types';
+import { Canvas } from './Canvas';
+
+const answers = vi.hoisted(() => ({ rows: 0, fails: false }));
+vi.mock('../api', async (load) => {
+  const original = await load<typeof import('../api')>();
+  return {
+    ...original,
+    dashboardsApi: {
+      ...original.dashboardsApi,
+      render: async () => {
+        if (answers.fails) throw new Error('offline');
+        return {
+          block: { type: 'table', columns: [{ key: 'a', label: 'A' }], rows: [] },
+          meta: {
+            rowCount: answers.rows,
+            truncated: false,
+            execMs: 1,
+            cache: 'miss',
+            warnings: [],
+          },
+        };
+      },
+    },
+  };
+});
+
+const defs: DashboardFilterDef[] = [{ key: 'uf', label: 'UF', type: 'text' }];
+const doc: LayoutDoc = {
+  tabs: [],
+  items: [
+    { widget: 'w1', x: 0, y: 0, w: 6, h: 4, style: { hideEmpty: true } },
+    { kind: 'text', id: 'n1', x: 0, y: 4, w: 6, h: 2, variant: 'text', text: 'Só {{uf}}' },
+  ],
+};
+const draw = (editMode = false) =>
+  renderWithProviders(
+    <Canvas doc={doc} tabId={null} dashUlid="d1" filterDefs={defs} editMode={editMode} />,
+  );
+const card = () => document.querySelector('[data-widget="w1"]');
+
+beforeAll(async () => {
+  await i18n.changeLanguage('pt-BR');
+});
+beforeEach(() => {
+  Object.assign(answers, { rows: 0, fails: false });
+  useEditorStore.setState({ dashboardUlid: 'd1', filterValues: {}, drillStack: [] });
+});
+
+it('takes away a card without rows, and brings it back when a filter finds some', async () => {
+  draw();
+  await waitFor(() => expect(card()).toBeNull());
+  answers.rows = 3;
+  act(() => useEditorStore.getState().setFilters({ uf: '<b>SP</b>' }));
+  await waitFor(() => expect(card()).not.toBeNull());
+  // What somebody typed in a filter is a text, and never a part of the page.
+  expect(screen.getByText(/Só <b>SP<\/b>/)).toBeInTheDocument();
+});
+
+it('never takes an error for nothing', async () => {
+  answers.fails = true;
+  draw();
+  await screen.findByRole('button', { name: 'Tentar novamente' });
+  expect(card()).not.toBeNull();
+});
+
+it('shows the author every card', async () => {
+  draw(true);
+  await act(() => new Promise((done) => setTimeout(done, 50)));
+  expect(card()).not.toBeNull();
+});

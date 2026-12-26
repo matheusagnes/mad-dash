@@ -10,6 +10,7 @@
  * one undo step). markRun/markSaved record no history (server-interaction
  * bookkeeping, not user edits).
  */
+import { groupingOf, type Grouping } from './lib/grouping';
 import { create } from 'zustand';
 import { onSessionReset } from '@/lib/session-lifecycle';
 import type { FieldType } from '@/features/datasets/types';
@@ -40,7 +41,6 @@ import {
   isPivotSpec,
   isSqlSpec,
   type BlockType,
-  type DateBucket,
   type DisplayStyle,
   type DrillConfig,
   type ModelOrderBy,
@@ -157,11 +157,11 @@ export interface BuilderState {
 
   // ---- model kind ----
   setDataset: (ulid: string | null) => void;
-  addDimension: (field: string, bucket?: DateBucket) => void;
+  addDimension: (field: string, grouping?: Grouping) => void;
   removeDimension: (id: string) => void;
   updateDimension: (
     id: string,
-    patch: Partial<Pick<ModelDimensionDraft, 'bucket' | 'label'>>,
+    patch: Partial<Pick<ModelDimensionDraft, 'bucket' | 'step' | 'label'>>,
     coalesce?: string,
   ) => void;
   reorderDimensions: (from: number, to: number) => void;
@@ -180,12 +180,12 @@ export interface BuilderState {
 
   // ---- pivot kind ----
   setPivotDataset: (ulid: string | null) => void;
-  addPivotAxisField: (axis: PivotAxisId, field: string, bucket?: DateBucket) => void;
+  addPivotAxisField: (axis: PivotAxisId, field: string, grouping?: Grouping) => void;
   removePivotAxisField: (axis: PivotAxisId, id: string) => void;
   updatePivotAxisField: (
     axis: PivotAxisId,
     id: string,
-    patch: Partial<Pick<PivotAxisDraft, 'bucket'>>,
+    patch: Partial<Pick<PivotAxisDraft, 'bucket' | 'step'>>,
   ) => void;
   addPivotValue: (metric: string) => void;
   removePivotValue: (id: string) => void;
@@ -266,6 +266,16 @@ export function draftIdentityHash(state: Pick<BuilderState, 'draft' | 'kind'>): 
 
 export function isDirty(state: Pick<BuilderState, 'draft' | 'kind' | 'savedHash'>): boolean {
   return state.savedHash !== draftIdentityHash(state);
+}
+
+/** A histogram is over ranges, so its field gets them when it has none. */
+function withRanges(model: ModelDraft): ModelDraft {
+  return {
+    ...model,
+    dimensions: model.dimensions.map((dimension, at) =>
+      at === 0 && dimension.bucket !== 'range' ? { ...dimension, bucket: 'range' } : dimension,
+    ),
+  };
 }
 
 export const useBuilderStore = create<BuilderState>()((set, get) => ({
@@ -432,6 +442,7 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
         : {
             display: { type, style: { ...vizMeta(type).defaults, ...draft.display.style } },
             typeLocked: true,
+            ...(type === 'histogram' ? { model: withRanges(draft.model) } : {}),
           },
     ),
 
@@ -476,13 +487,13 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
   setDataset: (ulid) =>
     get().commit({ model: { ...emptyModel(), datasetUlid: ulid }, limit: null }),
 
-  addDimension: (field, bucket) =>
+  addDimension: (field, grouping) =>
     get().commit((draft) => {
       if (draft.model.dimensions.some((d) => d.field === field)) return {};
       const dimension: ModelDimensionDraft = {
         id: nextId('dim'),
         field,
-        ...(bucket !== undefined ? { bucket } : {}),
+        ...groupingOf(grouping ?? {}),
       };
       return { model: { ...draft.model, dimensions: [...draft.model.dimensions, dimension] } };
     }),
@@ -592,14 +603,14 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
   /** A different dataset invalidates every ref (zones + filters). */
   setPivotDataset: (ulid) => get().commit({ pivot: { ...emptyPivot(), datasetUlid: ulid } }),
 
-  addPivotAxisField: (axis, field, bucket) =>
+  addPivotAxisField: (axis, field, grouping) =>
     get().commit((draft) => {
       // A field lives on ONE axis at a time (rows or cols, never both).
       if ([...draft.pivot.rows, ...draft.pivot.cols].some((e) => e.field === field)) return {};
       const entry: PivotAxisDraft = {
         id: nextId('pvt'),
         field,
-        ...(bucket !== undefined ? { bucket } : {}),
+        ...groupingOf(grouping ?? {}),
       };
       return { pivot: { ...draft.pivot, [axis]: [...draft.pivot[axis], entry] } };
     }),
@@ -691,7 +702,7 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
       const entry: PivotAxisDraft = {
         id,
         field: ref,
-        ...('bucket' in source && source.bucket !== undefined ? { bucket: source.bucket } : {}),
+        ...('field' in source ? groupingOf(source) : {}),
       };
       const next = without(pivot);
       return { pivot: { ...next, [to]: [...next[to], entry] } };

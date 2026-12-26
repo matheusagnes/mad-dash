@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { isCalculatedMetric, type NamedMetric } from '@/features/datasets/types';
 import type { CatalogItem } from './model-fields';
 import { isTemporal } from './model-fields';
-import { DATE_BUCKETS, type DateBucket } from '../types';
+import { type Bucket, CALENDAR, type CalendarUnit, isCalendar } from './grouping';
 
 export const CALCULATION_KINDS = [
   'previous',
@@ -24,11 +24,11 @@ export const calculationSchema = z.object({
   kind: z.enum(CALCULATION_KINDS),
   /** Compared with this many units ago. Absent: with the period before. */
   back: z.number().int().positive().optional(),
-  unit: z.enum(DATE_BUCKETS).optional(),
+  unit: z.enum(CALENDAR).optional(),
   /** The date that is the period of a number without groups. */
   date: z.string().optional(),
   /** An accumulated goes back to zero at the start of each one. */
-  restart: z.enum(DATE_BUCKETS).optional(),
+  restart: z.enum(CALENDAR).optional(),
   periods: z.number().int().min(2).optional(),
   /** Groups that a share or a position is of. Absent: of everything. */
   within: z.array(z.string()).optional(),
@@ -39,7 +39,7 @@ export type Calculation = z.infer<typeof calculationSchema>;
 export interface CalculationGroup {
   field: string;
   label: string;
-  bucket?: DateBucket;
+  bucket?: CalendarUnit;
   temporal: boolean;
 }
 
@@ -57,7 +57,7 @@ export interface CalculationContext {
 export function calculationContext(
   catalog: CatalogItem[],
   metrics: string[],
-  groups: Array<{ field: string; bucket?: DateBucket; label?: string }>,
+  groups: Array<{ field: string; bucket?: Bucket; label?: string }>,
   sides?: CalculationContext['sides'],
 ): CalculationContext {
   const find = (kind: CatalogItem['kind'], name: string) =>
@@ -72,8 +72,12 @@ export function calculationContext(
       return {
         field: group.field,
         label: group.label ?? item?.label ?? group.field,
-        ...(group.bucket !== undefined ? { bucket: group.bucket } : {}),
-        temporal: item !== undefined && isTemporal(item.type),
+        ...(group.bucket !== undefined && isCalendar(group.bucket) ? { bucket: group.bucket } : {}),
+        // The Mondays, or the hours of the day, are not one after the other in time.
+        temporal:
+          item !== undefined &&
+          isTemporal(item.type) &&
+          (group.bucket === undefined || isCalendar(group.bucket)),
       };
     }),
     dates: catalog
@@ -97,13 +101,13 @@ export const comparesPeriods = (kind: CalculationKind): boolean =>
 const timeOf = (context: CalculationContext) => context.groups.find((group) => group.temporal);
 
 /** Units that a whole number of the groups fits in, from the size of a group on. */
-export function unitsFor(context: CalculationContext): DateBucket[] {
+export function unitsFor(context: CalculationContext): CalendarUnit[] {
   const time = timeOf(context);
-  if (time === undefined) return [...DATE_BUCKETS];
+  if (time === undefined) return [...CALENDAR];
   const bucket = time.bucket ?? 'day';
-  return DATE_BUCKETS.filter(
+  return CALENDAR.filter(
     (unit) =>
-      DATE_BUCKETS.indexOf(unit) >= DATE_BUCKETS.indexOf(bucket) &&
+      CALENDAR.indexOf(unit) >= CALENDAR.indexOf(bucket) &&
       (unit !== 'week' || bucket === 'day' || bucket === 'week'),
   );
 }

@@ -4,18 +4,11 @@
 // backend/engine/dashboard) and explicit bindings live on the LAYOUT item as
 // {filterKey: {target: 'field'|'param'|'ignore', field?, op?, param?}}
 // instead of on the filter def.
+import { defaultValueOf, type FilterValues } from '@/shared/filters/filters';
 import type { DashboardFilterDef, LayoutItem, WidgetParamDef } from '../types';
 
-/** Session value shape for filters (key → applied value). */
-export type FilterValues = Record<string, string>;
-
-/** Normalizes a def's default (scalar or list) into the session string form. */
-export function defaultValueOf(def: DashboardFilterDef): string {
-  const raw = def.default;
-  if (raw === undefined) return '';
-  if (Array.isArray(raw)) return raw.map(String).join(def.type === 'date_range' ? '..' : ',');
-  return String(raw);
-}
+export { defaultValueOf };
+export type { FilterValues };
 
 /**
  * EFFECTIVE dashboard filter defs: the persisted defs (owner defined them in
@@ -116,7 +109,8 @@ export function activeFilterKeysForWidget(
 ): string[] {
   const keys: string[] = [];
   for (const def of defs) {
-    if (item.bindings?.[def.key]?.target === 'ignore') continue;
+    // The period of the charts takes no row away.
+    if (def.type === 'period' || item.bindings?.[def.key]?.target === 'ignore') continue;
     const value = filterValues[def.key] ?? '';
     if (value === '' || value === defaultValueOf(def)) continue;
     keys.push(def.key);

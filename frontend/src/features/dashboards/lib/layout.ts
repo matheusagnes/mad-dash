@@ -63,6 +63,7 @@ export function normalizeDoc(layout: LayoutSource | null | undefined): LayoutDoc
   return {
     tabs: Array.isArray(layout.tabs) ? layout.tabs : [],
     items: Array.isArray(layout.items) ? layout.items : [],
+    ...(layout.manualFilters === true ? { manualFilters: true } : {}),
   };
 }
 
@@ -177,9 +178,10 @@ export function appendTextItem(
   variant: TextItem['variant'],
   text: string,
   tabId?: string | null,
-  tone?: TextItem['tone'],
+  more: Pick<TextItem, 'tone' | 'title' | 'dashboard' | 'url'> = {},
 ): AnyLayoutItem[] {
   const onTab = itemsForTab(doc, tabId ?? null);
+  const { tone = 'info', ...rest } = more;
   return [
     ...doc.items,
     {
@@ -189,11 +191,12 @@ export function appendTextItem(
       variant,
       // `tone` is callout-only server-side; sending it on another variant would
       // just be dropped, so don't write it.
-      ...(variant === 'callout' ? { tone: tone ?? 'info' } : {}),
+      ...(variant === 'callout' ? { tone } : {}),
+      ...rest,
       x: 0,
       y: nextY(onTab),
-      w: 12,
-      h: variant === 'heading' ? 1 : 2,
+      w: variant === 'link' ? 4 : 12,
+      h: variant === 'heading' || variant === 'link' ? 1 : 2,
       ...(tabId ? { tabId } : {}),
     },
   ];

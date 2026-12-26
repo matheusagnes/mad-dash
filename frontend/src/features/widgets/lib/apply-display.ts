@@ -200,6 +200,7 @@ function carry(input: Record<string, unknown>, block: Block): void {
     const value = (block as unknown as Record<string, unknown>)[key];
     if (typeof value === 'string') input[key] = value;
   }
+  if ('labels' in block && block.labels) input.labels = block.labels;
 }
 
 /** Drop `undefined` members so converted blocks compare deep-equal to wire blocks. */
@@ -394,7 +395,11 @@ function patchStyle(block: Block, style: DisplayStyle): Block {
     const recolor = (list: unknown, offset = 0) =>
       (list as Array<Record<string, unknown>>).map((d, i) => ({ ...d, color: at(offset + i) }));
 
-    if (type === 'bar' || type === 'donut') out.data = recolor(out.data);
+    if (type === 'bar' && out.histogram === true) {
+      out.data = (out.data as Array<Record<string, unknown>>).map((d) => ({ ...d, color: at(0) }));
+    } else if (type === 'bar' || type === 'donut') {
+      out.data = recolor(out.data);
+    }
     if (type === 'funnel' || type === 'stages') out.steps = recolor(out.steps);
     if (type === 'kpis') out.items = recolor(out.items);
     if (type === 'bars' || type === 'line' || type === 'area') out.series = recolor(out.series);

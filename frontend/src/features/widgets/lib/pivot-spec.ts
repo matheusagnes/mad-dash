@@ -13,12 +13,13 @@
  * client only dims a full zone during drag (field-compat.pivotZoneAccepts).
  * There is no row limit for pivot v1 ("limitless" — server caps cells).
  */
+import { groupingOf, type Grouping } from './grouping';
 import {
   PIVOT_OPTION_DEFAULTS,
-  type DateBucket,
   type DrillConfig,
   type PivotOptions,
   type PivotWidgetSpec,
+  type PivotAxisFieldSpec,
 } from '../types';
 import type { Calculation } from './calculations';
 import {
@@ -41,11 +42,10 @@ export const PIVOT_ZONE_CAPS: Record<PivotZoneId, number> = {
   values: 5,
 };
 
-export interface PivotAxisDraft {
+export interface PivotAxisDraft extends Grouping {
   /** Stable row id (drag/sort/popover identity — never on the wire). */
   id: string;
   field: string;
-  bucket?: DateBucket;
 }
 
 export interface PivotValueDraft {
@@ -91,11 +91,11 @@ export function pivotDraftSpec(pivot: PivotDraft, drill?: DrillConfig): PivotWid
     pivot: {
       rows: pivot.rows.map((r) => ({
         field: r.field,
-        ...(r.bucket !== undefined ? { bucket: r.bucket } : {}),
+        ...groupingOf(r),
       })),
       cols: pivot.cols.map((c) => ({
         field: c.field,
-        ...(c.bucket !== undefined ? { bucket: c.bucket } : {}),
+        ...groupingOf(c),
       })),
       values: pivot.values.map((v) => ({ metric: v.metric })),
       options: { ...pivot.options },
@@ -112,11 +112,11 @@ export function pivotDraftSpec(pivot: PivotDraft, drill?: DrillConfig): PivotWid
 /** Reverse of pivotDraftSpec(): a draft from a saved spec (edit hydration).
  *  Absent options fall back to PIVOT_OPTION_DEFAULTS. */
 export function hydratePivotDraft(spec: PivotWidgetSpec, datasetUlid: string | null): PivotDraft {
-  const axis = (entries: Array<{ field: string; bucket?: DateBucket }>): PivotAxisDraft[] =>
+  const axis = (entries: PivotAxisFieldSpec[]): PivotAxisDraft[] =>
     entries.map((e) => ({
       id: nextId('pvt'),
       field: e.field,
-      ...(e.bucket !== undefined ? { bucket: e.bucket } : {}),
+      ...groupingOf(e),
     }));
   // Every list is optional on the wire (hand-written/seeded specs) — never
   // assume presence during hydration.
