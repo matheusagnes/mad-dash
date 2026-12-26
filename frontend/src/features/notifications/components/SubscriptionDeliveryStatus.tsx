@@ -50,6 +50,7 @@ export function SubscriptionDeliveryStatus({
           {!!delivery.attachmentWarnings && (
             <p>{t('deliveryHealth.attachments', { count: delivery.attachmentWarnings })}</p>
           )}
+          {delivery.pdfFailed && <p>{t('deliveryHealth.pdfFailed')}</p>}
           {delivery.accepted !== undefined && (
             <p>
               {t('health.counts', {
@@ -73,6 +74,7 @@ export function SubscriptionDeliveryStatus({
           )}
           {(delivery.reason === 'report' ||
             delivery.reason === 'content' ||
+            delivery.reason === 'filters' ||
             delivery.reason === 'unpublished') && (
             <Link
               to={`/dashboards/${dashboardUlid}/edit`}

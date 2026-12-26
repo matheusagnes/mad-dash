@@ -10,6 +10,9 @@ function rgb(color: string): [number, number, number] | null {
   return parts ? [Number(parts[1]), Number(parts[2]), Number(parts[3])] : null;
 }
 
+/** A color as #rrggbb, or null for a text that is not one. */
+export const toHex = (color: string): string | null => rgb(color) && mix(color, '#ffffff', 1);
+
 /** `share` of a color over another one. */
 export function mix(color: string, over: string, share: number): string {
   const [a, b] = [rgb(color), rgb(over)];

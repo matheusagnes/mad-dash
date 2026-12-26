@@ -7,3 +7,4 @@
 /storage/framework/air-queue
 /database/*.sqlite
 /database/*.sqlite-*
+.typst/

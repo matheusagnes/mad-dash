@@ -233,9 +233,10 @@ connection's read-only switch. Pair that with a read-only warehouse role; see
 
 ### Files with all the rows of a table
 
-The queue makes them, in `files/` under `MD_SQLITE_ROOT`, and only who asked can download
-one. The worker and the web server have to see the same directory. Memory does not grow with
-the rows. `mad-dash:prune-exports` deletes the ones whose time is over: the schedule runs it
+The queue makes them, and the dashboards in PDF, in `files/` under `MD_SQLITE_ROOT`, and only
+who asked can download one. The worker and the web server have to see the same directory. Memory does not grow with
+the rows. `mad-dash:prune-exports` deletes the ones whose time is over, and the [pictures that
+Slack read](notifications.md#charts-in-the-message), which are in `pictures/` beside them: the schedule runs it
 every hour.
 
 | Env | Default | Meaning |
@@ -243,6 +244,7 @@ every hour.
 | `MD_EXPORT_MAX_ROWS` | `1000000` | the most rows of one file. A table with more gives a file with the first ones, which says so |
 | `MD_EXPORT_MAX_MB` | `500` | the most one file may weigh; it also ends there, and says so |
 | `MD_EXPORT_HOURS` | `24` | for how long a file can be downloaded |
+| `MD_PICTURE_HOURS` | `24` | for how long Slack can bring the [chart of a message](notifications.md#charts-in-the-message) from here |
 | `MD_EXPORT_TIMEOUT_S` | `540` | for how long the query of a file may run, in place of `MD_STATEMENT_TIMEOUT_MS`; 570 at most |
 | `MD_TYPST_PATH` | `typst` | the program that makes the PDF files, [Typst](https://github.com/typst/typst): a path, or a name in `PATH`. The image has it. From the source, `backend/typst.sh DIRECTORY` brings the version that is tested. Without it everything else works, and who asks for a PDF is told |
 | `MD_PDF_MAX_ROWS` | `50000` | the most lines of a PDF. A table with more gives the first ones, and says so |
@@ -251,6 +253,10 @@ every hour.
 | `MD_PDF_TIMEOUT_S` | `300` | for how long a PDF may be in the making, with the time its rows take to come; 570 at most |
 | `MD_PDF_MEMORY_MB` | `1024` | how much memory Typst may reserve, on Linux. It uses about 120 MB |
 | `MD_PDF_AT_ONCE` | `2` | how many PDF files one process makes at the same time. The others wait |
+| `MD_CHARTS_PATH` | - | the code that draws the cards of a dashboard for a PDF, which `npm run build:charts` makes in `frontend/dist/server/charts.js`. The image has it in its place. Without it who asks for a dashboard in PDF is told |
+| `MD_CHART_MAX_POINTS` | `10000` | the most points of a chart in a PDF. One with more has a warning in its place |
+| `MD_CHART_TIMEOUT_S` | `15` | for how long one chart may be in the drawing |
+| `MD_CHART_AT_ONCE` | `2` | how many charts one process draws at the same time. The others wait |
 
 ### Dataset materialization and pre-aggregations
 

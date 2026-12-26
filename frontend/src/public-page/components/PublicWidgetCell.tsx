@@ -77,8 +77,6 @@ export function PublicWidgetCell({ item }: { item: PublicLayoutItem }) {
   const hideTitle = item.style?.hideTitle === true;
 
   return (
-    // data-widget lets the PDF export find this cell's chart node (see
-    // src/pdf/export.ts) without threading a ref through the canvas.
     <div className="ecell" data-widget={item.widget}>
       {!hideTitle && (
         <div className="ecell-head">

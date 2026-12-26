@@ -31,7 +31,7 @@ test('failed and paused scheduled destinations can be diagnosed and corrected fr
     await page.getByRole('menuitem', { name: 'Subscriptions', exact: true }).click();
     // A closing menu fades out; axe would measure its contrast mid-animation.
     await expect(page.locator('[role="menu"]')).toHaveCount(0);
-    return page.getByRole('dialog', { name: 'Email subscriptions' });
+    return page.getByRole('dialog', { name: 'Subscriptions', exact: true });
   };
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));

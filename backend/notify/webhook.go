@@ -37,6 +37,7 @@ type payload struct {
 	Condition   *webhookCondition `json:"condition"`
 	Tables      []webhookTable    `json:"tables"`
 	Insights    *webhookInsights  `json:"insights"`
+	Filters     map[string]string `json:"filters,omitzero"` // that a subscription has of its own
 	About
 }
 
@@ -68,7 +69,7 @@ type webhookInsights struct {
 // webhook is the body for a machine: numbers stay numbers, and nil is what is not there.
 func (w writer) webhook(channel Channel, m Message, id string, now time.Time) ([]byte, error) {
 	data := payload{
-		Title: m.Title, URL: m.URL, GeneratedAt: m.At.Truncate(time.Second), Metrics: w.metrics(m), About: m.About,
+		Title: m.Title, URL: m.URL, GeneratedAt: m.At.Truncate(time.Second), Metrics: w.metrics(m), Filters: m.Values, About: m.About,
 	}
 	if c := m.Condition; c != nil {
 		data.Condition = &webhookCondition{c.Rule, c.Reading, w.amount(c.Reading.Value, c.Rule.Aggregation), w.condition(*c)}

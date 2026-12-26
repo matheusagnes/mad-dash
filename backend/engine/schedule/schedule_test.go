@@ -88,6 +88,10 @@ func TestLastAndNext(t *testing.T) {
 		"after a short month":  {monthly(6, 30, "UTC"), "2026-03-01T05:00:00Z", "2026-02-28T06:00:00Z", "2026-03-30T06:00:00Z"},
 		"in a leap year":       {monthly(6, 29, "UTC"), "2028-03-01T00:00:00Z", "2028-02-29T06:00:00Z", "2028-03-29T06:00:00Z"},
 		"across the new year":  {monthly(6, 31, "UTC"), "2026-01-01T00:00:00Z", "2025-12-31T06:00:00Z", "2026-01-31T06:00:00Z"},
+		"every hour":           {Schedule{Kind: Hourly, Timezone: "UTC"}, "2026-03-10T15:20:30Z", "2026-03-10T15:00:00Z", "2026-03-10T16:00:00Z"},
+		"on the hour":          {Schedule{Kind: Hourly, Timezone: "UTC"}, "2026-03-10T15:00:00Z", "2026-03-10T15:00:00Z", "2026-03-10T16:00:00Z"},
+		"half an hour away":    {Schedule{Kind: Hourly, Timezone: "Asia/Kolkata"}, "2026-03-10T15:20:00Z", "2026-03-10T14:30:00Z", "2026-03-10T15:30:00Z"},
+		"while clocks go back": {Schedule{Kind: Hourly, Timezone: "America/New_York"}, "2026-11-01T06:10:00Z", "2026-11-01T06:00:00Z", "2026-11-01T07:00:00Z"},
 		"a name nobody offers": {daily(9, "Asia/Calcutta"), "2026-03-10T15:00:00Z", "2026-03-10T03:30:00Z", "2026-03-11T03:30:00Z"},
 	} {
 		last, err := c.schedule.Last(at(c.now))
@@ -144,7 +148,7 @@ func TestDue(t *testing.T) {
 func TestCheck(t *testing.T) {
 	sunday, eighth, none := time.Sunday, time.Weekday(8), 0
 	for field, wrong := range map[string][]Schedule{
-		"kind":     {{Timezone: "UTC"}, {Kind: "hourly", Timezone: "UTC"}},
+		"kind":     {{Timezone: "UTC"}, {Kind: "yearly", Timezone: "UTC"}},
 		"hour":     {daily(24, "UTC"), daily(-1, "UTC")},
 		"weekday":  {{Kind: Weekly, Timezone: "UTC"}, {Kind: Weekly, Weekday: &eighth, Timezone: "UTC"}},
 		"monthday": {{Kind: Monthly, Timezone: "UTC"}, {Kind: Monthly, Monthday: &none, Timezone: "UTC"}, monthly(1, 32, "UTC")},

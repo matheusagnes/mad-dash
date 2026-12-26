@@ -38,6 +38,7 @@ var news = map[string][]string{
 	"member_attributes": nil, "data_source_hidden_columns": nil, "data_source_hidden_column_groups": nil, "audit_events": nil,
 	"content_versions": nil, "glossary_terms": nil, "themes": nil, "attachments": nil, "ai_member_usage": nil,
 
+	"dashboard_subscriptions":     {"filters", "charts", "only_with_rows", "subject", "reply_to"},
 	"data_source_row_rules":       {"column_type", "attribute_name", "known_columns"},
 	"data_source_row_grants":      {"every_row"},
 	"access_groups":               {"blocks_downloads", "assistant_monthly"},

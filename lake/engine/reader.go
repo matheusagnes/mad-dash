@@ -86,33 +86,12 @@ func (r *Reader) lock(ctx context.Context, o Options) error {
 		return err
 	}
 	r.add(first)
-	run := func(conn *sql.Conn, statements ...string) error {
-		for _, statement := range statements {
-			if _, err := conn.ExecContext(ctx, statement); err != nil {
-				return fmt.Errorf("%s: %w", statement, err)
-			}
-		}
-
-		return nil
-	}
-	if err := run(first,
-		"SET extension_directory = "+quoted(o.Extensions),
-		"SET autoinstall_known_extensions = false",
-		"SET autoload_known_extensions = false",
-		"SET allow_community_extensions = false",
-		"SET threads = 2",
-		"SET memory_limit = "+quoted(o.Memory),
-		"SET temp_directory = "+quoted(o.Temporary),
-		"SET max_temp_directory_size = "+quoted(o.Disk),
-		"LOAD sqlite",
-		"LOAD ducklake",
-		// The catalog keeps the whole path of where it was made, and the folder may have moved.
-		"ATTACH "+quoted("ducklake:sqlite:"+filepath.Join(o.Folder, "catalog.sqlite"))+" AS "+Catalog+
-			" (READ_ONLY, DATA_PATH "+quoted(filepath.Join(o.Folder, "files")+"/")+", OVERRIDE_DATA_PATH true)",
+	if err := run(ctx, first, append(limits(o),
+		attach(o.Folder, "READ_ONLY"),
 		// The list of folders cannot change after the access is closed.
 		"SET allowed_directories = ["+quoted(o.Folder+"/")+"]",
 		"SET enable_external_access = false",
-	); err != nil {
+	)...); err != nil {
 		return err
 	}
 	for range o.Queries - 1 {
@@ -123,7 +102,39 @@ func (r *Reader) lock(ctx context.Context, o Options) error {
 		r.add(conn)
 	}
 
-	return run(first, "SET lock_configuration = true")
+	return run(ctx, first, "SET lock_configuration = true")
+}
+
+func limits(o Options) []string {
+	return []string{
+		"SET extension_directory = " + quoted(o.Extensions),
+		"SET autoinstall_known_extensions = false",
+		"SET autoload_known_extensions = false",
+		"SET allow_community_extensions = false",
+		"SET threads = 2",
+		"SET memory_limit = " + quoted(o.Memory),
+		"SET temp_directory = " + quoted(o.Temporary),
+		"SET max_temp_directory_size = " + quoted(o.Disk),
+		"LOAD sqlite",
+		"LOAD ducklake",
+	}
+}
+
+// attach opens the catalog of a folder. It keeps the whole path of where it was made, and the
+// folder may have moved.
+func attach(folder, options string) string {
+	return "ATTACH " + quoted("ducklake:sqlite:"+filepath.Join(folder, "catalog.sqlite")) + " AS " + Catalog +
+		" (DATA_PATH " + quoted(filepath.Join(folder, "files")+"/") + ", OVERRIDE_DATA_PATH true, " + options + ")"
+}
+
+func run(ctx context.Context, conn *sql.Conn, statements ...string) error {
+	for _, statement := range statements {
+		if _, err := conn.ExecContext(ctx, statement); err != nil {
+			return fmt.Errorf("%s: %w", statement, err)
+		}
+	}
+
+	return nil
 }
 
 func (r *Reader) add(conn *sql.Conn) {

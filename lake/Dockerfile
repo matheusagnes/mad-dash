@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 #
-# The engine that reads the copies of the data, in an image of its own: only who wants them
+# The engine that keeps the copies of the data, in an image of its own: only who wants them
 # needs it. DuckDB is C++, so it is built for each architecture on a machine that has it.
 #
 #   docker build -t mad-lake:latest lake
@@ -16,7 +16,7 @@ RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY . ./
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=1 go build -trimpath -ldflags "-s -w" -o /out/mad-lake . \
- && CGO_ENABLED=1 go test -c -o /out/engine.test ./engine \
+ && CGO_ENABLED=1 go test -c -o /out/ ./engine ./keeper \
  && go run ./extensions /out/duckdb
 
 # --------------------------------------------------------------- the image
@@ -27,12 +27,14 @@ COPY --from=build /out/mad-lake /usr/bin/mad-lake
 COPY --from=build /out/duckdb /opt/duckdb
 USER 10001:10001
 ENTRYPOINT ["mad-lake"]
+CMD ["serve"]
 
 # ------------------------------------------- the same image, with its tests
 FROM engine AS test
 
-COPY --from=build /out/engine.test /usr/bin/engine.test
+COPY --from=build /out/engine.test /out/keeper.test /usr/bin/
 ENV MD_LAKE_EXTENSIONS=/opt/duckdb MD_LAKE_COMMAND=/usr/bin/mad-lake
-ENTRYPOINT ["engine.test"]
+ENTRYPOINT []
+CMD ["engine.test"]
 
 FROM engine
