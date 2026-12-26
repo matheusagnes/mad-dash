@@ -568,7 +568,7 @@ func TestAFileHasTheLookOfItsCustomer(t *testing.T) {
 func TestThePagesOfACustomerHaveItsLook(t *testing.T) {
 	settings, seen := printer(t)
 	a := openClientele(t, settings)
-	a.owner.PatchJSON(clients+"/"+a.kilo.ulid, map[string]any{"color": "#b3005e"}).AssertOK()
+	a.owner.PatchJSON(clients+"/"+a.kilo.ulid, map[string]any{"accent": "#b3005e"}).AssertOK()
 	accent := func() string {
 		t.Helper()
 		found := regexp.MustCompile(`"accent":"([^"]+)"`).FindStringSubmatch(seen())
