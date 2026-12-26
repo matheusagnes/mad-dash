@@ -50,6 +50,9 @@ function seedMessages(messages: ChatMessage[]) {
 }
 
 beforeAll(async () => {
+  // Opening the dock asks for the markdown chunk. Compiling it stops everything else, for
+  // longer than a query waits on a busy machine, so it happens before the first test.
+  await import('../lib/markdown-renderer');
   await i18n.changeLanguage('pt-BR');
 });
 
@@ -84,7 +87,9 @@ describe('AssistantDock', () => {
     keyHandler(WITHOUT_KEY);
     renderWithProviders(<AssistantDock />);
 
-    expect(await screen.findByRole('button', { name: 'Configurar chave' })).toBeInTheDocument();
+    // Asking by role over and over is slow in jsdom, and would delay what it waits for.
+    await screen.findByText('Configurar chave');
+    expect(screen.getByRole('button', { name: 'Configurar chave' })).toBeInTheDocument();
     expect(screen.getByLabelText('Mensagem para o assistente')).toBeDisabled();
   });
 
@@ -115,8 +120,7 @@ describe('AssistantDock', () => {
     renderWithProviders(<AssistantDock />);
 
     expect(screen.getByText('crie um widget')).toBeInTheDocument();
-    // The markdown pipeline is code-split — the bold span only exists once the
-    // renderer chunk has resolved (until then the raw text is on screen).
+    // The markdown pipeline is code-split: the raw text is on screen for a moment.
     expect((await screen.findByText('feito')).tagName).toBe('STRONG');
     expect(await screen.findByText('Widget criado')).toBeInTheDocument();
   });

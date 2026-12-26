@@ -261,6 +261,8 @@ export interface DatasetDataSourceRef {
 }
 
 export interface Dataset {
+  /** What is stored cannot be read. Only the lists show it, and `definition` is null there. */
+  unreadable?: boolean;
   permissions?: ResourcePermissions;
   ulid: string;
   name: string;

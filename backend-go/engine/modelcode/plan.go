@@ -32,6 +32,9 @@ type Organization struct {
 	Models  map[string]*File // by slug, with the slug of the source
 	Trashed []string         // slugs of models in the trash, which still hold their name
 	Hidden  []string         // slugs of models that whoever asks may not know of
+	// Unreadable are slugs of models whose definition is broken. There is nothing to
+	// compare a file with, and nothing says that they are the same model.
+	Unreadable []string
 	// TrashedFolders are slugs of collections in the trash. One that does not exist is
 	// created, and one in the trash cannot be: it still holds its name.
 	TrashedFolders []string
@@ -117,6 +120,9 @@ func (it item) entry(organization Organization) (Entry, error) {
 	switch {
 	case stored == nil && slices.Contains(organization.Hidden, it.model):
 		return Entry{}, refuse(fmt.Sprintf("The address '%s' is taken.", it.model), "model", it.model, "reason", "slug_taken")
+	case stored == nil && slices.Contains(organization.Unreadable, it.model):
+		return Entry{}, refuse(fmt.Sprintf("What is stored of model '%s' cannot be read. Delete it before importing a model under the same slug.", it.model),
+			"model", it.model, "reason", "unreadable_model")
 	case stored == nil && slices.Contains(organization.Trashed, it.model):
 		return Entry{}, refuse(fmt.Sprintf("Model '%s' is in the trash. Restore it (or empty the trash) before importing a model under the same slug.", it.model),
 			"model", it.model, "reason", "slug_in_trash")

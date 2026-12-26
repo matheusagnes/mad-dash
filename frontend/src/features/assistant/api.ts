@@ -97,11 +97,20 @@ export interface ConversationMessage {
   [extra: string]: unknown;
 }
 
+/** A call that still waits for the person, with the name that its target has now. */
+export interface ConversationApproval extends ConversationToolCall {
+  subject?: string;
+  /** The target is gone, or out of reach: the call can only be refused. */
+  unavailable?: boolean;
+}
+
 export interface ConversationDetail {
   id: string;
   title?: string;
   updatedAt?: string | null;
   messages: ConversationMessage[];
+  /** Absent when nothing waits. */
+  pendingApprovals?: ConversationApproval[];
 }
 
 export const assistantApi = {

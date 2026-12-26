@@ -17,6 +17,7 @@ type Record struct {
 var (
 	Queries   = Record{"query_runs", "created_at", false}
 	Usage     = Record{"usage_events", "occurred_at", false}
+	Calls     = Record{"mcp_access_logs", "created_at", false} // of the agents
 	CacheDays = Record{"dashboard_cache_stats", "day", true}
 )
 

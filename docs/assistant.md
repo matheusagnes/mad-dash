@@ -60,6 +60,8 @@ link, issuing an embed token, and creating or renaming a connection.
 
 - The card shows the name of what will be affected, read from the database by the server.
   The words of the model are not part of it.
+- The card is still there after the page is loaded again, with the name of now. When what
+  it is about is gone, it can only be refused.
 - The server stores the call when the model makes it. An approval is for that call, with
   those arguments, once. Neither the model nor the request can change them.
 - A call that could not work, because the thing does not exist or the role does not allow

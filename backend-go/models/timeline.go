@@ -61,7 +61,7 @@ type TimelineEvent struct {
 	Description    *string    `json:"-"`
 	Icon           *string    `json:"-"`
 	Color          *string    `json:"-"`
-	OccurredAt     time.Time  `json:"-"`
+	OccurredAt     time.Time  `json:"-"` // midnight in UTC of the date, when it is AllDay
 	AllDay         bool       `json:"-"`
 	CreatedBy      *int64     `json:"-"`
 	CreatedAt      time.Time  `json:"-"`

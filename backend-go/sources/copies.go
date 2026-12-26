@@ -125,7 +125,9 @@ func wanted(ctx context.Context) ([]string, error) {
 		ids[i] = datasets[i].ID
 		copied, err := datasets[i].Copy()
 		if err != nil {
-			return nil, err
+			tenant.Unreadable(ctx, "materialization", ids[i], err) // nothing finds its table
+
+			continue
 		}
 		if copied.Mode == "table" && copied.Token != nil {
 			names = append(names, copies.CopyName(*copied.Token))

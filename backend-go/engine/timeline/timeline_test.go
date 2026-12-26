@@ -85,6 +85,23 @@ func TestWhereAnEventFalls(t *testing.T) {
 	}
 }
 
+func TestAWholeDayIsTheSameInEveryZone(t *testing.T) {
+	for _, name := range []string{"UTC", "Pacific/Kiritimati", "Pacific/Pago_Pago", "America/Sao_Paulo"} {
+		at, allDay, ok := timeline.ParseDate("2026-08-14", zone(t, name))
+		if !ok || !allDay {
+			t.Fatal("not a day")
+		}
+		// It goes before what happened later on that day, wherever that is.
+		later, _, _ := timeline.ParseDate("2026-08-14T00:30", zone(t, name))
+		marked := timeline.AxisOf(line(days...)).Mark(line(days...), []timeline.Event{
+			{At: later, Event: block.Event{Title: "later"}}, {At: at, Event: block.Event{Title: "day", AllDay: true}},
+		}, zone(t, name), 1).(*block.Line)
+		if len(marked.Events) != 1 || marked.Events[0].Title != "day" || marked.Events[0].X != 2 || marked.Events[0].Date != "2026-08-14T00:00:00" {
+			t.Errorf("%s: %+v", name, marked.Events)
+		}
+	}
+}
+
 func TestChartsWithoutATimeAxis(t *testing.T) {
 	for name, b := range map[string]block.Block{
 		"names":            line("BR", "DE"),
@@ -143,14 +160,14 @@ func TestDatesPeopleWrite(t *testing.T) {
 		at     string
 		allDay bool
 	}{
-		"2026-08-14":                {"2026-08-14 03:00:00", true},
+		"2026-08-14":                {"2026-08-14 00:00:00", true},
 		"2026-08-14T09:30":          {"2026-08-14 12:30:00", false},
 		"2026-08-14 09:30:15":       {"2026-08-14 12:30:15", false},
 		"2026-02-14T12:00:00.000Z":  {"2026-02-14 12:00:00", false},
 		"2026-02-14t12:00z":         {"2026-02-14 12:00:00", false},
 		"2026-02-15T08:30:00+09:00": {"2026-02-14 23:30:00", false},
 		"2026-02-14 09:00:00-0300":  {"2026-02-14 12:00:00", false},
-		"2018-11-04":                {"2018-11-04 03:00:00", true}, // the day starts at 01:00
+		"2018-11-04":                {"2018-11-04 00:00:00", true}, // a day whose midnight is missing in the zone
 	} {
 		at, allDay, ok := timeline.ParseDate(text, zone(t, "America/Sao_Paulo"))
 		if !ok || at.Format(time.DateTime) != want.at || allDay != want.allDay {

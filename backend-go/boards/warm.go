@@ -168,7 +168,9 @@ func DueToWarm(ctx context.Context, only string) ([]models.Dashboard, error) {
 		for _, board := range found {
 			policy, err := PolicyFor(ctx, &board, nil)
 			if err != nil {
-				return nil, err
+				tenant.Unreadable(ctx, "cache policy", board.ID, err)
+
+				continue
 			}
 			if only == "" {
 				if policy.Mode != "scheduled" || policy.Schedule == nil {

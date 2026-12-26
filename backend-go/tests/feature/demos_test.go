@@ -99,12 +99,12 @@ func TestADemonstrationAnswersLittle(t *testing.T) {
 	}
 	url := "/api/v1/datasources/" + found.Data[0].ULID + "/query"
 	for _, large := range []string{
-		"SELECT randomblob(300000) AS a",
+		"SELECT zeroblob(300000) AS a",
 		"SELECT 1" + strings.Repeat(", 1", 100),
-		"WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT randomblob(200000) AS a FROM n",
+		"WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT zeroblob(200000) AS a FROM n",
 	} {
 		refused(t, visitor.PostJSON(url, map[string]any{"sql": large}), http.StatusUnprocessableEntity, "query.failed")
-		visitor.PostJSON(url, map[string]any{"sql": "SELECT randomblob(200000) AS a"}).AssertOK()
+		visitor.PostJSON(url, map[string]any{"sql": "SELECT zeroblob(200000) AS a"}).AssertOK()
 	}
 }
 

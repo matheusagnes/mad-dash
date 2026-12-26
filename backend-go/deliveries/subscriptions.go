@@ -26,11 +26,11 @@ import (
 
 // DueSubscriptions are the ones to send now, of every organization.
 func DueSubscriptions(ctx context.Context) ([]models.DashboardSubscription, error) {
-	subscriptions, err := tenant.Unscoped[models.DashboardSubscription]("the schedule works for every organization").
+	subscriptions, err := tenant.Readable(ctx, tenant.Unscoped[models.DashboardSubscription]("the schedule works for every organization").
 		WhereEq("enabled", true).
 		WhereExists(db.Table("dashboards").WhereColumn("dashboards.id", "=", "dashboard_subscriptions.dashboard_id").
 			WhereColumn("dashboards.organization_id", "=", "dashboard_subscriptions.organization_id").WhereNull("dashboards.deleted_at")).
-		OrderBy("id").Get(ctx)
+		OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}
@@ -342,7 +342,7 @@ func (a *allowance) report(ctx context.Context, s *models.DashboardSubscription,
 	for _, w := range found {
 		names[w.ID], ids = w.ULID, append(ids, w.ID)
 	}
-	rows, err := tenant.Query[models.WidgetAlert](ctx).WhereEq("enabled", true).WhereIn("widget_id", ids).OrderBy("id").Get(ctx)
+	rows, err := tenant.Readable(ctx, tenant.Query[models.WidgetAlert](ctx).WhereEq("enabled", true).WhereIn("widget_id", ids).OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}

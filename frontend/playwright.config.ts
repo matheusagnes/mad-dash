@@ -17,6 +17,9 @@ export const isolatedSpecs = [
   '**/reflow.spec.ts',
 ];
 
+/** Needs a language model: run by playwright.assistant.config.ts. */
+export const assistantSpec = '**/assistant.spec.ts';
+
 /** Specs that drive a named Docker container: only through their own configs. */
 const containerSpecs = [
   '**/overdue-routines.spec.ts',
@@ -48,7 +51,7 @@ const containerSpecs = [
  */
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: ['**/demo-sessions.spec.ts', ...isolatedSpecs, ...containerSpecs],
+  testIgnore: ['**/demo-sessions.spec.ts', assistantSpec, ...isolatedSpecs, ...containerSpecs],
   globalSetup: './e2e/global-setup.ts',
   timeout: 30_000,
   fullyParallel: true,

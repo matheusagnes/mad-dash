@@ -80,13 +80,17 @@ function DatasetCard({ dataset }: { dataset: Dataset }) {
       </CardHeader>
       <CardContent className="flex-1 text-sm text-muted-foreground">
         {dataset.description && <p className="mb-2 line-clamp-2">{dataset.description}</p>}
-        <p>
-          {isSqlDefinition(definition)
-            ? t('card.sqlBase')
-            : t('card.tables', { count: definition.tables.length })}{' '}
-          · {t('card.fields', { count: definition.fields.length })} ·{' '}
-          {t('card.metrics', { count: definition.metrics.length })}
-        </p>
+        {dataset.unreadable ? (
+          <p className="text-destructive">{tCommon('unreadable')}</p>
+        ) : (
+          <p>
+            {isSqlDefinition(definition)
+              ? t('card.sqlBase')
+              : t('card.tables', { count: definition.tables.length })}{' '}
+            · {t('card.fields', { count: definition.fields.length })} ·{' '}
+            {t('card.metrics', { count: definition.metrics.length })}
+          </p>
+        )}
         <p className="mt-1 text-xs">
           {dataset.dataSource.name}
           {dataset.updatedAt &&

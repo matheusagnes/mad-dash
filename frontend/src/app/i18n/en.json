@@ -1410,6 +1410,7 @@
     }
   },
   "common": {
+    "unreadable": "Cannot be read. An administrator can find the reason in the log.",
     "appName": "mad-dash",
     "loading": "Loading…",
     "save": "Save",
@@ -2252,7 +2253,8 @@
       "issue": {
         "missing_publication": "There are active destinations but no published content.",
         "missing_version": "An embed points to an unavailable version.",
-        "missing_dependency": "A connection, analysis or definition is missing from the publication."
+        "missing_dependency": "A connection, analysis or definition is missing from the publication.",
+        "unreadable": "Its content cannot be read. The reason is in the log."
       },
       "unavailable": "{{count}} active destinations point to unavailable dashboards. Review the trash and existing embeds.",
       "empty": "No connections yet. Add a connection to begin the review.",
@@ -3701,7 +3703,8 @@
     "approval": {
       "title": "Confirmation required",
       "approve": "Approve",
-      "reject": "Reject"
+      "reject": "Reject",
+      "unavailable": "This is not there any more, or you can no longer do it."
     },
     "editor": {
       "staleTitle": "The assistant changed this dashboard",

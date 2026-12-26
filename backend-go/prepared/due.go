@@ -40,7 +40,9 @@ func DueCopies(ctx context.Context, only string) ([]Due, error) {
 			dataset := &datasets[i]
 			copied, err := dataset.Copy()
 			if err != nil {
-				return nil, err
+				tenant.Unreadable(ctx, "materialization", dataset.ID, err)
+
+				continue
 			}
 			since := cmp.Or(copied.LastRunAt, &dataset.CreatedAt)
 			if copied.Mode != "table" || copied.Schedule == nil || only == "" && !passed(ctx, *copied.Schedule, *since) {
@@ -75,7 +77,7 @@ func DueRollups(ctx context.Context, only string) ([]Due, error) {
 		if only != "" {
 			query = query.WhereEq("ulid", only)
 		}
-		rollups, err := query.Get(ctx)
+		rollups, err := tenant.Readable(ctx, query)
 		if err != nil {
 			return nil, err
 		}

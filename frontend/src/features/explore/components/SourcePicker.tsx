@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { Boxes, Cable, Table2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useDatasets } from '@/features/datasets/queries';
+import { useReadableDatasets } from '@/features/datasets/queries';
 import { useDatasources } from '@/features/datasources/queries';
 import { useExploreSchema } from '../queries';
 import { Button } from '@/shared/ui/button';
@@ -19,7 +19,7 @@ import type { ExploreSource } from '../types';
 
 function ModelList({ onPick }: { onPick: (source: ExploreSource) => void }) {
   const { t } = useTranslation('explore');
-  const query = useDatasets();
+  const query = useReadableDatasets();
 
   if (query.isPending) return <Skeleton className="h-24" />;
   const models = query.data ?? [];
@@ -135,7 +135,7 @@ function TableList({ onPick }: { onPick: (source: ExploreSource) => void }) {
 
 export function SourcePicker({ onPick }: { onPick: (source: ExploreSource) => void }) {
   const { t } = useTranslation('explore');
-  const models = useDatasets();
+  const models = useReadableDatasets();
   const [chosenTab, setChosenTab] = useState<string | null>(null);
   const activeTab =
     chosenTab ?? (models.isSuccess && models.data.length === 0 ? 'tables' : 'models');

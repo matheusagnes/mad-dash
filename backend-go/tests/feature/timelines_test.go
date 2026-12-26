@@ -243,7 +243,9 @@ func TestTheEventsOfAChart(t *testing.T) {
 		t.Error("the chart that is kept changed")
 	}
 
-	// The days are the ones of the organization.
+	// Another clock moves what has a time, and not a whole day.
+	owner.PostJSON(timelinesURL+"/"+ulids["everywhere"]+"/events", map[string]any{"title": "at night", "at": "2026-08-14T01:00"}).AssertStatus(http.StatusCreated)
+	owner.PostJSON(timelinesURL+"/"+ulids["everywhere"]+"/import", map[string]any{"csv": "date,title\n15/08/2026,imported"}).AssertOK()
 	if _, err := model.Query[models.Organization]().WhereEq("id", ana.Organization.ID).Update(client.Context(), map[string]any{"timezone": "America/Sao_Paulo"}); err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +253,15 @@ func TestTheEventsOfAChart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if events := b.(*block.Line).Events; len(events) != 1 || events[0].X != 0 || events[0].Date != "2026-08-13T21:00:00" {
+	if events := b.(*block.Line).Events; len(events) != 3 || events[0].Date != "2026-08-13T22:00:00" ||
+		events[1].X != 1 || events[1].Date != "2026-08-14T00:00:00" || events[2].X != 2 {
 		t.Errorf("drew %+v", events)
 	}
+	list := owner.Get(timelinesURL + "/events?search=everywhere").AssertOK().Body
+	contains(t, list, `"at":"2026-08-14","atUtc":null`)
+	contains(t, owner.Get(timelinesURL+"/events?search=imported").AssertOK().Body, `"at":"2026-08-15"`)
+	contains(t, owner.Get(timelinesURL+"/events?search=night").AssertOK().Body, `"at":"2026-08-13T22:00","atUtc":"2026-08-14T01:00:00+00:00"`)
+	// Changing the title does not move it.
+	contains(t, owner.PatchJSON(timelinesURL+"/events/"+ulidOf(t, owner.PostJSON(timelinesURL+"/"+ulids["everywhere"]+"/events",
+		map[string]any{"title": "a", "at": "2026-08-14"}).Body), map[string]any{"title": "b"}).AssertOK().Body, `"at":"2026-08-14"`)
 }

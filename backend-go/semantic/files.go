@@ -23,6 +23,8 @@ type Code struct {
 	compared modelcode.Organization
 	sources  map[string]int64 // by the slug they have in the files
 	stored   map[string]*models.Dataset
+	// Unreadable are the slugs of the models that cannot be written to a file.
+	Unreadable []string
 }
 
 func ReadCode(ctx context.Context, may *permissions.Permissions) (*Code, error) {
@@ -80,7 +82,10 @@ func ReadCode(ctx context.Context, may *permissions.Permissions) (*Code, error) 
 		default:
 			file, err := fileOf(dataset)
 			if err != nil {
-				return nil, err
+				tenant.Unreadable(ctx, "model", dataset.ID, err)
+				code.Unreadable = append(code.Unreadable, dataset.Slug)
+
+				continue
 			}
 			file.Source = slugs[dataset.DataSourceID]
 			if dataset.CollectionID != nil {
@@ -89,6 +94,9 @@ func ReadCode(ctx context.Context, may *permissions.Permissions) (*Code, error) 
 			code.compared.Models[dataset.Slug], code.stored[dataset.Slug] = file, dataset
 		}
 	}
+
+	slices.Sort(code.Unreadable)
+	code.compared.Unreadable = code.Unreadable
 
 	return code, nil
 }

@@ -88,7 +88,7 @@ func (m *Model) Answer(ctx context.Context, question sqlgen.Question, extra []mo
 // is kept of the model is read now: a published dashboard has the model of that day.
 func (m *Model) tables(ctx context.Context) ([]table, error) {
 	now, age := date.Now(ctx), services.From(ctx).Settings.Copies.Age
-	rollups, err := tenant.Query[models.DatasetRollup](ctx).WhereEq("dataset_id", m.Dataset.ID).WhereNotNull("token").OrderBy("id").Get(ctx)
+	rollups, err := tenant.Readable(ctx, tenant.Query[models.DatasetRollup](ctx).WhereEq("dataset_id", m.Dataset.ID).WhereNotNull("token").OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}
