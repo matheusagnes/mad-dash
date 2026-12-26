@@ -372,10 +372,11 @@ func (c *Card) feed(ctx context.Context, may *permissions.Permissions, unsaved U
 		if named.Widget != "" {
 			// What would go around in a circle is told by its names.
 			w, err := tenant.Query[models.Widget](ctx).WhereEq("ulid", named.Widget).WhereEq("data_source_id", c.Source.ID).First(ctx)
-			if err != nil {
-				return nil, missing(err)
-			}
-			if !may.Includes(placeOfWidget(&w)) {
+			switch {
+			case db.IsNotFound(err): // one that is about to be saved, or none
+			case err != nil:
+				return nil, err
+			case !may.Includes(placeOfWidget(&w)):
 				return nil, ErrFeed
 			}
 		}
