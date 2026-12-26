@@ -90,16 +90,15 @@ func (s *Sender) Send(ctx context.Context, channel Channel, m Message) Result {
 		return Result{Channel: channel.ULID, Skipped: true, Error: new("Channel is disabled.")}
 	}
 
-	return s.send(ctx, channel, m, s.settings.Attempts)
+	return s.send(ctx, channel, s.attempt(ctx, channel, m, false), s.settings.Attempts)
 }
 
 // Check tries once, for who is waiting to see whether the channel works, on or off.
 func (s *Sender) Check(ctx context.Context, channel Channel, m Message) Result {
-	return s.send(ctx, channel, m, 1)
+	return s.send(ctx, channel, s.attempt(ctx, channel, m, true), 1)
 }
 
-func (s *Sender) send(ctx context.Context, channel Channel, m Message, attempts int) Result {
-	try := s.attempt(ctx, channel, m)
+func (s *Sender) send(ctx context.Context, channel Channel, try func() *failure, attempts int) Result {
 	result := Result{Channel: channel.ULID}
 	for wait := s.settings.Backoff; ; wait *= 2 {
 		result.Attempts++
@@ -132,7 +131,7 @@ func sleep(ctx context.Context, wait time.Duration) bool {
 
 // attempt gives what is done each time. What it keeps from one to the next is who has
 // already received an email, and the id a webhook uses to know a message that came twice.
-func (s *Sender) attempt(ctx context.Context, channel Channel, m Message) func() *failure {
+func (s *Sender) attempt(ctx context.Context, channel Channel, m Message, trying bool) func() *failure {
 	w := write(ctx)
 	switch channel.Type {
 	case Email:
@@ -167,6 +166,8 @@ func (s *Sender) attempt(ctx context.Context, channel Channel, m Message) func()
 		return s.discord(ctx, channel, w, m)
 	case SlackApp:
 		return s.slackApp(ctx, channel, w, m)
+	case WhatsApp:
+		return s.tell(ctx, channel, w, m, trying)
 	case Webhook:
 		id := strings.ToLower(rand.Text())
 

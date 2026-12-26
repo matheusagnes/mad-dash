@@ -57,6 +57,10 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- default (printf "%s-data" (include "mad-dash.fullname" .)) .Values.persistence.existingClaim }}
 {{- end }}
 
+{{- define "mad-dash.lakePvcName" -}}
+{{- default (printf "%s-lake" (include "mad-dash.fullname" .)) .Values.lake.persistence.existingClaim }}
+{{- end }}
+
 {{/*
 Secrets come from the Secret by reference: more people can read a Deployment than a Secret.
 */}}
@@ -119,6 +123,10 @@ Secrets come from the Secret by reference: more people can read a Deployment tha
 - name: OTEL_TRACES_SAMPLER_ARG
   value: {{ $.Values.observability.tracing.sampleRatio | quote }}
 {{- end }}
+{{- if .Values.lake.enabled }}
+- name: MD_LAKE_SOCKET
+  value: /data/lake/engine.sock
+{{- end }}
 {{- with .Values.app.extraEnv }}
 {{ toYaml . }}
 {{- end }}
@@ -133,6 +141,26 @@ the models, and SQLite needs a temporary directory.
   mountPath: /data
 - name: tmp
   mountPath: /tmp
+{{- if .Values.lake.enabled }}
+- name: lake
+  mountPath: /data/lake
+{{- end }}
+{{- end }}
+
+{{/*
+The server and the engine of the lake talk through a socket in a folder, which only works in one
+node. So every pod goes to the one where the engine is.
+*/}}
+{{- define "mad-dash.affinity" -}}
+{{- $affinity := deepCopy (default dict .affinity) }}
+{{- if .root.Values.lake.enabled }}
+{{- $labels := merge (dict "app.kubernetes.io/component" "lake") (include "mad-dash.selectorLabels" .root | fromYaml) }}
+{{- $near := dict "topologyKey" "kubernetes.io/hostname" "labelSelector" (dict "matchLabels" $labels) }}
+{{- $_ := set $affinity "podAffinity" (dict "requiredDuringSchedulingIgnoredDuringExecution" (list $near)) }}
+{{- end }}
+{{- with $affinity }}
+{{- toYaml . }}
+{{- end }}
 {{- end }}
 
 {{- define "mad-dash.volumes" -}}
@@ -145,6 +173,11 @@ the models, and SQLite needs a temporary directory.
   {{- end }}
 - name: tmp
   emptyDir: {}
+{{- if .Values.lake.enabled }}
+- name: lake
+  persistentVolumeClaim:
+    claimName: {{ include "mad-dash.lakePvcName" . }}
+{{- end }}
 {{- end }}
 
 {{/*

@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { Schedule } from './types';
+import type { DashboardSubscription, Schedule } from './types';
 
 /** The minutes that may go by between two looks at a number. */
 export const STEPS = [1, 2, 5, 10, 15, 20, 30];
@@ -37,4 +37,24 @@ export function cleanSchedule({ kind, hour, weekday, monthday, timezone, every, 
     ...(kind === 'minutes' ? { every: every ?? 15 } : {}),
     ...(kind === 'cron' ? { cron: (cron ?? '').trim() } : {}),
   } satisfies Schedule;
+}
+
+type Saved = Pick<
+  DashboardSubscription,
+  'scheduleKind' | 'hour' | 'weekday' | 'monthday' | 'timezone'
+>;
+
+/** The one of a subscription, or where a new one begins. */
+export const scheduleOf = (saved: Saved | null | undefined): Schedule => ({
+  kind: saved?.scheduleKind ?? 'daily',
+  hour: saved?.hour ?? 8,
+  weekday: saved?.weekday ?? 1,
+  monthday: saved?.monthday ?? 1,
+  timezone: saved?.timezone ?? browserTimezone(),
+});
+
+/** As a subscription is sent. */
+export function subscriptionSchedule(schedule: Schedule) {
+  const { kind, ...parts } = cleanSchedule(schedule);
+  return { scheduleKind: kind, ...parts };
 }

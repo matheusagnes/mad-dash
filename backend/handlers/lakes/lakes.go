@@ -249,7 +249,11 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	table, source, err := change(r)
+	may, err := permissions.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	table, source, err := change(r, may, r.PathValue("ulid"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -261,12 +265,8 @@ func Update(r *web.Request) *web.Response {
 }
 
 // change gives a table that the member may change, and its source.
-func change(r *web.Request) (*models.LakeTable, *models.DataSource, error) {
-	may, err := permissions.Of(r)
-	if err != nil {
-		return nil, nil, err
-	}
-	table, err := lakes.Change(r, may, r.PathValue("ulid"))
+func change(r *web.Request, may *permissions.Permissions, ulid string) (*models.LakeTable, *models.DataSource, error) {
+	table, err := lakes.Change(r, may, ulid)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -295,19 +295,15 @@ func Destroy(r *web.Request) *web.Response {
 	return web.NoContent()
 }
 
-// read takes how a table is to be copied.
-func read(r *web.Request, more ...input.Field) (input.Data, *lakes.Wish, error) {
-	data, err := input.Read(r)
-	if err != nil {
-		return data, nil, err
-	}
-	data, err = data.Validate(r, slices.Concat(more, []input.Field{
-		input.F("label", "required|string|max:120"),
-		input.F("columns", "required|list|max:500"),
+// fields are how a table is to be copied. Need is for the ones that somebody has to say.
+func fields(need string) []input.Field {
+	return []input.Field{
+		input.F("label", need+"|string|max:120"),
+		input.F("columns", need+"|list|max:500"),
 		input.F("columns.*.name", "required|string|max:191"),
 		input.F("columns.*.treatment", "required|string", input.In("keep", string(lake.LeaveOut), string(lake.Mask), string(lake.Code))),
 		input.F("columns.*.personal", "sometimes|nullable|string", input.In(personal()...)),
-		input.F("mode", "required|string", input.In(models.LakeWhole, models.LakeChanged)),
+		input.F("mode", need+"|string", input.In(models.LakeWhole, models.LakeChanged)),
 		input.F("changedColumn", "sometimes|nullable|string|max:191"),
 		input.F("checks", "sometimes|nullable|list|max:20"),
 		input.F("checks.*.kind", "required|string", input.In("unique", "filled", "rows", "drop")),
@@ -316,13 +312,35 @@ func read(r *web.Request, more ...input.Field) (input.Data, *lakes.Wish, error) 
 		input.F("checks.*.limit", "sometimes|integer|min:0"),
 		input.F("checks.*.holds", "sometimes|boolean"),
 		input.F("schedule", "sometimes|nullable|array"),
-	})...)
+	}
+}
+
+func read(r *web.Request, more ...input.Field) (input.Data, *lakes.Wish, error) {
+	data, err := input.Read(r)
 	if err != nil {
 		return data, nil, err
 	}
-	wish := &lakes.Wish{
-		Label: data.String("label"), Mode: data.String("mode"), ChangedColumn: data.String("changedColumn"),
-		Treatments: map[string]lake.Treatment{}, Personal: map[string]lake.Personal{},
+	if data, err = data.Validate(r, slices.Concat(more, fields("required"))...); err != nil {
+		return data, nil, err
+	}
+	wish := &lakes.Wish{Checks: checks(data)}
+
+	return data, wish, fill(wish, data)
+}
+
+// fill changes in a wish what was sent. Columns that were not stay as they were in it.
+func fill(wish *lakes.Wish, data input.Data) error {
+	if label := data.String("label"); label != "" {
+		wish.Label = label
+	}
+	if mode := data.String("mode"); mode != "" {
+		wish.Mode = mode
+	}
+	if data.Has("changedColumn") {
+		wish.ChangedColumn = data.String("changedColumn")
+	}
+	if data.Has("columns") && wish.Treatments == nil {
+		wish.Treatments, wish.Personal = map[string]lake.Treatment{}, map[string]lake.Personal{}
 	}
 	for i := range length(data, "columns") {
 		at := fmt.Sprintf("columns.%d.", i)
@@ -336,26 +354,37 @@ func read(r *web.Request, more ...input.Field) (input.Data, *lakes.Wish, error) 
 			wish.Personal[name] = lake.Personal(text)
 		}
 	}
-	if chosen, _ := data.Get("checks"); chosen != nil {
-		wish.Checks = []lake.Check{}
-		for i := range length(data, "checks") {
-			at := fmt.Sprintf("checks.%d.", i)
-			check := lake.Check{Kind: data.String(at + "kind"), Columns: data.Strings(at + "columns"), Holds: data.Bool(at + "holds")}
-			if limit := data.IntOrNil(at + "limit"); limit != nil {
-				check.Limit = *limit
-			}
-			wish.Checks = append(wish.Checks, check)
-		}
+	chosen, sent := data.Get("schedule")
+	if sent {
+		wish.Rhythm = nil
 	}
-	if chosen, _ := data.Get("schedule"); chosen != nil {
+	if chosen != nil {
 		rhythm, err := lake.ParseRhythm(chosen)
 		if err != nil {
-			return data, nil, lakes.Invalid("schedule", err)
+			return lakes.Invalid("schedule", err)
 		}
 		wish.Rhythm = &rhythm
 	}
 
-	return data, wish, nil
+	return nil
+}
+
+// checks are nil when nobody chose any.
+func checks(data input.Data) []lake.Check {
+	if chosen, _ := data.Get("checks"); chosen == nil {
+		return nil
+	}
+	checks := []lake.Check{}
+	for i := range length(data, "checks") {
+		at := fmt.Sprintf("checks.%d.", i)
+		check := lake.Check{Kind: data.String(at + "kind"), Columns: data.Strings(at + "columns"), Holds: data.Bool(at + "holds")}
+		if limit := data.IntOrNil(at + "limit"); limit != nil {
+			check.Limit = *limit
+		}
+		checks = append(checks, check)
+	}
+
+	return checks
 }
 
 func length(data input.Data, path string) int {

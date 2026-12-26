@@ -25,6 +25,7 @@ const session = (id: number, device: string | null, current = false) => ({
 });
 
 function serve({ canChangePassword = true, hasPassword = true } = {}) {
+  let commentEmails = true;
   let sessions = [
     session(1, 'Chrome, Windows', true),
     session(2, 'Firefox, Linux'),
@@ -41,9 +42,14 @@ function serve({ canChangePassword = true, hasPassword = true } = {}) {
           hasPassword,
           canChangePassword,
           secondFactor: { on: false, since: null, recoveryCodesLeft: 0 },
+          commentEmails,
         },
       }),
     ),
+    http.put('*/api/v1/me/emails', async ({ request }) => {
+      commentEmails = ((await request.json()) as { comments: boolean }).comments;
+      return new HttpResponse(null, { status: 204 });
+    }),
     http.get('*/api/v1/me/sessions', () => HttpResponse.json({ data: sessions })),
     http.delete('*/api/v1/me/sessions/:id', ({ params }) => {
       sessions = sessions.filter((one) => one.id !== Number(params.id));
@@ -75,6 +81,18 @@ describe('my account', () => {
     await waitFor(() => expect(screen.queryByText('Firefox, Linux')).not.toBeInTheDocument());
     expect(screen.getByText('Chrome, Windows')).toBeInTheDocument();
     expect(await screen.findByText('Nenhuma entrada ainda.')).toBeInTheDocument();
+  });
+
+  it('turns off the emails about comments', async () => {
+    serve();
+    const user = userEvent.setup();
+    renderWithProviders(<AccountPanels />);
+    const emails = await screen.findByRole('switch', { name: 'Comentários dos painéis' });
+    expect(emails).toBeChecked();
+    await user.click(emails);
+    await waitFor(() => expect(emails).not.toBeChecked());
+    await waitFor(() => expect(emails).toBeEnabled());
+    expect(emails).not.toBeChecked();
   });
 
   it('puts the answer of the server on the field that it is about', async () => {

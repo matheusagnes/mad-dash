@@ -2,12 +2,16 @@
 # Makes docker/.env.prod, with the secrets that cannot have a default. What is there already
 # stays, so it may run again at any time.
 #
-#   ./docker/bootstrap.sh
+#   ./docker/bootstrap.sh          # --lake also turns on the copies of whole tables
 set -euo pipefail
 
 directory="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 file="$directory/.env.prod"
 
+case "${1:-}" in
+  '' | --lake) ;;
+  *) echo 'usage: ./docker/bootstrap.sh [--lake]' >&2; exit 2 ;;
+esac
 command -v openssl >/dev/null || { echo 'openssl is required' >&2; exit 1; }
 umask 077
 [ -f "$file" ] || { cp "$directory/.env.prod.example" "$file"; echo 'docker/.env.prod was created'; }
@@ -27,6 +31,12 @@ fill() {
 fill APP_KEY "base64:$(openssl rand -base64 32)"
 fill MD_EMBED_SECRET "$(openssl rand -hex 32)"
 fill POSTGRES_PASSWORD "$(openssl rand -hex 24)"
+if [ "${1:-}" = --lake ]; then
+  for setting in COMPOSE_PROFILES=lake MD_LAKE_SOCKET=/data/lake/engine.sock; do
+    grep -q "^${setting%%=*}=" "$file" || echo "$setting" >> "$file"
+  done
+  echo 'the lake is on'
+fi
 
 grep -q '^APP_URL=https://analytics.example.com' "$file" && echo '! Set APP_URL to the address where people will open mad-dash.'
 grep -q '^MAIL_MAILER=log' "$file" && echo '! MAIL_MAILER is `log`: nobody gets the emails yet.'

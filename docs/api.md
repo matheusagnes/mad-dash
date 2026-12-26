@@ -32,7 +32,7 @@ reads may ask.
 KEY="Authorization: Bearer $MAD_DASH_API_KEY"
 API=https://your-mad-dash.example.com/api/v1
 
-# A table or a report, in pdf, xlsx, csv, html or json.
+# A table or a report, in pdf, xlsx, csv, html, ods, rtf, xls or json.
 curl -s "$API/widgets/$WIDGET/exports" -H "$KEY" -H 'Content-Type: application/json' \
   -d '{"format": "pdf", "locale": "en"}'
 # A whole dashboard, in PDF, with the values of its filters.
@@ -47,6 +47,11 @@ curl -sOJ "$API/exports/$FILE/file" -H "$KEY"
 In place of asking again and again, wait for the [webhook](webhooks.md) `file.ready`, whose
 `subject.url` is where the file is. A file is there for the time of `MD_EXPORT_HOURS`. Asking for
 the same one while it waits gives the same file.
+
+## The accounts of the customers of another system
+
+A system may ask its customers to connect their ads, shops and social networks, and read the
+rows of all of them in the same way: see [the accounts API](accounts-api.md).
 
 ## For who changes the API
 

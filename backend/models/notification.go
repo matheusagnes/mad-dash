@@ -25,11 +25,14 @@ type NotificationChannel struct {
 	LastDeliveryAt *time.Time `json:"-"`
 	LastError      *string    `json:"-"`
 	LastErrorAt    *time.Time `json:"-"`
-	CreatedBy      *int64     `json:"-"`
-	CreatedAt      time.Time  `json:"-"`
-	UpdatedAt      time.Time  `json:"-"`
-	DeletedAt      *time.Time `json:"-"`
-	DeletedBy      *int64     `json:"-"`
+	// HeardAt is when WhatsApp first told something to this server for the channel. Nothing is sent
+	// before it, for nobody could ask to stop.
+	HeardAt   *time.Time `json:"-"`
+	CreatedBy *int64     `json:"-"`
+	CreatedAt time.Time  `json:"-"`
+	UpdatedAt time.Time  `json:"-"`
+	DeletedAt *time.Time `json:"-"`
+	DeletedBy *int64     `json:"-"`
 }
 
 func (c *NotificationChannel) SetOrganization(id int64) { c.OrganizationID = id }
@@ -49,6 +52,7 @@ type WidgetAlert struct {
 	ULID           string            `json:"-" db:"ulid"`
 	OrganizationID int64             `json:"-"`
 	WidgetID       int64             `json:"-"`
+	DashboardID    *int64            `json:"-"` // where a Personal one reads the card, as it was published
 	MetricPath     string            `json:"-"`
 	Operator       string            `json:"-"` // of insight.Operator
 	Threshold      float64           `json:"-"`
@@ -64,6 +68,8 @@ type WidgetAlert struct {
 	Enabled         bool                       `json:"-"`
 	RunAsUserID     *int64                     `json:"-"`
 	ExecutionBound  bool                       `json:"-"`
+	// Personal is of who only reads, and nobody but them receives it: Recipients is empty.
+	Personal bool `json:"-"`
 	// Customers are the ones that it had something of when somebody last saved it.
 	Customers       db.JSON[[]int64] `json:"-" db:"customers_json"`
 	LastTriggeredAt *time.Time       `json:"-"`
@@ -123,6 +129,7 @@ type DashboardSubscription struct {
 	Enabled        bool                        `json:"-"`
 	RunAsUserID    *int64                      `json:"-"`
 	ExecutionBound bool                        `json:"-"`
+	Personal       bool                        `json:"-"`                     // as in WidgetAlert
 	Customers      db.JSON[[]int64]            `json:"-" db:"customers_json"` // as in WidgetAlert
 	LastSentAt     *time.Time                  `json:"-"`
 	LastDelivery   *db.JSON[DeliveryState]     `json:"-"`

@@ -44,7 +44,7 @@ func Edit(ctx context.Context, source *models.DataSource, table string, attribut
 		row := e.metadata.Table(table)
 		row.DataSourceID = source.ID
 		if attributes != nil {
-			if err := e.table(row, input.NewData(attributes)); err != nil {
+			if err := e.table(ctx, row, input.NewData(attributes)); err != nil {
 				return err
 			}
 			if err := store(ctx, row, row.ID, row.Empty()); err != nil {
@@ -176,8 +176,22 @@ func store[M any, P interface {
 	return model.Save(ctx, (*M)(row))
 }
 
-func (e *editor) table(row *models.TableMetadata, data input.Data) error {
+func (e *editor) table(ctx context.Context, row *models.TableMetadata, data input.Data) error {
 	describe(data, &row.DisplayName, &row.Description, &row.Hidden)
+	if data.Has("internal") {
+		row.Internal = data.Bool("internal")
+	}
+	if data.Has("library") {
+		row.InLibrary = data.Bool("library")
+	}
+	if data.Has("kind") {
+		row.Kind = text(data, "kind")
+	}
+	owner, err := tenant.Owner(ctx, data, row.OwnerID)
+	if err != nil {
+		return err
+	}
+	row.OwnerID = owner
 	if data.Has("labelColumn") {
 		row.LabelColumn = text(data, "labelColumn")
 		if label := row.LabelColumn; label != nil {
@@ -198,6 +212,11 @@ func (e *editor) column(row *models.ColumnMetadata, native string, data input.Da
 	if err := mean(row, native, data); err != nil {
 		return err
 	}
+	if data.Has("readAs") {
+		if err := readAs(row, native, data); err != nil {
+			return err
+		}
+	}
 	if data.Has("fk") {
 		return e.point(row, data)
 	}
@@ -215,6 +234,27 @@ func describe(data input.Data, name, description **string, hidden *bool) {
 	if data.Has("hidden") {
 		*hidden = data.Bool("hidden")
 	}
+}
+
+// readAs says that the values of a column are of another type. What they mean was chosen for the
+// type of the column, so it is not kept.
+func readAs(row *models.ColumnMetadata, native string, data input.Data) error {
+	kind, reading := text(data, "readAs.type"), text(data, "readAs.read")
+	if kind == nil && reading == nil {
+		row.ReadType, row.Reading = nil, nil
+
+		return nil
+	}
+	if kind == nil || reading == nil || !slices.Contains(engine.Readings(engine.FieldType(*kind)), engine.Reading(*reading)) {
+		return refuse("readAs must have a type and a way to read it that go together.", "invalid_reading", "column", row.Column)
+	}
+	if of := meaning.Type(native, row.Column); of != engine.String && of != engine.Number {
+		return refuse(fmt.Sprintf("'%s' is already %s: only a text or a number can be read as something else.", row.Column, of),
+			"invalid_reading", "column", row.Column)
+	}
+	row.ReadType, row.Reading, row.SemanticType, row.FormatOptions = kind, reading, nil, nil
+
+	return nil
 }
 
 // mean follows the rules of a field in a model, so that a model made from the table is one

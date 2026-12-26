@@ -88,6 +88,20 @@ func historyTables(ctx context.Context) error {
 			table.Index("widget_id", "id")
 			table.Index("organization_id", "id")
 		}},
+		table{"document_templates", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("widget_id").Constrained().CascadeOnDelete()
+			table.String("name").Length(120)
+			table.Binary("word").Nullable() // a file of a word processor, or else labels
+			table.JSON("labels").Nullable()
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+
+			table.Unique("widget_id", "name")
+			table.Index("organization_id", "id")
+		}},
 		table{"background_runs", func(table *schema.Blueprint) {
 			table.ID()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()

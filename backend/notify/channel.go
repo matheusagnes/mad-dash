@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"app/api"
 	"app/engine/network"
@@ -23,6 +24,7 @@ type Channel struct {
 	Type       ChannelType
 	Enabled    bool
 	Config     Config
+	Ledger     Ledger // of a WhatsApp channel
 }
 
 type ChannelType string
@@ -34,13 +36,14 @@ const (
 	Telegram ChannelType = "telegram"
 	Discord  ChannelType = "discord"
 	SlackApp ChannelType = "slack_app"
+	WhatsApp ChannelType = "whatsapp"
 )
 
 // ChannelTypes are all that an organization may choose.
-var ChannelTypes = []ChannelType{Email, Slack, Webhook, Telegram, Discord, SlackApp}
+var ChannelTypes = []ChannelType{Email, Slack, Webhook, Telegram, Discord, SlackApp, WhatsApp}
 
 // TakesFiles tells whether the files of a message go there.
-func (t ChannelType) TakesFiles() bool { return t != Slack && t != Webhook }
+func (t ChannelType) TakesFiles() bool { return t != Slack && t != Webhook && t != WhatsApp }
 
 // Config has what only its type uses. It is a secret: whoever has the address of a Slack
 // channel can write there. It is kept encrypted, and printing it only gives the host.
@@ -50,6 +53,15 @@ type Config struct {
 	Secret     string   `json:"secret,omitzero"` // signs what goes to a webhook
 	Token      string   `json:"token,omitzero"`  // of the bot that writes in a chat
 	Chat       string   `json:"chat,omitzero"`   // where it writes, which is not a secret
+
+	// These are of WhatsApp, beside Token and the Secret of the app: the number that sends and its account,
+	// the template with what goes in each variable, and who agreed.
+	Number   string   `json:"number,omitzero"`
+	Business string   `json:"business,omitzero"`
+	Template string   `json:"template,omitzero"`
+	Language string   `json:"language,omitzero"`
+	Values   []string `json:"values,omitzero"`
+	People   []Person `json:"people,omitzero"`
 }
 
 func (c Config) String() string       { return "{" + c.Host() + "}" }
@@ -76,6 +88,13 @@ type Changes struct {
 	Secret       *string
 	RotateSecret bool
 	Token, Chat  *string
+
+	Number, Business, Template, Language *string
+	Values                               []string
+	People                               []Person
+	// By and At are of the consents that are new.
+	By string
+	At time.Time
 }
 
 // Configure checks the changes against the type. The secret it made, if it did, is to be
@@ -111,6 +130,10 @@ func Configure(ctx context.Context, guard *network.Guard, settings Settings, kin
 		return config, "", err
 	case SlackApp:
 		config, err = slackAppConfig(changes, stored)
+
+		return config, "", err
+	case WhatsApp:
+		config, err = whatsappConfig(changes, stored, settings)
 
 		return config, "", err
 	}

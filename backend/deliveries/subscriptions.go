@@ -145,6 +145,9 @@ func (j SendSubscription) Handle(ctx context.Context) error {
 		return err
 	}
 	t.note(ctx, models.ReportsTask, models.DashboardKind, subscription.DashboardID)
+	if subscription.Personal { // they see it beside the dashboard, and it is of nobody else
+		return nil
+	}
 
 	return t.warn(ctx, subscription.RunAsUserID, func() (name, path string, err error) {
 		board, err := tenant.Query[models.Dashboard](ctx).WhereEq("id", subscription.DashboardID).First(ctx)
@@ -177,7 +180,7 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 		return nil, err
 	}
 	t.state.Scope = &allowed.key
-	to, err := audienceOf(ctx, s.Recipients.V, allowed.groups)
+	to, err := allowed.audience(ctx, s.Recipients.V, allowed.groups)
 	if err != nil {
 		return nil, err
 	}
@@ -309,9 +312,10 @@ type drawing struct {
 
 // render draws the cards, as many as a message may have.
 func (a *allowance) render(ctx context.Context) (*drawing, error) {
-	cards := a.cards[:min(len(a.cards), max(1, services.From(ctx).Settings.Widgets))]
+	placed := slices.DeleteFunc(slices.Clone(a.cards), func(card frozen) bool { return !a.board.Has(card.ulid) })
+	cards := placed[:min(len(placed), max(1, services.From(ctx).Settings.Widgets))]
 	d := &drawing{cards: cards, outcomes: map[string]outcome{}}
-	d.OmittedWidgets, d.Version = len(a.cards)-len(cards), a.version
+	d.OmittedWidgets, d.Version = len(placed)-len(cards), a.version
 	for _, card := range cards {
 		if card.card == nil {
 			d.UnavailableWidgets++
@@ -420,11 +424,12 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 	if board.PublishedVersionID == nil {
 		return nil, errUnpublished
 	}
-	owner, err := become(ctx, s.RunAsUserID, s.ExecutionBound)
+	owner, err := become(ctx, s.RunAsUserID, s.ExecutionBound, s.Personal)
 	if err != nil {
 		return nil, err
 	}
-	if !owner.may.EditContent(permissions.Place{Collection: board.CollectionID}) {
+	at := permissions.Place{Collection: board.CollectionID}
+	if !owner.may.SeeContent(at) || !s.Personal && !owner.may.EditContent(at) {
 		return nil, errDenied
 	}
 	if err := owner.attend(ctx, s.CustomerID, board.CollectionID); err != nil {
@@ -480,6 +485,9 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 		}
 		// All of them, even the ones that a message has no room for.
 		parts, err := owner.sees(ctx, &board, card)
+		if s.Personal && isDenied(err) { // its place is as closed as on their screen
+			a.cards[len(a.cards)-1], parts, err = frozen{ulid: ulid, err: err}, []any{ulid}, nil
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -487,6 +495,10 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 	}
 	var to []any
 	if a.channels, a.groups, to, err = destinations(ctx, SubscriptionChannels, SubscriptionGroups, s.ID); err != nil {
+		return nil, err
+	}
+	// Nobody reads here what the owner may not.
+	if err := boards.CloseLinks(owner.as(ctx), owner.may, &a.board.Layout); err != nil {
 		return nil, err
 	}
 
@@ -505,7 +517,7 @@ func (a *allowance) draw(ctx context.Context, f frozen, filters map[string]any) 
 	}
 	maps.Copy(sent, filters)
 	request := &boards.Request{
-		Board: a.board.Board, Dashboard: a.board.Dashboard, Access: dashboard.Access{Studio: true},
+		Board: a.board.Board, Dashboard: a.board.Dashboard, Access: boards.AccessOf(a.may, a.board),
 		Sent: dashboard.Sent{Filters: sent}, Origin: "render",
 	}
 	for key := range filters {
@@ -537,7 +549,8 @@ func (a *allowance) report(ctx context.Context, s *models.DashboardSubscription,
 	for _, w := range found {
 		names[w.ID], ids = w.ULID, append(ids, w.ID)
 	}
-	waiting := tenant.Query[models.WidgetAlert](ctx).WhereEq("enabled", true).WhereIn("widget_id", ids)
+	// What somebody asked to be told of is theirs, and the report goes to others.
+	waiting := tenant.Query[models.WidgetAlert](ctx).WhereEq("enabled", true).WhereEq("personal", false).WhereIn("widget_id", ids)
 	if s.CustomerID == nil {
 		waiting = waiting.WhereNull("customer_id")
 	} else {

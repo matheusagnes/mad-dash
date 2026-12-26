@@ -22,9 +22,11 @@ import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
+import { Skeleton } from '@/shared/ui/skeleton';
 import { Switch } from '@/shared/ui/switch';
 import { RecipientsInput } from './RecipientsInput';
-import { useCreateChannel, useUpdateChannel } from '../queries';
+import { seedWhatsApp, WhatsAppFields } from './WhatsAppFields';
+import { useCreateChannel, useUpdateChannel, useWhatsApp } from '../queries';
 import {
   CHANNEL_TYPES,
   CHAT_FIELDS,
@@ -33,6 +35,8 @@ import {
   type ChannelType,
   type ChatField,
   type NotificationChannel,
+  type WhatsAppDetails,
+  type WhatsAppForm,
 } from '../types';
 
 const MAX_RECIPIENTS = 20;
@@ -56,10 +60,11 @@ interface FormState {
   secret: string;
   rotateSecret: boolean;
   chat: Record<ChatField['name'], string>;
+  whatsapp: WhatsAppForm;
   enabled: boolean;
 }
 
-function seed(channel: NotificationChannel | null): FormState {
+function seed(channel: NotificationChannel | null, whatsapp: WhatsAppDetails | null): FormState {
   return {
     type: channel?.type ?? 'email',
     name: channel?.name ?? '',
@@ -70,6 +75,7 @@ function seed(channel: NotificationChannel | null): FormState {
     secret: '',
     rotateSecret: false,
     chat: { token: '', chat: channel?.chat ?? '', url: '' },
+    whatsapp: seedWhatsApp(whatsapp),
     enabled: channel?.enabled ?? true,
   };
 }
@@ -84,6 +90,13 @@ function toConfig(form: FormState, creating: boolean): ChannelConfig | null {
     // an empty one means "you removed everyone" — which the server rejects
     // with an inline error rather than being read as "keep what you had".
     config.recipients = form.recipients;
+  } else if (form.type === 'whatsapp') {
+    const { token, secret, people, ...rest } = form.whatsapp;
+    Object.assign(config, rest, {
+      people: people.map(({ phone, name, how }) => ({ phone, name, how })),
+    });
+    if (token.trim() !== '') config.token = token.trim();
+    if (secret.trim() !== '') config.secret = secret.trim();
   } else if (fields) {
     for (const { name, secret } of fields) {
       const typed = form.chat[name].trim();
@@ -100,9 +113,27 @@ function toConfig(form: FormState, creating: boolean): ChannelConfig | null {
   return Object.keys(config).length === 0 ? null : config;
 }
 
-export function ChannelForm({ channel, onSaved, onCancel }: Props) {
+export function ChannelForm(props: Props) {
   const { t } = useTranslation('channels');
-  const [form, setForm] = useState<FormState>(() => seed(channel));
+  const isWhatsApp = props.channel?.type === 'whatsapp';
+  const details = useWhatsApp(props.channel?.ulid ?? '', isWhatsApp);
+
+  if (isWhatsApp && details.isError) {
+    return <p className="text-xs text-destructive">{t('whatsapp.setup.failed')}</p>;
+  }
+  if (isWhatsApp && !details.data) return <Skeleton className="h-40" />;
+
+  return <Form {...props} whatsapp={details.data ?? null} />;
+}
+
+function Form({
+  channel,
+  whatsapp,
+  onSaved,
+  onCancel,
+}: Props & { whatsapp: WhatsAppDetails | null }) {
+  const { t } = useTranslation('channels');
+  const [form, setForm] = useState<FormState>(() => seed(channel, whatsapp));
   const [fieldError, setFieldError] = useState<{ field: string; message: string } | null>(null);
 
   const createMutation = useCreateChannel();
@@ -118,7 +149,11 @@ export function ChannelForm({ channel, onSaved, onCancel }: Props) {
         field,
         message:
           refusedRecipients(error, t) ??
-          (isOfChat ? t(`chat.${form.type}.${field}.wrong`) : error.message),
+          (form.type === 'whatsapp'
+            ? t(`whatsapp.wrong.${field}`, { defaultValue: error.message })
+            : isOfChat
+              ? t(`chat.${form.type}.${field}.wrong`)
+              : error.message),
       });
       return;
     }
@@ -217,6 +252,13 @@ export function ChannelForm({ channel, onSaved, onCancel }: Props) {
             </p>
           )}
         </div>
+      ) : form.type === 'whatsapp' ? (
+        <WhatsAppFields
+          ulid={channel?.ulid ?? null}
+          value={form.whatsapp}
+          onChange={(value) => setForm((f) => ({ ...f, whatsapp: value }))}
+          errorFor={errorFor}
+        />
       ) : fields ? (
         fields.map(({ name, secret, placeholder }) => (
           <div key={name} className="space-y-1">

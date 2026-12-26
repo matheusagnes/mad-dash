@@ -595,3 +595,46 @@ describe('filters that the page of the customer sets', () => {
     ]);
   });
 });
+
+describe('the numbers in the texts', () => {
+  const told = (total: string) => ({ figures: { 'v.s1.total': total }, failed: {} });
+  const document = {
+    ...dashboard,
+    layout: { tabs: [], items: [], figures: [{ key: 'v', widget: 'w9' }] },
+  };
+
+  it('are asked for with the filters, and a late answer is not taken', async () => {
+    const answers: Array<(value: unknown) => void> = [];
+    const api = {
+      ...fakeApi(),
+      getDashboard: vi.fn().mockResolvedValue(document),
+      figures: vi.fn(() => new Promise((answer) => answers.push(answer))),
+    };
+    useEmbedStore.getState().applyInit(init());
+    install(api);
+    await useEmbedStore.getState().loadDashboard();
+    const { tellFigures, applyFilters } = useEmbedStore.getState();
+    const first = tellFigures('pt-BR');
+    applyFilters({ region: 'sul' });
+    const second = tellFigures('pt-BR');
+    expect(api.figures).toHaveBeenLastCalledWith('dash01', {
+      locale: 'pt-BR',
+      filters: JSON.stringify({ region: 'sul', uf: 'RS' }),
+    });
+    answers[1](told('9'));
+    await second;
+    answers[0](told('30'));
+    await first;
+    expect(useEmbedStore.getState().figures).toEqual({ 'v.s1.total': '9' });
+  });
+
+  it('are not asked for when no text has one', async () => {
+    const api = { ...fakeApi(), figures: vi.fn() };
+    useEmbedStore.getState().applyInit(init());
+    install(api);
+    await useEmbedStore.getState().loadDashboard();
+    await useEmbedStore.getState().tellFigures('en');
+    expect(api.figures).not.toHaveBeenCalled();
+    expect(useEmbedStore.getState().figures).toEqual({});
+  });
+});
