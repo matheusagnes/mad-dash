@@ -52,6 +52,9 @@ func present(ctx context.Context, stored *models.NotificationChannel) channel {
 	if open.Config.Chat != "" {
 		shown.Chat, shown.Summary = open.Config.Chat, open.Config.Chat
 	}
+	if open.Type == notify.WhatsApp {
+		shown.Summary, shown.RecipientCount = open.Config.Template, len(open.Config.People)
+	}
 	if open.Type == notify.Email {
 		const most = 3
 		people := append(shown.Recipients, open.Config.Recipients...)
@@ -147,6 +150,15 @@ func configure(r *web.Request, stored *models.NotificationChannel, data input.Da
 	changes := notify.Changes{
 		URL: data.StringOrNil("config.url"), Secret: data.StringOrNil("config.secret"), RotateSecret: data.Bool("config.rotateSecret"),
 		Token: data.StringOrNil("config.token"), Chat: data.StringOrNil("config.chat"),
+		Number: data.StringOrNil("config.number"), Business: data.StringOrNil("config.business"),
+		Template: data.StringOrNil("config.template"), Language: data.StringOrNil("config.language"),
+		By: r.User[models.User]().ULID, At: date.Now(r).UTC(),
+	}
+	if data.Has("config.values") {
+		changes.Values = append([]string{}, data.Strings("config.values")...)
+	}
+	if sent, _ := data.Get("config.people"); sent != nil {
+		changes.People = peopleOf(data)
 	}
 	if sent, _ := data.Get("config.recipients"); sent != nil {
 		changes.Recipients = append([]string{}, data.Strings("config.recipients")...)
@@ -159,6 +171,14 @@ func configure(r *web.Request, stored *models.NotificationChannel, data input.Da
 	if changes.Recipients != nil {
 		if err := mailroom.MustApprove(r, config.Recipients); err != nil {
 			return "", err
+		}
+	}
+	if notify.ChannelType(stored.Type) == notify.WhatsApp {
+		if err := in.Sender.CheckTemplate(r, config); err != nil {
+			return "", err
+		}
+		if config.Number != current.Number || config.Secret != current.Secret {
+			stored.HeardAt = nil // the service has to show again that it reaches this server
 		}
 	}
 	stored.Config, err = deliveries.SealConfig(r, config)

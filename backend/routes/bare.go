@@ -16,6 +16,7 @@ import (
 	"app/handlers/outside"
 	"app/handlers/provisioning"
 	"app/models"
+	"app/phones"
 	"app/studio"
 )
 
@@ -68,6 +69,9 @@ func visitors(route *routing.Router) {
 			route.Post("/dashboards/{token}/visits", outside.Visited).Name("visits.store")
 			route.Post("/dashboards/{token}/downloads", outside.Download).Name("downloads.store")
 		})
+	told := channel.Middleware(access.ThrottleTold{})
+	told.Get(phones.Path+"{channel}", outside.VerifyWhatsApp).Name("whatsapp.verify")
+	told.Post(phones.Path+"{channel}", outside.HearWhatsApp).Name("whatsapp.hear")
 	// Slack comes for the charts of a message, without an account or a link.
 	channel.Get(deliveries.PicturesPath+"{token}", outside.Chart).Name("charts.show")
 }

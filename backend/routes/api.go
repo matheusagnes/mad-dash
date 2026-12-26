@@ -575,6 +575,9 @@ func notices(route *routing.Router) {
 		keeper.Delete("/{channel}", notifications.DestroyChannel).Name("destroy")
 		route.Middleware(access.ThrottleConnectionTests{}, access.Ability{Of: models.DeliveriesAbility}).
 			Post("/{channel}/test", notifications.TestChannel).Name("test")
+		keeper.Get("/{channel}/whatsapp", notifications.ShowWhatsApp).Name("whatsapp")
+		route.Middleware(access.ThrottleConnectionTests{}, access.Ability{Of: models.DeliveriesAbility}).
+			Post("/whatsapp/templates", notifications.WhatsAppTemplates).Name("whatsapp.templates")
 	})
 	route.Middleware(access.Role{Minimum: models.Editor}).Get("/recipient-groups", notifications.IndexGroups).Name("recipient-groups.index")
 	// Its messages say what everybody does, so only administrators have them. A key may be one:

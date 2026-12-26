@@ -71,6 +71,7 @@ const (
 	SubscriptionScheduleInvalid   = "subscription.schedule_invalid"
 	AlertMetricUnavailable        = "alert.metric_unavailable"
 	NotificationChannelInvalid    = "notification.channel_invalid"
+	NotificationServiceFailed     = "notification.service_failed"
 	NotificationNoDestination     = "notification.no_destination"
 	CachePolicyInvalid            = "cache.policy_invalid"
 	MaterializationDisabled       = "materialization.disabled"

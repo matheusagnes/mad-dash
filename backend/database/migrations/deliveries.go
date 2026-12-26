@@ -35,6 +35,7 @@ func deliveryTables(ctx context.Context) error {
 			table.Timestamp("last_delivery_at").Nullable()
 			table.Text("last_error").Nullable()
 			table.Timestamp("last_error_at").Nullable()
+			table.Timestamp("heard_at").Nullable()
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.Timestamps()
 			table.SoftDeletes()
@@ -43,6 +44,28 @@ func deliveryTables(ctx context.Context) error {
 			table.Index("organization_id", "enabled")
 			table.Index("organization_id", "type")
 			table.Index("organization_id", "deleted_at")
+		}},
+		table{"whatsapp_people", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.Char("phone").Length(64).Nullable()
+			table.Char("account").Length(64).Nullable()
+			table.Boolean("stopped").Default(false)
+			table.Timestamp("asked_at").Nullable()
+
+			table.Unique("organization_id", "phone")
+			table.Index("organization_id", "account")
+		}},
+		table{"whatsapp_messages", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("notification_channel_id").Index().Constrained().CascadeOnDelete()
+			table.String("message").Nullable().Index()
+			table.String("status").Length(16)
+			table.Integer("code").Nullable()
+			table.Timestamps()
+
+			table.Index("organization_id", "created_at")
 		}},
 		table{"widget_alerts", func(table *schema.Blueprint) {
 			table.ID()

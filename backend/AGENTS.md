@@ -96,6 +96,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   again, with a history. `audit.Record` is what calls it for most events.
 - `openapi/`: the description of the public API, which `go test ./tests/openapi -update` writes
   from the handlers. A new route has its scope in `access/scopes.go`.
+- `phones/`: who may get a message on WhatsApp: who asked to stop, how many left today and what the
+  service tells. `engine/whatsapp` talks to it.
 - `mails/`, `resources/views/mails/`: the emails. `smtp/` delivers them.
 - `appearance/`: how what an organization shows looks: its brand, themes, logos and the pictures
   of the cards. `engine/look` makes all the colors from a few, and `engine/media` cleans files.
