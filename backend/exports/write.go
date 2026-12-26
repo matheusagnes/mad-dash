@@ -57,6 +57,9 @@ func (j Write) Handle(ctx context.Context) error {
 		} else {
 			visit, err = outside.AgainWithToken(ctx, *export.EmbedTokenID)
 		}
+		if _, over := errors.AsType[*api.Error](err); over {
+			return nil // it ended, and nobody may read what it would make
+		}
 		if err != nil {
 			return ignoreMissing(err)
 		}
