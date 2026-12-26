@@ -238,6 +238,21 @@ func TestHowAGoalIsDoing(t *testing.T) {
 	contains(t, owner.Get(goals).AssertOK().Body, `"metric":"revenue","metricLabel":"Total sold"`)
 }
 
+func TestASumOfBlankNumbersIsNotZero(t *testing.T) {
+	w := tell(t, nil)
+	dataset := w.dated()
+	owner := w.client.WithToken(w.ana.Token)
+	card := w.followed(dataset, w.aimed(dataset), "month")
+	w.exec("DELETE FROM days WHERE day > '2026-12-31'")
+	contains(t, owner.Get(plain(card)).AssertOK().Body, `"value":0`)
+	w.exec("INSERT INTO days VALUES ('2027-01-05', NULL)")
+	w.client.Travel(2 * time.Hour)
+	owner.Get(plain(card)).AssertStatus(http.StatusUnprocessableEntity)
+	w.exec("INSERT INTO days VALUES ('2027-01-06', 4)")
+	w.client.Travel(2 * time.Hour)
+	contains(t, owner.Get(plain(card)).AssertOK().Body, `"value":4`)
+}
+
 func TestTheValuesOfAGoal(t *testing.T) {
 	w := tell(t, nil)
 	dataset := w.dated()

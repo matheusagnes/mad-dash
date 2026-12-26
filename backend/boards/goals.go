@@ -106,6 +106,39 @@ func (d *drawer) period(ctx context.Context) error {
 	return nil
 }
 
+// fromZero gives zero to the sum of a period that has no rows yet. A database answers the same,
+// nothing, when the rows are there without their numbers, and then nobody knows the sum.
+func (d *drawer) fromZero(ctx context.Context, question sqlgen.Question, data *block.Data) error {
+	if d.Spec.Goal == nil || len(data.Rows) != 1 || data.Rows[0][0] != nil {
+		return nil
+	}
+	metric := d.Model.Metric(question.Metrics[0])
+	if metric == nil || metric.Agg != model.Sum {
+		return nil
+	}
+	rows := model.Metric{Name: "md_rows", Label: "rows", Agg: model.Count, Filter: metric.Filter}
+	reads, err := d.Model.With(rows)
+	if err != nil {
+		return err
+	}
+	counted := sqlgen.Question{Metrics: []string{rows.Name}, Filters: question.Filters}
+	answer, err := d.read(ctx, 1, nil, func(options sqlgen.Options) (*asked, error) {
+		query, err := sqlgen.Build(reads, counted, d.Source.Engine, options)
+
+		return &asked{query, counted, []model.Metric{rows}}, err
+	})
+	if err != nil || len(answer.Rows) == 0 {
+		return err
+	}
+	if count, ok := block.Number(answer.Rows[0][0]); ok && count == 0 {
+		first := slices.Clone(data.Rows[0])
+		first[0] = 0.0
+		data.Rows = [][]any{first}
+	}
+
+	return nil
+}
+
 // borrow puts the number of another card in the place of its name. It is the number that this
 // reader sees there, so a card that they do not see gives none.
 func (d *drawer) borrow(ctx context.Context) error {

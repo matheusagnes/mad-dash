@@ -853,7 +853,7 @@ func (b *builder) gauge(m *widget.Map, goal *widget.Goal, today time.Time) (Bloc
 	format := b.Columns[column].Format
 	adds := format == nil || !format.NoSum
 	value, ok := number(at(row, column))
-	if !ok && (goal == nil || !adds || at(row, column) != nil) { // the sum of a period without rows yet is zero
+	if !ok {
 		return nil, nothing()
 	}
 

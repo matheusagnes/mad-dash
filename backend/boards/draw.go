@@ -563,6 +563,9 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 	}
 
 	data := modeled(answer.query, answer.Rows, question)
+	if err := d.fromZero(ctx, question, &data); err != nil {
+		return nil, err
+	}
 	totals, err := d.totals(ctx, question, data.Columns, answer)
 	if err != nil {
 		return nil, err
