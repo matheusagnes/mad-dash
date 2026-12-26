@@ -1,8 +1,9 @@
 // The numbers of one point broken by several groups at once, and compared with everything
 // that is not in it.
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
-import { type Group, groupName, type Point } from '@/shared/points/points';
+import { compared, type Group, groupName, type Point } from '@/shared/points/points';
 import { opened, type Step } from '@/shared/table/reading';
 import {
   Dialog,
@@ -33,7 +34,7 @@ export function PointXray({ name, point, groups, asked, onClose }: Props) {
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90dvh] max-w-5xl overflow-y-auto">
-        <DialogHeader>
+        <DialogHeader className="pr-10">
           <DialogTitle className="break-words">
             {t('xray.title', { point: point.label })}
           </DialogTitle>
@@ -59,6 +60,7 @@ export function PointXray({ name, point, groups, asked, onClose }: Props) {
 
 function Part({ asked, title, step }: { asked: Props['asked']; title: string; step: Step }) {
   const { t } = useTranslation('dash');
+  const { t: tPoints } = useTranslation('points');
   const { widget, params, paramsKey, dashUlid, mode, filters, reading = {} } = asked;
   const query = useWidgetRender(
     widget,
@@ -68,6 +70,12 @@ function Part({ asked, title, step }: { asked: Props['asked']; title: string; st
     mode,
     filters,
     opened(reading, step),
+  );
+  const block = query.data?.block;
+  const isComparison = step.rest !== undefined;
+  const drawn = useMemo(
+    () => (block && isComparison ? compared(block, tPoints) : block),
+    [block, isComparison, tPoints],
   );
   return (
     <figure className="flex min-w-0 flex-col rounded-lg border bg-card">
@@ -82,7 +90,7 @@ function Part({ asked, title, step }: { asked: Props['asked']; title: string; st
         {query.data && query.data.meta.rowCount === 0 && (
           <p className="p-3 text-xs text-muted-foreground">{t('help:empty.widgetRows.noData')}</p>
         )}
-        {query.data && query.data.meta.rowCount !== 0 && <BlockRenderer block={query.data.block} />}
+        {drawn && query.data?.meta.rowCount !== 0 && <BlockRenderer block={drawn} />}
       </div>
     </figure>
   );
