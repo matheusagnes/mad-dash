@@ -856,6 +856,20 @@ func TestARuleAboutThePeopleOfACustomerIsNotAboutItsTeam(t *testing.T) {
 	}
 }
 
+func TestTheTrailSaysWhatWasDoneToACustomer(t *testing.T) {
+	a := openClientele(t, nil)
+	address := clients + "/" + a.kilo.ulid
+	a.owner.PatchJSON(address, map[string]any{"name": "Kilo Two"}).AssertOK()
+	a.owner.PostJSON(address+"/archive", nil).AssertOK()
+	a.owner.PostJSON(address+"/reopen", nil).AssertOK()
+	a.owner.PostJSON(address+"/resume", map[string]any{"chosen": []string{}}).AssertOK()
+	a.owner.Delete(address + "/people/" + a.pia.User.ULID).AssertNoContent()
+	a.owner.Delete(clients + "/" + a.made(clients, map[string]any{"name": "Nobody"})).AssertNoContent()
+	for _, action := range aboutCustomers {
+		contains(t, a.owner.Get(trail+"?action="+string(action)).AssertOK().Body, `"action":"`+string(action)+`"`)
+	}
+}
+
 func TestACustomerHasItsOwnLook(t *testing.T) {
 	a := openClientele(t, nil)
 	file := func(shade uint8) string {
