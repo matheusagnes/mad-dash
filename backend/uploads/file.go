@@ -74,7 +74,7 @@ func (f file) existing(ctx context.Context, table string) (*Existing, error) {
 type staged struct {
 	connection *sql.Conn
 	done       func()
-	definition string
+	columns    []Column
 }
 
 // stage writes the rows apart, for that is slow and only one can write in the file.
@@ -91,9 +91,9 @@ func (f file) stage(ctx context.Context, columns []Column, rows iter.Seq2[[]any,
 	if err != nil {
 		return nil, err
 	}
-	s := &staged{connection, done, define(columns)}
+	s := &staged{connection, done, columns}
 	fill := func() error {
-		if err := run(ctx, connection, "create temp table staged "+s.definition, "begin"); err != nil {
+		if err := run(ctx, connection, "create temp table staged "+define(columns), "begin"); err != nil {
 			return err
 		}
 		marks := "(?" + strings.Repeat(", ?", len(columns)-1) + ")"
@@ -145,15 +145,42 @@ func (s *staged) swap(ctx context.Context, table string) error {
 	return run(ctx, s.connection,
 		"begin immediate",
 		"drop table if exists main."+quoted(table),
-		"create table main."+quoted(table)+" "+s.definition,
+		"create table main."+quoted(table)+" "+define(s.columns),
 		"insert into main."+quoted(table)+" select * from temp.staged",
+	)
+}
+
+// add puts the rows after the ones of the table, whose columns may be in another order.
+func (s *staged) add(ctx context.Context, table string) error {
+	if !rowaccess.CanImport(table) {
+		return fmt.Errorf("uploads: the table %q is not of an import", table)
+	}
+	names := make([]string, len(s.columns))
+	for i, column := range s.columns {
+		names[i] = quoted(column.Name)
+	}
+
+	return run(ctx, s.connection,
+		"begin immediate",
+		"insert into main."+quoted(table)+" ("+strings.Join(names, ", ")+") select * from temp.staged",
 	)
 }
 
 func (s *staged) commit(ctx context.Context) error { return run(ctx, s.connection, "commit") }
 
+var types = map[intake.Type]string{intake.Integer: "INTEGER", intake.Real: "REAL", intake.Date: "DATE", intake.Text: "TEXT"}
+
+func typeNamed(stored string) intake.Type {
+	for name, is := range types {
+		if is == stored {
+			return name
+		}
+	}
+
+	return intake.Text
+}
+
 func define(columns []Column) string {
-	types := map[intake.Type]string{intake.Integer: "INTEGER", intake.Real: "REAL", intake.Date: "DATE", intake.Text: "TEXT"}
 	parts := make([]string, len(columns))
 	for i, column := range columns {
 		parts[i] = quoted(column.Name) + " " + types[column.Type]

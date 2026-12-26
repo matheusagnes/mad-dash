@@ -439,3 +439,47 @@ func TestNobodyWaitsForTheFileOfAnotherOrganization(t *testing.T) {
 	csv("mine", "create", "a\n7\n").to(t, client, ana, "csv").AssertStatus(http.StatusCreated)
 	create(filepath.Join(outside, "folder", kept, file(ana))).AssertStatus(http.StatusCreated)
 }
+
+func TestRowsAreAddedOnlyWhereTheyFit(t *testing.T) {
+	root := t.TempDir()
+	client := tests.New(t, map[string]string{"MD_SQLITE_ROOT": root})
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	csv("sales", "create", "code,total,day\nA1,1.5,2026-01-01\n").to(t, client, ana, "csv").AssertStatus(http.StatusCreated)
+	has := func(want string) {
+		t.Helper()
+		if got := inFile(t, root, ana, "select count(*) || ' ' || sum(total) || ' ' || group_concat(code) from sales"); got != want {
+			t.Errorf("the table has %s, not %s", got, want)
+		}
+	}
+
+	// A code that looks like a number stays a text, and the columns may come in another order.
+	csv("sales", "append", "day,code,total\n2026-01-02,007,2\n").to(t, client, ana, "csv").AssertStatus(http.StatusCreated)
+	has("2 3.5 A1,007")
+
+	for name, content := range map[string]string{
+		"no column":     "code,total\nB1,1\n",
+		"one more":      "code,total,day,city\nB1,1,2026-01-03,Rio\n",
+		"another type":  "code,total,day\nB1,1,2026-01-03\nB2,many,2026-01-04\n",
+		"another day":   "code,total,day\nB1,1,soon\n",
+		"half of a row": "code,total,day\nB1,1,2026-01-03\nB2,1,2026-01-03,9\n",
+	} {
+		refused(t, csv("sales", "append", content).to(t, client, ana, "csv"), http.StatusUnprocessableEntity, "validation.failed")
+		if has("2 3.5 A1,007"); t.Failed() {
+			t.Fatal(name)
+		}
+	}
+	refused(t, csv("nothing", "append", "a\n1\n").to(t, client, ana, "csv"), http.StatusUnprocessableEntity, "validation.failed")
+
+	// The studio says what is wrong before, and that a file went there already.
+	contains(t, csv("sales", "append", "code,total,city\nB1,1,Rio\n").to(t, client, ana, "preview").AssertOK().Body,
+		`"canImport":false,"missingColumns":["day"],"extraColumns":["city"]`)
+	again := csv("sales", "append", "day,code,total\n2026-01-02,007,2\n")
+	contains(t, again.to(t, client, ana, "preview").AssertOK().Body, `"repeated":true`)
+	again.reviewed(t, client, ana).to(t, client, ana, "spreadsheet").AssertStatus(http.StatusCreated)
+	has("3 5.5 A1,007,007")
+
+	vic := tests.Join(t, client, "vic@example.com", models.Viewer, &ana.Organization)
+	refused(t, again.to(t, client, vic, "csv"), http.StatusForbidden, "auth.forbidden")
+	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
+	refused(t, again.to(t, client, bia, "csv"), http.StatusUnprocessableEntity, "validation.failed")
+}
