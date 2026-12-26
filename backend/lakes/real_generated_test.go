@@ -46,7 +46,7 @@ func TestAGeneratedTableHasTheValuesOfItsQuery(t *testing.T) {
 	for name, sql := range map[string]string{
 		"same": "SELECT * FROM lake_made",
 		"summed": `SELECT state, count(*) AS n, sum(total) AS money, sum(id) AS huge, avg(total) AS mean, min(CAST(updated_at AS DATE)) AS day, max(updated_at) AS moment,
-			max(updated_at)::TIMESTAMPTZ AS zoned, bool_or(id > 5) AS some FROM lake_made GROUP BY state`,
+			max(updated_at)::TIMESTAMPTZ AS zoned, bool_or(id > 5) AS late FROM lake_made GROUP BY state`,
 		"words": `SELECT 'ação "x" \ 日本 🙂' || chr(10) || 'new line' AS words, NULL AS nothing, '' AS empty, 1e300::DOUBLE AS large, (-1)::TINYINT AS small, 18446744073709551615::UBIGINT AS big`,
 		"none":  "SELECT id, total, updated_at FROM lake_made WHERE id < 0",
 	} {
@@ -62,7 +62,7 @@ func TestAGeneratedTableHasTheValuesOfItsQuery(t *testing.T) {
 			t.Errorf("%s has %s other rows", name, other)
 		}
 	}
-	const kinds = "SELECT string_agg(DISTINCT typeof(money) || ' ' || typeof(n) || ' ' || typeof(day) || ' ' || typeof(moment) || ' ' || typeof(zoned) || ' ' || typeof(some) || ' ' || typeof(mean), ',') FROM summed"
+	const kinds = "SELECT string_agg(DISTINCT typeof(money) || ' ' || typeof(n) || ' ' || typeof(day) || ' ' || typeof(moment) || ' ' || typeof(zoned) || ' ' || typeof(late) || ' ' || typeof(mean), ',') FROM summed"
 	if got := p.query(kinds); got != "DECIMAL(38,2) BIGINT DATE TIMESTAMP TIMESTAMP WITH TIME ZONE BOOLEAN DOUBLE" {
 		t.Errorf("the types are %s", got)
 	}
@@ -77,7 +77,7 @@ func TestOnlyWhatChangedOfAGeneratedTable(t *testing.T) {
 			moment := p.generate("by_moment", "SELECT id, state, total, updated_at FROM lake_made WHERE total > 10", map[string]any{
 				"mode": "changed", "changedColumn": "updated_at", "key": []string{"id"}, "overlap": 1,
 			})
-			number := p.generate("by_number", "WITH some AS (SELECT * FROM lake_made) SELECT customer, max(id) AS last FROM some GROUP BY customer ORDER BY 1", map[string]any{
+			number := p.generate("by_number", "WITH few AS (SELECT * FROM lake_made) SELECT customer, max(id) AS last FROM few GROUP BY customer ORDER BY 1", map[string]any{
 				"mode": "changed", "changedColumn": "last", "key": []string{"customer"}, "overlap": 100,
 			})
 			day := p.generate("by_day", "SELECT CAST(updated_at AS DATE) AS day, count(*) AS n FROM lake_made GROUP BY 1", map[string]any{
