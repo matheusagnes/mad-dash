@@ -123,8 +123,8 @@ func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 		}
 	}
 
-	// Whoever has no account cannot open another dashboard.
-	return document, boards.CloseLinks(ctx, nil, &document.Layout)
+	// Whoever has no account cannot open another dashboard, and only writes where the token says.
+	return document, boards.CloseLinks(ctx, nil, &document.Layout, v.Writable()...)
 }
 
 // Customer is whose logo and color the visitor sees.
