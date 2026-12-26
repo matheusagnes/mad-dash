@@ -116,6 +116,7 @@ func accountTables(ctx context.Context) error {
 			table.ULID("ulid").Unique()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
 			table.String("name").Length(120)
+			table.String("code").Length(120).Nullable()
 			table.JSON("brand_json").Default("{}")
 			table.JSON("paused_json").Default("[]")
 			table.Timestamp("archived_at").Nullable()
@@ -123,6 +124,7 @@ func accountTables(ctx context.Context) error {
 			table.Timestamps()
 
 			table.Unique("organization_id", "name")
+			table.Unique("organization_id", "code")
 			// For keys that also say the organization, so that no row joins two of them.
 			table.Unique("organization_id", "id")
 		}},

@@ -117,7 +117,7 @@ func groupName(ctx context.Context, c *models.Customer, part string) (string, er
 }
 
 // Change gives it another name or another look, or tells whether its people may take files out.
-func Change(ctx context.Context, c *models.Customer, name string, brand models.Brand, downloads bool) error {
+func Change(ctx context.Context, c *models.Customer, name string, code *string, brand models.Brand, downloads bool) error {
 	text, err := brand.Text()
 	if err != nil {
 		return err
@@ -132,7 +132,7 @@ func Change(ctx context.Context, c *models.Customer, name string, brand models.B
 	}
 	var changed []string
 	for part, differs := range map[string]bool{
-		"name": c.Name != name, "look": before != text, "downloads": groups[models.People].BlocksDownloads == downloads,
+		"name": c.Name != name, "code": codeOf(c.Code) != codeOf(code), "look": before != text, "downloads": groups[models.People].BlocksDownloads == downloads,
 	} {
 		if differs {
 			changed = append(changed, part)
@@ -144,7 +144,7 @@ func Change(ctx context.Context, c *models.Customer, name string, brand models.B
 	slices.Sort(changed)
 
 	return audit.Change(ctx, models.CustomerChanged, audit.OfCustomer(c), audit.Details{"changed": changed}, func(ctx context.Context) error {
-		if err := model.Update(ctx, c, db.Values{"name": name, "brand_json": text}); err != nil {
+		if err := model.Update(ctx, c, db.Values{"name": name, "code": code, "brand_json": text}); err != nil {
 			return err
 		}
 		for part, group := range groups {
@@ -160,6 +160,14 @@ func Change(ctx context.Context, c *models.Customer, name string, brand models.B
 
 		return nil
 	})
+}
+
+func codeOf(code *string) string {
+	if code == nil {
+		return ""
+	}
+
+	return *code
 }
 
 func groupsOf(ctx context.Context, c *models.Customer) (map[string]*models.AccessGroup, error) {

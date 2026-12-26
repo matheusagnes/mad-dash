@@ -163,7 +163,7 @@ func (d *drawer) borrow(ctx context.Context) error {
 				left++
 				continue
 			}
-			line.Card, line.Value = "", &number.value
+			line.Card, line.Value = "", &number.Value
 		}
 		kept = append(kept, line)
 	}
@@ -177,7 +177,7 @@ func (d *drawer) borrow(ctx context.Context) error {
 }
 
 // numberOf is the number that this reader sees in another card, or nil.
-func (d *drawer) numberOf(ctx context.Context, ulid string) (*lent, error) {
+func (d *drawer) numberOf(ctx context.Context, ulid string) (*Lent, error) {
 	// Two cards may name each other, and a click left only the rows of one point.
 	if d.request.borrowed || len(d.pinned) > 0 {
 		return nil, nil
@@ -189,13 +189,13 @@ func (d *drawer) numberOf(ctx context.Context, ulid string) (*lent, error) {
 		if drawing, err = other.Draw(ctx, request); err == nil {
 			switch b := drawing.Block.(type) {
 			case *block.Gauge:
-				return &lent{other.Widget.Name, b.Value, b.Format}, nil
+				return &Lent{other.Widget.Name, b.Value, b.Format}, nil
 			case *block.KPIs:
 				if len(b.Items) == 0 {
 					return nil, nil
 				}
 				if number, isNumber := block.Number(b.Items[0].Value); isNumber {
-					return &lent{other.Widget.Name, number, b.Items[0].Format}, nil
+					return &Lent{other.Widget.Name, number, b.Items[0].Format}, nil
 				}
 			}
 

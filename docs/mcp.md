@@ -114,7 +114,7 @@ person can bring it back.
 
 | Group | Tools |
 |---|---|
-| Orientation | `whoami`, `search`, `list_customers`, `get_glossary`, `list_goals`, `get_goal_progress` |
+| Orientation | `whoami`, `search`, `list_customers`, `compare_customers`, `get_glossary`, `list_goals`, `get_goal_progress` |
 | Connections | `list_data_sources`, `get_data_source_schema`, `run_sql`, `test_data_source`, `list_connected_accounts`, `sync_connected_account` |
 | Semantic models | `list_datasets`, `get_dataset`, `create_dataset`, `update_dataset`, `delete_dataset`, `get_dataset_usage`. The segments of a model are in its definition |
 | Glossary | `create_term`, `update_term`, `delete_term` |

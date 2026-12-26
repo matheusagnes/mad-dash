@@ -5398,6 +5398,10 @@
         "apply_template": {
           "running": "Aplicando modelo aos clientes…",
           "done": "Modelo aplicado"
+        },
+        "compare_customers": {
+          "running": "Comparando clientes…",
+          "done": "Clientes comparados"
         }
       }
     },
@@ -7052,7 +7056,8 @@
       "customer_content_changed": "Mudou de qual cliente é",
       "customer_databases_changed": "Mudou os bancos dos clientes",
       "template_chosen": "Escolheu um dashboard como modelo, ou deixou de usar",
-      "template_applied": "Aplicou um modelo a um cliente"
+      "template_applied": "Aplicou um modelo a um cliente",
+      "customer_overview_changed": "Mudou os indicadores da visão geral de clientes"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -7770,7 +7775,85 @@
       "base": "Banco modelo",
       "failed": "Não foi possível carregar os clientes.",
       "baseHint": "Cada cliente tem o seu banco aqui. Sem escolher um, usa os números do banco modelo."
-    }
+    },
+    "overview": {
+      "title": "Visão geral",
+      "subtitle": "Os clientes lado a lado, com os mesmos indicadores.",
+      "choose": "Escolher indicadores",
+      "customer": "Cliente",
+      "days": "Período",
+      "lastDays": "Últimos {{count}} dias",
+      "team": "Equipe",
+      "everybody": "Todos",
+      "period": "De {{from}} a {{to}}, comparado com {{before}} a {{until}}",
+      "total": "Total",
+      "totalOf_one": "de {{count}} cliente",
+      "totalOf_other": "de {{count}} clientes",
+      "totalMissing_one": "falta {{count}} que não pôde ser lido",
+      "totalMissing_other": "faltam {{count}} que não puderam ser lidos",
+      "failed": "Não foi possível carregar a visão geral.",
+      "totalFailed": "Não foi possível calcular o total.",
+      "tooMany": "São mais de 300 clientes: escolha alguém da equipe para ver o total.",
+      "empty": "Nenhum indicador ainda",
+      "emptyHint": "Escolha o que acompanhar de cada cliente: investimento, vendas, retorno.",
+      "emptyTeam": "Quem administra ainda não escolheu os indicadores.",
+      "nobody": "Nenhum cliente aqui",
+      "status": {
+        "none": "Sem dados",
+        "empty": "Sem resultado",
+        "failed": "Falhou",
+        "currencies": "Moedas diferentes",
+        "no_total": "Sem total"
+      },
+      "statusHint": {
+        "none": "Não há o que ler deste cliente aqui.",
+        "empty": "A conta não tem resultado, como uma divisão por zero.",
+        "failed": "Não foi possível ler agora. Confira a conexão.",
+        "currencies": "Moedas diferentes não se somam.",
+        "no_total": "Uma média não se soma: não há total."
+      },
+      "from": "Entraram: {{names}}",
+      "change": "{{change}} em relação ao período anterior",
+      "page": "Página {{page}} de {{pages}}",
+      "previous": "Anterior",
+      "next": "Próxima"
+    },
+    "indicators": {
+      "title": "Indicadores da visão geral",
+      "hint": "Cada indicador é uma coluna. A soma junta métricas de várias fontes; a conta usa os outros indicadores.",
+      "name": "Nome",
+      "kind": "O que é",
+      "sum": "Métrica, ou soma de métricas",
+      "formula": "Conta com outros indicadores",
+      "expression": "Conta",
+      "names": "Nomes para usar: {{names}}",
+      "percent": "Mostrar como porcentagem",
+      "add": "Adicionar indicador",
+      "addReading": "Somar outra métrica",
+      "model": "Modelo",
+      "metric": "Métrica",
+      "field": "Data",
+      "by": "Campo com o código do cliente",
+      "byNone": "O modelo já é de um cliente só",
+      "remove": "Tirar {{name}}",
+      "removeReading": "Tirar esta métrica",
+      "up": "Subir {{name}}",
+      "down": "Descer {{name}}",
+      "search": "Buscar modelo",
+      "choose": "Escolher…",
+      "gone": "Um modelo que não existe mais",
+      "problems": {
+        "customers_mixed": "Este modelo tem linhas de vários clientes. Escolha o campo com o código do cliente.",
+        "adds": "Só somas e contagens se juntam. Deixe só uma métrica, ou troque esta.",
+        "readings_or_formula": "Escolha uma métrica ou escreva uma conta.",
+        "unknown_indicator": "A conta usa um nome que não é de outro indicador.",
+        "formula": "Esta conta não pode ser feita.",
+        "other": "Não foi possível salvar. Confira os indicadores."
+      }
+    },
+    "code": "Código",
+    "codeHint": "Como os seus sistemas identificam este cliente nas tabelas com linhas de vários. Usado na visão geral.",
+    "codeTaken": "Outro cliente tem este código."
   },
   "lake": {
     "nav": "Lake",

@@ -116,6 +116,10 @@ func clients(member *routing.Router) {
 	member.Prefix("/customers").Name("customers.").Group(func(route *routing.Router) {
 		admin := route.Middleware(access.Person{}, access.Role{Minimum: models.Admin})
 		route.Get("/", customers.Index).Name("index")
+		route.Middleware(access.ThrottleRenders{}).Get("/overview", customers.Overview).Name("overview")
+		route.Middleware(access.ThrottleRenders{}).Get("/overview/totals", customers.Totals).Name("overview.totals")
+		admin.Get("/overview/indicators", customers.Indicators).Name("overview.indicators")
+		admin.Put("/overview/indicators", customers.UpdateIndicators).Name("overview.indicators.update")
 		route.Get("/{ulid}", customers.Show).Name("show")
 		admin.Post("/", customers.Store).Name("store")
 		admin.Patch("/{ulid}", customers.Update).Name("update")

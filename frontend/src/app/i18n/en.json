@@ -5398,6 +5398,10 @@
         "apply_template": {
           "running": "Applying the template to the customers…",
           "done": "Template applied"
+        },
+        "compare_customers": {
+          "running": "Comparing customers…",
+          "done": "Customers compared"
         }
       }
     },
@@ -7052,7 +7056,8 @@
       "customer_content_changed": "Changed whose customer it is of",
       "customer_databases_changed": "Changed the databases of the customers",
       "template_chosen": "Chose a dashboard as a template, or stopped",
-      "template_applied": "Applied a template to a customer"
+      "template_applied": "Applied a template to a customer",
+      "customer_overview_changed": "Changed the indicators of the customer overview"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -7770,7 +7775,85 @@
       "base": "Base database",
       "failed": "The customers could not be loaded.",
       "baseHint": "Each customer has its own database here. Without choosing one, it uses the numbers of the base database."
-    }
+    },
+    "overview": {
+      "title": "Overview",
+      "subtitle": "The customers side by side, with the same indicators.",
+      "choose": "Choose indicators",
+      "customer": "Customer",
+      "days": "Period",
+      "lastDays": "Last {{count}} days",
+      "team": "Team",
+      "everybody": "Everybody",
+      "period": "From {{from}} to {{to}}, compared with {{before}} to {{until}}",
+      "total": "Total",
+      "totalOf_one": "of {{count}} customer",
+      "totalOf_other": "of {{count}} customers",
+      "totalMissing_one": "{{count}} is missing: it could not be read",
+      "totalMissing_other": "{{count}} are missing: they could not be read",
+      "failed": "The overview could not be loaded.",
+      "totalFailed": "The total could not be worked out.",
+      "tooMany": "There are more than 300 customers: choose somebody of the team to see the total.",
+      "empty": "No indicators yet",
+      "emptyHint": "Choose what to follow of each customer: spend, sales, return.",
+      "emptyTeam": "An administrator has not chosen the indicators yet.",
+      "nobody": "No customers here",
+      "status": {
+        "none": "No data",
+        "empty": "No result",
+        "failed": "Failed",
+        "currencies": "Different currencies",
+        "no_total": "No total"
+      },
+      "statusHint": {
+        "none": "There is nothing to read of this customer here.",
+        "empty": "The calculation has no result, as in a division by zero.",
+        "failed": "It could not be read now. Check the connection.",
+        "currencies": "Different currencies are not added up.",
+        "no_total": "An average does not add up: there is no total."
+      },
+      "from": "Made of: {{names}}",
+      "change": "{{change}} from the period before",
+      "page": "Page {{page}} of {{pages}}",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "indicators": {
+      "title": "Indicators of the overview",
+      "hint": "Each indicator is a column. A sum puts together metrics of several sources; a formula uses the other indicators.",
+      "name": "Name",
+      "kind": "What it is",
+      "sum": "A metric, or a sum of metrics",
+      "formula": "A formula over other indicators",
+      "expression": "Formula",
+      "names": "Names to use: {{names}}",
+      "percent": "Show as a percentage",
+      "add": "Add an indicator",
+      "addReading": "Add another metric to the sum",
+      "model": "Model",
+      "metric": "Metric",
+      "field": "Date",
+      "by": "Field with the code of the customer",
+      "byNone": "The model already is of one customer",
+      "remove": "Remove {{name}}",
+      "removeReading": "Remove this metric",
+      "up": "Move {{name}} up",
+      "down": "Move {{name}} down",
+      "search": "Find a model",
+      "choose": "Choose…",
+      "gone": "A model that does not exist any more",
+      "problems": {
+        "customers_mixed": "This model has the rows of several customers. Choose the field with the code of the customer.",
+        "adds": "Only sums and counts are put together. Leave one metric, or change this one.",
+        "readings_or_formula": "Choose a metric or write a formula.",
+        "unknown_indicator": "The formula has a name that is of no other indicator.",
+        "formula": "This formula cannot be worked out.",
+        "other": "It could not be saved. Check the indicators."
+      }
+    },
+    "code": "Code",
+    "codeHint": "How your systems tell this customer in the tables with the rows of several. The overview uses it.",
+    "codeTaken": "Another customer has this code."
   },
   "lake": {
     "nav": "Lake",

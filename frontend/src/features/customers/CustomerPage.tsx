@@ -20,6 +20,7 @@ import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
 import { type CustomerDetail, type CustomerName, customersApi } from './api';
+import { CustomerCode } from './CustomerCode';
 import { CustomerLook } from './CustomerLook';
 import { CustomerLogo, CustomerMark } from './CustomerMark';
 import { CustomerPeople } from './CustomerPeople';
@@ -197,6 +198,7 @@ function Detail({ customer }: { customer: CustomerDetail }) {
         />
         <p className="text-xs text-muted-foreground">{t('content.shared')}</p>
       </Section>
+      {isAdmin && <CustomerCode key={customer.code} customer={customer} />}
       <CustomerTeam customer={customer} canEdit={isAdmin} />
       <CustomerPeople customer={customer} canEdit={isAdmin} canInvite={isAdmin && !isArchived} />
       {isAdmin && <CustomerLook customer={customer} />}

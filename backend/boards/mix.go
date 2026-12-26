@@ -1,6 +1,7 @@
 package boards
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"slices"
@@ -12,11 +13,35 @@ import (
 	"app/engine/ordered"
 )
 
-// lent is the number of another card, as the reader sees it there.
-type lent struct {
-	name   string
-	value  float64
-	format *model.Format
+// Lent is a number that another one is made with, as the reader sees it.
+type Lent struct {
+	Name   string
+	Value  float64
+	Format *model.Format
+}
+
+// Work gives the number of a formula and how to write it, nil when there is none: something that
+// it needs is not known, or it divides by zero. Numbers in several currencies make no other.
+func Work(tree expr.Node, numbers map[string]Lent) (value *float64, format *model.Format, currencies []string) {
+	used := map[string]Lent{}
+	for _, name := range expr.Fields(tree) {
+		if number, ok := numbers[name]; ok {
+			used[name] = number
+		}
+	}
+	format = formatOf(tree, used)
+	if currencies = currenciesOf(used); len(currencies) > 1 {
+		return nil, format, currencies
+	}
+	value = expr.Evaluate(tree, func(name string) *float64 {
+		if one, ok := used[name]; ok {
+			return &one.Value
+		}
+
+		return nil
+	})
+
+	return value, format, nil
 }
 
 // mix puts the number of a formula in the place of the ones that the card asked for. The other
@@ -31,10 +56,10 @@ func (d *drawer) mix(ctx context.Context, drawing *Drawing) error {
 	if err != nil {
 		return err
 	}
-	known := map[string]lent{}
+	known := map[string]Lent{}
 	for _, item := range numbers.Items {
 		if number, ok := block.Number(item.Value); ok {
-			known[item.Col] = lent{item.Label, number, item.Format}
+			known[item.Col] = Lent{item.Label, number, item.Format}
 		}
 	}
 	result := block.KPI{Label: mix.Label, Col: "mix"}
@@ -50,32 +75,20 @@ func (d *drawer) mix(ctx context.Context, drawing *Drawing) error {
 		}
 		known[name] = *number
 		// Under the result, for the reader to know what is in it.
-		result.Comparisons = append(result.Comparisons, block.Comparison{Label: number.name, Value: ordered.FormatFloat(number.value), Format: number.format})
+		result.Comparisons = append(result.Comparisons, block.Comparison{Label: number.Name, Value: ordered.FormatFloat(number.Value), Format: number.Format})
 	}
 	notices := slices.Clone(numbers.Notices)
 	if missing > 0 {
 		notices = append(notices, block.Notice{Reason: block.MissingCards, Count: missing})
 	}
-	used := map[string]lent{}
-	for _, name := range expr.Fields(tree) {
-		if number, ok := known[name]; ok {
-			used[name] = number
-		}
-	}
-	if currencies := currenciesOf(used); len(currencies) > 1 {
+	value, format, currencies := Work(tree, known)
+	if len(currencies) > 0 {
 		notices = append(notices, block.Notice{Reason: block.Currencies, Examples: currencies})
-	} else if number := expr.Evaluate(tree, func(name string) *float64 {
-		if one, ok := used[name]; ok {
-			return &one.value
-		}
-
-		return nil
-	}); number != nil {
-		result.Value = ordered.FormatFloat(*number)
 	}
-	if result.Format = mix.Format; result.Format == nil {
-		result.Format = formatOf(tree, used)
+	if value != nil {
+		result.Value = ordered.FormatFloat(*value)
 	}
+	result.Format = cmp.Or(mix.Format, format)
 	same := *numbers
 	same.Items, same.Columns = []block.KPI{result}, 0
 	same.Notices = notices
@@ -84,11 +97,11 @@ func (d *drawer) mix(ctx context.Context, drawing *Drawing) error {
 	return nil
 }
 
-func currenciesOf(numbers map[string]lent) []string {
+func currenciesOf(numbers map[string]Lent) []string {
 	found := map[string]bool{}
 	for _, one := range numbers {
-		if one.format != nil && one.format.Kind == "currency" {
-			found[strings.ToUpper(one.format.Currency)] = true
+		if one.Format != nil && one.Format.Kind == "currency" {
+			found[strings.ToUpper(one.Format.Currency)] = true
 		}
 	}
 
@@ -96,17 +109,17 @@ func currenciesOf(numbers map[string]lent) []string {
 }
 
 // formatOf is how the result is written when nobody chose: a sum of amounts is an amount.
-func formatOf(tree expr.Node, numbers map[string]lent) *model.Format {
+func formatOf(tree expr.Node, numbers map[string]Lent) *model.Format {
 	plain := &model.Format{Kind: "number"}
 	if !adds(tree) {
 		return plain
 	}
 	var format *model.Format
 	for _, one := range numbers {
-		if one.format == nil || format != nil && one.format.Kind != format.Kind {
+		if one.Format == nil || format != nil && one.Format.Kind != format.Kind {
 			return plain
 		}
-		format = one.format
+		format = one.Format
 	}
 	if format == nil {
 		return plain
