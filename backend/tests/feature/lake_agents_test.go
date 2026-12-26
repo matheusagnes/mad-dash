@@ -261,7 +261,13 @@ func TestAnAgentMakesTablesOnlyWithThePermission(t *testing.T) {
 }
 
 func TestAnInspectionHasNothingPersonalForAProgram(t *testing.T) {
-	client, ana, _, table := lakeOfPeople(t, func(variables map[string]string) *laraveltest.Client { return tests.New(t, variables) })
+	client, ana, _, table := lakeOfPeople(t, func(variables map[string]string) *laraveltest.Client {
+		// Values are only told when some of them repeat, or when there are few.
+		variables["MD_LAKE_SOCKET"] = pretend(t, `CREATE TABLE people (id INTEGER, email TEXT, note TEXT);
+			INSERT INTO people VALUES (1, 'secret1@people.example', 'tea'), (2, 'secret1@people.example', 'coffee'), (3, 'secret2@people.example', 'tea')`)
+
+		return tests.New(t, variables)
+	})
 	people, err := model.Query[models.LakeTable]().WhereEq("ulid", table).First(client.Context())
 	if err != nil {
 		t.Fatal(err)
