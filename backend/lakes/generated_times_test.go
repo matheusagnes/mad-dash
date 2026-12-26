@@ -17,6 +17,7 @@ import (
 	"app/engine/lake"
 	"app/mails"
 	"app/models"
+	"app/rowaccess"
 	"app/tenant"
 	"app/transforms"
 )
@@ -280,6 +281,15 @@ func TestAnAdministratorOpensATableForWhatItHasNow(t *testing.T) {
 		t.Fatal("it was opened")
 	}
 	if err := model.Update(s.client.Context(), &s.source, db.Values{"row_security_enabled": true}); err != nil {
+		t.Fatal(err)
+	}
+	// The first rule closes the connections that nobody reviewed, and this is not about that.
+	home := s.home()
+	reviewed, err := rowaccess.Fingerprint(&home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(s.client.Context(), &home, db.Values{"row_security_connection_hash": reviewed}); err != nil {
 		t.Fatal(err)
 	}
 	if one := s.generated(sales); reads("sales") || one.Opening == nil || one.Opening.Whole {
