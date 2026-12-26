@@ -43,11 +43,6 @@ export interface MadDashDashboardProps {
   filters?: MadDashFilters;
   /** UI language for the embed, e.g. `'en'` or `'pt-BR'`. Init-time only. */
   locale?: string;
-  /**
-   * Embed API base. Defaults to `{baseUrl}/api/embed/v1`, which is correct
-   * whenever the API and the embed share an origin.
-   */
-  apiBase?: string;
   /** Fired once the iframe has booted and the handshake has been answered. */
   onReady?: () => void;
   /** Fired each time that the dashboard, or the card, gets to the screen. */

@@ -50,7 +50,6 @@ export class MadDashElement extends HTMLElement {
     'token',
     'token-url',
     'base-url',
-    'api-base',
     'mode',
     'accent',
     'locale',
@@ -172,7 +171,6 @@ export class MadDashElement extends HTMLElement {
     if (accent) theme.accent = accent;
     return {
       baseUrl: this.base,
-      apiBase: this.getAttribute('api-base') ?? undefined,
       dashboard: this.getAttribute('dashboard') ?? '',
       // Another card needs another token.
       params: widget === undefined ? undefined : { widget },
