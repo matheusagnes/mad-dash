@@ -214,7 +214,7 @@ func (g *graph) addSource(ctx context.Context, id int64) error {
 
 func (g *graph) document(root string) (*Document, error) {
 	document := &Document{
-		Format: format, Version: version, Name: g.boards[root].Name,
+		Format: Format, Version: Version, Name: g.boards[root].Name,
 		Sources: []Source{}, Models: []Model{}, Widgets: []Widget{}, Dashboards: []Board{},
 		themes: map[string]*int64{},
 	}

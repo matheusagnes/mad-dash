@@ -29,7 +29,7 @@ func (d *Databases) Copies(organization *models.Organization) copies.File {
 // because that is where the rows came from. After any error the source has to answer: the
 // table may have been deleted since somebody chose it.
 func (d *Databases) ReadCopy(ctx context.Context, source *models.DataSource, query *sqlgen.Query, origin Origin, keep Keep) (*Answer, error) {
-	if may, err := rowaccess.MayUseCopies(ctx); err != nil || !may || source.RowSecurityEnabled || ReadsOwn(ctx, source) {
+	if may, err := rowaccess.MayUseCopies(ctx); err != nil || !may || !source.HasCopies() || ReadsOwn(ctx, source) {
 		return nil, errors.Join(errors.New("sources: the copy is not for this member"), err)
 	}
 	if err := guard.Validate(query.SQL, transport.SQLite); err != nil {
@@ -79,7 +79,7 @@ func (d *Databases) Everything(ctx context.Context, source *models.DataSource, q
 }
 
 func (d *Databases) everything(ctx context.Context, source *models.DataSource, query *sqlgen.Query, origin Origin) (*transport.Result, error) {
-	if source.RowSecurityEnabled {
+	if !source.HasCopies() {
 		return nil, rowaccess.Refused("row_scope_not_copied")
 	}
 	// The one after the limit tells that there are too many. Some databases would stop

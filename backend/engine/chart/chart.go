@@ -19,6 +19,7 @@ import (
 
 	"app/engine/block"
 	"app/engine/font"
+	"app/engine/places"
 )
 
 var (
@@ -193,9 +194,16 @@ func (p *Painter) Card(ctx context.Context, b block.Block, look Look) (*Drawn, e
 		Drawn
 		Refused string `json:"refused"`
 	}
+	var outlines jsontext.Value
+	if drawing, ok := b.(*block.BrazilMap); ok {
+		if region := places.Of(drawing.Region); region != nil {
+			outlines = region.File
+		}
+	}
 	err := p.ask(ctx, look.letters(), func(e *engine) goja.Callable { return e.card }, map[string]any{
 		"block": b, "style": look.Style, "width": look.Width, "height": look.Height, "locale": look.Locale, "theme": look.theme(),
 		"maxPoints": p.limits.Points, "room": map[string]int{"cells": look.Cells, "rest": look.Rest},
+		"outlines": outlines,
 	}, &drawn)
 	if err == nil && drawn.Refused != "" {
 		err = ErrTooLarge

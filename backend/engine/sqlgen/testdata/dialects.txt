@@ -6,6 +6,7 @@ sqlsrv: ((([o].[total] + ?) * (-[i].[qty])) - ?) <- [2,1.5]
 clickhouse: (((`o`.`total` + ?) * (-`i`.`qty`)) - ?) <- [2,1.5]
 bigquery: (((`o`.`total` + ?) * (-`i`.`qty`)) - ?) <- [2,1.5]
 snowflake: ((("o"."total" + ?) * (-"i"."qty")) - ?) <- [2,1.5]
+lake: ((("o"."total" + ?) * (-"i"."qty")) - ?) <- [2,1.5]
 
 total % 7
 mysql: (`o`.`total` % ?) <- [7]
@@ -15,6 +16,7 @@ sqlsrv: case when ? = 0 then null else (cast([o].[total] as decimal(32, 8)) % ca
 clickhouse: case when ? = 0 then null else (cast(`o`.`total` as Nullable(Decimal(32, 8))) % cast(? as Nullable(Decimal(32, 8)))) end <- [7,7]
 bigquery: case when ? = 0 then null else mod(cast(`o`.`total` as numeric), cast(? as numeric)) end <- [7,7]
 snowflake: case when ? = 0 then null else (cast("o"."total" as number(38, 8)) % cast(? as number(38, 8))) end <- [7,7]
+lake: case when ? = 0 then null else (cast("o"."total" as decimal(38, 8)) % cast(? as decimal(38, 8))) end <- [7,7]
 
 total / qty
 mysql: case when `i`.`qty` = 0 then null else (`o`.`total` / `i`.`qty`) end
@@ -24,6 +26,7 @@ sqlsrv: case when [i].[qty] = 0 then null else ([o].[total] * 1.0 / [i].[qty]) e
 clickhouse: case when `i`.`qty` = 0 then null else (toFloat64(`o`.`total`) / toFloat64(`i`.`qty`)) end
 bigquery: safe_divide(`o`.`total`, `i`.`qty`)
 snowflake: case when "i"."qty" = 0 then null else ("o"."total" / "i"."qty") end
+lake: case when "i"."qty" = 0 then null else ("o"."total" / "i"."qty") end
 
 total / 3
 mysql: case when ? = 0 then null else (`o`.`total` / ?) end <- [3,3]
@@ -33,6 +36,7 @@ sqlsrv: case when ? = 0 then null else ([o].[total] * 1.0 / ?) end <- [3,3]
 clickhouse: case when ? = 0 then null else (toFloat64(`o`.`total`) / toFloat64(?)) end <- [3,3]
 bigquery: safe_divide(`o`.`total`, ?) <- [3]
 snowflake: case when ? = 0 then null else ("o"."total" / ?) end <- [3,3]
+lake: case when ? = 0 then null else ("o"."total" / ?) end <- [3,3]
 
 9999999999
 mysql: ? <- [9999999999]
@@ -42,6 +46,7 @@ sqlsrv: ? <- [9999999999]
 clickhouse: ? <- [9999999999]
 bigquery: ? <- [9999999999]
 snowflake: ? <- [9999999999]
+lake: ? <- [9999999999]
 
 case when total > 10 and not paid then 'big' when status in ('a', 'b''c') then status else null end
 mysql: (case when ((`o`.`total` > ?) and (not `o`.`paid`)) then ? when (`o`.`status` in (?, ?)) then `o`.`status` else null end) <- [10,"big","a","b'c"]
@@ -51,6 +56,7 @@ sqlsrv: (case when (([o].[total] > ?) and (not [o].[paid])) then ? when ([o].[st
 clickhouse: (case when ((`o`.`total` > ?) and (not `o`.`paid`)) then ? when (`o`.`status` in (?, ?)) then `o`.`status` else null end) <- [10,"big","a","b'c"]
 bigquery: (case when ((`o`.`total` > ?) and (not `o`.`paid`)) then ? when (`o`.`status` in (?, ?)) then `o`.`status` else null end) <- [10,"big","a","b'c"]
 snowflake: (case when (("o"."total" > ?) and (not "o"."paid")) then ? when ("o"."status" in (?, ?)) then "o"."status" else null end) <- [10,"big","a","b'c"]
+lake: (case when (("o"."total" > ?) and (not "o"."paid")) then ? when ("o"."status" in (?, ?)) then "o"."status" else null end) <- [10,"big","a","b'c"]
 
 case when status like 'x%' or status not like '%y' then 1 end
 mysql: (case when ((`o`.`status` like ?) or (`o`.`status` not like ?)) then ? end) <- ["x%","%y",1]
@@ -60,6 +66,7 @@ sqlsrv: (case when (([o].[status] like ?) or ([o].[status] not like ?)) then ? e
 clickhouse: (case when ((`o`.`status` like ?) or (`o`.`status` not like ?)) then cast(? as Nullable(Decimal(32, 8))) end) <- ["x%","%y",1]
 bigquery: (case when ((`o`.`status` like ?) or (`o`.`status` not like ?)) then ? end) <- ["x%","%y",1]
 snowflake: (case when (("o"."status" like ?) or ("o"."status" not like ?)) then ? end) <- ["x%","%y",1]
+lake: (case when (("o"."status" like ?) or ("o"."status" not like ?)) then ? end) <- ["x%","%y",1]
 
 total is null or status is not null
 mysql: ((`o`.`total` is null) or (`o`.`status` is not null))
@@ -69,6 +76,7 @@ sqlsrv: (([o].[total] is null) or ([o].[status] is not null))
 clickhouse: ((`o`.`total` is null) or (`o`.`status` is not null))
 bigquery: ((`o`.`total` is null) or (`o`.`status` is not null))
 snowflake: (("o"."total" is null) or ("o"."status" is not null))
+lake: (("o"."total" is null) or ("o"."status" is not null))
 
 status not in ('a', 'b')
 mysql: (`o`.`status` not in (?, ?)) <- ["a","b"]
@@ -78,6 +86,7 @@ sqlsrv: ([o].[status] not in (?, ?)) <- ["a","b"]
 clickhouse: (`o`.`status` not in (?, ?)) <- ["a","b"]
 bigquery: (`o`.`status` not in (?, ?)) <- ["a","b"]
 snowflake: ("o"."status" not in (?, ?)) <- ["a","b"]
+lake: ("o"."status" not in (?, ?)) <- ["a","b"]
 
 paid = true and paid <> false
 mysql: ((`o`.`paid` = ?) and (`o`.`paid` <> ?)) <- [true,false]
@@ -87,6 +96,7 @@ sqlsrv: (([o].[paid] = ?) and ([o].[paid] <> ?)) <- [true,false]
 clickhouse: ((`o`.`paid` = ?) and (`o`.`paid` <> ?)) <- [true,false]
 bigquery: ((`o`.`paid` = ?) and (`o`.`paid` <> ?)) <- [true,false]
 snowflake: (("o"."paid" = ?) and ("o"."paid" <> ?)) <- [true,false]
+lake: (("o"."paid" = ?) and ("o"."paid" <> ?)) <- [true,false]
 
 cast(status as number)
 mysql: cast(`o`.`status` as decimal(32, 8))
@@ -96,6 +106,7 @@ sqlsrv: cast([o].[status] as decimal(32, 8))
 clickhouse: cast(`o`.`status` as Nullable(Decimal(32, 8)))
 bigquery: cast(`o`.`status` as numeric)
 snowflake: cast("o"."status" as number(38, 8))
+lake: cast("o"."status" as decimal(38, 8))
 
 cast(total + 1 as text)
 mysql: cast((`o`.`total` + ?) as char) <- [1]
@@ -105,6 +116,7 @@ sqlsrv: cast(([o].[total] + ?) as nvarchar(max)) <- [1]
 clickhouse: cast((`o`.`total` + ?) as Nullable(String)) <- [1]
 bigquery: cast((`o`.`total` + ?) as string) <- [1]
 snowflake: cast(("o"."total" + ?) as varchar) <- [1]
+lake: cast(("o"."total" + ?) as varchar) <- [1]
 
 cast(status as date)
 mysql: cast(`o`.`status` as date)
@@ -114,6 +126,7 @@ sqlsrv: cast([o].[status] as date)
 clickhouse: cast(`o`.`status` as Nullable(Date))
 bigquery: cast(`o`.`status` as date)
 snowflake: cast("o"."status" as date)
+lake: cast("o"."status" as date)
 
 extract(year, sold_at)
 mysql: extract(year from `o`.`sold_at`)
@@ -123,6 +136,7 @@ sqlsrv: datepart(year, [o].[sold_at])
 clickhouse: toYear(`o`.`sold_at`)
 bigquery: extract(year from `o`.`sold_at`)
 snowflake: extract(year from "o"."sold_at")
+lake: extract(year from "o"."sold_at")
 
 extract(quarter, sold_at)
 mysql: extract(quarter from `o`.`sold_at`)
@@ -132,6 +146,7 @@ sqlsrv: datepart(quarter, [o].[sold_at])
 clickhouse: toQuarter(`o`.`sold_at`)
 bigquery: extract(quarter from `o`.`sold_at`)
 snowflake: extract(quarter from "o"."sold_at")
+lake: extract(quarter from "o"."sold_at")
 
 extract(month, sold_at)
 mysql: extract(month from `o`.`sold_at`)
@@ -141,6 +156,7 @@ sqlsrv: datepart(month, [o].[sold_at])
 clickhouse: toMonth(`o`.`sold_at`)
 bigquery: extract(month from `o`.`sold_at`)
 snowflake: extract(month from "o"."sold_at")
+lake: extract(month from "o"."sold_at")
 
 extract(day, sold_at)
 mysql: extract(day from `o`.`sold_at`)
@@ -150,6 +166,7 @@ sqlsrv: datepart(day, [o].[sold_at])
 clickhouse: toDayOfMonth(`o`.`sold_at`)
 bigquery: extract(day from `o`.`sold_at`)
 snowflake: extract(day from "o"."sold_at")
+lake: extract(day from "o"."sold_at")
 
 extract(hour, sold_at)
 mysql: extract(hour from `o`.`sold_at`)
@@ -159,6 +176,7 @@ sqlsrv: datepart(hour, [o].[sold_at])
 clickhouse: toHour(`o`.`sold_at`)
 bigquery: extract(hour from `o`.`sold_at`)
 snowflake: extract(hour from "o"."sold_at")
+lake: extract(hour from "o"."sold_at")
 
 extract(minute, sold_at)
 mysql: extract(minute from `o`.`sold_at`)
@@ -168,6 +186,7 @@ sqlsrv: datepart(minute, [o].[sold_at])
 clickhouse: toMinute(`o`.`sold_at`)
 bigquery: extract(minute from `o`.`sold_at`)
 snowflake: extract(minute from "o"."sold_at")
+lake: extract(minute from "o"."sold_at")
 
 extract(second, sold_at)
 mysql: extract(second from `o`.`sold_at`)
@@ -177,6 +196,7 @@ sqlsrv: datepart(second, [o].[sold_at])
 clickhouse: toSecond(`o`.`sold_at`)
 bigquery: extract(second from `o`.`sold_at`)
 snowflake: extract(second from "o"."sold_at")
+lake: extract(second from "o"."sold_at")
 
 date_diff(day, sold_at, '2025-01-01')
 mysql: datediff(`o`.`sold_at`, ?) <- ["2025-01-01"]
@@ -186,6 +206,7 @@ sqlsrv: datediff(day, ?, [o].[sold_at]) <- ["2025-01-01"]
 clickhouse: dateDiff('day', toDate32(?), toDate32(`o`.`sold_at`)) <- ["2025-01-01"]
 bigquery: date_diff(date(`o`.`sold_at`), date(?), day) <- ["2025-01-01"]
 snowflake: datediff('day', ?, "o"."sold_at") <- ["2025-01-01"]
+lake: date_diff('day', cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
 
 date_diff(month, sold_at, '2025-01-01')
 mysql: period_diff(extract(year_month from `o`.`sold_at`), extract(year_month from ?)) <- ["2025-01-01"]
@@ -195,6 +216,7 @@ sqlsrv: datediff(month, ?, [o].[sold_at]) <- ["2025-01-01"]
 clickhouse: dateDiff('month', toDate32(?), toDate32(`o`.`sold_at`)) <- ["2025-01-01"]
 bigquery: date_diff(date(`o`.`sold_at`), date(?), month) <- ["2025-01-01"]
 snowflake: datediff('month', ?, "o"."sold_at") <- ["2025-01-01"]
+lake: date_diff('month', cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
 
 date_diff(year, sold_at, '2025-01-01')
 mysql: (extract(year from `o`.`sold_at`) - extract(year from ?)) <- ["2025-01-01"]
@@ -204,6 +226,7 @@ sqlsrv: datediff(year, ?, [o].[sold_at]) <- ["2025-01-01"]
 clickhouse: dateDiff('year', toDate32(?), toDate32(`o`.`sold_at`)) <- ["2025-01-01"]
 bigquery: date_diff(date(`o`.`sold_at`), date(?), year) <- ["2025-01-01"]
 snowflake: datediff('year', ?, "o"."sold_at") <- ["2025-01-01"]
+lake: date_diff('year', cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
 
 coalesce(total, qty, 0)
 mysql: coalesce(`o`.`total`, `i`.`qty`, ?) <- [0]
@@ -213,6 +236,7 @@ sqlsrv: coalesce([o].[total], [i].[qty], ?) <- [0]
 clickhouse: coalesce(cast(`o`.`total` as Nullable(Decimal(32, 8))), cast(`i`.`qty` as Nullable(Decimal(32, 8))), cast(? as Nullable(Decimal(32, 8)))) <- [0]
 bigquery: coalesce(`o`.`total`, `i`.`qty`, ?) <- [0]
 snowflake: coalesce("o"."total", "i"."qty", ?) <- [0]
+lake: coalesce("o"."total", "i"."qty", ?) <- [0]
 
 coalesce(status, country)
 mysql: coalesce(`o`.`status`, `c`.`country`)
@@ -222,6 +246,7 @@ sqlsrv: coalesce([o].[status], [c].[country])
 clickhouse: coalesce(`o`.`status`, `c`.`country`)
 bigquery: coalesce(`o`.`status`, `c`.`country`)
 snowflake: coalesce("o"."status", "c"."country")
+lake: coalesce("o"."status", "c"."country")
 
 nullif(total, 0)
 mysql: nullif(`o`.`total`, ?) <- [0]
@@ -231,6 +256,7 @@ sqlsrv: nullif([o].[total], ?) <- [0]
 clickhouse: nullif(`o`.`total`, ?) <- [0]
 bigquery: nullif(`o`.`total`, ?) <- [0]
 snowflake: nullif("o"."total", ?) <- [0]
+lake: nullif("o"."total", ?) <- [0]
 
 abs(total)
 mysql: abs(`o`.`total`)
@@ -240,6 +266,7 @@ sqlsrv: abs([o].[total])
 clickhouse: abs(`o`.`total`)
 bigquery: abs(`o`.`total`)
 snowflake: abs("o"."total")
+lake: abs("o"."total")
 
 round(total)
 mysql: round(`o`.`total`)
@@ -249,6 +276,7 @@ sqlsrv: round([o].[total], 0)
 clickhouse: round(`o`.`total`)
 bigquery: round(`o`.`total`)
 snowflake: round("o"."total")
+lake: round("o"."total")
 
 round(total / 3, 2)
 mysql: round(cast(case when ? = 0 then null else (`o`.`total` / ?) end as decimal(32, 8)), ?) <- [3,3,2]
@@ -258,6 +286,7 @@ sqlsrv: round(cast(case when ? = 0 then null else ([o].[total] * 1.0 / ?) end as
 clickhouse: round(cast(case when ? = 0 then null else (toFloat64(`o`.`total`) / toFloat64(?)) end as Nullable(Decimal(32, 8))), ?) <- [3,3,2]
 bigquery: round(cast(safe_divide(`o`.`total`, ?) as numeric), ?) <- [3,2]
 snowflake: round(cast(case when ? = 0 then null else ("o"."total" / ?) end as number(38, 8)), ?) <- [3,3,2]
+lake: round(cast(case when ? = 0 then null else ("o"."total" / ?) end as decimal(38, 8)), ?) <- [3,3,2]
 
 floor(total)
 mysql: floor(`o`.`total`)
@@ -267,6 +296,7 @@ sqlsrv: floor([o].[total])
 clickhouse: floor(`o`.`total`)
 bigquery: floor(`o`.`total`)
 snowflake: floor("o"."total")
+lake: floor("o"."total")
 
 ceil(total)
 mysql: ceil(`o`.`total`)
@@ -276,6 +306,7 @@ sqlsrv: ceiling([o].[total])
 clickhouse: ceil(`o`.`total`)
 bigquery: ceil(`o`.`total`)
 snowflake: ceil("o"."total")
+lake: ceil("o"."total")
 
 concat(lower(status), ' - ', upper(trim(country)))
 mysql: concat(lower(`o`.`status`), ?, upper(trim(`c`.`country`))) <- [" - "]
@@ -285,6 +316,7 @@ sqlsrv: (lower([o].[status]) + ? + upper(trim([c].[country]))) <- [" - "]
 clickhouse: concat(lowerUTF8(`o`.`status`), ?, upperUTF8(trim(`c`.`country`))) <- [" - "]
 bigquery: concat(lower(`o`.`status`), ?, upper(trim(`c`.`country`))) <- [" - "]
 snowflake: concat(lower("o"."status"), ?, upper(trim("c"."country"))) <- [" - "]
+lake: (lower("o"."status") || ? || upper(trim("c"."country"))) <- [" - "]
 
 length(status)
 mysql: char_length(`o`.`status`)
@@ -294,6 +326,7 @@ sqlsrv: len([o].[status])
 clickhouse: char_length(`o`.`status`)
 bigquery: length(`o`.`status`)
 snowflake: length("o"."status")
+lake: length("o"."status")
 
 substr(status, 2)
 mysql: substr(`o`.`status`, ?) <- [2]
@@ -303,6 +336,7 @@ sqlsrv: substring([o].[status], ?, len([o].[status])) <- [2]
 clickhouse: substr(`o`.`status`, ?) <- [2]
 bigquery: substr(`o`.`status`, ?) <- [2]
 snowflake: substr("o"."status", ?) <- [2]
+lake: substr("o"."status", ?) <- [2]
 
 substr(status, 2, 3)
 mysql: substr(`o`.`status`, ?, ?) <- [2,3]
@@ -312,6 +346,7 @@ sqlsrv: substring([o].[status], ?, ?) <- [2,3]
 clickhouse: substr(`o`.`status`, ?, ?) <- [2,3]
 bigquery: substr(`o`.`status`, ?, ?) <- [2,3]
 snowflake: substr("o"."status", ?, ?) <- [2,3]
+lake: substr("o"."status", ?, ?) <- [2,3]
 
 bucket day day America/Sao_Paulo
 mysql: date(`o`.`day`)
@@ -321,6 +356,7 @@ sqlsrv: cast([o].[day] as date)
 clickhouse: toDate(`o`.`day`)
 bigquery: date(`o`.`day`)
 snowflake: to_date("o"."day")
+lake: cast(date_trunc('day', "o"."day") as date)
 
 bucket day sold_at America/Sao_Paulo
 mysql: date(coalesce(convert_tz(`o`.`sold_at`, 'UTC', 'America/Sao_Paulo'), convert_tz(`o`.`sold_at`, '+00:00', '-03:00')))
@@ -330,6 +366,7 @@ sqlsrv: cast((cast([o].[sold_at] as datetime2) at time zone 'UTC' at time zone '
 clickhouse: toDate(toTimeZone(toDateTime(`o`.`sold_at`, 'UTC'), 'America/Sao_Paulo'))
 bigquery: date(datetime(timestamp(`o`.`sold_at`), 'America/Sao_Paulo'))
 snowflake: to_date(convert_timezone('UTC', 'America/Sao_Paulo', to_timestamp_ntz("o"."sold_at")))
+lake: cast(date_trunc('day', timezone('America/Sao_Paulo', to_timestamp(epoch("o"."sold_at")))) as date)
 
 bucket day sold_at
 mysql: date(`o`.`sold_at`)
@@ -339,6 +376,7 @@ sqlsrv: cast([o].[sold_at] as date)
 clickhouse: toDate(`o`.`sold_at`)
 bigquery: date(`o`.`sold_at`)
 snowflake: to_date("o"."sold_at")
+lake: cast(date_trunc('day', "o"."sold_at") as date)
 
 bucket week sold_at
 mysql: date_sub(date(`o`.`sold_at`), interval weekday(`o`.`sold_at`) day)
@@ -348,6 +386,7 @@ sqlsrv: dateadd(day, -(datediff(day, '19000101', [o].[sold_at]) % 7), cast([o].[
 clickhouse: toStartOfWeek(`o`.`sold_at`, 1)
 bigquery: date_trunc(date(`o`.`sold_at`), week(monday))
 snowflake: dateadd(day, -(dayofweekiso(to_date("o"."sold_at")) - 1), to_date("o"."sold_at"))
+lake: cast(date_trunc('week', "o"."sold_at") as date)
 
 bucket month sold_at
 mysql: date(date_format(`o`.`sold_at`, '%Y-%m-01'))
@@ -357,6 +396,7 @@ sqlsrv: datefromparts(year([o].[sold_at]), month([o].[sold_at]), 1)
 clickhouse: toStartOfMonth(`o`.`sold_at`)
 bigquery: date_trunc(date(`o`.`sold_at`), month)
 snowflake: to_date(date_trunc('month', to_date("o"."sold_at")))
+lake: cast(date_trunc('month', "o"."sold_at") as date)
 
 bucket quarter sold_at
 mysql: date_add(makedate(year(`o`.`sold_at`), 1), interval (quarter(`o`.`sold_at`) - 1) quarter)
@@ -366,6 +406,7 @@ sqlsrv: datefromparts(year([o].[sold_at]), (datepart(quarter, [o].[sold_at]) - 1
 clickhouse: toStartOfQuarter(`o`.`sold_at`)
 bigquery: date_trunc(date(`o`.`sold_at`), quarter)
 snowflake: to_date(date_trunc('quarter', to_date("o"."sold_at")))
+lake: cast(date_trunc('quarter', "o"."sold_at") as date)
 
 bucket year sold_at
 mysql: makedate(year(`o`.`sold_at`), 1)
@@ -375,6 +416,7 @@ sqlsrv: datefromparts(year([o].[sold_at]), 1, 1)
 clickhouse: toStartOfYear(`o`.`sold_at`)
 bigquery: date_trunc(date(`o`.`sold_at`), year)
 snowflake: to_date(date_trunc('year', to_date("o"."sold_at")))
+lake: cast(date_trunc('year', "o"."sold_at") as date)
 
 filter {"field":"sold_at","op":"<=","value":"2018-11-03"} America/Sao_Paulo
 mysql: (`o`.`sold_at` < ?) <- ["2018-11-04 03:00:00"]
@@ -384,6 +426,7 @@ sqlsrv: ([o].[sold_at] < ?) <- ["2018-11-04T03:00:00"]
 clickhouse: (`o`.`sold_at` < toDateTime(?, 'UTC')) <- ["2018-11-04 03:00:00"]
 bigquery: (`o`.`sold_at` < ?) <- ["2018-11-04 03:00:00"]
 snowflake: ("o"."sold_at" < ?) <- ["2018-11-04 03:00:00"]
+lake: ("o"."sold_at" < ?) <- ["2018-11-04 03:00:00"]
 
 filter {"field":"sold_at","op":"between","value":["2018-11-04","2018-11-04"]} America/Sao_Paulo
 mysql: (`o`.`sold_at` >= ? and `o`.`sold_at` < ?) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
@@ -393,6 +436,7 @@ sqlsrv: ([o].[sold_at] >= ? and [o].[sold_at] < ?) <- ["2018-11-04T03:00:00","20
 clickhouse: (`o`.`sold_at` >= toDateTime(?, 'UTC') and `o`.`sold_at` < toDateTime(?, 'UTC')) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
 bigquery: (`o`.`sold_at` >= ? and `o`.`sold_at` < ?) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
 snowflake: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
+lake: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
 
 filter {"field":"sold_at","op":"=","value":"2025-07-01T09:30"} Europe/Lisbon
 mysql: (`o`.`sold_at` = ?) <- ["2025-07-01 08:30:00"]
@@ -402,6 +446,7 @@ sqlsrv: ([o].[sold_at] = ?) <- ["2025-07-01T08:30:00"]
 clickhouse: (`o`.`sold_at` = toDateTime(?, 'UTC')) <- ["2025-07-01 08:30:00"]
 bigquery: (`o`.`sold_at` = ?) <- ["2025-07-01 08:30:00"]
 snowflake: ("o"."sold_at" = ?) <- ["2025-07-01 08:30:00"]
+lake: ("o"."sold_at" = ?) <- ["2025-07-01 08:30:00"]
 
 filter {"field":"sold_at","op":"not_in","value":["2025-07-01"]} UTC
 mysql: (not ((`o`.`sold_at` >= ? and `o`.`sold_at` < ?))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
@@ -411,6 +456,7 @@ sqlsrv: (not (([o].[sold_at] >= ? and [o].[sold_at] < ?))) <- ["2025-07-01T00:00
 clickhouse: (not ((`o`.`sold_at` >= toDateTime(?, 'UTC') and `o`.`sold_at` < toDateTime(?, 'UTC')))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
 bigquery: (not ((`o`.`sold_at` >= ? and `o`.`sold_at` < ?))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
 snowflake: (not (("o"."sold_at" >= ? and "o"."sold_at" < ?))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
+lake: (not (("o"."sold_at" >= ? and "o"."sold_at" < ?))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
 
 filter {"field":"sold_at","op":"=","value":"last-7-days-with-current"} 
 mysql: (`o`.`sold_at` >= ? and `o`.`sold_at` < ?) <- ["2025-06-25","2025-07-02"]
@@ -420,6 +466,7 @@ sqlsrv: ([o].[sold_at] >= ? and [o].[sold_at] < ?) <- ["2025-06-25","2025-07-02"
 clickhouse: (`o`.`sold_at` >= ? and `o`.`sold_at` < ?) <- ["2025-06-25","2025-07-02"]
 bigquery: (`o`.`sold_at` >= ? and `o`.`sold_at` < ?) <- ["2025-06-25","2025-07-02"]
 snowflake: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2025-06-25","2025-07-02"]
+lake: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2025-06-25","2025-07-02"]
 
 filter {"field":"day","op":"=","value":"last-2-days-with-current"} Pacific/Auckland
 mysql: (`o`.`day` between ? and ?) <- ["2025-06-30","2025-07-01"]
@@ -429,6 +476,7 @@ sqlsrv: ([o].[day] between ? and ?) <- ["2025-06-30","2025-07-01"]
 clickhouse: (`o`.`day` between ? and ?) <- ["2025-06-30","2025-07-01"]
 bigquery: (`o`.`day` between ? and ?) <- ["2025-06-30","2025-07-01"]
 snowflake: ("o"."day" between ? and ?) <- ["2025-06-30","2025-07-01"]
+lake: ("o"."day" between ? and ?) <- ["2025-06-30","2025-07-01"]
 
 filter {"field":"sold_at","op":"<","value":"9999-12-31"} America/Sao_Paulo
 mysql: (`o`.`sold_at` < ?) <- ["9999-12-31 03:00:00"]
@@ -438,6 +486,7 @@ sqlsrv: ([o].[sold_at] < ?) <- ["9999-12-31T03:00:00"]
 clickhouse: (`o`.`sold_at` < toDateTime64(?, 0, 'UTC')) <- ["9999-12-31 03:00:00"]
 bigquery: (`o`.`sold_at` < ?) <- ["9999-12-31 03:00:00"]
 snowflake: ("o"."sold_at" < ?) <- ["9999-12-31 03:00:00"]
+lake: ("o"."sold_at" < ?) <- ["9999-12-31 03:00:00"]
 
 bucket hour sold_at America/Sao_Paulo
 mysql: cast(date_format(coalesce(convert_tz(`o`.`sold_at`, 'UTC', 'America/Sao_Paulo'), convert_tz(`o`.`sold_at`, '+00:00', '-03:00')), '%Y-%m-%d %H:00:00') as datetime)
@@ -447,6 +496,7 @@ sqlsrv: dateadd(hour, datepart(hour, (cast([o].[sold_at] as datetime2) at time z
 clickhouse: toStartOfHour(toTimeZone(toDateTime(`o`.`sold_at`, 'UTC'), 'America/Sao_Paulo'))
 bigquery: datetime_trunc(datetime(datetime(timestamp(`o`.`sold_at`), 'America/Sao_Paulo')), hour)
 snowflake: date_trunc('hour', convert_timezone('UTC', 'America/Sao_Paulo', to_timestamp_ntz("o"."sold_at")))
+lake: cast(date_trunc('hour', timezone('America/Sao_Paulo', to_timestamp(epoch("o"."sold_at")))) as timestamp)
 
 bucket day-of-week sold_at
 mysql: (weekday(`o`.`sold_at`) + 1)
@@ -456,6 +506,7 @@ sqlsrv: ((datediff(day, '19000101', [o].[sold_at]) % 7 + 7) % 7 + 1)
 clickhouse: toDayOfWeek(`o`.`sold_at`)
 bigquery: (mod(extract(dayofweek from `o`.`sold_at`) + 5, 7) + 1)
 snowflake: dayofweekiso("o"."sold_at")
+lake: isodow("o"."sold_at")
 
 bucket month-of-year day
 mysql: extract(month from `o`.`day`)
@@ -465,6 +516,7 @@ sqlsrv: datepart(month, [o].[day])
 clickhouse: toMonth(`o`.`day`)
 bigquery: extract(month from `o`.`day`)
 snowflake: extract(month from "o"."day")
+lake: extract(month from "o"."day")
 
 date_trunc(week, day)
 mysql: date_sub(date(cast(`o`.`day` as date)), interval weekday(cast(`o`.`day` as date)) day)
@@ -474,6 +526,7 @@ sqlsrv: dateadd(day, -(datediff(day, '19000101', cast([o].[day] as date)) % 7), 
 clickhouse: toStartOfWeek(cast(`o`.`day` as Nullable(Date)), 1)
 bigquery: date_trunc(date(cast(`o`.`day` as date)), week(monday))
 snowflake: dateadd(day, -(dayofweekiso(to_date(cast("o"."day" as date))) - 1), to_date(cast("o"."day" as date)))
+lake: cast(date_trunc('week', cast("o"."day" as date)) as date)
 
 date_add(month, 1, sold_at)
 mysql: date_add(cast(`o`.`sold_at` as date), interval ? month) <- [1]
@@ -483,6 +536,7 @@ sqlsrv: dateadd(month, cast(round(?, 0) as int), cast([o].[sold_at] as date)) <-
 clickhouse: addMonths(cast(`o`.`sold_at` as Nullable(Date)), toInt32(round(?))) <- [1]
 bigquery: date_add(cast(`o`.`sold_at` as date), interval cast(? as int64) month) <- [1]
 snowflake: dateadd('month', round(?), cast("o"."sold_at" as date)) <- [1]
+lake: cast(cast("o"."sold_at" as date) + to_months(cast(? as integer)) as date) <- [1]
 
 date_add(quarter, 1, day)
 mysql: date_add(cast(`o`.`day` as date), interval ? quarter) <- [1]
@@ -492,6 +546,7 @@ sqlsrv: dateadd(quarter, cast(round(?, 0) as int), cast([o].[day] as date)) <- [
 clickhouse: addQuarters(cast(`o`.`day` as Nullable(Date)), toInt32(round(?))) <- [1]
 bigquery: date_add(cast(`o`.`day` as date), interval cast(? as int64) quarter) <- [1]
 snowflake: dateadd('quarter', round(?), cast("o"."day" as date)) <- [1]
+lake: cast(cast("o"."day" as date) + to_quarters(cast(? as integer)) as date) <- [1]
 
 extract(week, day)
 mysql: week(`o`.`day`, 3)
@@ -501,6 +556,7 @@ sqlsrv: datepart(iso_week, [o].[day])
 clickhouse: toISOWeek(`o`.`day`)
 bigquery: extract(isoweek from `o`.`day`)
 snowflake: weekiso("o"."day")
+lake: extract(week from "o"."day")
 
 extract(weekday, sold_at)
 mysql: (weekday(`o`.`sold_at`) + 1)
@@ -510,6 +566,7 @@ sqlsrv: ((datediff(day, '19000101', [o].[sold_at]) % 7 + 7) % 7 + 1)
 clickhouse: toDayOfWeek(`o`.`sold_at`)
 bigquery: (mod(extract(dayofweek from `o`.`sold_at`) + 5, 7) + 1)
 snowflake: dayofweekiso("o"."sold_at")
+lake: isodow("o"."sold_at")
 
 replace(status, 'a', 'b')
 mysql: replace(`o`.`status`, ?, ?) <- ["a","b"]
@@ -519,6 +576,7 @@ sqlsrv: replace([o].[status] collate Latin1_General_BIN2, ?, ?) <- ["a","b"]
 clickhouse: replace(`o`.`status`, ?, ?) <- ["a","b"]
 bigquery: replace(`o`.`status`, ?, ?) <- ["a","b"]
 snowflake: replace("o"."status", ?, ?) <- ["a","b"]
+lake: replace("o"."status", ?, ?) <- ["a","b"]
 
 left(status, 2)
 mysql: left(`o`.`status`, ?) <- [2]
@@ -528,6 +586,7 @@ sqlsrv: left([o].[status], ?) <- [2]
 clickhouse: leftUTF8(`o`.`status`, ?) <- [2]
 bigquery: left(`o`.`status`, ?) <- [2]
 snowflake: left("o"."status", ?) <- [2]
+lake: left("o"."status", cast(? as integer)) <- [2]
 
 right(status, 2)
 mysql: right(`o`.`status`, ?) <- [2]
@@ -537,6 +596,7 @@ sqlsrv: right([o].[status], ?) <- [2]
 clickhouse: rightUTF8(`o`.`status`, ?) <- [2]
 bigquery: right(`o`.`status`, ?) <- [2]
 snowflake: right("o"."status", ?) <- [2]
+lake: right("o"."status", cast(? as integer)) <- [2]
 
 contains(status, 'x')
 mysql: (locate(lower(?), lower(`o`.`status`)) > 0) <- ["x"]
@@ -546,6 +606,7 @@ sqlsrv: (charindex(lower(?), lower([o].[status])) > 0) <- ["x"]
 clickhouse: (positionUTF8(lowerUTF8(`o`.`status`), lowerUTF8(?)) > 0) <- ["x"]
 bigquery: (strpos(lower(`o`.`status`), lower(?)) > 0) <- ["x"]
 snowflake: (charindex(lower(?), lower("o"."status")) > 0) <- ["x"]
+lake: (strpos(lower("o"."status"), lower(?)) > 0) <- ["x"]
 
 starts_with(status, 'x')
 mysql: (locate(lower(?), lower(`o`.`status`)) = 1) <- ["x"]
@@ -555,6 +616,7 @@ sqlsrv: (charindex(lower(?), lower([o].[status])) = 1) <- ["x"]
 clickhouse: (positionUTF8(lowerUTF8(`o`.`status`), lowerUTF8(?)) = 1) <- ["x"]
 bigquery: (strpos(lower(`o`.`status`), lower(?)) = 1) <- ["x"]
 snowflake: (charindex(lower(?), lower("o"."status")) = 1) <- ["x"]
+lake: (strpos(lower("o"."status"), lower(?)) = 1) <- ["x"]
 
 ends_with(status, 'x')
 mysql: (lower(right(`o`.`status`, char_length(?))) = lower(?)) <- ["x","x"]
@@ -564,6 +626,7 @@ sqlsrv: (lower(right([o].[status], len(?))) = lower(?)) <- ["x","x"]
 clickhouse: (lowerUTF8(rightUTF8(`o`.`status`, char_length(?))) = lowerUTF8(?)) <- ["x","x"]
 bigquery: (lower(right(`o`.`status`, length(?))) = lower(?)) <- ["x","x"]
 snowflake: (lower(right("o"."status", length(?))) = lower(?)) <- ["x","x"]
+lake: (lower(right("o"."status", cast(length(?) as integer))) = lower(?)) <- ["x","x"]
 
 sqrt(total)
 mysql: case when `o`.`total` >= 0 then sqrt(`o`.`total`) end
@@ -573,6 +636,7 @@ sqlsrv: case when [o].[total] >= 0 then sqrt([o].[total]) end
 clickhouse: case when `o`.`total` >= 0 then sqrt(toFloat64(`o`.`total`)) end
 bigquery: case when `o`.`total` >= 0 then sqrt(`o`.`total`) end
 snowflake: case when "o"."total" >= 0 then sqrt("o"."total") end
+lake: case when "o"."total" >= 0 then sqrt("o"."total") end
 
 power(total, 2)
 mysql: case when `o`.`total` > 0 or `o`.`total` = 0 and ? >= 0 or `o`.`total` < 0 and ? = floor(?) then power(`o`.`total`, ?) end <- [2,2,2,2]
@@ -582,6 +646,7 @@ sqlsrv: case when [o].[total] > 0 or [o].[total] = 0 and ? >= 0 or [o].[total] <
 clickhouse: case when `o`.`total` > 0 or `o`.`total` = 0 and ? >= 0 or `o`.`total` < 0 and ? = floor(?) then pow(toFloat64(`o`.`total`), toFloat64(?)) end <- [2,2,2,2]
 bigquery: case when `o`.`total` > 0 or `o`.`total` = 0 and ? >= 0 or `o`.`total` < 0 and ? = floor(?) then power(`o`.`total`, ?) end <- [2,2,2,2]
 snowflake: case when "o"."total" > 0 or "o"."total" = 0 and ? >= 0 or "o"."total" < 0 and ? = floor(?) then power("o"."total", ?) end <- [2,2,2,2]
+lake: case when "o"."total" > 0 or "o"."total" = 0 and ? >= 0 or "o"."total" < 0 and ? = floor(?) then power("o"."total", ?) end <- [2,2,2,2]
 
 ln(total)
 mysql: case when `o`.`total` > 0 then ln(`o`.`total`) end
@@ -591,6 +656,7 @@ sqlsrv: case when [o].[total] > 0 then log([o].[total]) end
 clickhouse: case when `o`.`total` > 0 then log(toFloat64(`o`.`total`)) end
 bigquery: case when `o`.`total` > 0 then ln(`o`.`total`) end
 snowflake: case when "o"."total" > 0 then ln("o"."total") end
+lake: case when "o"."total" > 0 then ln("o"."total") end
 
 log10(total)
 mysql: case when `o`.`total` > 0 then log10(`o`.`total`) end
@@ -600,6 +666,7 @@ sqlsrv: case when [o].[total] > 0 then log10([o].[total]) end
 clickhouse: case when `o`.`total` > 0 then log10(toFloat64(`o`.`total`)) end
 bigquery: case when `o`.`total` > 0 then log10(`o`.`total`) end
 snowflake: case when "o"."total" > 0 then log(10, "o"."total") end
+lake: case when "o"."total" > 0 then log10("o"."total") end
 
 least(total, rate)
 mysql: (case when ((`o`.`total` is null) or (`o`.`rate` is null)) then null when (`o`.`total` <= `o`.`rate`) then `o`.`total` when (`o`.`rate` <= `o`.`total`) then `o`.`rate` end)
@@ -609,6 +676,7 @@ sqlsrv: (case when (([o].[total] is null) or ([o].[rate] is null)) then null whe
 clickhouse: (case when ((`o`.`total` is null) or (`o`.`rate` is null)) then cast(null as Nullable(Decimal(32, 8))) when (`o`.`total` <= `o`.`rate`) then cast(`o`.`total` as Nullable(Decimal(32, 8))) when (`o`.`rate` <= `o`.`total`) then cast(`o`.`rate` as Nullable(Decimal(32, 8))) end)
 bigquery: (case when ((`o`.`total` is null) or (`o`.`rate` is null)) then null when (`o`.`total` <= `o`.`rate`) then `o`.`total` when (`o`.`rate` <= `o`.`total`) then `o`.`rate` end)
 snowflake: (case when (("o"."total" is null) or ("o"."rate" is null)) then null when ("o"."total" <= "o"."rate") then "o"."total" when ("o"."rate" <= "o"."total") then "o"."rate" end)
+lake: (case when (("o"."total" is null) or ("o"."rate" is null)) then null when ("o"."total" <= "o"."rate") then "o"."total" when ("o"."rate" <= "o"."total") then "o"."rate" end)
 
 today()
 mysql: cast(? as date) <- ["2025-07-01"]
@@ -618,3 +686,4 @@ sqlsrv: cast(? as date) <- ["2025-07-01"]
 clickhouse: cast(? as Nullable(Date)) <- ["2025-07-01"]
 bigquery: cast(? as date) <- ["2025-07-01"]
 snowflake: cast(? as date) <- ["2025-07-01"]
+lake: cast(? as date) <- ["2025-07-01"]

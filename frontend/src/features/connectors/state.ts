@@ -1,4 +1,3 @@
-import type { TFunction } from 'i18next';
 import { isOpen, type Account } from './api';
 
 export type AccountState =
@@ -25,6 +24,6 @@ export function updatedAt(account: Account): string | null {
 export const isReading = (account: Account) =>
   account.tables.some((table) => isOpen(table.lastRun));
 
-/** The name of a table or of a column. What a person named has no translation. */
-export const titleOf = (name: string, t: TFunction) =>
-  t(`connectors:names.${name}`, { defaultValue: name.replaceAll('_', ' ') });
+/** The name of a table or of a column. The server knows the ones that a person did not give. */
+export const titleOf = (name: string, account: Account) =>
+  account.titles[name] ?? name.replaceAll('_', ' ');

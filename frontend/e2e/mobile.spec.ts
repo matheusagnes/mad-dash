@@ -31,7 +31,7 @@ async function openSalesDemo(page: import('@playwright/test').Page) {
 
 /** Left edge and width of every rendered grid cell, top to bottom. */
 async function cellBoxes(page: import('@playwright/test').Page) {
-  const cells = page.locator('[data-testid="dashboard-canvas"] .react-grid-item');
+  const cells = page.locator('[data-testid="dashboard-canvas"] [data-layout-key]');
   // Read all cards in the same browser frame. Sequential boundingBox calls can
   // straddle a filter/header reflow and compare coordinates from different layouts.
   const boxes = await cells.evaluateAll((elements) =>

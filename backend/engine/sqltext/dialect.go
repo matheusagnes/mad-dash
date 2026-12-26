@@ -85,6 +85,8 @@ var (
 		quotes: "'\"", doubled: "'\"", backslash: "'",
 		dollars: doubleDollar, dashes: always, slashes: true,
 	}
+	// DuckDB reads as PostgreSQL does.
+	lake = postgres
 )
 
 var dialects = map[string]Dialect{
@@ -95,6 +97,7 @@ var dialects = map[string]Dialect{
 	"clickhouse": clickHouse,
 	"bigquery":   bigQuery,
 	"snowflake":  snowflake,
+	"lake":       lake,
 }
 
 // Dialects are all the ways a server of the engine may read a text. An engine that is not

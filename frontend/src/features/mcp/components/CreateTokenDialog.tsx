@@ -13,6 +13,7 @@
 import { AlertTriangle, Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { errorText } from '@/lib/error-text';
 import { useCopy } from '@/lib/clipboard';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
@@ -139,7 +140,7 @@ export function CreateTokenDialog({ open, onOpenChange }: Props) {
 
             {create.isError && (
               <p className="text-xs text-destructive">
-                {create.error instanceof Error ? create.error.message : t('mcp.createFailed')}
+                {errorText(create.error, t('mcp.createFailed'))}
               </p>
             )}
 

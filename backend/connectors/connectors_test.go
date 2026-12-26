@@ -285,7 +285,7 @@ func TestAnAccountIsReadAndKeptUpToDate(t *testing.T) {
 
 	// The titles are the ones of people.
 	table := a.as(a.ana).Get("/api/v1/metadata/datasources/" + account.DataSource.ULID).AssertOK().Body
-	for _, want := range []string{"Fake Ads · days", `"Spend"`, `"currency"`, "BRL", `"Account"`} {
+	for _, want := range []string{"Fake Ads · By day", `"Spend"`, `"currency"`, "BRL", `"Account"`} {
 		if !strings.Contains(table, want) {
 			t.Errorf("there is no %s in %s", want, table)
 		}

@@ -67,12 +67,16 @@ func (a *clientele) derive(c *customer) *derived {
 	a.owner.PostJSON(connecting+"/accounts", map[string]any{
 		"connection": d.connection, "hours": 24, "dataSourceName": c.word + " ads", "accounts": []any{map[string]any{"name": c.word + " account", "options": linkedTable}},
 	}).AssertStatus(http.StatusCreated)
-	account, err := model.Query[models.ConnectorAccount]().With("dataSource").OrderByDesc("id").First(a.client.Context())
+	account, err := model.Query[models.ConnectorAccount]().OrderByDesc("id").First(a.client.Context())
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	source, err := model.Query[models.DataSource]().WhereEq("id", account.DataSourceID).First(a.client.Context())
 	if err != nil {
 		a.t.Fatal(err)
 	}
 	d.account = account.ULID
-	a.owner.PatchJSON("/api/v1/datasources/"+account.DataSource.ULID, map[string]any{"customerUlid": c.ulid}).AssertOK()
+	a.owner.PatchJSON("/api/v1/datasources/"+source.ULID, map[string]any{"customerUlid": c.ulid}).AssertOK()
 
 	return d
 }
@@ -296,6 +300,40 @@ func TestACardIsOfEverybodyWhoseThingsItReads(t *testing.T) {
 
 		place(one.kind, one.of, nil)
 		a.owner.Delete(board).AssertNoContent()
+	}
+}
+
+// TestTheNumberOfAnotherCustomerIsNoGoal: a card may show the number of another one as its goal, and
+// whoever does not see the other does not hear its number.
+func TestTheNumberOfAnotherCustomerIsNoGoal(t *testing.T) {
+	a := openClientele(t, nil)
+	run(t, *a.zulu.source.Database, "UPDATE orders SET total = 0; UPDATE orders SET total = 73519 WHERE rowid = 1")
+	number := func(name string, of *customer, style map[string]any) string {
+		t.Helper()
+		spec := map[string]any{"query": map[string]any{"metrics": []string{"revenue"}}, "display": map[string]any{"type": "kpis", "style": style}}
+
+		return a.made(widgets, map[string]any{"name": name, "kind": "model", "datasetUlid": of.dataset, "collectionUlid": of.collection, "spec": spec})
+	}
+	wanted := number("Zulu number", a.zulu, map[string]any{})
+	card := number("Kilo number", a.kilo, map[string]any{"goals": []any{map[string]any{"card": wanted, "label": "Wanted"}}})
+	board := arranged(t, a.client, a.ana, "Two numbers", card, wanted)
+	a.owner.PatchJSON(board, map[string]any{"collectionUlid": a.kilo.collection}).AssertOK()
+	a.owner.PostJSON(board+"/publish", nil).AssertOK()
+	contains(t, a.owner.Get(rendered(card, board)).AssertOK().Body, "73519")
+	for who, person := range map[string]tests.Person{"Pia": a.pia, "Eva": a.eva} {
+		a.silentAbout(who, a.as(person).Get(rendered(card, board)).AssertOK().Body, "73519")
+		a.silentAbout(who, a.as(person).Get(widgets+"/"+card+"/render").Body, "73519")
+	}
+
+	a.owner.PostJSON(widgets+"/"+card+"/alerts", map[string]any{
+		"metricPath": "revenue", "operator": "gt", "threshold": 1, "aggregation": "sum", "recipients": []string{"ops@example.com"},
+	}).AssertStatus(http.StatusCreated)
+	a.client.Travel(31 * time.Minute)
+	a.client.Command("mad-dash:check-alerts").AssertSuccessful()
+	for _, email := range a.mails.Emails() { // its picture would show it
+		if email.HasTo("ops@example.com") {
+			t.Errorf("%q left", email.Subject)
+		}
 	}
 }
 

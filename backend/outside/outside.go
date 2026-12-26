@@ -20,6 +20,7 @@ import (
 	"app/models"
 	"app/permissions"
 	"app/rowaccess"
+	"app/semantic"
 	"app/tenant"
 	"app/usage"
 )
@@ -270,6 +271,11 @@ func MayOffer(ctx context.Context, may *permissions.Permissions, document *board
 			if !seen {
 				return api.NotFound()
 			}
+			if card.Source != nil {
+				if err := mustReadAll(ctx, card.Source, card.Dataset); err != nil {
+					return err
+				}
+			}
 		}
 		if err != nil {
 			return err
@@ -284,10 +290,30 @@ func MayOffer(ctx context.Context, may *permissions.Permissions, document *board
 			return err
 		} else if dataset.ID != 0 && !may.SeeContent(boards.PlaceOf(dataset)) {
 			return api.NotFound()
+		} else if dataset.ID != 0 {
+			source, err := tenant.Query[models.DataSource](ctx).WhereEq("id", dataset.DataSourceID).First(ctx)
+			if err == nil {
+				err = mustReadAll(ctx, &source, dataset)
+			}
+			if err != nil {
+				return err
+			}
 		}
 	}
 
 	return nil
+}
+
+// mustReadAll is about the lake, which may have tables that the member does not know of.
+func mustReadAll(ctx context.Context, source *models.DataSource, dataset *models.Dataset) error {
+	if source.Engine != models.LakeEngine {
+		return nil
+	}
+	if dataset == nil {
+		return rowaccess.MustReadAll(ctx, source)
+	}
+
+	return semantic.MustKnowAll(ctx, source, dataset)
 }
 
 // find reads the dashboard of a credential, and its organization.

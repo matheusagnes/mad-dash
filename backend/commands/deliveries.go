@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/console"
 
 	"app/deliveries"
+	"app/webhooks"
 )
 
 // CheckAlerts puts in the queue the alerts of every organization that are not resting.
@@ -68,4 +69,17 @@ func (s *SendSubscriptions) Run(ctx context.Context, c *console.Console) error {
 	c.Successf("%d subscription(s) due.", len(due))
 
 	return nil
+}
+
+// SendWebhooks tries again the events that did not arrive.
+type SendWebhooks struct{}
+
+func (*SendWebhooks) Name() string        { return "mad-dash:send-webhooks" }
+func (*SendWebhooks) Description() string { return "Try again the events that webhooks did not get" }
+
+func (*SendWebhooks) Run(ctx context.Context, c *console.Console) error {
+	count, err := webhooks.Again(ctx)
+	c.Successf("Queued %d event(s).", count)
+
+	return err
 }

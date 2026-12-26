@@ -9,6 +9,7 @@ import { ArrowLeft, History, Loader2, Pin, Rocket, Undo2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { errorText } from '@/lib/error-text';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { cn } from '@/lib/cn';
 import {
@@ -223,7 +224,7 @@ export function DashboardVersionsPage() {
       },
       onError: (error) => {
         setRollbackTarget(null);
-        toast.error(error instanceof Error ? error.message : t('versionsPage.rollbackError'));
+        toast.error(errorText(error, t('versionsPage.rollbackError')));
       },
     });
   };

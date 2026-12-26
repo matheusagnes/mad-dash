@@ -183,7 +183,7 @@ describe('one database for each customer', () => {
     await userEvent.selectOptions(choice, 'Zulu');
     await userEvent.click(screen.getByRole('button', { name: /create/i }));
     expect(await screen.findByDisplayValue('https://studio.example/public/zulu')).toBeVisible();
-    expect(sent).toEqual([{ customerUlid: 'zulu', ai: false, downloads: true }]);
+    expect(sent).toEqual([{ customerUlid: 'zulu', ai: false, downloads: true, goals: false }]);
     await userEvent.selectOptions(choice, 'Kilo');
     expect(screen.getByDisplayValue('https://studio.example/public/kilo')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: /revoke|end/i }));

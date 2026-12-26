@@ -153,6 +153,30 @@
   padding: 4px 8px;
   box-sizing: border-box;
 }
+.brazil-wait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.brazil-wait button {
+  border: 1px solid var(--grid);
+  border-radius: 6px;
+  padding: 4px 10px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.brazil-outside {
+  margin: 0;
+  padding: 0 12px 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
 .brazil-state {
   fill: color-mix(in srgb, var(--look-color) var(--look-mix), var(--surface));
   stroke: var(--muted);

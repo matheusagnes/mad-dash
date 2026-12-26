@@ -16,6 +16,7 @@ import (
 	"app/engine/dashboard"
 	"app/models"
 	"app/tenant"
+	"app/webhooks"
 )
 
 // Create stores a dashboard with nothing on it. Its address comes from the name and stays
@@ -30,9 +31,19 @@ func Create(ctx context.Context, board *models.Dashboard) error {
 
 	return tenant.CreateWithSlug(ctx, "dashboards", board.Name, "dashboard", func(ctx context.Context, slug string) error {
 		board.Slug = slug
+		if err := tenant.Create(ctx, board); err != nil {
+			return err
+		}
+		tell(ctx, webhooks.DashboardCreated, board)
 
-		return tenant.Create(ctx, board)
+		return nil
 	})
+}
+
+func tell(ctx context.Context, event string, board *models.Dashboard) {
+	webhooks.Emit(ctx, event, webhooks.Subject{
+		Kind: "dashboard", ULID: board.ULID, Name: board.Name, URL: webhooks.Page(ctx, "/dashboards/"+board.ULID),
+	}, nil)
 }
 
 // Arrange puts a layout and filters in the draft. What is nil stays as it was.
@@ -97,13 +108,19 @@ func ownWidgets(ctx context.Context, dashboard int64) *model.Builder[models.Widg
 func Delete(ctx context.Context, board *models.Dashboard) error {
 	gone := db.Values{"deleted_at": date.Now(ctx), "deleted_by": tenant.UserID(ctx)}
 
-	return db.Transaction(ctx, func(ctx context.Context) error {
+	err := db.Transaction(ctx, func(ctx context.Context) error {
 		if _, err := ownWidgets(ctx, board.ID).WhereNull("deleted_at").Update(ctx, maps.Clone(gone)); err != nil {
 			return err
 		}
 
 		return model.Update(ctx, board, gone)
 	})
+	if err != nil {
+		return err
+	}
+	tell(ctx, webhooks.DashboardDeleted, board)
+
+	return nil
 }
 
 // Restored brings back the widgets that went to the trash with a dashboard.

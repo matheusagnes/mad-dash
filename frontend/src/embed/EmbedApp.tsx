@@ -151,7 +151,7 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
     return (
       <div className="embed-state" role="alert">
         <h2 className="embed-state__title">{t('error')}</h2>
-        {error && <p className="embed-state__desc">{error.message}</p>}
+        <p className="embed-state__desc">{t('filters:boardFailed')}</p>
         <button
           type="button"
           className="embed-btn"

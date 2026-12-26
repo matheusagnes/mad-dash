@@ -72,6 +72,7 @@ type ColumnMetadata struct {
 	DisplayName    *string    `json:"-"`
 	Description    *string    `json:"-"`
 	Hidden         bool       `json:"-" db:"is_hidden"`
+	NotAdditive    bool       `json:"-"` // the sum of its numbers means nothing, and neither does their average
 	SemanticType   *string    `json:"-"`
 	FormatOptions  *string    `json:"-"` // JSON
 	FKTable        *string    `json:"-" db:"fk_table"`
@@ -87,7 +88,7 @@ func (ColumnMetadata) TableName() string { return "column_metadata" }
 func (c *ColumnMetadata) SetOrganization(id int64) { c.OrganizationID = id }
 
 func (c *ColumnMetadata) Empty() bool {
-	return c.DisplayName == nil && c.Description == nil && c.SemanticType == nil && c.FKTable == nil && !c.Hidden
+	return c.DisplayName == nil && c.Description == nil && c.SemanticType == nil && c.FKTable == nil && !c.Hidden && !c.NotAdditive
 }
 
 // Label is the name to show.
@@ -122,6 +123,7 @@ type ColumnMetadataSummary struct {
 	FormatOptions *engine.FormatOptions `json:"formatOptions"`
 	FK            *ForeignKey           `json:"fk"`
 	OrphanedAt    *string               `json:"orphanedAt"`
+	NotAdditive   bool                  `json:"notAdditive,omitzero"`
 }
 
 type ForeignKey struct {
@@ -140,6 +142,6 @@ func (c *ColumnMetadata) ForeignKey() *ForeignKey {
 
 func (c *ColumnMetadata) Summary() ColumnMetadataSummary {
 	return ColumnMetadataSummary{
-		c.Table, c.Column, c.DisplayName, c.Description, c.Hidden, c.SemanticType, c.Options(), c.ForeignKey(), api.Time(c.OrphanedAt),
+		c.Table, c.Column, c.DisplayName, c.Description, c.Hidden, c.SemanticType, c.Options(), c.ForeignKey(), api.Time(c.OrphanedAt), c.NotAdditive,
 	}
 }

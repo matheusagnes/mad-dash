@@ -37,6 +37,7 @@ import {
 import { bent, powered } from './power';
 import { shapeToOption, type ShapeBlock } from './shapes';
 import { lines, tip, tooltipOf } from './tip';
+import { namedByUnit } from '../unit';
 import { baseOption, fmtBR, resolveColor, resolveTheme, type ResolvedTheme } from './theme';
 
 export type EChartableBlock =
@@ -187,11 +188,12 @@ function withSeriesNames(block: EChartableBlock): EChartableBlock {
 }
 
 export function blockToOption(
-  block: EChartableBlock,
+  given: EChartableBlock,
   /** Collapsed event markers to draw (see shared/blocks/annotations.ts). */
   markers: EventMarker[] = [],
 ): Record<string, unknown> {
-  const option = plainOption(withSeriesNames(block), markers);
+  const block = namedByUnit(withSeriesNames(given));
+  const option = plainOption(block, markers);
   if (!('axes' in block) || block.axes?.scale !== 'power') return option;
   return powered(option, 'horizontal' in block && block.horizontal ? 'xAxis' : 'yAxis');
 }
@@ -402,7 +404,7 @@ function plainOption(block: EChartableBlock, markers: EventMarker[]): Record<str
         tooltip: tooltipOf(
           base,
           ({ name, value }: { name: string; value: number }) =>
-            tip`${name}<br/><b>${fmtBR(value, block.format)}</b> (${share(value)})`,
+            tip`${name}<br/><b>${money(block.unit, block.format)(value)}</b> (${share(value)})`,
           { trigger: 'item' },
         ),
         legend: {
@@ -474,8 +476,7 @@ function plainOption(block: EChartableBlock, markers: EventMarker[]): Record<str
               color: t.ink,
               fontSize: 20,
               fontWeight: 700,
-              formatter: (v: number) =>
-                `${fmtBR(v, block.format)}${block.unit && block.format?.kind !== 'currency' ? ` ${block.unit}` : ''}`,
+              formatter: money(block.unit, block.format),
             },
             data: [{ value: block.value, name: block.label ?? '' }],
           },

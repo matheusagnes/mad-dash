@@ -73,8 +73,60 @@ type Install struct {
 	Mapping map[string]any
 	// Key names the installation. The same package may be installed twice, with two keys.
 	Key string
-	// Collection is where what it makes is filed. What it only changes stays where it is.
+	// Collection is where what it makes is filed, or nil for none. What it only changes stays where it is.
 	Collection *int64
+}
+
+// Made are the dashboards that installations have and the member may see, by the key of each one.
+func Made(ctx context.Context, may *permissions.Permissions, keys ...string) (map[string][]Opened, error) {
+	of, err := owners(ctx, keys)
+	if err != nil || len(of) == 0 {
+		return nil, err
+	}
+	boards, err := content.Query[models.Dashboard](ctx, may).WhereIn("ulid", sorted(of)).OrderBy("id").Get(ctx)
+	made := map[string][]Opened{}
+	for _, board := range boards {
+		made[of[board.ULID]] = append(made[of[board.ULID]], Opened{board.ULID, board.Name})
+	}
+
+	return made, err
+}
+
+// Stands tells whether an installation still has a dashboard, even one that the member may not know of.
+func Stands(ctx context.Context, key string) (bool, error) {
+	of, err := owners(ctx, []string{key})
+	if err != nil || len(of) == 0 {
+		return false, err
+	}
+
+	return tenant.Query[models.Dashboard](ctx).WhereIn("ulid", sorted(of)).Exists(ctx)
+}
+
+// owners are the keys of installations by the ULID of each dashboard that they made.
+func owners(ctx context.Context, keys []string) (map[string]string, error) {
+	installations, err := tenant.Query[models.SolutionInstallation](ctx).WhereIn("key", keys).Get(ctx)
+	if err != nil || len(installations) == 0 {
+		return nil, err
+	}
+	of := map[string]string{}
+	for _, one := range installations {
+		var made resources
+		if err := json.Unmarshal([]byte(one.Resources), &made); err != nil {
+			return nil, err
+		}
+		for _, board := range made.Dashboards {
+			of[board.ULID] = one.Key
+		}
+	}
+
+	return of, nil
+}
+
+// Forget leaves what an installation made to whoever has it: the same key makes others.
+func Forget(ctx context.Context, key string) error {
+	_, err := tenant.Query[models.SolutionInstallation](ctx).WhereEq("key", key).Delete(ctx)
+
+	return err
 }
 
 // resource is what an installation remembers of something that it made.

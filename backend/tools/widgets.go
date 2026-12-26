@@ -55,6 +55,7 @@ var drawings = []Tool{{
 	Minimum:   models.Viewer,
 	Draws:     true,
 	Arguments: append([]Argument{kind, spec, values}, about...),
+	Counts:    true,
 	run: func(c *call) (any, error) {
 		return c.drawn(request{
 			handler: widgets.Preview, limits: []web.Middleware{access.ThrottleQueries{}},
@@ -93,6 +94,7 @@ var drawings = []Tool{{
 		`{"page": 1, "size": 100, "sort": {"column": "revenue", "dir": "desc"}, "where": [{"column": "state", "op": "=", "value": "SP"}]}. ` +
 		`To open a point of a card: {"path": [{"at": {"@0": "SP"}, "by": {"field": "city"}}]}, where "@0" is the value of its first group; ` +
 		`"records": "revenue" in place of "by" lists the rows behind that metric.`}},
+	Counts: true,
 	run: func(c *call) (any, error) {
 		return c.drawn(request{
 			handler: widgets.Render, limits: []web.Middleware{access.ThrottleRenders{}},

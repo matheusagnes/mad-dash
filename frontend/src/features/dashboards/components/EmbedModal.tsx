@@ -8,9 +8,9 @@ import { Copy, Download, Loader2, Plus, ShieldOff, Sparkles, Target, X } from 'l
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ReaderChoice } from '@/features/customers/ReaderChoice';
+import { errorText } from '@/lib/error-text';
 import { HelpHint } from '@/features/help/components/HelpHint';
 import { useMayDownload } from '@/features/downloads/api';
-import { ApiError, errorKey } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -116,11 +116,7 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
         );
       },
       onError: (error) => {
-        toast.error(
-          error instanceof ApiError
-            ? t(`errors:${errorKey(error)}`, { defaultValue: error.message })
-            : t('embedModal.error'),
-        );
+        toast.error(errorText(error, t('embedModal.error')));
       },
     });
   };
