@@ -3,6 +3,7 @@ package connectors
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -11,7 +12,6 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
-	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/api"
@@ -118,14 +118,20 @@ func StoreLink(r *web.Request) *web.Response {
 	return api.Created(madeLink{shownLink(made), address})
 }
 
-// DestroyLink closes a link. What was connected with it stays.
+// DestroyLink closes a link. The accounts that were connected with it stay.
 func DestroyLink(r *web.Request) *web.Response {
-	found, err := tenant.Query[models.ConnectorLink](r).WhereEq("ulid", r.PathValue("link")).First(r)
+	found, err := tenant.Query[models.ConnectorLink](r).WhereEq("ulid", r.PathValue("link")).Where("expires_at", ">", date.Now(r)).First(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Delete(r, &found); err != nil {
+	err = audit.Change(r, models.KeyRevoked, audit.Subject{Kind: audit.Key, Name: found.Name}, audit.Details{"type": "connect_link"}, func(ctx context.Context) error {
+		return connectors.CloseLink(ctx, &found)
+	})
+	if err != nil {
 		return web.Fail(err)
+	}
+	if err := connectors.Release(r, &found); err != nil {
+		slog.WarnContext(r, "The connections of a closed link are left for the daily work.", "error", err)
 	}
 
 	return web.NoContent()

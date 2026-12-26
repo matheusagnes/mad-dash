@@ -4,6 +4,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -140,6 +141,101 @@ func TestALinkOnlyOpensWhatIsItsOwn(t *testing.T) {
 	over(other)
 	a.client.Travel(25 * time.Hour)
 	over(one)
+}
+
+func (a *agency) choose(at, connection string, references ...string) *webtest.Response {
+	var all []any
+	for _, reference := range references {
+		all = append(all, map[string]any{"reference": reference})
+	}
+
+	return a.visitor().PostJSON(at+"/accounts", map[string]any{"connection": connection, "accounts": all})
+}
+
+func (a *agency) connected() (ulids []string) {
+	a.t.Helper()
+	for _, one := range data[[]models.ConnectorConnectionSummary](a.t, a.as(a.ana).Get(connections).AssertOK()) {
+		ulids = append(ulids, one.ULID)
+	}
+	slices.Sort(ulids)
+
+	return ulids
+}
+
+func (a *agency) withdrawn() int {
+	count := 0
+	a.service.set(func() { count = len(a.service.revoked) })
+
+	return count
+}
+
+func TestACredentialThatNobodyUsesIsNotKept(t *testing.T) {
+	a := open(t, nil)
+	a.register(a.ana)
+	hers := a.connect(a.ana).ULID // of the studio, and without accounts too
+	closed, one := a.invite(nil)
+	enter := func(at, who string) string {
+		a.service.set(func() { a.service.who = who })
+
+		return a.enter(at)
+	}
+	used := enter(one, "rui")
+	enter(one, "leo")
+	a.choose(one, used, "222").AssertOK()
+	_, other := a.invite(map[string]any{"externalId": "client-8"})
+	enter(other, "gil")
+	if got := a.connected(); len(got) != 4 {
+		t.Fatal(got)
+	}
+
+	before := a.withdrawn()
+	a.as(a.ana).Delete(links + "/" + closed.ULID).AssertNoContent()
+	if got := a.connected(); len(got) != 3 || !slices.Contains(got, used) || a.withdrawn() == before {
+		t.Errorf("closing a link left %v, and the service was told %d times", got, a.withdrawn()-before)
+	}
+	a.as(a.ana).Delete(links + "/" + closed.ULID).AssertNotFound()
+	if trail := a.as(a.ana).Get("/api/v1/organizations/current/audit?action=key_revoked").AssertOK().Body; !strings.Contains(trail, "Bakery of Rui") {
+		t.Error(trail)
+	}
+
+	// The other one still works, and is over a day later.
+	run(t, a.client, "mad-dash:prune-readings")
+	if got := a.connected(); len(got) != 3 {
+		t.Error(got)
+	}
+	a.client.Travel(25 * time.Hour)
+	before = a.withdrawn()
+	run(t, a.client, "mad-dash:prune-readings")
+	want := []string{hers, used}
+	slices.Sort(want)
+	if got := a.connected(); !slices.Equal(got, want) || a.withdrawn() == before {
+		t.Errorf("%v, and not %v", got, want)
+	}
+
+	// Connecting again leaves the first credential without an account.
+	_, again := a.invite(nil)
+	mended := enter(again, "rui")
+	before = a.withdrawn()
+	a.choose(again, mended, "222").AssertOK()
+	run(t, a.client, "mad-dash:prune-readings")
+	// The service would take back what the new one has too.
+	if got := a.connected(); slices.Contains(got, used) || !slices.Contains(got, mended) || a.withdrawn() != before {
+		t.Errorf("%v, and the service was told %d times", got, a.withdrawn()-before)
+	}
+}
+
+func TestAccountsAreConnectedTogetherOrNotAtAll(t *testing.T) {
+	a := open(t, nil)
+	a.register(a.ana)
+	_, one := a.invite(nil)
+	first := a.enter(one)
+	a.choose(one, first, "222").AssertOK()
+	second := a.enter(one)
+	refused(t, a.choose(one, second, "222", "111", "111"), http.StatusConflict, "connector.duplicate")
+	theirs := data[[]models.ConnectorAccountSummary](t, a.as(a.ana).Get(accounts+"?externalId=client-7").AssertOK())
+	if len(theirs) != 1 || *theirs[0].Connection.ULID != first {
+		t.Errorf("%+v", theirs)
+	}
 }
 
 func TestOnlyAdministratorsAndTheirKeysMakeLinks(t *testing.T) {

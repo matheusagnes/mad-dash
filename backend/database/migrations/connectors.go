@@ -29,10 +29,11 @@ func connectorTables(ctx context.Context) error {
 			table.String("name").Length(120)
 			table.String("external_id").Length(120)
 			table.JSON("connectors")
-			table.ForeignID("customer_id").Nullable().Constrained().CascadeOnDelete()
+			// Without references: a link stays until its connections are released, whoever is gone.
+			table.BigInteger("customer_id").Nullable()
 			table.Integer("every_hours").Default(24)
 			table.Text("return_url").Nullable()
-			table.ForeignID("created_by").References("users").CascadeOnDelete()
+			table.BigInteger("created_by")
 			table.Timestamp("expires_at").Index()
 			table.Timestamps()
 

@@ -31,7 +31,14 @@ account here.
 | `customerUlid` | the [customer](customers.md) here, when there is one |
 
 A link works until it expires, for up to 20 sign-ins, and with the access of who made it: it ends when
-the key is revoked. `DELETE /connectors/links/{ulid}` closes it. What was connected stays.
+the key is revoked. `DELETE /connectors/links/{ulid}` closes it. The accounts that were connected stay.
+
+Whoever signs in at a service and leaves without choosing an account does not leave a credential behind:
+when the link is closed, or in the first night after it expires, the connections that no account uses
+are deleted and the service is told.
+
+**A link opens from any network**, also in an organization that only opens from its own: it is for people
+outside of it. It gives nothing to read but the names of the accounts that they connected with it.
 
 A new account goes to a data source that only administrators see. When the same customer connects the same account again,
 nothing is duplicated: the account goes on with the new access. That is how one that says
