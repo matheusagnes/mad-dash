@@ -3,6 +3,7 @@ package advertising
 import (
 	"cmp"
 	"context"
+	"encoding/json/v2"
 	"math"
 	"net/url"
 	"regexp"
@@ -36,7 +37,8 @@ const (
 // https://developers.facebook.com/docs/marketing-api/reference/ad-campaign-group
 var meta = &Network{
 	Name: "meta_ads", Title: "Meta Ads", Docs: "https://developers.facebook.com/docs/marketing-api/overview/authorization",
-	Login: connector.MetaLogin("meta_ads_changes", "ads_management"),
+	// The last three only read. They find the page of a post that is promoted.
+	Login: connector.MetaLogin("meta_ads_changes", "ads_management", "pages_show_list", "pages_read_engagement", "instagram_basic"),
 	Limit: []connector.Limit{{Requests: 60, Per: time.Minute}}, Approval: true,
 	who: func(ctx context.Context, s *connector.Session) (*connector.Identity, error) {
 		return connector.MetaIdentity(ctx, s, []string{"ads_management"})
@@ -142,17 +144,128 @@ var meta = &Network{
 			}
 			call.Form = url.Values{"creative": {`{"creative_id":"` + change.Creative + `"}`}}
 		}
+
+		return succeeded(ctx, s, call)
+	},
+	Places: []string{"facebook", "instagram"},
+	boost:  boostAtMeta,
+	retire: func(ctx context.Context, s *connector.Session, campaign string) error {
+		if !numeric.MatchString(campaign) {
+			return connector.Fail(connector.Refused, "campaign")
+		}
+		call := connector.MetaCall(s, "/"+campaign, "", nil)
+		call.Form = url.Values{"status": {"ARCHIVED"}}
+
+		return succeeded(ctx, s, call)
+	},
+}
+
+// Whole tells whether an amount can be written in a currency, which may have no parts.
+func Whole(currency string, amount Money) bool {
+	return !slices.Contains(whole, currency) || amount%100 == 0
+}
+
+func succeeded(ctx context.Context, s *connector.Session, call *connector.Call) error {
+	answer, err := s.Once(ctx, call)
+	if err != nil {
+		return err
+	}
+	said, err := ordered.Decode(answer.Body)
+	if err != nil || text(said, "success") != "true" {
+		return connector.Fail(connector.Unexpected, "success")
+	}
+
+	return nil
+}
+
+// boostAtMeta makes a campaign with all of the money, one group of people and one ad. The campaign is
+// paused, so neither of the others runs.
+// https://developers.facebook.com/docs/instagram/ads-api/guides/use-posts-as-ads
+func boostAtMeta(ctx context.Context, s *connector.Session, account *Account, boost *Boost, name string, until time.Time) (string, error) {
+	budget := int64(boost.Amount)
+	if slices.Contains(whole, account.Currency) {
+		budget /= 100
+	}
+	if budget <= 0 || !Whole(account.Currency, boost.Amount) || !numeric.MatchString(boost.Profile) || !numeric.MatchString(strings.Replace(boost.Post, "_", "", 1)) {
+		return "", connector.Fail(connector.Refused, "post")
+	}
+	var creative map[string]string
+	if boost.Place == "instagram" {
+		page, err := pageOf(ctx, s, boost.Profile)
+		if err != nil {
+			return "", err
+		}
+		creative = map[string]string{"object_id": page, "instagram_user_id": boost.Profile, "source_instagram_media_id": boost.Post}
+	} else {
+		post := boost.Post
+		if !strings.Contains(post, "_") {
+			post = boost.Profile + "_" + post
+		}
+		creative = map[string]string{"object_story_id": post}
+	}
+	making := func(path string, form url.Values) (string, error) {
+		call := connector.MetaCall(s, "/act_"+account.ID+path, "", nil)
+		form.Set("name", name)
+		call.Form = form
 		answer, err := s.Once(ctx, call)
 		if err != nil {
-			return err
+			return "", err
 		}
 		said, err := ordered.Decode(answer.Body)
-		if err != nil || text(said, "success") != "true" {
-			return connector.Fail(connector.Unexpected, "success")
+		id := text(said, "id")
+		if err != nil || !numeric.MatchString(id) {
+			return "", connector.Fail(connector.Unexpected, "id")
 		}
 
-		return nil
-	},
+		return id, nil
+	}
+	campaign, err := making("/campaigns", url.Values{
+		"objective": {"OUTCOME_ENGAGEMENT"}, "status": {"PAUSED"}, "special_ad_categories": {"[]"},
+		"lifetime_budget": {strconv.FormatInt(budget, 10)}, "bid_strategy": {"LOWEST_COST_WITHOUT_CAP"},
+	})
+	if err != nil {
+		return "", err
+	}
+	set, err := making("/adsets", url.Values{
+		"campaign_id": {campaign}, "status": {"ACTIVE"}, "destination_type": {"ON_POST"}, "optimization_goal": {"POST_ENGAGEMENT"}, "billing_event": {"IMPRESSIONS"},
+		"end_time": {until.UTC().Format("2006-01-02T15:04:05-0700")},
+		"targeting": {encoded(map[string]any{
+			"geo_locations": map[string]any{"countries": boost.Countries}, "age_min": boost.AgeMin, "age_max": boost.AgeMax,
+			// Without this the network may show it to people who were not chosen.
+			"targeting_automation": map[string]any{"advantage_audience": 0},
+		})},
+	})
+	if err != nil {
+		return "", err
+	}
+	if _, err := making("/ads", url.Values{"adset_id": {set}, "status": {"ACTIVE"}, "creative": {encoded(creative)}}); err != nil {
+		return "", err
+	}
+
+	return campaign, nil
+}
+
+// pageOf is the page that an Instagram account is of.
+func pageOf(ctx context.Context, s *connector.Session, profile string) (string, error) {
+	pages, err := gathered(ctx, s, "/me/accounts", url.Values{"fields": {"id,instagram_business_account{id}"}}, math.MaxInt, func(one any) [2]string {
+		return [2]string{text(one, "instagram_business_account.id"), text(one, "id")}
+	})
+	if err != nil {
+		return "", err
+	}
+	for _, page := range pages {
+		if page[0] == profile {
+			return page[1], nil
+		}
+	}
+
+	return "", connector.Fail(connector.Missing, "page")
+}
+
+func encoded(value any) string {
+	written, _ := json.Marshal(value, json.Deterministic(true)) // only texts, numbers and lists of them
+
+	return string(written)
 }
 
 func text(record any, path string) string { return connector.Plain(connector.At(record, path)) }

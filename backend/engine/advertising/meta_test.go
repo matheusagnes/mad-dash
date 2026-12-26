@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -147,4 +148,55 @@ func TestAChangeIsSentOnce(t *testing.T) {
 			t.Errorf("%v: %v", wrong, err)
 		}
 	}
+}
+
+func TestAPostOfInstagramIsPromotedByItsPage(t *testing.T) {
+	var sent []string
+	boost := &Boost{Place: "instagram", Profile: "40", Post: "500", Amount: 30000, Days: 5, Countries: []string{"BR", "PT"}, AgeMin: 18, AgeMax: 65}
+	until := time.Date(2027, 1, 18, 7, 30, 0, 0, time.FixedZone("", -3*3600))
+	answer := func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			fmt.Fprint(w, `{"data": [{"id": "1"}, {"id": "2", "instagram_business_account": {"id": "40"}}]}`)
+
+			return
+		}
+		_ = r.ParseForm()
+		r.PostForm.Del("name")
+		sent = append(sent, r.URL.Path+" "+strings.NewReplacer("&", " ").Replace(must(url.QueryUnescape(r.PostForm.Encode()))))
+		fmt.Fprintf(w, `{"id": "%d"}`, 700+len(sent))
+	}
+	campaign, err := meta.Boost(t.Context(), graph(t, answer), bakery, boost, "Post", until)
+	if err != nil || campaign != "701" {
+		t.Fatal(campaign, err)
+	}
+	wanted := []string{
+		"/act_10/campaigns bid_strategy=LOWEST_COST_WITHOUT_CAP lifetime_budget=30000 objective=OUTCOME_ENGAGEMENT special_ad_categories=[] status=PAUSED",
+		`/act_10/adsets billing_event=IMPRESSIONS campaign_id=701 destination_type=ON_POST end_time=2027-01-18T10:30:00+0000 optimization_goal=POST_ENGAGEMENT status=ACTIVE ` +
+			`targeting={"age_max":65,"age_min":18,"geo_locations":{"countries":["BR","PT"]},"targeting_automation":{"advantage_audience":0}}`,
+		`/act_10/ads adset_id=702 creative={"instagram_user_id":"40","object_id":"2","source_instagram_media_id":"500"} status=ACTIVE`,
+	}
+	if !slices.Equal(sent, wanted) {
+		t.Errorf("%q was sent, and not %q", sent, wanted)
+	}
+
+	// Nothing leaves for a page that is not of the login, another network, or money that cannot be written.
+	sent = nil
+	for _, change := range []func(*Boost, *Account){
+		func(b *Boost, _ *Account) { b.Profile = "41" }, func(b *Boost, _ *Account) { b.Place = "linkedin" }, func(b *Boost, _ *Account) { b.Amount = 0 },
+		func(b *Boost, _ *Account) { b.Post = "500/x" }, func(b *Boost, a *Account) { b.Amount, a.Currency = 150, "JPY" },
+	} {
+		other, account := *boost, *bakery
+		change(&other, &account)
+		if _, err := meta.Boost(t.Context(), graph(t, answer), &account, &other, "Post", until); err == nil || len(sent) > 0 {
+			t.Errorf("%+v sent %q: %v", other, sent, err)
+		}
+	}
+}
+
+func must(text string, err error) string {
+	if err != nil {
+		panic(err)
+	}
+
+	return text
 }

@@ -10,7 +10,9 @@ import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { TITLES } from '@/features/posts/Mark';
 import {
+  type Boost,
   sayMoney,
   sayReason,
   type WholeChange,
@@ -77,7 +79,11 @@ function Whole({ change }: { change: WholeChange }) {
       <dl className="grid gap-x-6 gap-y-3 rounded-lg border p-4 text-sm sm:grid-cols-2">
         <Fact name={t('account')} value={change.accountName} />
         {change.customer && <Fact name={t('customer')} value={change.customer.name} />}
-        <Fact name={t('campaign')} value={found.campaignName || found.name} />
+        {change.boost ? (
+          <Promoted boost={change.boost} />
+        ) : (
+          <Fact name={t('campaign')} value={found.campaignName || found.name} />
+        )}
         {found.level === 'ad' && <Fact name={t('ad')} value={found.name} />}
         <Fact name={t('currency')} value={change.currency} />
         {change.proposedBy && <Fact name={t('proposed')} value={change.proposedBy} />}
@@ -95,7 +101,9 @@ function Whole({ change }: { change: WholeChange }) {
         {change.why && <Fact name={t('why')} value={change.why} />}
       </dl>
       <BeforeAndAfter change={change} />
-      {change.kind === 'resume' && isOpen(change) && <Limit change={change} />}
+      {(change.kind === 'resume' || change.kind === 'boost') && isOpen(change) && (
+        <Limit change={change} />
+      )}
       {isOpen(change) && (
         <Decision
           key={change.digest}
@@ -105,6 +113,33 @@ function Whole({ change }: { change: WholeChange }) {
           problem={refresh.error}
         />
       )}
+    </>
+  );
+}
+
+function Promoted({ boost }: { boost: Boost }) {
+  const { t, i18n } = useTranslation('ads');
+  const names = new Intl.DisplayNames(i18n.language, { type: 'region' });
+  const isLink = boost.url.startsWith('https://');
+  return (
+    <>
+      <Fact name={t('page')} value={`${boost.name} (${TITLES[boost.network] ?? boost.network})`} />
+      <Fact name={t('period')} value={t('days', { count: boost.days })} />
+      <Fact
+        name={t('who')}
+        value={`${boost.countries.map((code) => names.of(code) ?? code).join(', ')} · ${t('ages', { from: boost.ageMin, to: boost.ageMax === 65 ? '65+' : boost.ageMax })}`}
+      />
+      <div className="min-w-0 sm:col-span-2">
+        <dt className="text-xs text-muted-foreground">{t('post')}</dt>
+        <dd className="line-clamp-6 whitespace-pre-line break-words">{boost.text}</dd>
+        {isLink && (
+          <dd>
+            <a href={boost.url} target="_blank" rel="noopener noreferrer" className="underline">
+              {t('posts:seeThere')}
+            </a>
+          </dd>
+        )}
+      </div>
     </>
   );
 }
@@ -122,8 +157,10 @@ function BeforeAndAfter({ change }: { change: WholeChange }) {
   const { t, i18n } = useTranslation('ads');
   const { found, kind, creative } = change;
   const money = (amount: number) => sayMoney(amount, change.currency, i18n.language);
-  const budget =
-    found.daily > 0 && found.left > 0
+  const { boost } = change;
+  const budget = boost
+    ? t('budgetBoost', { amount: money(boost.amount), count: boost.days })
+    : found.daily > 0 && found.left > 0
       ? t('budgetBoth', { daily: money(found.daily), left: money(found.left) })
       : found.daily > 0
         ? t('budgetDaily', { daily: money(found.daily) })
@@ -131,6 +168,7 @@ function BeforeAndAfter({ change }: { change: WholeChange }) {
           ? t('budgetLeft', { left: money(found.left) })
           : t('noBudget');
   const nothing = t('spendsNothing');
+  const isSpending = kind === 'resume' || boost !== null;
   const rows: [string, string, string][] =
     kind === 'creative'
       ? [
@@ -141,8 +179,14 @@ function BeforeAndAfter({ change }: { change: WholeChange }) {
           ],
         ]
       : [
-          [t('state'), t(found.on ? 'on' : 'off'), t(kind === 'resume' ? 'on' : 'off')],
-          [t('costs'), found.on ? budget : nothing, kind === 'resume' ? budget : nothing],
+          ...(boost
+            ? []
+            : ([[t('state'), t(found.on ? 'on' : 'off'), t(isSpending ? 'on' : 'off')]] as [
+                string,
+                string,
+                string,
+              ][])),
+          [t('costs'), found.on ? budget : nothing, isSpending ? budget : nothing],
         ];
   return (
     <section aria-labelledby="ad-change-effect" className="flex flex-col gap-2">

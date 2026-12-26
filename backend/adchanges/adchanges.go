@@ -9,11 +9,13 @@
 package adchanges
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json/v2"
 	"net/http"
+	"slices"
 	"time"
 
 	"go.laravel.com/date"
@@ -42,7 +44,8 @@ const (
 	Archived     = "archived"
 	Reconnect    = "reconnect"
 	NoPermission = "person"
-	NotDone      = "not_done" // the network shows it as it was
+	NotPrepared  = "not_prepared" // the campaign of a post, which spends nothing until it is on
+	NotDone      = "not_done"     // the network shows it as it was
 	NoAnswer     = "no_answer"
 	ofTheNetwork = "network_"
 )
@@ -93,7 +96,7 @@ func Open(ctx context.Context, change *models.AdChange) (*Whole, error) {
 	if wanted(change).IsDone(&change.Found.V) {
 		whole.Problems = append(whole.Problems, AlreadyDone)
 	}
-	if change.Kind != advertising.Resume {
+	if !spends(change) {
 		return whole, nil
 	}
 	var err error
@@ -112,8 +115,20 @@ func Open(ctx context.Context, change *models.AdChange) (*Whole, error) {
 	return whole, nil
 }
 
+// spends tells whether money goes out because of a change.
+func spends(change *models.AdChange) bool {
+	return change.Kind == advertising.Resume || change.Kind == advertising.Promote
+}
+
+// wanted is what is sent. For a post it is turning on the campaign that was made for it.
 func wanted(change *models.AdChange) *advertising.Change {
 	made := &advertising.Change{Kind: change.Kind, Level: change.Level, ID: change.Reference}
+	if change.Kind == advertising.Promote {
+		made.Kind, made.ID = advertising.Resume, ""
+		if change.Campaign != nil {
+			made.ID = *change.Campaign
+		}
+	}
 	if change.Creative != nil {
 		made.Creative = change.Creative.V.ID
 	}
@@ -125,14 +140,16 @@ func wanted(change *models.AdChange) *advertising.Change {
 // spends: what is left of a budget goes down by itself while a campaign runs.
 func digest(account *models.AdAccount, change *models.AdChange) string {
 	thing := change.Found.V
-	parts := []any{
-		account.Network, account.Reference, account.Name, account.Currency, change.Kind, change.Level, change.Reference,
-		thing.Name, thing.CampaignID, thing.CampaignName, thing.On, thing.CreativeID,
+	parts := []any{account.Network, account.Reference, account.Name, account.Currency, change.Kind, change.Level, change.Reference, thing.Name, thing.On}
+	if change.Boost != nil {
+		parts = append(parts, change.Boost.V) // its campaign is made after the yes
+	} else {
+		parts = append(parts, thing.CampaignID, thing.CampaignName, thing.CreativeID)
 	}
 	if change.Creative != nil {
 		parts = append(parts, change.Creative.V)
 	}
-	if change.Kind == advertising.Resume {
+	if spends(change) {
 		parts = append(parts, thing.Daily, thing.Left, account.MonthlyCap)
 	}
 	// Only texts and numbers come here.
@@ -162,11 +179,13 @@ func monthOf(account *models.AdAccount, now time.Time) (began time.Time, days in
 
 // counted is what was turned on from here in this month, and may still spend in it besides what the
 // network already counts. A campaign counts once, however many of its ads were turned on, and no more
-// after it was paused from here. What this change turns on is not in it.
+// after it was paused from here. A post counts with all of its money while its days last, also in the month
+// after. What this change turns on is not in it.
 func counted(ctx context.Context, account *models.AdAccount, change *models.AdChange) (advertising.Money, error) {
-	began, days := monthOf(account, date.Now(ctx))
-	made, err := tenant.Query[models.AdChange](ctx).WhereEq("ad_account_id", account.ID).Where("id", "<>", change.ID).Where("confirmed_at", ">=", began).
-		WhereIn("kind", []advertising.Kind{advertising.Pause, advertising.Resume}).
+	now := date.Now(ctx)
+	began, days := monthOf(account, now)
+	made, err := tenant.Query[models.AdChange](ctx).WhereEq("ad_account_id", account.ID).Where("id", "<>", change.ID).Where("confirmed_at", ">=", began.AddDate(0, 0, -advertising.MostDays-1)).
+		WhereIn("kind", []advertising.Kind{advertising.Pause, advertising.Resume, advertising.Promote}).
 		WhereIn("status", []models.AdStatus{models.AdWaiting, models.AdSending, models.AdDone, models.AdIsUnknown}).
 		OrderBy("confirmed_at").OrderBy("id").Get(ctx)
 	if err != nil {
@@ -174,9 +193,16 @@ func counted(ctx context.Context, account *models.AdAccount, change *models.AdCh
 	}
 	running := map[string]advertising.Money{}
 	for _, one := range made {
-		campaign := one.Found.V.CampaignID
+		campaign := cmp.Or(one.Found.V.CampaignID, one.ULID)
 		switch {
+		case one.Kind == advertising.Promote:
+			if one.Boost != nil && now.Before(one.ConfirmedAt.AddDate(0, 0, one.Boost.V.Days+1)) {
+				running[campaign] = max(running[campaign], one.Found.V.Left)
+			}
 		case one.Kind == advertising.Resume:
+			if one.ConfirmedAt.Before(began) {
+				continue
+			}
 			running[campaign] = max(running[campaign], one.Found.V.MostIn(days))
 		case one.Level == advertising.Campaign && one.Status == models.AdDone:
 			delete(running, campaign)
@@ -219,13 +245,13 @@ func (e *entered) at() *advertising.Account {
 
 // look reads how a thing is now, and for what spends also how much the account spent.
 func (e *entered) look(ctx context.Context, change *models.AdChange) error {
-	thing, err := e.network.Read(ctx, e.session, e.at(), change.Level, change.Reference)
+	thing, err := e.read(ctx, change)
 	if err != nil {
 		return err
 	}
 	now := date.Now(ctx)
 	change.Found, change.ReadAt, change.Spent, change.MaySpend = db.NewJSON(*thing), now, nil, 0
-	if change.Kind != advertising.Resume {
+	if !spends(change) {
 		return nil
 	}
 	spent, err := e.network.Spent(ctx, e.session, e.account.Reference)
@@ -236,6 +262,29 @@ func (e *entered) look(ctx context.Context, change *models.AdChange) error {
 	change.Spent, change.MaySpend = &spent, thing.MostIn(days)
 
 	return nil
+}
+
+func (e *entered) read(ctx context.Context, change *models.AdChange) (*advertising.Thing, error) {
+	if change.Boost == nil {
+		return e.network.Read(ctx, e.session, e.at(), change.Level, change.Reference)
+	}
+	boost := &change.Boost.V
+	thing := &advertising.Thing{Level: advertising.Campaign, Name: boost.Name, Account: e.account.Reference, Left: boost.Amount}
+	if change.Campaign == nil {
+		return thing, nil
+	}
+	made, err := e.network.Read(ctx, e.session, e.at(), advertising.Campaign, *change.Campaign)
+	if connector.Is(err, connector.Missing) && slices.Contains(open, change.Status) {
+		return thing, nil // another one is made
+	}
+	if err != nil {
+		return nil, err
+	}
+	thing.ID, thing.CampaignID, thing.CampaignName, thing.On, thing.State = made.ID, made.ID, made.Name, made.On, made.State
+	// Somebody may have given it more money there.
+	thing.Left = max(thing.Left, made.Left+made.Daily*advertising.Money(boost.Days))
+
+	return thing, nil
 }
 
 func foundValues(change *models.AdChange) db.Values {
@@ -254,7 +303,11 @@ func details(change *models.AdChange) audit.Details {
 	if change.Creative != nil {
 		said["creative"] = change.Creative.V.Name
 	}
-	if change.Kind == advertising.Resume {
+	if change.Boost != nil {
+		boost := change.Boost.V
+		said["post"], said["days"], said["countries"] = boost.Post, boost.Days, boost.Countries
+	}
+	if spends(change) {
 		said["currency"], said["daily"], said["total"] = change.Currency, float64(change.Found.V.Daily)/100, float64(change.Found.V.Left)/100
 	}
 

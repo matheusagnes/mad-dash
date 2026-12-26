@@ -479,6 +479,12 @@ export const router = createBrowserRouter([
                 }),
               },
               {
+                path: '/posts/:ulid/boost/:place',
+                lazy: async () => ({
+                  Component: (await import('@/features/ads/BoostPage')).BoostPage,
+                }),
+              },
+              {
                 path: '/campaigns',
                 lazy: async () => ({
                   Component: (await import('@/features/ads/AdsPage')).AdsPage,

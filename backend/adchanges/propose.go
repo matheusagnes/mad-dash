@@ -3,6 +3,7 @@ package adchanges
 import (
 	"context"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -14,7 +15,9 @@ import (
 	"app/api"
 	"app/audit"
 	"app/engine/advertising"
+	"app/engine/social"
 	"app/models"
+	"app/posting"
 	"app/tenant"
 )
 
@@ -36,30 +39,115 @@ func Propose(ctx context.Context, account *models.AdAccount, asked Proposal) (*m
 	if !advertising.Fits(asked.Kind, asked.Level) {
 		return nil, refuse("level", "in", "This cannot be changed there.")
 	}
-	change := &models.AdChange{
+	change := drafted(ctx, account, asked.Kind, asked.Level, asked.Reference, asked.Why)
+
+	return change, propose(ctx, account, change, func(in *entered) error {
+		if asked.Kind != advertising.Replace {
+			return nil
+		}
+		offered, err := in.network.Creatives(ctx, in.session, account.Reference)
+		if err != nil {
+			return err
+		}
+		i := slices.IndexFunc(offered, func(one advertising.Creative) bool { return one.ID == asked.Creative })
+		if i < 0 {
+			return refuse("creative", "exists", "The account does not have this creative.")
+		}
+		change.Creative = new(db.NewJSON(offered[i]))
+
+		return nil
+	})
+}
+
+// Promotion is what somebody wants to spend on a post that is out.
+type Promotion struct {
+	Place     string // of the post, by its ULID
+	Amount    advertising.Money
+	Days      int
+	Countries []string
+	AgeMin    int
+	AgeMax    int
+	Why       string
+}
+
+// ProposeBoost writes down what would be spent on a post. It makes nothing at the network.
+func ProposeBoost(ctx context.Context, account *models.AdAccount, asked Promotion) (*models.AdChange, error) {
+	if !account.Enabled {
+		return nil, notReady([]string{AccountOff})
+	}
+	network := advertising.Find(account.Network)
+	place, post, err := publishedPlace(ctx, asked.Place)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case network == nil || !slices.Contains(network.Places, place.Network) || place.Kind == string(social.Story):
+		return nil, refuse("place", "in", "This account cannot promote this kind of post.")
+	case !sameCustomer(post.CustomerID, account.CustomerID):
+		return nil, refuse("accountUlid", "in", "The post and the ad account are of different customers.")
+	case !advertising.Whole(account.Currency, asked.Amount):
+		return nil, refuse("amount", "integer", "The currency of the account has no parts.")
+	}
+	profile, err := tenant.Query[models.PostProfile](ctx).WhereEq("id", *place.PostProfileID).First(ctx)
+	if err != nil {
+		return nil, err
+	}
+	boost := advertising.Boost{
+		Place: place.Network, Profile: profile.Reference, Post: *place.RemoteID, Name: place.ProfileName, Text: post.Text,
+		Amount: asked.Amount, Days: asked.Days, Countries: slices.Compact(slices.Sorted(slices.Values(asked.Countries))), AgeMin: asked.AgeMin, AgeMax: asked.AgeMax,
+	}
+	if place.SentText != nil {
+		boost.Text = *place.SentText
+	}
+	if place.URL != nil {
+		boost.URL = *place.URL
+	}
+	change := drafted(ctx, account, advertising.Promote, advertising.Campaign, boost.Post, asked.Why)
+	change.Boost = new(db.NewJSON(boost))
+
+	return change, propose(ctx, account, change, func(*entered) error { return nil })
+}
+
+// publishedPlace is where a post went out, for who works for its customer.
+func publishedPlace(ctx context.Context, ulid string) (*models.PostTarget, *models.Post, error) {
+	place, err := tenant.Query[models.PostTarget](ctx).WhereEq("ulid", ulid).First(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	post, err := posting.Posts(ctx).WhereEq("id", place.PostID).First(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	if place.Status != models.PostPublished || place.RemoteID == nil || place.PostProfileID == nil {
+		return nil, nil, refuse("place", "exists", "Only a post that is out, in a page that is still here, can be promoted.")
+	}
+
+	return &place, &post, nil
+}
+
+func sameCustomer(a, b *int64) bool { return a == b || a != nil && b != nil && *a == *b }
+
+func drafted(ctx context.Context, account *models.AdAccount, kind advertising.Kind, level advertising.Level, reference, why string) *models.AdChange {
+	return &models.AdChange{
 		AdAccountID: &account.ID, CustomerID: account.CustomerID, Network: account.Network, AccountName: account.Name, Currency: account.Currency,
-		Kind: asked.Kind, Level: asked.Level, Reference: asked.Reference, Why: strings.TrimSpace(asked.Why),
+		Kind: kind, Level: level, Reference: reference, Why: strings.TrimSpace(why),
 		Status: models.AdDraft, ProposedBy: tenant.Author(ctx),
 	}
+}
+
+func propose(ctx context.Context, account *models.AdAccount, change *models.AdChange, prepare func(*entered) error) error {
 	_, err := ask(ctx, account, func(in *entered) (struct{}, error) {
-		if asked.Kind == advertising.Replace {
-			offered, err := in.network.Creatives(ctx, in.session, account.Reference)
-			if err != nil {
-				return struct{}{}, err
-			}
-			i := slices.IndexFunc(offered, func(one advertising.Creative) bool { return one.ID == asked.Creative })
-			if i < 0 {
-				return struct{}{}, refuse("creative", "exists", "The account does not have this creative.")
-			}
-			change.Creative = new(db.NewJSON(offered[i]))
+		if err := prepare(in); err != nil {
+			return struct{}{}, err
 		}
 
 		return struct{}{}, in.look(ctx, change)
 	})
 	if err != nil {
-		return nil, err
+		return err
 	}
-	err = db.Transaction(ctx, func(ctx context.Context) error {
+
+	return db.Transaction(ctx, func(ctx context.Context) error {
 		if err := tenant.Lock(ctx); err != nil {
 			return err
 		}
@@ -69,7 +157,7 @@ func Propose(ctx context.Context, account *models.AdAccount, asked Proposal) (*m
 			return err
 		}
 		for i := range drafts {
-			if wanted(&drafts[i]).Creative != wanted(change).Creative {
+			if !reflect.DeepEqual(drafts[i].Boost, change.Boost) || wanted(&drafts[i]).Creative != wanted(change).Creative {
 				continue
 			}
 			values := foundValues(change)
@@ -86,8 +174,6 @@ func Propose(ctx context.Context, account *models.AdAccount, asked Proposal) (*m
 
 		return audit.Record(ctx, models.AdProposed, subject(change), details(change))
 	})
-
-	return change, err
 }
 
 // Refresh looks again at how things are, while nobody confirmed the change.

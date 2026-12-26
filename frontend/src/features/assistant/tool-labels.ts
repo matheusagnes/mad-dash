@@ -83,6 +83,7 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'list_ads',
   'list_ad_creatives',
   'propose_ad_change',
+  'propose_ad_boost',
   'list_ad_changes',
   // Social networks
   'list_post_profiles',

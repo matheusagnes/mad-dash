@@ -1,7 +1,7 @@
 # Changes of ads
 
 **Ads** in the studio pauses a campaign or an ad, turns it on again, and puts another creative in an ad,
-in Meta Ads. A person confirms each change. It is off until an administrator connects a login that may
+in Meta Ads. It also [boosts a post](#boost-a-post). A person confirms each change. It is off until an administrator connects a login that may
 change ads, adds an ad account and turns it on.
 
 It is all tested against a server that imitates the network, with the answers of its documentation. None
@@ -40,6 +40,25 @@ when all of this fits in the limit:
 - The network may spend more than the budget of a day on a day, and makes up for it on others.
 - When the network does not say the budget, the campaign cannot be turned on from here.
 
+## Boost a post
+
+A post that went out from [here](social-posts.md) to Facebook or Instagram has **Boost the post** beside its link. Somebody
+chooses the ad account, the amount for all of the days, from 1 to 30 days, the countries and the ages, and sees all of it
+again before they confirm. The post and the ad account have to be of the same customer. Stories cannot be boosted.
+
+- mad-dash makes a campaign for the post, **paused**, with that amount as its whole budget, and only then turns it on. The
+  limit of the month is checked right before it is turned on. All of the amount counts in the limit from the confirmation
+  until the days end, although part of it may only be spent in the next month.
+- **It is not paid twice.** Making the campaign spends nothing, so when an answer is lost there, it was not made, and a
+  paused campaign with the name `mad-dash · page · id` may be left at the network. When the answer of turning it on is
+  lost, the network is asked, as below. Whoever confirms again after a failure has the first campaign put in the archive
+  before another is made, and cannot when the first one is running.
+- To stop a boost, pause its campaign like any other.
+- **Posts about credit, jobs, housing, elections or politics** have rules of their own at Meta, and are not declared here:
+  boost them there.
+- For countries of the European Union, Meta asks who pays for the ad and who benefits. Fill in both in the
+  ad account there: without them it refuses the campaign, and nothing is spent.
+
 ## What became of a change
 
 | State | What it is |
@@ -63,7 +82,8 @@ decides again. Everything about it is in the [audit trail](audit.md).
 
 An administrator, in **Ads → Accounts**:
 
-1. **Register an app** at Meta with the permission `ads_management`, once. It is another app: the one that reads
+1. **Register an app** at Meta with the permission `ads_management`, once, and for boosting posts also
+   `pages_show_list`, `pages_read_engagement` and `instagram_basic`, which only read. It is another app: the one that reads
    the [connected accounts](connected-accounts.md) never has a permission to change anything. The return
    address is `/posts/callback`, the same of the [posts](social-posts.md). The person who installs mad-dash can do it for
    every organization with [settings](configuration.md#changes-of-ads).
@@ -78,6 +98,7 @@ Until Meta looks at the app, only the people with a role in it can connect.
 |---|---|
 | `GET /api/v1/campaigns/changes` | the changes, the newest first. `status`, `account` |
 | `POST /api/v1/campaigns/changes` | proposes one: `accountUlid`, `kind` (`pause`, `resume`, `creative`), `level` (`campaign`, `ad`), `id`, `creativeId`, `why` |
+| `POST /api/v1/campaigns/boosts` | proposes to boost a post: `accountUlid`, `place` (of the post), `amount`, `days`, `countries`, `ageMin`, `ageMax`, `why` |
 | `GET`, `DELETE /api/v1/campaigns/changes/{change}` | reads one, or discards it while nobody confirmed it |
 | `POST /api/v1/campaigns/changes/{change}/refresh` | looks at the network again |
 | `POST /api/v1/campaigns/changes/{change}/confirm` | only for a person |

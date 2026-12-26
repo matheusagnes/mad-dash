@@ -928,6 +928,7 @@ func advertising(route *routing.Router) {
 
 	editor.Get("/changes", ads.Index).Name("changes.index")
 	asking.Post("/changes", ads.Store).Name("changes.store")
+	asking.Post("/boosts", ads.StoreBoost).Name("boosts.store")
 	editor.Get("/changes/{change}", ads.Show).Name("changes.show")
 	asking.Post("/changes/{change}/refresh", ads.Refresh).Name("changes.refresh")
 	editor.Delete("/changes/{change}", ads.Destroy).Name("changes.destroy")

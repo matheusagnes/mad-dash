@@ -201,6 +201,9 @@ func postTables(ctx context.Context) error {
 			table.String("why").Length(500).Default("")
 			table.JSON("found")
 			table.JSON("creative").Nullable()
+			table.JSON("boost").Nullable()
+			table.String("campaign").Length(64).Nullable()
+			table.Timestamp("made_at").Nullable()
 			// What the network said that the account had spent in the month, and what this may add to it.
 			table.BigInteger("spent").Nullable()
 			table.BigInteger("may_spend").Default(0)

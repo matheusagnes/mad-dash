@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -51,6 +52,10 @@ type adsPlace struct {
 	hangs, done bool
 	silent      bool // it does not say how things are
 	expired     bool
+	// made are the campaigns of posts, with the status of each one, and lost is what is made without an
+	// answer: campaigns, adsets or ads.
+	made map[string]string
+	lost string
 }
 
 func (p *adsPlace) set(change func()) {
@@ -77,7 +82,7 @@ func (p *adsPlace) campaign() string {
 
 func openAdsPlace(t *testing.T) *adsPlace {
 	t.Helper()
-	p := &adsPlace{on: true, creative: "90", daily: "5000", spent: "100.00"}
+	p := &adsPlace{on: true, creative: "90", daily: "5000", spent: "100.00", made: map[string]string{}}
 	mux := http.NewServeMux()
 	say := func(pattern string, answer func(r *http.Request) string) {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
@@ -117,13 +122,40 @@ func openAdsPlace(t *testing.T) *adsPlace {
 	say("GET /77", func(*http.Request) string {
 		return `{"id": "77", "account_id": "11", "name": "Of the garage", "status": "ACTIVE", "daily_budget": "1"}`
 	})
+	say("GET /{id}", func(r *http.Request) string {
+		id := r.PathValue("id")
+
+		return fmt.Sprintf(`{"id": %q, "account_id": "10", "name": "mad-dash", "status": %q, "effective_status": %q, "lifetime_budget": "30000", "budget_remaining": "30000"}`, id, p.made[id], p.made[id])
+	})
+	mux.HandleFunc("POST /act_10/{what}", func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		what, id := r.PathValue("what"), "70"+strconv.Itoa(len(p.sent))
+		said := "new " + what
+		for _, field := range []string{"status", "lifetime_budget", "creative"} {
+			if value := r.PostFormValue(field); value != "" {
+				said += " " + value
+			}
+		}
+		p.sent = append(p.sent, said)
+		if what == "campaigns" {
+			p.made[id] = r.PostFormValue("status")
+		}
+		if p.lost == what {
+			panic(http.ErrAbortHandler)
+		}
+		fmt.Fprintf(w, `{"id": %q}`, id)
+	})
 	mux.HandleFunc("POST /{id}", func(w http.ResponseWriter, r *http.Request) {
 		status, creative := r.PostFormValue("status"), r.PostFormValue("creative")
 		p.mu.Lock()
 		p.sent = append(p.sent, r.PathValue("id")+" "+status+creative)
 		arrived, refuses, hangs := p.arrived, p.refuses, p.hangs
 		if refuses == "" && (!hangs || p.done) {
-			if status != "" {
+			if _, ok := p.made[r.PathValue("id")]; ok {
+				p.made[r.PathValue("id")] = status
+			} else if status != "" {
 				p.on = status == "ACTIVE"
 			} else {
 				p.creative = "91"
@@ -180,7 +212,7 @@ func openAdsHouse(t *testing.T, more map[string]string) *adsHouse {
 	address, err := url.Parse(data[struct {
 		URL string `json:"url"`
 	}](t, a.as(a.ana).PostJSON(posts+"/logins", map[string]any{"service": "meta_ads"}).AssertOK()).URL)
-	if err != nil || address.Query().Get("scope") != "ads_management" {
+	if err != nil || address.Query().Get("scope") != "ads_management,pages_show_list,pages_read_engagement,instagram_basic" {
 		t.Fatal(address, err)
 	}
 	a.login = ulidOf(t, a.as(a.ana).PostJSON(posts+"/logins/finish", map[string]any{"state": address.Query().Get("state"), "code": "good"}).AssertOK().Body)
@@ -560,6 +592,7 @@ func TestWhoSeesTheAds(t *testing.T) {
 func TestOnlyAPersonChangesTheAds(t *testing.T) {
 	a := openAdsHouse(t, map[string]string{"MD_AUTH_PER_MINUTE": "1000"})
 	parts := regexp.MustCompile(`\{([^}.]+)[^}]*\}`)
+	place := a.published("facebook", nil)
 	waiting, doubt := a.propose("pause"), a.propose("creative")
 	if _, err := model.Query[models.AdChange]().WhereEq("ulid", doubt.ULID).Update(a.client.Context(), map[string]any{"status": models.AdIsUnknown}); err != nil {
 		t.Fatal(err)
@@ -585,6 +618,7 @@ func TestOnlyAPersonChangesTheAds(t *testing.T) {
 	everythingOf := func(c adChange) map[string]any {
 		return map[string]any{
 			"digest": c.Digest, "isDone": true, "status": "confirmed", "confirmed": true, "confirm": true, "accountUlid": a.account, "kind": "pause", "level": "campaign", "id": "7",
+			"place": place, "amount": 1, "days": 1, "countries": []string{"BR"},
 			"enabled": false, "monthlyCap": 1e6, "changeUlid": c.ULID, "ulid": c.ULID, "login": a.login, "reference": "10",
 		}
 	}
@@ -685,4 +719,167 @@ func TestAProgramProposes(t *testing.T) {
 	a.confirm(a.eva, shown).AssertOK()
 	a.told("7 PAUSED")
 	refused(t, a.as(a.eva).Delete(adChanges+"/"+ulid), http.StatusConflict, "ad.is_out")
+}
+
+// published is a post that is out, in a page of the network. It gives the place of it.
+func (a *adsHouse) published(network string, customer *int64) string {
+	a.t.Helper()
+	ctx := a.client.Context()
+	login, err := model.Query[models.PostLogin]().WhereEq("ulid", a.login).First(ctx)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	profile := &models.PostProfile{OrganizationID: a.ana.Organization.ID, PostLoginID: login.ID, CustomerID: customer, Network: network, Reference: "77", Name: "Bakery", Enabled: true, PerDay: 10}
+	post := &models.Post{OrganizationID: a.ana.Organization.ID, CustomerID: customer, Title: "Bread", Text: "Fresh <b>bread</b>"}
+	for _, err := range []error{model.Create(ctx, profile), model.Create(ctx, post)} {
+		if err != nil {
+			a.t.Fatal(err)
+		}
+	}
+	place := &models.PostTarget{OrganizationID: a.ana.Organization.ID, PostID: post.ID, PostProfileID: &profile.ID, Network: network, ProfileName: "Bakery", Kind: "feed", Status: models.PostPublished, RemoteID: new("77_5")}
+	if err := model.Create(ctx, place); err != nil {
+		a.t.Fatal(err)
+	}
+
+	return place.ULID
+}
+
+func (a *adsHouse) boost(place string, change map[string]any) *webtest.Response {
+	body := map[string]any{"accountUlid": a.account, "place": place, "amount": 300, "days": 5, "countries": []string{"PT", "BR", "BR"}, "ageMin": 25}
+	for name, value := range change {
+		body[name] = value
+	}
+
+	return a.as(a.eva).PostJSON(advertised+"/boosts", body)
+}
+
+func (a *adsHouse) boosted(place string) adChange {
+	a.t.Helper()
+	answer := a.boost(place, nil).AssertStatus(http.StatusCreated)
+	answer.Status = http.StatusOK
+
+	return data[adChange](a.t, answer)
+}
+
+const promoted = `new ads ACTIVE {"object_story_id":"77_5"}`
+
+func TestAPostIsPromoted(t *testing.T) {
+	a := openAdsHouse(t, nil)
+	place := a.published("facebook", nil)
+	c := a.boosted(place)
+	a.told()
+	if c.MaySpend != 300 || c.Spent == nil || *c.Spent != 100 || !c.CanConfirm || len(c.Problems) > 0 {
+		t.Errorf("%+v", c)
+	}
+	if again := a.boosted(place); again.ULID != c.ULID {
+		t.Error("the same proposal twice")
+	}
+	if other := a.boost(place, map[string]any{"amount": 200}).AssertStatus(http.StatusCreated); ulidOf(t, other.Body) == c.ULID {
+		t.Error("another amount took the place of what somebody may be looking at")
+	}
+	a.confirm(a.eva, c).AssertOK()
+	a.is(c.ULID, "done")
+	a.told("new campaigns PAUSED 30000", "new adsets ACTIVE", promoted, "700 ACTIVE")
+	a.tick(time.Hour)
+	if len(a.place.told()) != 4 {
+		t.Error("something was sent again")
+	}
+	// All of its money counts while its days last, also in the next month.
+	if next := a.boosted(place); next.Counted != 300 {
+		t.Errorf("%v is counted", next.Counted)
+	}
+	a.client.TravelTo(time.Date(2027, 2, 3, 10, 0, 0, 0, time.UTC))
+	if next := a.boosted(place); next.Counted != 0 {
+		t.Errorf("%v is counted after its days", next.Counted)
+	}
+}
+
+func TestWhatCannotBePromoted(t *testing.T) {
+	a := openAdsHouse(t, nil)
+	place := a.published("facebook", nil)
+	for name, change := range map[string]map[string]any{
+		"no money": {"amount": 0}, "too long": {"days": 31}, "nobody": {"countries": []string{}}, "a place that is not a code": {"countries": []string{"Brazil"}},
+		"children": {"ageMin": 13}, "the youngest older": {"ageMin": 50, "ageMax": 20}, "a network without ads here": {"place": a.published("linkedin", nil)},
+	} {
+		if answer := a.boost(place, change); answer.Status != http.StatusUnprocessableEntity {
+			t.Errorf("%s: %d %s", name, answer.Status, answer.Body)
+		}
+	}
+	// The money of one customer never goes to the post of another.
+	kilo := ulidOf(t, a.as(a.ana).PostJSON("/api/v1/customers", map[string]any{"name": "Kilo"}).AssertStatus(http.StatusCreated).Body)
+	stored, err := model.Query[models.Customer]().WhereEq("ulid", kilo).First(a.client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	of := a.published("facebook", &stored.ID)
+	a.boost(of, nil).AssertNotFound() // an editor who does not work for it
+	body := map[string]any{"accountUlid": a.account, "place": of, "amount": 1, "days": 1, "countries": []string{"BR"}}
+	if answer := a.as(a.ana).PostJSON(advertised+"/boosts", body); answer.Status != http.StatusUnprocessableEntity {
+		t.Error(answer.Status, answer.Body)
+	}
+	body["place"] = place
+	a.as(a.bia).PostJSON(advertised+"/boosts", body).AssertNotFound()
+	refused(t, a.as(a.leo).PostJSON(advertised+"/boosts", body), http.StatusForbidden, "auth.forbidden")
+
+	a.place.set(func() { a.place.spent = "1700.01" })
+	c := a.boosted(place)
+	if !slices.Equal(c.Problems, []string{"over_cap"}) {
+		t.Error(c.Problems)
+	}
+	refused(t, a.confirm(a.eva, c), http.StatusUnprocessableEntity, "ad.not_ready")
+	a.told()
+}
+
+// What prepares a post spends nothing. Money may only go out when its campaign is turned on, and there
+// is never more than one that can be.
+func TestAPostIsNotPaidTwice(t *testing.T) {
+	a := openAdsHouse(t, nil)
+	place := a.published("facebook", nil)
+	c := a.boosted(place)
+
+	a.place.set(func() { a.place.lost = "ads" })
+	a.confirm(a.eva, c).AssertOK()
+	c = a.is(c.ULID, "failed not_prepared")
+	a.tick(time.Hour)
+	a.told("new campaigns PAUSED 30000", "new adsets ACTIVE", promoted)
+
+	// It is turned on, the answer is lost, and the network still shows it as paused.
+	a.place.set(func() { a.place.lost, a.place.hangs, a.place.sent = "", true, nil })
+	a.confirm(a.eva, a.is(c.ULID, "failed not_prepared")).AssertOK()
+	a.is(c.ULID, "unknown no_answer")
+	refused(t, a.confirm(a.eva, a.boosted(place)), http.StatusConflict, "ad.is_out")
+	for range 4 {
+		a.tick(30 * time.Minute)
+	}
+	c = a.is(c.ULID, "failed not_done")
+	first := []string{"new campaigns PAUSED 30000", "new adsets ACTIVE", promoted, "700 ACTIVE"}
+	a.told(first...)
+
+	// Another yes puts the first one away before it makes another.
+	a.place.set(func() { a.place.hangs = false })
+	a.confirm(a.eva, c).AssertOK()
+	c = a.is(c.ULID, "done")
+	a.told(append(first, "700 ARCHIVED", "new campaigns PAUSED 30000", "new adsets ACTIVE", promoted, "705 ACTIVE")...)
+	if a.place.made["700"] != "ARCHIVED" || a.place.made["705"] != "ACTIVE" {
+		t.Error(a.place.made)
+	}
+}
+
+// It was turned on after everybody gave up on it, so another yes would pay twice.
+func TestAPostThatWasPromotedLate(t *testing.T) {
+	a := openAdsHouse(t, nil)
+	c := a.boosted(a.published("facebook", nil))
+	a.place.set(func() { a.place.hangs = true })
+	a.confirm(a.eva, c).AssertOK()
+	for range 4 {
+		a.tick(30 * time.Minute)
+	}
+	c = a.is(c.ULID, "failed not_done")
+	a.place.set(func() { a.place.hangs, a.place.made["700"] = false, "ACTIVE" })
+	sent := len(a.place.told())
+	refused(t, a.confirm(a.eva, c), http.StatusConflict, "ad.changed")
+	refused(t, a.confirm(a.eva, a.is(c.ULID, "failed not_done")), http.StatusUnprocessableEntity, "ad.not_ready")
+	if len(a.place.told()) != sent {
+		t.Error("something was sent:", a.place.told())
+	}
 }

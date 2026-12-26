@@ -74,9 +74,13 @@ type AdChange struct {
 	// Found is how it was when somebody last looked, which is what the change is from.
 	Found    db.JSON[advertising.Thing]     `json:"-"`
 	Creative *db.JSON[advertising.Creative] `json:"-"`
-	Spent    *advertising.Money             `json:"-"`
-	MaySpend advertising.Money              `json:"-"`
-	ReadAt   time.Time                      `json:"-"`
+	Boost    *db.JSON[advertising.Boost]    `json:"-"`
+	// Campaign is the one that was made for the boost, paused, and MadeAt is when.
+	Campaign *string            `json:"-"`
+	MadeAt   *time.Time         `json:"-"`
+	Spent    *advertising.Money `json:"-"`
+	MaySpend advertising.Money  `json:"-"`
+	ReadAt   time.Time          `json:"-"`
 
 	Status      AdStatus   `json:"-"`
 	Digest      *string    `json:"-"`
