@@ -64,6 +64,9 @@ func TestWhatTheLocksLeaveOpen(t *testing.T) {
 			t.Errorf("DuckDB closed %s: %v", what, err)
 		}
 	}
+	if _, err := conn.ExecContext(t.Context(), "ATTACH "+quoted(folder+"/other.db")+" AS other"); err != nil {
+		t.Errorf("DuckDB closed another database: %v", err)
+	}
 }
 
 func TestAPublicationIsSeenWithoutRestarting(t *testing.T) {
