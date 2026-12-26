@@ -16,7 +16,7 @@ variable that the server reads is in no document, or the other way around.
 ## Contents
 
 [The server](#the-server) · [Embed](#embed) · [Security](#security) ·
-[Single sign-on](#single-sign-on-oidc-saml-scim) · [Uploads](#spreadsheet-uploads-csv-and-xlsx) ·
+[Single sign-on](#single-sign-on-oidc-saml-scim) · [Uploads](#spreadsheet-uploads-csv-and-xlsx) · [Connected accounts](#connected-accounts) ·
 [Limits](#limits) · [Timeouts](#timeouts) · [Warehouses](#cloud-warehouses-bigquery--snowflake) ·
 [Cache](#cache) · [Copies](#dataset-materialization-and-pre-aggregations) ·
 [Retention](#retention) · [Notifications](#notifications--delivery-channels) ·
@@ -391,6 +391,18 @@ first two rows tunes it, not the model.
 | `MD_AI_DIGEST_POP_THRESHOLD` | `0.25` | relative change against the previous period (same weekday a week back, on a daily series) worth reporting |
 | `MD_AI_DIGEST_Z_THRESHOLD` | `3.5` | robust z-score (median/MAD) past which the last reading is outside its own history's band |
 | `MD_AI_DIGEST_MIN_POINTS` | `6` | history needed before the z-rule means anything; below it the rule stands down rather than guessing from three numbers |
+
+### Connected accounts
+
+See [connected accounts](connected-accounts.md). Without the first two, each organization
+registers its own app at Google in the studio.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_CONNECTOR_GOOGLE_CLIENT_ID` / `MD_CONNECTOR_GOOGLE_CLIENT_SECRET` | — | the app of this installation at Google, for every organization without one of its own. Its return address is `/connectors/callback` in the studio |
+| `MD_CONNECTORS_AT_ONCE` | `3` | tables being read at the same time, in all of the installation |
+| `MD_CONNECTORS_MAX_MB` | `2048` | space for the tables of each data source. From there on, readings stop with `connector.no_space` |
+| `MD_CONNECTORS_PRIVATE_NETWORKS` | `false` | allow addresses of the internal network. Only when everybody who edits may reach them |
 
 ### Monitoring
 

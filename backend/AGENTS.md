@@ -84,6 +84,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `demos/`: the organizations of the public demonstration, one for each visitor.
 - `onboarding/`: the first steps of a member. `samples/`: the example of a small business.
 - `uploads/`: tables made of the spreadsheets that people send, which `engine/intake` reads.
+- `connectors/`: the accounts of other services: the credentials, and the readings that put rows in
+  tables of `uploads/`. `engine/connector` has one file for each service and never sees the database.
 - `engine/`: SQL, semantic layer, transports, guards, charts.
   - `transport/`: queries on the databases of the customers. One pool and one SSH tunnel
     for each source, shared by every request.
