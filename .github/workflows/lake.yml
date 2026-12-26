@@ -84,7 +84,7 @@ jobs:
         run: |
           go vet ./lakes ./engine/lake
           go build -o /tmp/app .
-          go test ./engine/lake
+          go test ./engine/lake && go vet ./lakes
           go test -c -o /tmp/lakes.test ./lakes
       # As the user of the image of the server, which is the one of the engine too: nobody else
       # may open what they share.

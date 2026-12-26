@@ -80,7 +80,7 @@ func TestNumbersWithManyDigitsAreComparedExactly(t *testing.T) {
 		t.Errorf("%s %v\n%s", query, args, rows)
 	}
 	table.Engine = transport.Postgres
-	if query, _ := table.Page(Range{}, after[:1], 10); strings.Contains(query, "CAST") {
+	if query, _ := table.Page(Range{}, after, 10); strings.Contains(query, "CAST") {
 		t.Error(query)
 	}
 	for native, want := range map[string]bool{"enum('a','b')": false, "set('a')": false, "bit(1)": false, "time": false, "timestamp": true, "varchar(10)": true} {
