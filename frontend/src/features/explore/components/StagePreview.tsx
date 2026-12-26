@@ -73,7 +73,7 @@ export function StagePreview({
           <Eye aria-hidden className="h-3.5 w-3.5" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[min(92vw,40rem)]" align="start">
+      <PopoverContent className="w-[min(92vw,40rem)]" align="end">
         <p className="mb-2 text-sm font-medium">{title}</p>
         <FirstRows question={question} stage={stage} />
         <p className="mt-2 text-xs text-muted-foreground">
